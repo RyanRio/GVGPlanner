@@ -1,0 +1,1378 @@
+import { ChallengeStrategyEditor } from "./ChallengeStrategyEditor";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
+import type {
+  BattleAttempt,
+  BattlePlan,
+  BattleReport,
+} from "./lib/battle-plan";
+import {
+  activeReport,
+  applyBulk,
+  battleRule,
+  battleRuleKey,
+  cellReports,
+  cloneAttempts,
+  earliestAffordableDay,
+  emptyBattlePlan,
+  emptyStrategy,
+  eventDay,
+  getCell,
+  newAttempt,
+  nextCircuit,
+  playerBudget,
+  pendingBattleAttempts,
+  replaceCell,
+  seedSpecialists,
+  ticketsReleased,
+} from "./lib/battle-plan";
+import {
+  fetchBattleWorkspace,
+  recordBattleReport,
+  saveBattlePlan,
+} from "./lib/battle-plan-data";
+import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
+import { exportBattlePlan } from "./lib/battle-plan-workbook";
+import { TeamPreview } from "./TeamPreview";
+
+export type BattleView = "battle-plan" | "player-tickets" | "battle-progress";
+export default function BattlePlanner({
+  challenge,
+  members,
+  catalog,
+  isAdmin,
+  view,
+  visible,
+  onDirtyChange,
+}: {
+  challenge: GymChallenge;
+  members: ImportedMember[];
+  catalog: PairCatalog;
+  isAdmin: boolean;
+  view: BattleView;
+  visible: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const [plan, setPlan] = useState<BattlePlan>(emptyBattlePlan);
+  const [saved, setSaved] = useState<BattlePlan>(emptyBattlePlan);
+  const [reports, setReports] = useState<BattleReport[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [history, setHistory] = useState<BattlePlan[]>([]);
+  const [slot, setSlot] = useState(challenge.leaders[0]?.slotNumber ?? 1);
+  const [circuit, setCircuit] = useState(1);
+  const [rangeStart, setRangeStart] = useState(1);
+  const [leaderFilter, setLeaderFilter] = useState(0);
+  const [playerFilter, setPlayerFilter] = useState("");
+  const [manualDay, setManualDay] = useState(1);
+  const [clock, setClock] = useState(Date.now());
+  const [clipboard, setClipboard] = useState<ReturnType<typeof getCell> | null>(
+    null,
+  );
+  const [presetName, setPresetName] = useState("");
+  const [ruleSpecific, setRuleSpecific] = useState(false);
+  const [bulkMode, setBulkMode] = useState("setup");
+  const [setupPlayer, setSetupPlayer] = useState("");
+  const [presetId, setPresetId] = useState("");
+  const [from, setFrom] = useState(1);
+  const [to, setTo] = useState(15);
+  const [overwrite, setOverwrite] = useState(false);
+  const [bulkPreview, setBulkPreview] = useState<ReturnType<
+    typeof applyBulk
+  > | null>(null);
+  const [report, setReport] = useState<BattleReport | null>(null);
+  const [autoDay, setAutoDay] = useState(true);
+  const editEpoch = useRef(0);
+  const interaction = useRef(false);
+  const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
+  useEffect(() => {
+    onDirtyChange?.(dirty || Boolean(report));
+    return () => onDirtyChange?.(false);
+  }, [dirty, report, onDirtyChange]);
+  interaction.current = dirty || busy || Boolean(report);
+  const currentDay = autoDay ? eventDay(plan.startAt, clock) : null;
+  const day = currentDay ?? manualDay;
+  const selected = getCell(plan, slot, circuit);
+  const leader = challenge.leaders.find((l) => l.slotNumber === slot)!;
+  const memberName = (id: string) =>
+    members.find((m) => m.id === id)?.displayName ?? (id || "Unassigned");
+  async function load(onlyIfUnchanged = false) {
+    const startedAtEpoch = editEpoch.current;
+    const workspace = await fetchBattleWorkspace(challenge.id);
+    if (
+      onlyIfUnchanged &&
+      (interaction.current || startedAtEpoch !== editEpoch.current)
+    )
+      return;
+    setPlan(workspace.plan);
+    setSaved(workspace.plan);
+    setReports(workspace.reports);
+    setLoaded(true);
+    setHistory([]);
+    setBulkPreview(null);
+  }
+  useEffect(() => {
+    let disposed = false;
+    fetchBattleWorkspace(challenge.id)
+      .then((data) => {
+        if (!disposed) {
+          setPlan(data.plan);
+          setSaved(data.plan);
+          setReports(data.reports);
+          setLoaded(true);
+        }
+      })
+      .catch((e) => {
+        if (!disposed) setError(e.message);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [challenge.id]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setClock(Date.now());
+      if (visible && loaded && !dirty && !busy && !report)
+        void load(true).catch((e) => setError(e.message));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [visible, loaded, dirty, busy, report, challenge.id]);
+  useEffect(() => {
+    const handler = (event: BeforeUnloadEvent) => {
+      if (dirty || report) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty, report]);
+  function change(next: BattlePlan) {
+    if (busy) return;
+    if (report) {
+      setError("Save or close the open report before editing the plan.");
+      return;
+    }
+    editEpoch.current++;
+    setHistory((old) => [...old.slice(-29), plan]);
+    setPlan(next);
+    setBulkPreview(null);
+    setMessage("");
+  }
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await action();
+      setMessage(success);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Operation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function selectBattle(nextSlot: number, nextCircuit: number) {
+    if (busy) return;
+    if (report) {
+      setError("Save or close the open report before changing battles.");
+      return;
+    }
+    setSlot(nextSlot);
+    setCircuit(nextCircuit);
+    setBulkPreview(null);
+  }
+  function openReport(attempt?: BattleAttempt) {
+    editEpoch.current++;
+    const existing = attempt && reports.find((r) => r.attemptId === attempt.id);
+    setReport(
+      existing ?? {
+        id: crypto.randomUUID(),
+        revision: 0,
+        attemptId: attempt?.id ?? crypto.randomUUID(),
+        leaderSlot: slot,
+        circuit,
+        memberId: attempt?.memberId ?? "",
+        purpose: attempt?.purpose ?? "attack",
+        tickets: attempt?.tickets ?? 1,
+        day: Math.max(1, day),
+        team: attempt?.team ?? [],
+        status: "completed",
+        cleared: false,
+        hp: { center: null, left: null, right: null },
+        notes: "",
+      },
+    );
+  }
+  const budgetPlayers = useMemo(() => {
+    const players = members.map(({ id, displayName }) => ({ id, displayName }));
+    for (const id of new Set([
+      ...plan.cells.flatMap((cell) => cell.attempts.map((a) => a.memberId)),
+      ...reports.map((r) => r.memberId),
+    ]))
+      if (id && !players.some((p) => p.id === id))
+        players.push({ id, displayName: `${id} (inactive roster)` });
+    return players;
+  }, [members, plan, reports]);
+  const playerRows = useMemo(
+    () =>
+      budgetPlayers.map((m) => ({
+        member: m,
+        budget: playerBudget(plan, reports, m.id, day),
+      })),
+    [budgetPlayers, plan, reports, day],
+  );
+  const unsavedReports = cellReports(reports, slot, circuit);
+  const latestHp = [...unsavedReports]
+    .reverse()
+    .find(
+      (r) => r.hp.center !== null || r.hp.left !== null || r.hp.right !== null,
+    );
+  const presets = plan.presets.filter((p) => p.leaderSlot === slot);
+  const availableRules = [
+    ...new Set(
+      Array.from({ length: plan.circuitCount }, (_, i) =>
+        battleRuleKey(challenge, i + 1, slot),
+      ),
+    ),
+  ].filter(Boolean);
+  const [bulkRule, setBulkRule] = useState("");
+  if (!visible) return null;
+  if (!loaded)
+    return (
+      <section className="panel">
+        <h2>Battle planner</h2>
+        <p role="status">{error || "Loading shared battle plan…"}</p>
+        {error && (
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={() => void run(load, "Loaded plan.")}
+          >
+            Retry
+          </button>
+        )}
+      </section>
+    );
+  const shownLeaders = challenge.leaders.filter(
+    (l) => !leaderFilter || l.slotNumber === leaderFilter,
+  );
+  const circuits = Array.from(
+    { length: Math.min(4, plan.circuitCount - rangeStart + 1) },
+    (_, i) => rangeStart + i,
+  );
+  return (
+    <div className="battle-workspace">
+      <section className="panel battle-toolbar">
+        <div>
+          <p className="section-kicker">{challenge.name}</p>
+          <h2>
+            {view === "battle-plan"
+              ? "Battle Plan"
+              : view === "player-tickets"
+                ? "Players & Tickets"
+                : "Battle Progress"}
+          </h2>
+          <p className="helper">
+            {dirty ? "Unsaved draft" : `Saved version ${plan.version}`} ·
+            Read-only live refresh every 30 seconds while no draft or report is
+            open.
+          </p>
+        </div>
+        <div className="button-row">
+          {isAdmin && (
+            <>
+              <button
+                className="primary-button"
+                type="button"
+                disabled={busy || !dirty}
+                onClick={() =>
+                  void run(async () => {
+                    await saveBattlePlan(challenge.id, plan);
+                    await load();
+                  }, "Battle plan saved.")
+                }
+              >
+                Save plan
+              </button>
+              <button
+                className="ghost-button"
+                type="button"
+                disabled={busy || !history.length}
+                onClick={() => {
+                  setPlan(history.at(-1)!);
+                  setHistory(history.slice(0, -1));
+                  setBulkPreview(null);
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
+          <button
+            className="ghost-button"
+            type="button"
+            disabled={busy}
+            onClick={() => void run(load, "Loaded latest plan.")}
+          >
+            {dirty ? "Reload (discard draft)" : "Refresh"}
+          </button>
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={() =>
+              exportBattlePlan(challenge, plan, reports, members, catalog)
+            }
+          >
+            Export plan .xlsx
+          </button>
+        </div>
+        {message && <p role="status">{message}</p>}
+        {error && (
+          <p role="alert" className="warning">
+            {error} Your draft has been kept.
+          </p>
+        )}
+        <div className="battle-controls">
+          <label className="field">
+            <span>Budget day</span>
+            <select
+              aria-label="Budget day"
+              value={autoDay && plan.startAt ? "auto" : manualDay}
+              onChange={(e) => {
+                setAutoDay(e.target.value === "auto");
+                if (e.target.value !== "auto")
+                  setManualDay(Number(e.target.value));
+              }}
+            >
+              {plan.startAt && (
+                <option value="auto">
+                  Live: day {eventDay(plan.startAt, clock)}
+                </option>
+              )}
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => (
+                <option key={d} value={d}>
+                  {d === 0
+                    ? "Before event"
+                    : `Day ${d}: ${ticketsReleased(d)} tickets received`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Player filter</span>
+            <select
+              aria-label="Player filter"
+              value={playerFilter}
+              onChange={(e) => setPlayerFilter(e.target.value)}
+            >
+              <option value="">All players</option>
+              {budgetPlayers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {isAdmin && (
+          <details>
+            <summary>Event settings</summary>
+            <div className="battle-controls">
+              <label className="field">
+                <span>Day 1 reset (your local time)</span>
+                <input
+                  aria-label="Event start"
+                  type="datetime-local"
+                  value={plan.startAt ? toLocalInput(plan.startAt) : ""}
+                  onChange={(e) =>
+                    change({
+                      ...plan,
+                      startAt: e.target.value
+                        ? new Date(e.target.value).toISOString()
+                        : null,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Circuits shown in plan (1–60)</span>
+                <input
+                  aria-label="Circuit count"
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={plan.circuitCount}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if (!Number.isInteger(value) || value < 1 || value > 60)
+                      return;
+                    if (
+                      plan.cells.some(
+                        (c) =>
+                          c.circuit > value &&
+                          (c.attempts.length > 0 || c.notes),
+                      ) ||
+                      reports.some(
+                        (r) => r.circuit > value && r.status !== "void",
+                      )
+                    ) {
+                      setError(
+                        "Remove future draft cells before reducing the range. Reported history cannot be hidden.",
+                      );
+                      return;
+                    }
+                    change({
+                      ...plan,
+                      circuitCount: value,
+                      cells: plan.cells.filter((c) => c.circuit <= value),
+                    });
+                    setRangeStart(Math.min(rangeStart, value));
+                    setCircuit(Math.min(circuit, value));
+                    setTo(value);
+                  }}
+                />
+              </label>
+            </div>
+            <p className="helper">
+              12 tickets on day 1, then 3 per day through day 7. The start
+              timestamp is the first reset; later days begin every 24 hours.
+              Leave blank to select the day manually.
+            </p>
+          </details>
+        )}
+      </section>
+
+      {view === "battle-plan" && (
+        <ChallengeStrategyEditor
+          strategy={plan.strategy ?? emptyStrategy()}
+          challenge={challenge}
+          members={members}
+          catalog={catalog}
+          readOnly={!isAdmin || busy}
+          onChange={(strategy) => change({ ...plan, strategy })}
+        />
+      )}
+      {view === "player-tickets" ? (
+        <section className="panel">
+          <div className="budget-summary">
+            <span>
+              <strong>
+                {playerRows.reduce((s, r) => s + r.budget.spent, 0)}
+              </strong>{" "}
+              spent through day {day}
+            </span>
+            <span>
+              <strong>
+                {playerRows.reduce((s, r) => s + r.budget.pendingTotal, 0)}
+              </strong>{" "}
+              pending tickets
+            </span>
+            <span>
+              <strong>
+                {playerRows.reduce((s, r) => s + r.budget.unscheduled, 0)}
+              </strong>{" "}
+              unscheduled
+            </span>
+          </div>
+          <p className="helper">
+            Unassigned work:{" "}
+            {pendingBattleAttempts(plan, reports)
+              .filter(({ attempt }) => !attempt.memberId)
+              .reduce((sum, { attempt }) => sum + attempt.tickets, 0)}{" "}
+            tickets. Assign a player to include these in individual budgets.
+          </p>
+          <div className="battle-table-scroll">
+            <table className="budget-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Received</th>
+                  <th>Spent</th>
+                  <th>Available now</th>
+                  <th>Planned by day {day}</th>
+                  <th>After scheduled</th>
+                  <th>Unscheduled</th>
+                  <th>Strategy target</th>
+                  <th>Event committed / 30</th>
+                  <th>Warnings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {playerRows
+                  .filter(
+                    ({ member }) => !playerFilter || playerFilter === member.id,
+                  )
+                  .map(({ member, budget: b }) => (
+                    <tr key={member.id}>
+                      <th>{member.displayName}</th>
+                      <td>{b.released}</td>
+                      <td>{b.spent}</td>
+                      <td>{b.available}</td>
+                      <td>{b.scheduled}</td>
+                      <td
+                        className={b.afterScheduled < 0 ? "budget-danger" : ""}
+                      >
+                        {b.afterScheduled}
+                      </td>
+                      <td>{b.unscheduled}</td>
+                      <td>
+                        {(plan.strategy?.allocations ?? [])
+                          .filter(
+                            (a) => a.memberId === member.id && !a.conditional,
+                          )
+                          .reduce((sum, a) => sum + (a.ticketBudget ?? 0), 0) ||
+                          "Unspecified"}
+                      </td>
+                      <td>{b.totalCommitted} / 30</td>
+                      <td>
+                        {b.breaches.length
+                          ? `Over budget on days ${b.breaches.join(", ")}. `
+                          : ""}
+                        {b.eventRemaining < 0
+                          ? `${-b.eventRemaining} tickets over event budget. `
+                          : ""}
+                        {b.unscheduled > 0
+                          ? "Choose days for unscheduled work."
+                          : ""}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          <h3>Upcoming work</h3>
+          <p className="helper">
+            Unscheduled attempts are not reserved against today. Availability
+            below considers actual spending through the selected day; other
+            pending work may compete for those tickets.
+          </p>
+          {pendingBattleAttempts(plan, reports)
+            .filter(
+              ({ attempt }) =>
+                !playerFilter || attempt.memberId === playerFilter,
+            )
+            .map(({ cell, attempt: a }) => {
+              const b = playerBudget(plan, reports, a.memberId, day);
+              const earliest = earliestAffordableDay(b.spent + a.tickets);
+              return (
+                <button
+                  className="upcoming-row"
+                  type="button"
+                  key={a.id}
+                  onClick={() => {
+                    setSlot(cell.leaderSlot);
+                    setCircuit(cell.circuit);
+                  }}
+                >
+                  <strong>{memberName(a.memberId)}</strong>
+                  <span>
+                    {
+                      challenge.leaders.find(
+                        (l) => l.slotNumber === cell.leaderSlot,
+                      )?.leaderName
+                    }{" "}
+                    · C{cell.circuit} · {a.purpose} · {a.tickets} tickets
+                  </span>
+                  <span>
+                    {a.day ? `Planned day ${a.day}` : "Unscheduled"} ·{" "}
+                    {!a.memberId
+                      ? "Assign a player"
+                      : earliest === null
+                        ? "Beyond event budget"
+                        : earliest <= day
+                          ? "Affordable now"
+                          : `Needs day ${earliest} income`}
+                  </span>
+                </button>
+              );
+            })}
+        </section>
+      ) : view === "battle-progress" ? (
+        <section className="panel">
+          <h3>Leader progress</h3>
+          <div className="leader-progress-grid">
+            {shownLeaders.map((l) => {
+              const next = nextCircuit(plan, reports, l.slotNumber);
+              const running = reports.filter(
+                (r) =>
+                  r.leaderSlot === l.slotNumber && r.status === "in_progress",
+              );
+              const nextAttempt = next
+                ? getCell(plan, l.slotNumber, next).attempts.find(
+                    (a) => !activeReport(reports, a.id),
+                  )
+                : undefined;
+              const ready = nextAttempt?.memberId
+                ? playerBudget(plan, reports, nextAttempt.memberId, day)
+                    .available >= nextAttempt.tickets
+                : false;
+              return (
+                <button
+                  className={`leader-progress-card ${slot === l.slotNumber ? "selected" : ""}`}
+                  type="button"
+                  key={l.slotNumber}
+                  onClick={() => {
+                    selectBattle(l.slotNumber, next ?? plan.circuitCount);
+                  }}
+                >
+                  <strong>{l.leaderName}</strong>
+                  <span>
+                    {next
+                      ? `Next uncleared: circuit ${next}`
+                      : "All planned circuits cleared"}
+                  </span>
+                  <span>
+                    {running.length
+                      ? `In progress: ${running.map((r) => `${memberName(r.memberId)} (C${r.circuit})`).join(", ")}`
+                      : "No attack in progress"}
+                  </span>
+                  {!running.length && next && (
+                    <span>
+                      {nextAttempt
+                        ? `${memberName(nextAttempt.memberId)} ? ${nextAttempt.tickets}t ? ${!nextAttempt.memberId ? "assign player" : ready ? "affordable today" : "waiting for tickets"}`
+                        : "Plan the next rotation or record an unplanned attempt"}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <section className="panel board-panel">
+          <div className="board-nav">
+            <label className="field">
+              <span>Leader filter</span>
+              <select
+                aria-label="Leader filter"
+                value={leaderFilter}
+                onChange={(e) => setLeaderFilter(Number(e.target.value))}
+              >
+                <option value="0">All leaders</option>
+                {challenge.leaders.map((l) => (
+                  <option key={l.slotNumber} value={l.slotNumber}>
+                    {l.leaderName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="button-row">
+              <button
+                className="ghost-button"
+                type="button"
+                disabled={rangeStart <= 1}
+                onClick={() => setRangeStart(Math.max(1, rangeStart - 4))}
+              >
+                ← Earlier circuits
+              </button>
+              <label className="field">
+                <span>First circuit</span>
+                <select
+                  aria-label="First circuit"
+                  value={rangeStart}
+                  onChange={(e) => setRangeStart(Number(e.target.value))}
+                >
+                  {Array.from({ length: plan.circuitCount }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="ghost-button"
+                type="button"
+                disabled={rangeStart + 4 > plan.circuitCount}
+                onClick={() =>
+                  setRangeStart(Math.min(plan.circuitCount, rangeStart + 4))
+                }
+              >
+                Later circuits →
+              </button>
+            </div>
+          </div>
+          <div className="battle-table-scroll">
+            <table className="battle-board">
+              <thead>
+                <tr>
+                  <th>Leader / weakness</th>
+                  {circuits.map((c) => (
+                    <th key={c}>
+                      Circuit {c}
+                      <small>
+                        {challenge.roundStats
+                          .find((r) => r.roundNumber === c)
+                          ?.middleHp.toLocaleString() ?? "—"}{" "}
+                        center HP
+                      </small>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shownLeaders.map((l) => (
+                  <tr key={l.slotNumber}>
+                    <th>
+                      {l.leaderName}
+                      <small>{l.weaknessType} weak</small>
+                    </th>
+                    {circuits.map((c) => {
+                      const cell = getCell(plan, l.slotNumber, c);
+                      const results = cellReports(reports, l.slotNumber, c);
+                      const cleared = results.some(
+                        (r) => r.cleared && r.status === "completed",
+                      );
+                      const inProgress = results.some(
+                        (r) => r.status === "in_progress",
+                      );
+                      const filtered = cell.attempts.filter(
+                        (a) => !playerFilter || a.memberId === playerFilter,
+                      );
+                      return (
+                        <td key={c}>
+                          <button
+                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""}`}
+                            type="button"
+                            aria-label={`${l.leaderName} circuit ${c}`}
+                            onClick={() => {
+                              selectBattle(l.slotNumber, c);
+                            }}
+                          >
+                            <span className="rule-label">
+                              {battleRule(challenge, c, l.slotNumber)}
+                            </span>
+                            <strong>
+                              {cleared
+                                ? "Cleared"
+                                : inProgress
+                                  ? "In progress"
+                                  : cell.attempts.length
+                                    ? "Planned"
+                                    : "Unplanned"}
+                              {cell.overridden ? " · Override" : ""}
+                            </strong>
+                            {filtered.map((a) => (
+                              <span className="cell-attempt" key={a.id}>
+                                {cell.attempts.findIndex(
+                                  (attempt) => attempt.id === a.id,
+                                ) + 1}
+                                . {a.purpose === "setup" ? "S" : "A"} ·{" "}
+                                {memberName(a.memberId)} · {a.tickets}t{" "}
+                                {activeReport(reports, a.id) ? "✓" : ""}
+                                <TeamPreview team={a.team} catalog={catalog} />
+                              </span>
+                            ))}
+                            {!filtered.length && (
+                              <span>
+                                {playerFilter
+                                  ? "No matching planned attempts"
+                                  : "Add rotation"}
+                              </span>
+                            )}
+                            <small>
+                              {cell.attempts
+                                .filter((a) => a.purpose === "setup")
+                                .reduce((s, a) => s + a.tickets, 0)}{" "}
+                              setup +{" "}
+                              {cell.attempts
+                                .filter((a) => a.purpose === "attack")
+                                .reduce((s, a) => s + a.tickets, 0)}{" "}
+                              attack tickets
+                            </small>
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className="panel rotation-panel">
+        <div className="panel-header">
+          <div>
+            <p className="section-kicker">Selected battle</p>
+            <h2>
+              {leader.leaderName} · Circuit {circuit}
+            </h2>
+            <p className="helper">{battleRule(challenge, circuit, slot)}</p>
+          </div>
+          <div className="button-row">
+            <label className="field">
+              <span>Leader</span>
+              <select
+                aria-label="Selected leader"
+                value={slot}
+                onChange={(e) => {
+                  selectBattle(Number(e.target.value), circuit);
+                }}
+              >
+                {challenge.leaders.map((l) => (
+                  <option key={l.slotNumber} value={l.slotNumber}>
+                    {l.leaderName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Circuit</span>
+              <select
+                aria-label="Selected circuit"
+                value={circuit}
+                onChange={(e) => {
+                  selectBattle(slot, Number(e.target.value));
+                }}
+              >
+                {Array.from({ length: plan.circuitCount }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+        {latestHp && (
+          <p className="hp-summary">
+            Last reported HP: center{" "}
+            {latestHp.hp.center?.toLocaleString() ?? "unknown"} · left{" "}
+            {latestHp.hp.left?.toLocaleString() ?? "unknown"} · right{" "}
+            {latestHp.hp.right?.toLocaleString() ?? "unknown"}
+          </p>
+        )}
+        {leader.importantPairs.length > 0 && (
+          <details>
+            <summary>Important pair / roster context</summary>
+            <div className="badge-row">
+              {leader.importantPairs.map((pair) => (
+                <span className="badge" key={pair.pairId}>
+                  {pair.label} ·{" "}
+                  {
+                    members.filter((m) =>
+                      m.pairs.some((p) => p.pairId === pair.pairId),
+                    ).length
+                  }{" "}
+                  owners
+                </span>
+              ))}
+            </div>
+          </details>
+        )}
+        <label className="field">
+          <span>Battle / handoff notes</span>
+          <input
+            aria-label="Battle notes"
+            disabled={!isAdmin || busy}
+            value={selected.notes}
+            onChange={(e) =>
+              change(
+                replaceCell(plan, {
+                  ...selected,
+                  notes: e.target.value,
+                  overridden: true,
+                }),
+              )
+            }
+          />
+        </label>
+        <AttemptEditor
+          attempts={selected.attempts}
+          members={members}
+          catalog={catalog}
+          reports={reports}
+          readOnly={!isAdmin || busy}
+          onChange={(attempts) =>
+            change(
+              replaceCell(plan, { ...selected, attempts, overridden: true }),
+            )
+          }
+          onReport={(attempt) => {
+            if (dirty) {
+              setError("Save the plan before recording a result.");
+              return;
+            }
+            openReport(attempt);
+          }}
+        />
+        {isAdmin && (
+          <div className="button-row">
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy || selected.attempts.length >= 30}
+              onClick={() =>
+                change(
+                  replaceCell(plan, {
+                    ...selected,
+                    overridden: true,
+                    attempts: [...selected.attempts, newAttempt("setup")],
+                  }),
+                )
+              }
+            >
+              + Setup attempt
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy || selected.attempts.length >= 30}
+              onClick={() =>
+                change(
+                  replaceCell(plan, {
+                    ...selected,
+                    overridden: true,
+                    attempts: [...selected.attempts, newAttempt()],
+                  }),
+                )
+              }
+            >
+              + Attack attempt
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy || !selected.attempts.length}
+              onClick={() => {
+                setClipboard(structuredClone(selected));
+                setMessage(
+                  "Rotation copied. Choose another battle and paste, or apply it to a circuit range.",
+                );
+              }}
+            >
+              Copy rotation
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy || !clipboard || unsavedReports.length > 0}
+              onClick={() =>
+                change(
+                  replaceCell(plan, {
+                    ...selected,
+                    notes: clipboard!.notes,
+                    attempts: cloneAttempts(clipboard!.attempts),
+                    overridden: true,
+                  }),
+                )
+              }
+            >
+              Paste rotation (replace)
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy || dirty}
+              onClick={() => openReport()}
+            >
+              Record unplanned attempt
+            </button>
+          </div>
+        )}
+        {isAdmin && (
+          <div className="inline-check">
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={
+                busy ||
+                unsavedReports.length > 0 ||
+                (!selected.attempts.length && !selected.notes)
+              }
+              onClick={() =>
+                change({
+                  ...plan,
+                  cells: plan.cells.filter(
+                    (cell) =>
+                      cell.leaderSlot !== slot || cell.circuit !== circuit,
+                  ),
+                })
+              }
+            >
+              Clear unreported cell
+            </button>{" "}
+            <label>
+              <input
+                type="checkbox"
+                checked={selected.overridden}
+                disabled={busy}
+                onChange={(e) =>
+                  change(
+                    replaceCell(plan, {
+                      ...selected,
+                      overridden: e.target.checked,
+                    }),
+                  )
+                }
+              />{" "}
+              Protect this cell from default/bulk changes
+            </label>
+          </div>
+        )}
+        {report && (
+          <ReportEditor
+            report={report}
+            members={members}
+            catalog={catalog}
+            busy={busy}
+            onChange={setReport}
+            onClose={() => setReport(null)}
+            onSave={() =>
+              void run(async () => {
+                await recordBattleReport(challenge.id, report);
+                setReport(null);
+                await load();
+              }, "Battle report saved.")
+            }
+          />
+        )}
+        <h3>Recorded attempts</h3>
+        {unsavedReports.length ? (
+          unsavedReports.map((r) => (
+            <div className="report-row" key={r.id}>
+              <span>
+                <strong>{memberName(r.memberId)}</strong> · {r.purpose} · day{" "}
+                {r.day} · {r.tickets} tickets · {r.status.replaceAll("_", " ")}
+                {r.cleared ? " · CLEARED" : ""}
+                <small>{r.notes}</small>
+              </span>
+              {isAdmin && (
+                <button
+                  className="ghost-button"
+                  type="button"
+                  disabled={busy || dirty}
+                  onClick={() => setReport(r)}
+                >
+                  Correct report
+                </button>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="helper">No reports for this battle.</p>
+        )}
+        {reports.some(
+          (r) =>
+            r.leaderSlot === slot &&
+            r.circuit === circuit &&
+            r.status === "void",
+        ) && (
+          <details>
+            <summary>Voided reports</summary>
+            {reports
+              .filter(
+                (r) =>
+                  r.leaderSlot === slot &&
+                  r.circuit === circuit &&
+                  r.status === "void",
+              )
+              .map((r) => (
+                <div className="report-row" key={r.id}>
+                  <span>
+                    {memberName(r.memberId)} · {r.notes}
+                  </span>
+                  {isAdmin && (
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      disabled={busy || dirty}
+                      onClick={() => setReport(r)}
+                    >
+                      Correct report
+                    </button>
+                  )}
+                </div>
+              ))}
+          </details>
+        )}
+      </section>
+
+      {isAdmin && (
+        <section className="panel bulk-panel">
+          <h3>Leader defaults & bulk editing</h3>
+          <p className="helper">
+            Applies to {leader.leaderName}. Preview changes before applying.
+            Reported cells are always skipped. Manual overrides are preserved
+            unless explicitly included.
+          </p>
+          <div className="battle-controls">
+            <label className="field">
+              <span>Rotation name</span>
+              <input
+                aria-label="Rotation name"
+                value={presetName}
+                onChange={(e) => setPresetName(e.target.value)}
+                placeholder={`${leader.leaderName} rotation`}
+              />
+            </label>
+            <label className="inline-check">
+              <input
+                type="checkbox"
+                checked={ruleSpecific}
+                onChange={(e) => setRuleSpecific(e.target.checked)}
+              />{" "}
+              Only use for this battle rule
+            </label>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={
+                busy || !selected.attempts.length || plan.presets.length >= 128
+              }
+              onClick={() => {
+                const id = crypto.randomUUID();
+                change({
+                  ...plan,
+                  presets: [
+                    ...plan.presets,
+                    {
+                      id,
+                      name: presetName || `${leader.leaderName} rotation`,
+                      leaderSlot: slot,
+                      rule: ruleSpecific
+                        ? battleRuleKey(challenge, circuit, slot)
+                        : "",
+                      attempts: cloneAttempts(selected.attempts),
+                    },
+                  ],
+                });
+                setPresetId(id);
+                setBulkMode("preset");
+              }}
+            >
+              Save selected rotation as preset
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                change(
+                  seedSpecialists(
+                    plan,
+                    challenge.leaders,
+                    challenge.manualAssignments,
+                  ),
+                )
+              }
+            >
+              Create presets from specialists
+            </button>
+          </div>
+          <div className="battle-controls">
+            <label className="field">
+              <span>Bulk action</span>
+              <select
+                aria-label="Bulk action"
+                value={bulkMode}
+                onChange={(e) => {
+                  setBulkMode(e.target.value);
+                  setBulkPreview(null);
+                }}
+              >
+                <option value="setup">Set setup player</option>
+                <option value="preset">Apply saved rotation</option>
+                <option value="clipboard">Paste copied rotation</option>
+              </select>
+            </label>
+            {bulkMode === "setup" ? (
+              <label className="field">
+                <span>Setup player</span>
+                <select
+                  aria-label="Default setup player"
+                  value={setupPlayer}
+                  onChange={(e) => {
+                    setSetupPlayer(e.target.value);
+                    setBulkPreview(null);
+                  }}
+                >
+                  <option value="">No setup / remove setup attempts</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : bulkMode === "preset" ? (
+              <label className="field">
+                <span>Saved rotation</span>
+                <select
+                  aria-label="Saved rotation"
+                  value={presetId}
+                  onChange={(e) => {
+                    setPresetId(e.target.value);
+                    setBulkPreview(null);
+                  }}
+                >
+                  <option value="">Select preset</option>
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.rule ? ` · ${p.rule}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="helper">
+                {clipboard
+                  ? `Copied C${clipboard.circuit}, ${clipboard.attempts.length} attempts`
+                  : "Copy a rotation first."}
+              </p>
+            )}
+            <label className="field">
+              <span>From circuit</span>
+              <input
+                aria-label="Bulk from circuit"
+                type="number"
+                min="1"
+                max={plan.circuitCount}
+                value={from}
+                onChange={(e) => {
+                  setFrom(Number(e.target.value));
+                  setBulkPreview(null);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>Through circuit</span>
+              <input
+                aria-label="Bulk through circuit"
+                type="number"
+                min="1"
+                max={plan.circuitCount}
+                value={to}
+                onChange={(e) => {
+                  setTo(Number(e.target.value));
+                  setBulkPreview(null);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>Rule filter</span>
+              <select
+                aria-label="Bulk rule filter"
+                value={bulkRule}
+                onChange={(e) => {
+                  setBulkRule(e.target.value);
+                  setBulkPreview(null);
+                }}
+              >
+                <option value="">All rules</option>
+                {availableRules.map((rule) => (
+                  <option key={rule} value={rule}>
+                    {rule}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={overwrite}
+              onChange={(e) => {
+                setOverwrite(e.target.checked);
+                setBulkPreview(null);
+              }}
+            />{" "}
+            Include manually overridden cells
+          </label>
+          <div className="button-row">
+            <button
+              className="ghost-button"
+              type="button"
+              disabled={
+                busy ||
+                !Number.isInteger(from) ||
+                !Number.isInteger(to) ||
+                from < 1 ||
+                to > plan.circuitCount ||
+                from > to ||
+                (bulkMode === "preset" &&
+                  !presets.some((p) => p.id === presetId)) ||
+                (bulkMode === "clipboard" && !clipboard)
+              }
+              onClick={() => {
+                const preset = presets.find((p) => p.id === presetId);
+                setBulkPreview(
+                  applyBulk(plan, reports, challenge, slot, {
+                    from,
+                    to,
+                    overwrite,
+                    setupMemberId:
+                      bulkMode === "setup" ? setupPlayer : undefined,
+                    preset: bulkMode === "preset" ? preset : undefined,
+                    source: bulkMode === "clipboard" ? clipboard! : undefined,
+                    rule:
+                      bulkMode === "preset" && preset?.rule
+                        ? preset.rule
+                        : bulkRule,
+                  }),
+                );
+              }}
+            >
+              Preview bulk changes
+            </button>
+            {bulkMode === "preset" && (
+              <button
+                className="ghost-button"
+                type="button"
+                disabled={busy || !presetId}
+                onClick={() =>
+                  change({
+                    ...plan,
+                    presets: plan.presets.filter((p) => p.id !== presetId),
+                  })
+                }
+              >
+                Delete selected preset
+              </button>
+            )}
+          </div>
+          {bulkPreview && (
+            <div className="bulk-preview">
+              <p role="status">
+                {bulkPreview.changed.length} circuits to change. Skipped:{" "}
+                {bulkPreview.protectedCircuits.length} with reports,{" "}
+                {bulkPreview.overriddenCircuits.length} manual overrides.
+              </p>
+              {bulkPreview.changed.map((c) => (
+                <p key={c}>
+                  <strong>Circuit {c}</strong>:{" "}
+                  {getCell(plan, slot, c).attempts.length} attempts →{" "}
+                  {getCell(bulkPreview.plan, slot, c)
+                    .attempts.map(
+                      (a) =>
+                        `${memberName(a.memberId)} ${a.purpose} ${a.tickets}t`,
+                    )
+                    .join(" → ") || "No attempts"}
+                </p>
+              ))}
+              <button
+                className="primary-button"
+                type="button"
+                disabled={!bulkPreview.changed.length || busy}
+                onClick={() => change(bulkPreview.plan)}
+              >
+                Apply bulk changes to draft
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+function toLocalInput(iso: string) {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}

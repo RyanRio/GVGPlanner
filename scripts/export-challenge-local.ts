@@ -149,6 +149,7 @@ function mapChallenge(record: {
         battle_1_effect: string | null;
         battle_2_effect: string | null;
         battle_3_effect: string | null;
+        catalog_selection: import("../src/lib/type-pair-catalog").CatalogSelection | null;
         gym_challenge_leader_pairs: Array<{ damage_category: DamageCategory; sync_pairs: RawCatalogPair | RawCatalogPair[] | null }> | null;
         gym_challenge_leader_setup_pairs: Array<{ sync_pairs: RawCatalogPair | RawCatalogPair[] | null }> | null;
       }>
@@ -211,6 +212,7 @@ function mapChallenge(record: {
         battle1Effect: leader.battle_1_effect ?? "",
         battle2Effect: leader.battle_2_effect ?? "",
         battle3Effect: leader.battle_3_effect ?? "",
+        catalogSelection: leader.catalog_selection,
         importantPairs: (leader.gym_challenge_leader_pairs ?? [])
           .flatMap((entry) => {
             const pair = mapCatalogPair(Array.isArray(entry.sync_pairs) ? entry.sync_pairs[0] : entry.sync_pairs);
@@ -265,6 +267,7 @@ const challengeSelect = `
   created_at,
   updated_at,
   gym_challenge_leaders (
+    catalog_selection,
     id,
     slot_number,
     leader_name,

@@ -1,0 +1,63 @@
+# Rampardos Discord bot
+
+This is a separate server process for the GVG planner. It uses guild slash commands; it does not read ordinary messages, need the Message Content intent, broadcast messages, or register commands on startup. Planner replies are private with mentions disabled. The explicit `/gvg ping` command is the exception: it posts a public reminder and allows a mention of only the selected user.
+
+Implemented commands:
+
+- `/gvg ping user:<Discord member>`: post `@member bonk stop being lazy` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
+
+- `/gvg next [player] [day]`: upcoming attempts and attacks in progress, including exact attempt IDs.
+- `/gvg tickets [player] [day]`: released/actual/pending/unscheduled tickets and event budget warnings.
+- `/gvg start [attempt] [day]`: mark an attempt in progress; actual tickets are already spent.
+- `/gvg report [attempt] [day] [tickets] [cleared] [center] [left] [right] [notes]`: record a result. `unplanned:true` additionally needs leader, circuit, and tickets. Team/purpose otherwise come from the saved assignment.
+- `/gvg correct report:<UUID> revision:<reviewed revision> ...`: correct or void an existing result. Revision checking prevents stale overwrites.
+- `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. Display names are never treated as verified roster identities.
+- `/gvg status`: connectivity, current challenge and your roster link.
+
+If no event reset timestamp is saved in the planner, supply `day:1` through `day:7` explicitly. In a rotation with repeated attacks, select the exact attempt ID/autocomplete result rather than assuming which repeated attack was meant. `/gvg next` also lists in-progress attempt IDs so `/gvg report` can complete them.
+
+## Local setup
+
+1. Install Node 22.12 or newer, then run `npm --prefix bot install` from the repo root.
+2. Apply the planner and Discord bridge migrations: `npx supabase migration up --local`.
+3. Copy `bot/.env.example` to `bot/.env` (ignored by Git). Fill in the gym ID and delegated admin reporting profile ID. Set `RAMPARDOS_ALLOW_ALL_CHANNELS=true` to use every channel/thread in this server, or provide explicit reporting channel IDs for restricted mode. The discovered application/guild IDs are already shown in the example but must be copied to the ignored file before use.
+4. Provide `RAMPARDOS_TOKEN` as a process environment variable. On Windows the worker also reads the existing **User** environment variable directly, so newly created variables need no token copy into a file or frontend.
+5. Provide a Supabase URL and service-role key **only in the server process**. Local development can explicitly set `RAMPARDOS_USE_LOCAL_SUPABASE=true` to read the repo's existing ignored `.env.seed.local`; this is not enabled automatically. For remote hosting, use the remote backend URL and its server-side secret store.
+6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
+7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
+8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert only the guild-scoped `/gvg` command. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
+9. Start with `npm --prefix bot start`. Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
+10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
+
+`configure` without `--enable` saves a disabled integration. Disabling the backend integration stops all bot data access even while the worker is connected. Changes to the local channel list require matching backend reconfiguration before startup. A configured guild is always required. Restricted mode requires a channel allowlist; server-wide mode must be explicitly enabled in both the worker configuration and backend integration.
+
+## Backend trust boundary
+
+`20261121050000_discord_reporting_bridge.sql` adds private integration, identity-link, and Discord-event audit tables. Browser/member/anonymous roles have no access. Only a trusted service-role worker can call the Discord bridge RPCs.
+
+The bridge checks enabled guild, exact channel, verified interaction actor/roles/permissions, gym membership, linked player ownership, and officer privileges before delegating to the existing report RPC. Its delegated profile must be a planner admin. The existing planner currently has one-gym context semantics; a multi-gym hosted service needs its own gym-aware auth model before expanding this worker across gyms.
+
+Every accepted write stores the Discord interaction ID, guild, channel, verified actor ID, payload, report ID, and revision in the same transaction as the core report history. Retried interaction IDs return the original revision; reusing an interaction with different content is rejected. Stable UUIDs prevent duplicate new attempts/reports. No report is acknowledged as saved until the database confirms it.
+
+## Checks
+
+```powershell
+npm --prefix bot test
+Get-Content -Raw bot/test/discord-bridge.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
+```
+
+Integration fixtures roll back. Tests cover income/accounting parity, report IDs, correction revisions, ambiguous/repeated assignments, impersonation rejection, private acknowledgements, guild/channel authorization, identity links, interaction idempotency, officer overrides, and both audit histories.
+
+## Current deployment state
+
+The existing Windows User token was verified by a read-only Discord API request for application `rampardos` (`1573966970397925427`), installed in `MastersOfDiscord - Gym` (`1472568350507794483`). No token was logged or copied to tracked files. No slash commands were registered, worker connected, or messages sent during implementation. The reporting channel allowlist, officer choices, and player links still need explicit setup.
+
+Official references used: [Discord application commands](https://docs.discord.com/developers/docs/interactions/slash-commands), [command registration](https://discordjs.guide/legacy/app-creation/deploying-commands), [private interaction replies](https://discordjs.guide/legacy/slash-commands/response-methods).
+
+Ping implementation completes the private deferred acknowledgement before sending a public follow-up, following the [Discord interaction response contract](https://github.com/discord/discord-api-docs/blob/main/developers/interactions/receiving-and-responding.mdx). Only the selected user ID is allowed in mentions; role/everyone mentions remain disabled. Re-register commands and restart the worker after code updates.
+
+## Server-wide commands
+
+`RAMPARDOS_ALLOW_ALL_CHANNELS=true` is enabled for the current server. It applies to all `/gvg` subcommands and autocomplete, including channels/threads outside the old reporting-channel list. The backend integration stores the matching `allow_all_channels` policy. Guild identity, integration enablement, player ownership, officer permissions and audit rules still apply. To return to a channel allowlist, set the flag false, configure the intended channel IDs, apply configuration, and restart the worker.
+
+Runtime ownership: the user runs the worker. Coding-agent updates must not start/restart the bot or stop user-started workers.

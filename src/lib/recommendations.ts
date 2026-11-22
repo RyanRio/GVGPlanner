@@ -87,6 +87,8 @@ function importedPairToCatalogShape(pair: ImportedPair): CatalogPair {
 }
 
 function isFallbackCandidate(pair: ImportedPair, leader: GymChallengeLeader, importantPairIds: Set<string>) {
+  // Catalog selections are explicit: fallback guesses could bypass type/damage exclusions.
+  if (leader.catalogSelection) return false;
   if (importantPairIds.has(pair.pairId)) {
     return false;
   }

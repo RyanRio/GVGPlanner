@@ -74,6 +74,7 @@ export interface ImportantPair extends CatalogPair {
 }
 
 export interface GymChallengeLeader {
+  catalogSelection?: import("./lib/type-pair-catalog").CatalogSelection | null;
   id?: string;
   slotNumber: number;
   leaderName: string;
@@ -100,6 +101,7 @@ export interface ManualLeaderAssignment {
 export type ManualLeaderAssignments = Record<number, ManualLeaderAssignment>;
 
 export interface GymChallenge {
+  datamine?: unknown;
   id: string;
   name: string;
   notes: string;

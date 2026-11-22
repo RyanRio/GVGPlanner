@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHandler } from "../src/handler.mjs";
+const config = {
+  guildId: "111111111111111111",
+  channelIds: ["222222222222222222"],
+};
+const interaction = () => ({
+  commandName: "gvg",
+  id: "555555555555555555",
+  guildId: config.guildId,
+  channelId: config.channelIds[0],
+  user: { id: "333333333333333333" },
+  member: { roles: [] },
+  memberPermissions: { bitfield: 0n },
+  options: { data: [{ options: [] }], getSubcommand: () => "status" },
+  isChatInputCommand: () => true,
+  isAutocomplete: () => false,
+  deferred: false,
+  replied: false,
+  responses: [],
+  async deferReply(payload) {
+    this.deferred = true;
+    this.responses.push({ defer: payload });
+  },
+  async editReply(payload) {
+    this.responses.push(payload);
+  },
+  async reply(payload) {
+    this.replied = true;
+    this.responses.push(payload);
+  },
+  async followUp(payload) {
+    this.responses.push({ followUp: payload });
+  },
+});
+test("unapproved guild/channel never reaches the backend", async () => {
+  let calls = 0;
+  const handler = createHandler(config, {
+    context: () => {
+      calls++;
+    },
+  });
+  const i = interaction();
+  i.channelId = "other";
+  await handler(i);
+  assert.equal(calls, 0);
+  assert.match(i.responses[0].content, /approved gym/);
+});
+test("acknowledgements are private and never allow mentions", async () => {
+  const handler = createHandler(config, {
+    context: async () => ({
+      actor: { memberId: null, officer: false },
+      challenge: { name: "Challenge" },
+      members: [],
+    }),
+  });
+  const i = interaction();
+  await handler(i);
+  assert.equal(i.responses[0].defer.flags, 64);
+  assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
+});
+test("backend failure cannot produce a false successful report acknowledgement", async () => {
+  const handler = createHandler(config, {
+    context: async () => {
+      throw new Error("Backend unavailable");
+    },
+  });
+  const i = interaction();
+  await handler(i);
+  assert.match(i.responses[1].content, /Backend unavailable/);
+  assert.ok(!i.responses[1].content.includes("Saved"));
+});
+test("a redelivered interaction replays its durable receipt without rebuilding or writing", async () => {
+  let writes = 0;
+  const handler = createHandler(config, {
+    context: async () => ({
+      actor: { memberId: "adam", officer: false },
+      challenge: { name: "Challenge" },
+      members: [],
+    }),
+    receipt: async () => ({ reportId: "old-report", revision: 1 }),
+    report: () => {
+      writes++;
+    },
+  });
+  const i = interaction();
+  i.options.getSubcommand = () => "report";
+  await handler(i);
+  assert.equal(writes, 0);
+  assert.match(i.responses[1].content, /already saved/);
+  assert.match(i.responses[1].content, /old-report/);
+});
+
+function pingInteraction(userId = "444444444444444444") {
+  const i = interaction();
+  i.options.getSubcommand = () => "ping";
+  i.options.data = [{ options: [{ name: "user", value: userId }] }];
+  return i;
+}
+test("ping sends the exact bonk publicly, mentioning only the selected user", async () => {
+  const handler = createHandler(config, {
+    context: async () => ({ actor: { officer: false } }),
+  });
+  const i = pingInteraction();
+  await handler(i);
+  assert.equal(i.responses[0].defer.flags, 64);
+  assert.equal(i.responses[1].content, "Sending bonk…");
+  assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
+  assert.deepEqual(i.responses[2].followUp, {
+    content: "<@444444444444444444> bonk stop being lazy",
+    flags: 0,
+    allowedMentions: { parse: [], users: ["444444444444444444"] },
+  });
+  assert.equal(i.responses[3].content, "Bonk sent.");
+});
+test("ping respects the channel allowlist and backend authorization", async () => {
+  let calls = 0;
+  const handler = createHandler(config, {
+    context: async () => {
+      calls++;
+      throw new Error("Integration disabled");
+    },
+  });
+  const wrongChannel = pingInteraction();
+  wrongChannel.channelId = "other";
+  await handler(wrongChannel);
+  assert.equal(calls, 0);
+  const denied = pingInteraction();
+  await handler(denied);
+  assert.equal(calls, 1);
+  assert.ok(!denied.responses.some((r) => r.followUp));
+  assert.match(denied.responses.at(-1).content, /Integration disabled/);
+});
+test("ping rejects missing or mention-injection targets without posting", async () => {
+  const handler = createHandler(config, {
+    context: async () => ({ actor: {} }),
+  });
+  for (const target of [
+    undefined,
+    "@everyone",
+    "444444444444444444><@&123456789012345678",
+  ]) {
+    const i = pingInteraction();
+    i.options.data[0].options[0].value = target;
+    await handler(i);
+    assert.ok(!i.responses.some((r) => r.followUp));
+    assert.match(i.responses.at(-1).content, /Choose a Discord user/);
+  }
+});
+test("failed public ping is not acknowledged as sent", async () => {
+  const handler = createHandler(config, {
+    context: async () => ({ actor: {} }),
+  });
+  const i = pingInteraction();
+  i.followUp = async () => {
+    throw new Error("Missing permission to post");
+  };
+  await handler(i);
+  assert.match(i.responses.at(-1).content, /Missing permission/);
+  assert.ok(!i.responses.some((r) => r.content === "Bonk sent."));
+});
+test("server-wide mode accepts other channels and threads in the configured guild", async () => {
+  let calls = 0;
+  const handler = createHandler(
+    { ...config, allowAllChannels: true, channelIds: [] },
+    {
+      context: async () => {
+        calls++;
+        return { actor: {} };
+      },
+    },
+  );
+  for (const channelId of ["666666666666666666", "777777777777777777"]) {
+    const i = pingInteraction();
+    i.channelId = channelId;
+    await handler(i);
+    assert.equal(i.responses.filter((r) => r.followUp).length, 1);
+  }
+  assert.equal(calls, 2);
+});
+test("server-wide mode still rejects DMs, other servers and missing channels", async () => {
+  let calls = 0;
+  const handler = createHandler(
+    { ...config, allowAllChannels: true },
+    {
+      context: async () => {
+        calls++;
+      },
+    },
+  );
+  for (const patch of [
+    { guildId: null },
+    { guildId: "888888888888888888" },
+    { channelId: null },
+  ]) {
+    const i = pingInteraction();
+    Object.assign(i, patch);
+    await handler(i);
+    assert.ok(!i.responses.some((r) => r.followUp));
+  }
+  assert.equal(calls, 0);
+});

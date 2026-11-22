@@ -21,6 +21,9 @@
     "browser:deploy": "npm --prefix gym-roster-browser run deploy",
     "datamine:sync": "node scripts/sync-gvg-datamine.mjs",
     "import:gvg-local": "tsx scripts/apply-current-gvg-metadata.ts",
+    "test:challenge-form": "tsx --test scripts/lib/challenge-form.test.ts",
+    "test:battle-plan": "tsx --test scripts/lib/battle-plan.test.ts scripts/lib/ticket-parameters.test.ts",
+    "test:type-catalog": "tsx --test scripts/lib/type-pair-catalog.test.ts scripts/lib/important-pairs.test.ts",
     "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs"
   },
   "dependencies": {

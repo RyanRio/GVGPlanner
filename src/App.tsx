@@ -1,3 +1,9 @@
+import { validateChallengeForm } from "./lib/challenge-form";
+import BattlePlanner, { type BattleView } from "./BattlePlanner";
+import { TypePairCatalog, LeaderCatalogPicker, ChallengeCatalogDefaults } from "./TypePairCatalog";
+import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
+import { updateManualPicks, refreshCatalogSelection, selectCatalogPairs, defaultSelection } from "./lib/type-pair-catalog";
+import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { addImportantPair, removeImportantPair, inDamageCategory, importantPairLabel, damageLabels } from "./lib/important-pairs";
 import type { DamageCategory } from "./types";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
@@ -29,7 +35,7 @@ import type {
   PairCatalog
 } from "./types";
 
-type AppView = "roster" | "gym-challenge" | "challenge-admin";
+type AppView = "roster" | "gym-challenge" | "challenge-admin" | "type-catalog" | BattleView;
 type SetupPairBucket = "physicalBreakPairs" | "specialBreakPairs" | "debuffChipPairs" | "offTypePairs";
 
 interface ChallengeDraft {
@@ -744,6 +750,7 @@ function GymChallengeWorkspace({
 }
 
 function App() {
+  const [typeEntries, setTypeEntries] = useState<TypePairEntry[]>([]);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [catalog, setCatalog] = useState<PairCatalog | null>(null);
   const [members, setMembers] = useState<ImportedMember[]>([]);
@@ -756,10 +763,16 @@ function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [currentChallenge, setCurrentChallengeState] = useState<GymChallenge | null>(null);
   const [challengeList, setChallengeList] = useState<GymChallenge[]>([]);
-  const [activeView, setActiveView] = useState<AppView>("roster");
+  const [activeView, setActiveView] = useState<AppView>("battle-plan");
+  const [planningChallengeId, setPlanningChallengeId] = useState(() => new URLSearchParams(window.location.search).get("plan") ?? "");
+  const [planningDirty, setPlanningDirty] = useState(false);
+  useEffect(() => { if (!planningDirty) setError((message) => message.startsWith("Save the current plan") ? "" : message); }, [planningDirty]);
   const [challengeDraft, setChallengeDraft] = useState<ChallengeDraft>(createEmptyChallengeDraft());
   const [selectedChallengeId, setSelectedChallengeId] = useState("");
   const [isSavingChallenge, setIsSavingChallenge] = useState(false);
+  const [hasAttemptedChallengeSave, setHasAttemptedChallengeSave] = useState(false);
+  const challengeIssues = hasAttemptedChallengeSave ? validateChallengeForm(challengeDraft) : [];
+  const challengeFieldInvalid = (field: string) => challengeIssues.some((issue) => issue.field === field);
   const [isSettingCurrentChallenge, setIsSettingCurrentChallenge] = useState(false);
   const [selectedRound, setSelectedRound] = useState(4);
   const [leaderPairInputs, setLeaderPairInputs] = useState<LeaderPairInputs>(buildLeaderPairInputs());
@@ -796,6 +809,7 @@ function App() {
       if (disposed) return;
 
       if (!session) {
+        setTypeEntries([]);
         setProfile(null);
         setCatalog(null);
         setMembers([]);
@@ -803,7 +817,7 @@ function App() {
         setChallengeList([]);
         setChallengeDraft(createEmptyChallengeDraft());
         setSelectedChallengeId("");
-        setActiveView("roster");
+        setActiveView("battle-plan");
         setSelectedRound(4);
         setSelectedLeaderSlot(1);
         setManualAssignments({});
@@ -836,6 +850,7 @@ function App() {
     try {
       const currentProfile = await fetchCurrentProfile();
       if (!currentProfile) {
+        setTypeEntries([]);
         setProfile(null);
         setCatalog(null);
         setMembers([]);
@@ -855,13 +870,15 @@ function App() {
         return;
       }
 
-      const [currentCatalog, currentMembers, nextCurrentChallenge, nextChallengeList] = await Promise.all([
+      const [currentCatalog, currentMembers, nextCurrentChallenge, nextChallengeList, nextTypeEntries] = await Promise.all([
         fetchCatalog(),
         fetchImportedMembers(),
         fetchCurrentChallenge(),
-        currentProfile.appRole === "admin" ? fetchChallengeList() : Promise.resolve([])
+        currentProfile.appRole === "admin" ? fetchChallengeList() : Promise.resolve([]),
+        fetchTypePairCatalog()
       ]);
 
+      setTypeEntries(nextTypeEntries);
       setProfile(currentProfile);
       setCatalog(currentCatalog);
       setMembers(currentMembers);
@@ -895,7 +912,7 @@ function App() {
       } else {
         setSelectedChallengeId("");
         setChallengeDraft(createEmptyChallengeDraft());
-        setActiveView("roster");
+        setActiveView("battle-plan");
         setManualAssignments({});
         setLeaderNotes(buildEmptyLeaderNotes());
         setLeaderPairInputs(buildLeaderPairInputs());
@@ -911,6 +928,15 @@ function App() {
     } finally {
       setIsBooting(false);
     }
+  }
+
+  async function refreshTypeCatalogState() {
+    const [entries, current, list] = await Promise.all([fetchTypePairCatalog(),fetchCurrentChallenge(),fetchChallengeList()]);
+    setTypeEntries(entries); setCurrentChallengeState(current); setChallengeList(list);
+    if (catalog) setChallengeDraft((draft) => ({...draft,leaders:draft.leaders.map((leader) => {
+      const selection = leader.catalogSelection ?? defaultSelection(leader.weaknessType);
+      return refreshCatalogSelection(leader,selectCatalogPairs(entries,catalog.byId,selection),selection);
+    })}));
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -981,6 +1007,7 @@ function App() {
   }
 
   function handleSelectChallenge(challengeId: string) {
+    setHasAttemptedChallengeSave(false);
     setSelectedChallengeId(challengeId);
 
     const selectedChallenge = challengeList.find((challenge) => challenge.id === challengeId);
@@ -1027,6 +1054,7 @@ function App() {
   }
 
   function handleCreateNewChallenge() {
+    setHasAttemptedChallengeSave(false);
     setSelectedChallengeId("");
     setChallengeDraft(createEmptyChallengeDraft());
     setLeaderPairInputs(buildLeaderPairInputs());
@@ -1175,10 +1203,7 @@ function App() {
       ...current,
       leaders: current.leaders.map((leader) =>
         leader.slotNumber === slotNumber
-          ? {
-              ...leader,
-              importantPairs: addImportantPair(leader.importantPairs, pair, category)
-            }
+          ? updateManualPicks(leader, addImportantPair(leader.importantPairs, pair, category))
           : leader
       )
     }));
@@ -1279,10 +1304,7 @@ function App() {
       ...current,
       leaders: current.leaders.map((leader) =>
         leader.slotNumber === slotNumber
-          ? {
-              ...leader,
-              importantPairs: removeImportantPair(leader.importantPairs, pairId, category)
-            }
+          ? updateManualPicks(leader, removeImportantPair(leader.importantPairs, pairId, category))
           : leader
       )
     }));
@@ -1290,6 +1312,13 @@ function App() {
 
   async function handleSaveChallenge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setHasAttemptedChallengeSave(true);
+    const issues = validateChallengeForm(challengeDraft);
+    if (issues.length) {
+      setError("");
+      document.getElementById(issues[0].field)?.focus();
+      return;
+    }
     setIsSavingChallenge(true);
     setError("");
 
@@ -1429,6 +1458,7 @@ function App() {
   }
 
   const isAdmin = profile.appRole === "admin";
+  const planningChallenge = (isAdmin ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
   return (
     <div className="shell">
@@ -1442,8 +1472,17 @@ function App() {
             <span className={`status-pill ${error ? "error" : "ready"}`}>{error || status}</span>
           </div>
 
+          {isAdmin && <label className="field planning-challenge-picker"><span>Planning challenge</span><select aria-label="Planning challenge" value={planningChallenge?.id ?? ""} onChange={(event) => {
+            if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
+            setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
+          }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
+          <div className="tab-row planning-navigation">
+            {([ ["battle-plan", "Battle Plan"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"] ] as const).map(([view, label]) => (
+              <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
+            ))}
+          </div>
           {isAdmin ? (
-            <div className="tab-row">
+            <div className="tab-row secondary-navigation">
               <button
                 className={`tab-button ${activeView === "roster" ? "active" : ""}`}
                 onClick={() => setActiveView("roster")}
@@ -1465,6 +1504,7 @@ function App() {
               >
                 Challenge Admin
               </button>
+              <button className={`tab-button ${activeView === "type-catalog" ? "active" : ""}`} onClick={() => setActiveView("type-catalog")} type="button">Type Pair Catalog</button>
             </div>
           ) : (
             <div className="tab-row">
@@ -1528,9 +1568,9 @@ function App() {
             </div>
           ) : (
             <div className="admin-toolbar">
-              <button className="ghost-button" onClick={handleCreateNewChallenge} type="button">
+              {activeView === "challenge-admin" && <button className="ghost-button" onClick={handleCreateNewChallenge} type="button">
                 New challenge
-              </button>
+              </button>}
               <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
                 Sign out
               </button>
@@ -1538,7 +1578,9 @@ function App() {
           )}
         </section>
 
-        {activeView === "roster" ? (
+        {(["battle-plan", "player-tickets", "battle-progress"] as string[]).includes(activeView) ? (
+          planningChallenge ? null : <section className="panel"><h2>No current challenge</h2><p>Select a current challenge in Challenge Admin to start planning.</p></section>
+        ) : activeView === "roster" ? (
           <>
             <ChallengeReadOnly
               challenge={currentChallenge}
@@ -1596,6 +1638,10 @@ function App() {
             leaderNotes={leaderNotes}
             onLeaderNotesChange={handleLeaderNotesChange}
           />
+        ) : activeView === "type-catalog" && isAdmin ? (
+          <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
+            onSave={async (entries) => { await saveTypePairCatalog(entries); await refreshTypeCatalogState(); }}
+            onDelete={async (entry) => { await deleteTypePairCatalog(entry); await refreshTypeCatalogState(); }} />
         ) : (
           <div className="admin-grid">
             <section className="panel">
@@ -1643,7 +1689,8 @@ function App() {
                 </div>
               </div>
 
-              <form className="challenge-form" onSubmit={handleSaveChallenge}>
+              <form className="challenge-form" onSubmit={handleSaveChallenge} noValidate>
+                {challengeIssues.length > 0 && <div className="warning challenge-validation" role="alert" id="challenge-validation"><strong>Complete the required challenge fields:</strong><ul>{challengeIssues.map((issue) => <li key={issue.field}><a href={`#${issue.field}`}>{issue.message}</a></li>)}</ul><p>Your draft is kept. Nothing has been submitted.</p></div>}
                 <datalist id="sync-pair-options">
                   {Array.from(catalog.byId.values()).map((pair) => (
                     <option key={pair.pairId} value={pair.label} />
@@ -1654,6 +1701,7 @@ function App() {
                   <span>Challenge name</span>
                   <input
                     type="text"
+                    id="challenge-name" required aria-invalid={challengeFieldInvalid("challenge-name")} aria-describedby={challengeFieldInvalid("challenge-name") ? "challenge-validation" : undefined}
                     value={challengeDraft.name}
                     onChange={(event) => handleChallengeFieldChange("name", event.target.value)}
                     placeholder="Example: Week 1 Gym Rotation"
@@ -1803,7 +1851,8 @@ function App() {
                   </div>
                 </section>
 
-                <div className="leaders-grid">
+                <ChallengeCatalogDefaults key={challengeDraft.id} entries={typeEntries} catalog={catalog} leaders={challengeDraft.leaders} onApply={(leaders) => setChallengeDraft((draft) => ({ ...draft, leaders }))} />
+                <div className="leaders-grid" id="challenge-leaders">
                   {challengeDraft.leaders.map((leader) => (
                     <article className="leader-editor" key={leader.slotNumber}>
                       <p className="leader-slot">Leader {leader.slotNumber}</p>
@@ -1811,6 +1860,7 @@ function App() {
                         <span>Name</span>
                         <input
                           type="text"
+                          id={`leader-name-${leader.slotNumber}`} required aria-invalid={challengeFieldInvalid(`leader-name-${leader.slotNumber}`)}
                           value={leader.leaderName}
                           onChange={(event) => handleLeaderChange(leader.slotNumber, "leaderName", event.target.value)}
                           placeholder={`Leader ${leader.slotNumber}`}
@@ -1820,6 +1870,7 @@ function App() {
                       <label className="field">
                         <span>Weakness type</span>
                         <select
+                          id={`leader-weakness-${leader.slotNumber}`} required aria-invalid={challengeFieldInvalid(`leader-weakness-${leader.slotNumber}`)}
                           value={leader.weaknessType}
                           onChange={(event) =>
                             handleLeaderChange(leader.slotNumber, "weaknessType", event.target.value)
@@ -1879,6 +1930,8 @@ function App() {
                         />
                       </label>
 
+                      <LeaderCatalogPicker key={`${challengeDraft.id}-${leader.slotNumber}-${JSON.stringify(leader.catalogSelection)}`} leader={leader} entries={typeEntries} catalog={catalog}
+                        onApply={(updated) => setChallengeDraft((draft) => ({ ...draft, leaders: draft.leaders.map((entry) => entry.slotNumber === updated.slotNumber ? updated : entry) }))} />
                       {(["physical", "special", "sub_dps"] as const).map((category) => (
                         <div className="field" key={category}>
                           <label htmlFor={`important-${leader.slotNumber}-${category}`}>
@@ -1985,6 +2038,7 @@ function App() {
                     <span>Modifier 1</span>
                     <input
                       type="text"
+                      id="challenge-modifier1" required aria-invalid={challengeFieldInvalid("challenge-modifier1")}
                       value={challengeDraft.modifiers.modifier1}
                       onChange={(event) => handleModifierChange("modifier1", event.target.value)}
                       placeholder="Only super effective"
@@ -1994,6 +2048,7 @@ function App() {
                     <span>Modifier 2</span>
                     <input
                       type="text"
+                      id="challenge-modifier2" required aria-invalid={challengeFieldInvalid("challenge-modifier2")}
                       value={challengeDraft.modifiers.modifier2}
                       onChange={(event) => handleModifierChange("modifier2", event.target.value)}
                       placeholder="Apply status"
@@ -2003,6 +2058,7 @@ function App() {
                     <span>Modifier 3</span>
                     <input
                       type="text"
+                      id="challenge-modifier3" required aria-invalid={challengeFieldInvalid("challenge-modifier3")}
                       value={challengeDraft.modifiers.modifier3}
                       onChange={(event) => handleModifierChange("modifier3", event.target.value)}
                       placeholder="Only special"
@@ -2017,6 +2073,9 @@ function App() {
             </section>
           </div>
         )}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin}
+          view={(["battle-plan", "player-tickets", "battle-progress"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
+          visible={(["battle-plan", "player-tickets", "battle-progress"] as string[]).includes(activeView)} />}
       </main>
     </div>
   );

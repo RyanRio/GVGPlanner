@@ -1,3 +1,4 @@
+import { buildGymChallengePayload, type GymChallengeInput } from "./challenge-form";
 import { supabase } from "./supabase";
 import type {
   CatalogPair,
@@ -224,6 +225,7 @@ export async function deleteRosterMember(memberSlug: string) {
 }
 
 function mapChallenge(record: {
+  datamine: unknown;
   id: string;
   name: string;
   notes: string | null;
@@ -231,6 +233,7 @@ function mapChallenge(record: {
   created_at: string;
   updated_at: string;
   gym_challenge_leaders: Array<{
+    catalog_selection: import("./type-pair-catalog").CatalogSelection | null;
     id: string;
     slot_number: number;
     leader_name: string;
@@ -471,6 +474,7 @@ function mapChallenge(record: {
     .sort((a, b) => a.label.localeCompare(b.label));
 
   return {
+    datamine: record.datamine,
     id: record.id,
     name: record.name,
     notes: record.notes ?? "",
@@ -480,6 +484,7 @@ function mapChallenge(record: {
     leaders: (record.gym_challenge_leaders ?? [])
       .map((leader) => ({
         id: leader.id,
+        catalogSelection: leader.catalog_selection,
         slotNumber: leader.slot_number,
         leaderName: leader.leader_name,
         bossType: leader.boss_type ?? "",
@@ -536,6 +541,7 @@ function mapChallenge(record: {
 }
 
 const challengeSelect = `
+  datamine,
   id,
   name,
   notes,
@@ -543,6 +549,7 @@ const challengeSelect = `
   created_at,
   updated_at,
     gym_challenge_leaders (
+    catalog_selection,
       id,
       slot_number,
       leader_name,
@@ -667,62 +674,13 @@ export async function fetchChallengeList() {
   return data.map(mapChallenge);
 }
 
-export async function saveGymChallenge(challenge: {
-  id: string;
-  name: string;
-  notes: string;
-  leaders: GymChallenge["leaders"];
-  modifiers: GymChallenge["modifiers"];
-  roundStats: GymChallenge["roundStats"];
-  setupPairs: GymChallenge["setupPairs"];
-}) {
+export async function saveGymChallenge(challenge: GymChallengeInput) {
+  const payload = buildGymChallengePayload(challenge);
   if (!supabase) throw new Error("Supabase is not configured.");
-
-  const { data, error } = await supabase.rpc("save_gym_challenge", {
-    p_challenge_id: challenge.id || null,
-    p_name: challenge.name,
-    p_notes: challenge.notes,
-    p_leaders: challenge.leaders.map((leader) => ({
-      slot_number: leader.slotNumber,
-      leader_name: leader.leaderName,
-      boss_type: leader.bossType,
-      weakness_type: leader.weaknessType,
-      battle_1_effect: leader.battle1Effect,
-      battle_2_effect: leader.battle2Effect,
-      battle_3_effect: leader.battle3Effect,
-      important_pair_ids: leader.importantPairs.map((pair) => pair.pairId),
-      important_pairs: leader.importantPairs.map((pair) => ({ pair_id: pair.pairId, damage_category: pair.damageCategory ?? "unclassified" })),
-      rebuff_pair_ids: leader.rebuffPairs.map((pair) => pair.pairId)
-    })),
-    p_modifier_1: challenge.modifiers.modifier1,
-    p_modifier_2: challenge.modifiers.modifier2,
-    p_modifier_3: challenge.modifiers.modifier3,
-    p_setup_pairs: {
-      physical_breaks: challenge.setupPairs.physicalBreakPairs.map((pair) => pair.pairId),
-      special_breaks: challenge.setupPairs.specialBreakPairs.map((pair) => pair.pairId),
-      debuffs_chip: challenge.setupPairs.debuffChipPairs.map((pair) => pair.pairId),
-      off_type: challenge.setupPairs.offTypePairs.map((pair) => pair.pairId)
-    },
-    p_round_stats:
-      challenge.roundStats.length > 0
-        ? challenge.roundStats.map((round) => ({
-            round_number: round.roundNumber,
-            points: round.points,
-            cumulative_points: round.cumulativePoints,
-            middle_hp: round.middleHp,
-            middle_offenses: round.middleOffenses,
-            middle_defenses: round.middleDefenses,
-            middle_speed: round.middleSpeed,
-            side_hp: round.sideHp,
-            side_offenses: round.sideOffenses,
-            side_defenses: round.sideDefenses,
-            side_speed: round.sideSpeed
-          }))
-        : null
-  });
-
-  if (error) throw error;
-
+  const { data, error } = await supabase.rpc("save_gym_challenge", payload);
+  if (error) throw new Error(error.code === "PGRST202"
+    ? "The database could not resolve the challenge save function. Your inputs are kept. Reload the app and check for pending database migrations if this persists."
+    : error.message);
   return data as string;
 }
 
