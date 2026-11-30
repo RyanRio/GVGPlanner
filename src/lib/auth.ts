@@ -29,6 +29,19 @@ export async function signIn(email: string, password: string) {
   if (error) throw error;
 }
 
+export async function signInWithDiscord() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { origin, pathname, search } = window.location;
+  const redirectTo = new URL(pathname, origin);
+  const plan = new URLSearchParams(search).get("plan");
+  if (plan) redirectTo.searchParams.set("plan", plan);
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "discord",
+    options: { redirectTo: redirectTo.href }
+  });
+  if (error) throw error;
+}
+
 export async function signOut() {
   if (!supabase) return;
   const { error } = await supabase.auth.signOut();
@@ -38,21 +51,13 @@ export async function signOut() {
 export async function fetchCurrentProfile() {
   if (!supabase) return null;
 
-  const {
-    data: { user },
-    error: userError
-  } = await supabase.auth.getUser();
-
-  if (userError) throw userError;
-  if (!user) return null;
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, display_name, app_role")
-    .eq("id", user.id)
-    .single();
-
+  const { data, error } = await supabase.rpc("open_planner_session").maybeSingle<{
+    id: string;
+    display_name: string;
+    app_role: AuthProfile["appRole"];
+  }>();
   if (error) throw error;
+  if (!data) return null;
 
   const profile: AuthProfile = {
     id: data.id,

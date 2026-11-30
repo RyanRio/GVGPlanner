@@ -5,7 +5,7 @@ import { TypePairCatalog } from "./TypePairCatalog";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
-import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signOut } from "./lib/auth";
+import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
   fetchCatalog,
@@ -232,18 +232,8 @@ function App() {
     try {
       const currentProfile = await fetchCurrentProfile();
       if (!currentProfile) {
-        setTypeEntries([]);
-        setProfile(null);
-        setCatalog(null);
-        setMembers([]);
-        setCurrentChallengeState(null);
-        setChallengeList([]);
-        setChallengeDraft(createEmptyChallengeDraft());
-        setSelectedChallengeId("");
-        setSelectedRound(4);
-        setManualAssignments({});
-        setSetupDutyMemberIds([]);
-        setStatus("Sign in to access the gym roster planner.");
+        await signOut();
+        setError("Ask a gym officer to link your Discord account to your roster entry, then sign in again.");
         return;
       }
 
@@ -311,10 +301,20 @@ function App() {
       await signIn(loginEmail.trim(), loginPassword);
       await loadAppData({ showBootScreen: true });
       setLoginPassword("");
-      setStatus("Signed in.");
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : "Login failed.");
     } finally {
+      setIsLoggingIn(false);
+    }
+  }
+
+  async function handleDiscordLogin() {
+    setIsLoggingIn(true);
+    setError("");
+    try {
+      await signInWithDiscord();
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : "Discord sign-in failed.");
       setIsLoggingIn(false);
     }
   }
@@ -537,42 +537,46 @@ function App() {
           <p className="eyebrow">Pokemon Masters EX | Gym Battle Planner</p>
           <h1>Sign In</h1>
           <p className="lede">
-            This planner is private to your gym. Use the shared member or admin credentials to continue.
+            Sign in with the Discord account your gym officer linked to your roster entry.
           </p>
+          <button className="primary-button" type="button" disabled={isLoggingIn} onClick={() => void handleDiscordLogin()}>
+            Sign in with Discord
+          </button>
 
-          <form className="login-form" onSubmit={handleLogin}>
-            <label className="field">
-              <span>Email</span>
-              <input
-                type="email"
-                value={loginEmail}
-                onChange={(event) => setLoginEmail(event.target.value)}
-                placeholder="member@gvgplanner.local"
-                autoComplete="username"
-              />
-            </label>
-
-            <label className="field">
-              <span>Password</span>
-              <input
-                type="password"
-                value={loginPassword}
-                onChange={(event) => setLoginPassword(event.target.value)}
-                placeholder="Password"
-                autoComplete="current-password"
-              />
-            </label>
-
-            <button className="primary-button" type="submit" disabled={isLoggingIn}>
-              {isLoggingIn ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-
-          <div className="dev-creds">
-            <p className="helper">Local dev credentials</p>
-            <code>member@gvgplanner.local / GauntletMember123!</code>
-            <code>admin@gvgplanner.local / GauntletAdmin123!</code>
-          </div>
+          {import.meta.env.DEV && (
+            <>
+              <form className="login-form" onSubmit={handleLogin}>
+                <label className="field">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    value={loginEmail}
+                    onChange={(event) => setLoginEmail(event.target.value)}
+                    placeholder="member@gvgplanner.local"
+                    autoComplete="username"
+                  />
+                </label>
+                <label className="field">
+                  <span>Password</span>
+                  <input
+                    type="password"
+                    value={loginPassword}
+                    onChange={(event) => setLoginPassword(event.target.value)}
+                    placeholder="Password"
+                    autoComplete="current-password"
+                  />
+                </label>
+                <button className="primary-button" type="submit" disabled={isLoggingIn}>
+                  {isLoggingIn ? "Signing in..." : "Sign in"}
+                </button>
+              </form>
+              <div className="dev-creds">
+                <p className="helper">Local dev credentials</p>
+                <code>member@gvgplanner.local / GauntletMember123!</code>
+                <code>admin@gvgplanner.local / GauntletAdmin123!</code>
+              </div>
+            </>
+          )}
 
           {error ? <p className="warning">{error}</p> : null}
         </section>

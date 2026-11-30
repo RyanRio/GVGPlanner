@@ -14,5 +14,5 @@ const supabaseUrl = useDevProxy
 export const hasSupabaseEnv = Boolean(configuredUrl && supabaseAnonKey);
 
 export const supabase = hasSupabaseEnv
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, { auth: { flowType: "pkce" } })
   : null;

@@ -140,8 +140,24 @@ Re-run after reports come in: measured damage updates the teams and the cascade 
 **Event start.** When no Day 1 reset is saved, the planner uses the datamine's Battle start (day/month/year, read as UTC since the game resets at 06:00 UTC). *Event settings → Use datamine start* saves it into the plan so the Discord bot uses the same day numbers. Before the start, budgets use the planning day you pick.
 
 ## Local auth users
+
+The Vite development server supports local test accounts.
 - Member login: `member@gvgplanner.local` / `GauntletMember123!`
 - Admin login: `admin@gvgplanner.local` / `GauntletAdmin123!`
+
+## Hosted sign-in with Discord
+
+The production build offers **Sign in with Discord**. A gym officer uses the existing `/gvg link` command to approve a member. The planner matches the verified Discord ID from Supabase Auth to an active roster link for the enabled gym integration. Members can sign in while the bot is offline once their links are in the same database as the web app.
+
+1. Apply the database migrations to the hosted project. Provision the gym, active roster entries, and a dedicated bot reporting profile with an admin gym membership. Configure the bot against that same project and link the gym's players there.
+2. In the Discord Developer Portal, add the callback URL shown in the hosted Supabase Discord provider settings. Enable Discord in Supabase Auth using the Discord application's OAuth client ID and secret. Allow first-time OAuth account creation so Supabase can create member identities. Gym data access still requires a roster link.
+3. Deploy the main app from the repository root. For Cloudflare Pages, use `npm run build` and the `dist` output directory. Set `VITE_SUPABASE_URL` to the hosted project URL and `VITE_SUPABASE_ANON_KEY` to the project's publishable key. Store the Discord OAuth client secret in Supabase Auth and the bot's server credentials in its own environment.
+4. In Supabase Auth, set the site URL and allow the deployed frontend's redirect URL. Test both a normal sign-in and a direct `?plan=` link after deployment.
+5. Once a linked officer has signed in, explicitly set that user's `public.profiles.app_role` to `admin` through trusted provisioning. Verify the user's Discord ID in Supabase Auth before granting the role. Both ordinary members and admins need an active roster link for Discord sign-in.
+
+`/gvg unlink` blocks subsequent database access, including from an already signed-in browser. Existing private Realtime channels can retain their cached authorization until the token refreshes or expires. See [Supabase Realtime authorization](https://supabase.com/docs/guides/realtime/authorization).
+
+Run the local [Discord web access integration test](scripts/lib/discord-web-access.integration.sql) with a seeded gym and a challenge. Its fixtures roll back.
 
 ## Bulk local roster import
 - Run `npm run import:rosters-local -- "<directory>"` to recursively import every `.json` roster file in a folder.
