@@ -1,0 +1,85 @@
+// Builds the day's battle rotation as Discord-ready text. Shared by the planner UI
+// ("Copy Discord post") and the Rampardos bot ("/gvg plan"). Pure: no I/O.
+
+const LIMIT = 1900; // Discord's hard limit is 2000 characters per message.
+
+/**
+ * @param {import('./discord-plan-post.d.mts').PlanPostInput} input
+ * @returns {import('./discord-plan-post.d.mts').PlanPost}
+ */
+export function buildPlanPost(input) {
+  const { challengeName, day, leaders, cells, reports, memberLabel } = input;
+  const ruleFor = input.ruleFor ?? (() => "");
+  const reported = new Set(
+    reports.filter((r) => r.status !== "void").map((r) => r.attemptId),
+  );
+  const cleared = new Set(
+    reports
+      .filter((r) => r.status === "completed" && r.cleared)
+      .map((r) => `${r.leaderSlot}:${r.circuit}`),
+  );
+  const leaderBySlot = new Map(leaders.map((l) => [l.slot, l]));
+  const groups = [];
+  for (const cell of [...cells].sort((a, b) => a.circuit - b.circuit || a.leaderSlot - b.leaderSlot)) {
+    if (cleared.has(`${cell.leaderSlot}:${cell.circuit}`)) continue;
+    const todays = cell.attempts
+      .map((attempt, index) => ({ attempt, index }))
+      .filter(({ attempt }) => attempt.day === day && !reported.has(attempt.id));
+    if (todays.length) groups.push({ cell, todays });
+  }
+
+  const memberIds = new Set();
+  let tickets = 0;
+  const lines = [`**${challengeName} — Day ${day} plan**`];
+  let circuit = null;
+  for (const { cell, todays } of groups) {
+    if (cell.circuit !== circuit) {
+      circuit = cell.circuit;
+      lines.push("", `__Circuit ${circuit}__`);
+    }
+    const leader = leaderBySlot.get(cell.leaderSlot);
+    const rule = ruleFor(cell.leaderSlot, cell.circuit);
+    lines.push(
+      `**${leader?.name ?? `Leader ${cell.leaderSlot}`}**${leader?.weakness ? ` (${leader.weakness} weak)` : ""}${rule ? ` · ${rule}` : ""}`,
+    );
+    if (cell.notes?.trim()) lines.push(`> ${oneLine(cell.notes)}`);
+    for (const { attempt, index } of todays) {
+      if (attempt.memberId) memberIds.add(attempt.memberId);
+      tickets += attempt.tickets;
+      const who = attempt.memberId ? memberLabel(attempt.memberId) : "_unassigned_";
+      const note = attempt.notes?.trim() ? ` — ${oneLine(attempt.notes)}` : "";
+      lines.push(
+        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${note}`,
+      );
+    }
+  }
+  const attemptCount = groups.reduce((s, g) => s + g.todays.length, 0);
+  if (!attemptCount) lines.push("", "_No open attempts are scheduled for this day._");
+  else
+    lines.push(
+      "",
+      `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets. Report results with /gvg report._`,
+    );
+  return { chunks: chunk(lines), memberIds: [...memberIds], attemptCount, tickets };
+}
+
+function oneLine(text) {
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  return flat.length > 160 ? `${flat.slice(0, 157)}…` : flat;
+}
+
+/** Split on line boundaries so no message exceeds the Discord limit. */
+export function chunk(lines, limit = LIMIT) {
+  const chunks = [];
+  let current = "";
+  for (const raw of lines) {
+    const line = raw.length > limit ? `${raw.slice(0, limit - 1)}…` : raw;
+    const next = current ? `${current}\n${line}` : line;
+    if (next.length > limit) {
+      chunks.push(current);
+      current = line;
+    } else current = next;
+  }
+  if (current.trim()) chunks.push(current);
+  return chunks;
+}

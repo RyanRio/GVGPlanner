@@ -10,6 +10,7 @@ import {
   truncate,
 } from "./domain.mjs";
 import { interactionOptions } from "./commands.mjs";
+import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 
 export function actorArguments(interaction) {
   return {
@@ -192,6 +193,35 @@ export function createHandler(config, backend) {
                     `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${a.day ? `day ${a.day}` : "unscheduled"}\n\`${a.id}\``,
                 )
                 .join("\n") || "No pending attempts.");
+          }
+        } else if (sub === "plan") {
+          const day = dayFor(workspace, options.day);
+          const post = Boolean(options.post);
+          const ping = Boolean(options.ping);
+          if ((post || ping) && !context.actor.officer)
+            throw new Error("Only gym officers may post the plan publicly. Leave post/ping off for a private preview.");
+          if (ping && !post) throw new Error("Set post:true to ping players.");
+          const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
+          const plan = buildPlanPost({
+            challengeName: context.challenge.name,
+            day,
+            leaders: (context.challenge.leaders ?? []).map((l) => ({ slot: l.slot, name: l.name, weakness: l.weakness })),
+            cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
+            reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
+            memberLabel: (id) => (ping && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)),
+          });
+          if (!post) {
+            reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
+          } else {
+            const users = ping
+              ? [...new Set(plan.memberIds.map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100)
+              : [];
+            await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
+            for (const content of plan.chunks)
+              await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
+            const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
+            reply = `Posted the day ${day} plan (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
+            if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
         } else {
           const submission =

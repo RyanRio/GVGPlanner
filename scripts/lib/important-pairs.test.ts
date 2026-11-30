@@ -35,7 +35,7 @@ test("mixed attackers occupy both inputs but count only once", () => {
 
 test("Sub DPS stays distinct from primary damage categories", () => {
   const pairs = addImportantPair([pair], pair, "sub_dps");
-  assert.equal(importantPairLabel(pairs[0]), "Mixed attacker (Sub DPS)");
+  assert.equal(importantPairLabel(pairs[0]), "Mixed attacker (Support)");
   assert.ok(inDamageCategory(pairs[0], "sub_dps"));
   assert.ok(!inDamageCategory(pairs[0], "physical"));
   assert.ok(!inDamageCategory(pairs[0], "special"));

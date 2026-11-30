@@ -13,6 +13,7 @@ import {
   battleRuleKey,
   cellReports,
   cloneAttempts,
+  datamineBattleStart,
   earliestAffordableDay,
   emptyBattlePlan,
   emptyStrategy,
@@ -31,11 +32,34 @@ import {
   recordBattleReport,
   saveBattlePlan,
 } from "./lib/battle-plan-data";
+import { BattleDiscussion } from "./BattleDiscussion";
+import { DamageLog } from "./DamageLog";
+import { TeamsWorkbench } from "./TeamsWorkbench";
+import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
+import { fetchTeamTemplates } from "./lib/team-templates-data";
+import { fetchTypePairCatalog } from "./lib/type-pair-data";
+import type { TypePairEntry } from "./lib/type-pair-catalog";
+import { buildPlanPost } from "../shared/discord-plan-post.mjs";
+import { formatDamage, summarizeCell } from "./lib/damage-log";
+import {
+  addBattleComment,
+  commentCounts,
+  deleteBattleComment,
+  fetchBattleComments,
+  type BattleComment,
+} from "./lib/comments";
+import {
+  initials,
+  readDisplayName,
+  storeDisplayName,
+  useLiveChallenge,
+  type LiveChange,
+} from "./lib/live";
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { TeamPreview } from "./TeamPreview";
 
-export type BattleView = "battle-plan" | "player-tickets" | "battle-progress";
+export type BattleView = "battle-plan" | "teams" | "player-tickets" | "battle-progress" | "damage-log";
 export default function BattlePlanner({
   challenge,
   members,
@@ -44,7 +68,9 @@ export default function BattlePlanner({
   view,
   visible,
   onDirtyChange,
+  viewer,
 }: {
+  viewer: { profileId: string; displayName: string };
   challenge: GymChallenge;
   members: ImportedMember[];
   catalog: PairCatalog;
@@ -84,6 +110,18 @@ export default function BattlePlanner({
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
   const [autoDay, setAutoDay] = useState(true);
+  const [comments, setComments] = useState<BattleComment[]>([]);
+  const [authorName, setAuthorName] = useState(() =>
+    readDisplayName(viewer.displayName),
+  );
+  const [remoteNotice, setRemoteNotice] = useState("");
+  const [teamLibrary, setTeamLibrary] = useState<{ teams: TeamTemplate[]; typeCatalog: TypePairEntry[] }>({ teams: [], typeCatalog: [] });
+  useEffect(() => {
+    // Saved teams power the "Use a saved team" picker; the planner works without them.
+    Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()])
+      .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
+      .catch(() => {});
+  }, [challenge.id, view]);
   const editEpoch = useRef(0);
   const interaction = useRef(false);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
@@ -92,8 +130,46 @@ export default function BattlePlanner({
     return () => onDirtyChange?.(false);
   }, [dirty, report, onDirtyChange]);
   interaction.current = dirty || busy || Boolean(report);
-  const currentDay = autoDay ? eventDay(plan.startAt, clock) : null;
-  const day = currentDay ?? manualDay;
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function handleLiveChange(change: LiveChange) {
+    if (change.table === "gym_battle_comments") {
+      void fetchBattleComments(challenge.id).then(setComments).catch(() => {});
+      return;
+    }
+    if (interaction.current) {
+      if (change.by !== viewer.profileId || change.table !== "gym_battle_plans")
+        setRemoteNotice(
+          change.table === "gym_battle_plans"
+            ? `Someone saved plan version ${change.version ?? "?"} while you were editing. Saving your draft will be rejected; copy what you need, then Refresh.`
+            : "A new battle report arrived while you were editing. Refresh after saving or closing your draft.",
+        );
+      return;
+    }
+    if (reloadTimer.current) clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(
+      () => void load(true).catch((e) => setError(e.message)),
+      400,
+    );
+  }
+  const live = useLiveChallenge(
+    challenge.id,
+    {
+      name: authorName.trim() || viewer.displayName,
+      view,
+      leaderSlot: view === "battle-plan" ? slot : null,
+      circuit: view === "battle-plan" ? circuit : null,
+      editing: dirty || Boolean(report),
+    },
+    handleLiveChange,
+  );
+  const otherViewers = live.viewers.filter((v) => !v.self);
+  const counts = useMemo(() => commentCounts(comments), [comments]);
+  const datamineStart = datamineBattleStart(challenge);
+  // A saved start wins; otherwise the datamine's battle start drives the event day.
+  const effectiveStart = plan.startAt ?? datamineStart;
+  const currentDay = autoDay ? eventDay(effectiveStart, clock) : null;
+  // Before the event starts (day 0) keep planning against the chosen day.
+  const day = currentDay && currentDay > 0 ? currentDay : manualDay;
   const selected = getCell(plan, slot, circuit);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot)!;
   const memberName = (id: string) =>
@@ -112,6 +188,7 @@ export default function BattlePlanner({
     setLoaded(true);
     setHistory([]);
     setBulkPreview(null);
+    setRemoteNotice("");
   }
   useEffect(() => {
     let disposed = false;
@@ -127,6 +204,11 @@ export default function BattlePlanner({
       .catch((e) => {
         if (!disposed) setError(e.message);
       });
+    fetchBattleComments(challenge.id)
+      .then((data) => !disposed && setComments(data))
+      .catch(() => {
+        /* discussion is optional; the plan still works without it */
+      });
     return () => {
       disposed = true;
     };
@@ -134,11 +216,12 @@ export default function BattlePlanner({
   useEffect(() => {
     const timer = setInterval(() => {
       setClock(Date.now());
-      if (visible && loaded && !dirty && !busy && !report)
+      // Realtime pushes changes; polling is only the fallback when the channel is down.
+      if (live.status !== "live" && visible && loaded && !dirty && !busy && !report)
         void load(true).catch((e) => setError(e.message));
     }, 30000);
     return () => clearInterval(timer);
-  }, [visible, loaded, dirty, busy, report, challenge.id]);
+  }, [visible, loaded, dirty, busy, report, challenge.id, live.status]);
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirty || report) {
@@ -225,6 +308,15 @@ export default function BattlePlanner({
     [budgetPlayers, plan, reports, day],
   );
   const unsavedReports = cellReports(reports, slot, circuit);
+  const leaderTeams = teamsForLeader(teamLibrary.teams, challenge, slot);
+  const battleTeams = {
+    attack: leaderTeams.filter(
+      (t) => t.purpose === "attack" && teamFitsBattle(t, damageProfile(t, teamLibrary.typeCatalog, catalog.byId), battleRuleKey(challenge, circuit, slot), leader?.weaknessType ?? ""),
+    ),
+    // Setup runs aren't limited by damage rules: any saved team for this leader.
+    setup: leaderTeams,
+  };
+  const selectedDamage = summarizeCell(challenge, plan, reports, slot, circuit);
   const latestHp = [...unsavedReports]
     .reverse()
     .find(
@@ -273,15 +365,77 @@ export default function BattlePlanner({
               ? "Battle Plan"
               : view === "player-tickets"
                 ? "Players & Tickets"
-                : "Battle Progress"}
+                : view === "damage-log"
+                  ? "Damage Log"
+                  : view === "teams"
+                    ? "Teams & Cascade"
+                  : "Battle Progress"}
           </h2>
           <p className="helper">
-            {dirty ? "Unsaved draft" : `Saved version ${plan.version}`} ·
-            Read-only live refresh every 30 seconds while no draft or report is
-            open.
+            {dirty ? "Unsaved draft" : `Saved version ${plan.version}`}
           </p>
+          <div className="live-bar">
+            <span className={`live-dot ${live.status}`} aria-hidden="true" />
+            <span>
+              {live.status === "live"
+                ? "Live"
+                : live.status === "connecting"
+                  ? "Connecting…"
+                  : "Offline · refreshing every 30s"}
+            </span>
+            {otherViewers.length > 0 && (
+              <span className="viewer-stack" aria-label={`${otherViewers.length} others here`}>
+                {otherViewers.slice(0, 8).map((v) => {
+                  const where =
+                    v.leaderSlot && v.circuit
+                      ? `${challenge.leaders.find((l) => l.slotNumber === v.leaderSlot)?.leaderName ?? `Leader ${v.leaderSlot}`} C${v.circuit}`
+                      : v.view.replaceAll("-", " ");
+                  return (
+                    <span
+                      key={v.key}
+                      className={`avatar ${v.editing ? "editing" : ""}`}
+                      title={`${v.name} · ${where}${v.editing ? " · editing" : ""}`}
+                    >
+                      {initials(v.name)}
+                    </span>
+                  );
+                })}
+                {otherViewers.length > 8 && <span className="avatar more">+{otherViewers.length - 8}</span>}
+              </span>
+            )}
+          </div>
+          {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
+          <button
+            className="ghost-button"
+            type="button"
+            title="Copy this day's open attempts as a Discord message (uses saved and draft changes)"
+            onClick={() => {
+              const post = buildPlanPost({
+                challengeName: challenge.name,
+                day,
+                leaders: challenge.leaders.map((l) => ({ slot: l.slotNumber, name: l.leaderName, weakness: l.weaknessType })),
+                cells: plan.cells,
+                reports,
+                memberLabel: (id) => members.find((m) => m.id === id)?.displayName ?? id,
+                ruleFor: (leaderSlot, c) => {
+                  const rule = battleRule(challenge, c, leaderSlot);
+                  return /^no rules?$/i.test(rule) ? "" : rule;
+                },
+              });
+              void navigator.clipboard
+                .writeText(post.chunks.join("\n\n"))
+                .then(() =>
+                  setMessage(
+                    `Copied day ${day} plan: ${post.attemptCount} attempts${post.chunks.length > 1 ? ` in ${post.chunks.length} Discord-sized parts` : ""}.`,
+                  ),
+                )
+                .catch(() => setError("Clipboard unavailable in this browser."));
+            }}
+          >
+            Copy day {day} Discord post
+          </button>
           {isAdmin && (
             <>
               <button
@@ -340,16 +494,18 @@ export default function BattlePlanner({
             <span>Budget day</span>
             <select
               aria-label="Budget day"
-              value={autoDay && plan.startAt ? "auto" : manualDay}
+              value={autoDay && effectiveStart ? "auto" : manualDay}
               onChange={(e) => {
                 setAutoDay(e.target.value === "auto");
                 if (e.target.value !== "auto")
                   setManualDay(Number(e.target.value));
               }}
             >
-              {plan.startAt && (
+              {effectiveStart && (
                 <option value="auto">
-                  Live: day {eventDay(plan.startAt, clock)}
+                  {currentDay && currentDay > 0
+                    ? `Live: day ${currentDay}`
+                    : `Live: starts ${new Date(effectiveStart).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
                 </option>
               )}
               {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => (
@@ -381,6 +537,22 @@ export default function BattlePlanner({
           <details>
             <summary>Event settings</summary>
             <div className="battle-controls">
+              {datamineStart && (
+                <div className="field datamine-start">
+                  <span>Datamine battle start</span>
+                  <p className="helper">
+                    {new Date(datamineStart).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} your time
+                    {plan.startAt
+                      ? plan.startAt === datamineStart ? " · in use" : " · a different start is saved"
+                      : " · used automatically until a start is saved"}
+                  </p>
+                  {isAdmin && plan.startAt !== datamineStart && (
+                    <button className="ghost-button" type="button" disabled={busy} onClick={() => change({ ...plan, startAt: datamineStart })}>
+                      Use datamine start
+                    </button>
+                  )}
+                </div>
+              )}
               <label className="field">
                 <span>Day 1 reset (your local time)</span>
                 <input
@@ -455,7 +627,31 @@ export default function BattlePlanner({
           onChange={(strategy) => change({ ...plan, strategy })}
         />
       )}
-      {view === "player-tickets" ? (
+      {view === "teams" ? (
+        <TeamsWorkbench
+          challenge={challenge}
+          plan={plan}
+          reports={reports}
+          members={members}
+          catalog={catalog}
+          isAdmin={isAdmin}
+          currentDay={Math.max(1, day)}
+          onSelectBattle={selectBattle}
+          onApply={(next, summary) => {
+            change(next);
+            setMessage(summary);
+          }}
+        />
+      ) : view === "damage-log" ? (
+        <DamageLog
+          challenge={challenge}
+          plan={plan}
+          reports={reports}
+          members={members}
+          catalog={catalog}
+          onSelectBattle={selectBattle}
+        />
+      ) : view === "player-tickets" ? (
         <section className="panel">
           <div className="budget-summary">
             <span>
@@ -741,8 +937,25 @@ export default function BattlePlanner({
                               selectBattle(l.slotNumber, c);
                             }}
                           >
-                            <span className="rule-label">
-                              {battleRule(challenge, c, l.slotNumber)}
+                            <span className="cell-topline">
+                              <span className="rule-label">
+                                {battleRule(challenge, c, l.slotNumber)}
+                              </span>
+                              <span className="cell-social">
+                                {otherViewers
+                                  .filter((v) => v.leaderSlot === l.slotNumber && v.circuit === c)
+                                  .slice(0, 3)
+                                  .map((v) => (
+                                    <span key={v.key} className={`avatar tiny ${v.editing ? "editing" : ""}`} title={`${v.name} is ${v.editing ? "editing" : "viewing"} this battle`}>
+                                      {initials(v.name)}
+                                    </span>
+                                  ))}
+                                {(counts.get(`${l.slotNumber}:${c}`) ?? 0) > 0 && (
+                                  <span className="comment-count" title="Discussion messages">
+                                    💬 {counts.get(`${l.slotNumber}:${c}`)}
+                                  </span>
+                                )}
+                              </span>
                             </span>
                             <strong>
                               {cleared
@@ -838,6 +1051,14 @@ export default function BattlePlanner({
             </label>
           </div>
         </div>
+        {selectedDamage.entries.length > 0 && !selectedDamage.cleared && (
+          <p className="projection-line">
+            {formatDamage(selectedDamage.remainingTotal)} HP left · {formatDamage(selectedDamage.attackPerTicket)} per attack ticket so far ·{" "}
+            {selectedDamage.projectedTickets === null
+              ? "record HP on every attempt to estimate tickets"
+              : `≈ ${selectedDamage.projectedTickets} more tickets to clear`}
+          </p>
+        )}
         {latestHp && (
           <p className="hp-summary">
             Last reported HP: center{" "}
@@ -882,6 +1103,7 @@ export default function BattlePlanner({
           />
         </label>
         <AttemptEditor
+          teamOptions={battleTeams}
           attempts={selected.attempts}
           members={members}
           catalog={catalog}
@@ -1056,6 +1278,24 @@ export default function BattlePlanner({
         ) : (
           <p className="helper">No reports for this battle.</p>
         )}
+        <BattleDiscussion
+          comments={comments.filter((c) => c.leaderSlot === slot && c.circuit === circuit)}
+          authorName={authorName}
+          onAuthorNameChange={(name) => {
+            setAuthorName(name);
+            storeDisplayName(name);
+          }}
+          profileId={viewer.profileId}
+          isAdmin={isAdmin}
+          onSend={async (body) => {
+            await addBattleComment(challenge.id, slot, circuit, authorName, body);
+            setComments(await fetchBattleComments(challenge.id));
+          }}
+          onDelete={async (id) => {
+            await deleteBattleComment(id);
+            setComments(await fetchBattleComments(challenge.id));
+          }}
+        />
         {reports.some(
           (r) =>
             r.leaderSlot === slot &&

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   activeReport,
+  datamineBattleStart,
   battleRule,
   battleRuleKey,
   applyBulk,
@@ -273,4 +274,15 @@ test("workbook includes actual spend, scheduled budgets, unplanned and void reco
   }) as unknown[][];
   assert.equal(budgets[1][2], 12);
   assert.equal(budgets[1][3], 4);
+});
+
+test("battle start comes from the datamine schedule (day/month/year, 06:00 UTC reset)", () => {
+  const challenge = { datamine: { schedule: [
+    { phase: "Announce", start: "1/12/2026 06:00:00", end: "3/12/2026 06:00:00" },
+    { phase: "Battle", start: "3/12/2026 06:00:00", end: "10/12/2026 06:00:00" },
+  ] } } as unknown as GymChallenge;
+  assert.equal(datamineBattleStart(challenge), "2026-12-03T06:00:00.000Z");
+  assert.equal(eventDay(datamineBattleStart(challenge), Date.parse("2026-12-03T05:59:00Z")), 0);
+  assert.equal(eventDay(datamineBattleStart(challenge), Date.parse("2026-12-04T06:00:00Z")), 2);
+  assert.equal(datamineBattleStart({ datamine: null } as unknown as GymChallenge), null);
 });

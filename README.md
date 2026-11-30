@@ -44,17 +44,18 @@ Design/work notes: [battle-planner-implementation.md](docs/battle-planner-implem
 
 Run `npm run test:battle-plan` for planning/accounting/rule/export regressions. Run `scripts/lib/battle-plan.integration.sql` against local Supabase for permissions, optimistic concurrency, report idempotency/corrections, history preservation, datamine reimports, and current-challenge switching; its fixtures roll back.
 
-### Reusable Type Pair Catalog
+### Pair Catalog (single source of relevant pairs)
 
-The main development app (`npm run dev`) has an admin-only **Type Pair Catalog** tab. Maintain useful pairs for all 18 types with Physical, Special, Both, Sub DPS, or Unclassified categories and optional notes. Useful type is independent of native type, and the same canonical SyncPairsTracker pair can appear under multiple types. The catalog belongs to the current gym.
+The admin **Pair Catalog** tab lists every relevant pair by section:
 
-Apply `npx supabase migration up --local` before using it (migration `20261121010000_type_pair_catalog.sql`). Existing challenges now follow the live type catalog while preserving manual additions, category overrides, and exclusions. Existing hand-curated picks remain manual; importing those into the catalog still requires review. **Preview import** offers existing leader picks grouped by weakness; existing catalog entries are skipped, and conflicting or unclassified rows require review before selection.
+- **Type sections** (all 18 types): attackers (Physical, Special, Physical + Special), Support, and **Rebuff** pairs for leaders weak to that type. A pair's section is independent of its native type.
+- **Generalist sections**, offered for every leader: **Physical break**, **Special break**, **Support & debuff**, **Off-type** (attackers for C1–6, with a damage kind) and **Cheer**.
 
-In **Challenge Admin**, set the useful types and Physical/Special/both attacker preference, with a separate Sub DPS toggle. Types default to the challenge weaknesses. **Preview all leader picks** shows additions, removals, and resulting lists before **Apply all picks to draft**. Each leader also has **Select from catalog**, with independent types, damage filters, and individual pair exclusions. Mixed attackers match either damage filter; unclassified catalog entries are omitted.
+Challenges no longer take hand-picked pairs. The database derives each leader's important pairs (its weakness type's attackers and support), its rebuff list (that type's Rebuff entries) and each challenge's setup lists (the generalist sections) whenever the catalog or a challenge changes. Those tables stay filled for the workbook export and BattlePlanner's GVG selection. Team pickers read the catalog directly.
 
-Save the challenge to persist its filters and manual overrides. Catalog additions, edits, and removals automatically update generated important pairs in the database, including new/custom and datamined challenges. Manual additions, category overrides and exclusions remain exceptions even when they also match the catalog. Recommendations for catalog-configured leaders use the saved important pairs without automatic fallback strikers that could bypass exclusions. Standard planner workbooks and move-level exports continue to read saved challenge picks. Datamine reimports retain filters, picks, and leader IDs.
+Apply `npx supabase migration up --local` for `20261130040000_pair_catalog.sql`. It widens the catalog sections, moves existing challenge setup picks into the generalist sections and per-leader rebuff picks into their type as Rebuff entries (attacker categories are never downgraded), then re-derives every challenge. Old manual picks are replaced by catalog-derived lists. Integration check: `scripts/lib/live-catalog.integration.sql` (rolled back).
 
-Run `npm run test:type-catalog` for filtering, refresh, legacy import, and recommendation regressions. `scripts/lib/type-pair-catalog.integration.sql` checks local Supabase permissions, gym isolation, atomic saves, snapshots, and datamine reimport preservation in a rolled-back transaction; it expects seeded admin/member accounts and at least one imported datamine challenge.
+**Challenge Admin** now covers names, weaknesses, boss types, battle effects, rules and notes, with a per-leader count of catalog attackers/support/rebuff, plus **Export .xlsx**. The old **Gym Challenge** tab and the Roster's recommended-members view were removed (their saved data is untouched); **Roster** keeps imports and members.
 
 ### Keep Excel and browser rosters in sync
 
@@ -96,6 +97,47 @@ The planner's eight leaders, three battle effects, rotating modifier labels, and
 The legacy Gym Challenge view still displays its existing global modifier cycle; Battle Plan uses the imported per-tier rules. Detailed per-tier restrictions, schedules, ticket effects, and rewards are stored in the database and preview, but do not yet have dedicated UI. For No. 4, super-effective-only restrictions start at Extra Battle 4; the imported notes flag this.
 
 Validation rejects incomplete files and stats that the current shared-round schema cannot represent. Run `npm run test:gvg-datamine` after initializing the submodule. The database RPC is executable only by the service role; frontend users retain their existing gym-scoped read access.
+
+## Pasio Gym Battle No. 5 import (attach to the preparation draft)
+
+The No. 5 datamine is `2.75/🥊 Pasio Gym Battle No. 5 (Details).txt` (now the importer's default source). Its Kanto leader order (Brock, Misty, Lt. Surge, Erika, Koga, Sabrina, Blaine, Blue) matches the preparation draft's weakness slots (Fighting, Electric, Ground, Fire, Psychic, Ghost, Rock, Bug), so it is attached to that draft instead of creating a duplicate challenge:
+
+```powershell
+npm.cmd run datamine:sync -- --latest
+npm.cmd run test:gvg-datamine            # the No. 5 test runs once the file is present
+npx supabase migration up --local
+npm.cmd run import:gvg-local              # preview -> exports/gvg-datamine-preview.json
+npm.cmd run import:gvg-local -- --apply --into auto
+```
+
+`--into auto` picks the single same-named challenge without a datamine; pass `--into <challenge UUID>` otherwise. `adopt_gvg_datamine` (service role only) aborts on any weakness mismatch, keeps leader IDs, allocations, rotations, reports and notes, removes the `[Preparation draft]` marker so rules show on the board, then runs the normal importer. Later reimports use the regular path. Integration check: `scripts/lib/gvg-datamine-adopt.integration.sql` (rolled back; needs No. 4 imported as a fixture).
+
+## Live board, discussion, damage log and Discord posts
+
+Apply `npx supabase migration up --local` (migration `20261130020000_live_collaboration.sql`).
+
+- **Live board.** Plan saves, reports and messages broadcast on a private realtime topic per challenge (`gvg:<challenge id>`); open boards refresh within a second. If you have an unsaved draft, a notice tells you someone else saved instead of overwriting your work. The header shows who else is here (initials; clay = editing) and board cells show who is looking at them. Polling every 30 s remains as the fallback when realtime is offline. Realtime access is limited to gym members by `realtime.messages` policies.
+- **Discussion.** Every battle (leader × circuit) has a thread under *Selected battle*; cells show a 💬 count. Any gym member can post; authors or admins can remove (soft delete, kept for audit). Because members may share one login, the "Posting as" name is self-declared and remembered per browser.
+- **Damage Log** tab. Damage per attempt is derived from reported remaining HP (circuit start HP → each report, a clear counts as zero), in rotation order. Unknown HP is excluded from rates rather than guessed. Shows damage per ticket by player (with best team), open battles with HP bars and an estimate of tickets still needed, and a filterable log. The selected battle also shows the estimate.
+- **Discord posts.** *Copy day N Discord post* (all users) copies that day's open attempts grouped by circuit and leader. The bot's `/gvg plan [day] [post] [ping]` previews privately; officers can `post:true` publicly and `ping:true` to mention only linked players who have attempts that day (unlinked players are listed back to the officer). Re-register commands (`npm --prefix bot run register -- --apply`) and restart the bot after updating. The post builder is shared: `shared/discord-plan-post.mjs`.
+- **Theme.** Light/dark follow the OS; the header button cycles auto → light → dark (saved per browser).
+
+Tests: `npm.cmd run test:live`, `test:damage-log`, `test:discord-post`, `npm --prefix bot test`; SQL: `scripts/lib/live-collaboration.integration.sql` (rolled back).
+
+## Teams & Cascade (pairs → teams → who can field → ticket cascade)
+
+Apply `npx supabase migration up --local` (migration `20261130030000_team_library.sql`). The **Teams & Cascade** tab has four steps per leader:
+
+1. **Relevant pairs.** The leader's weakness-type section and the generalist sections of the Pair Catalog, how many members own each and their best builds, plus every rule the leader faces by circuit. *Start team* seeds a team with that pair.
+2. **Teams.** A team is just up to three pairs (plus an optional name and notes); *Duplicate* copies one to tweak. Pickers only offer relevant pairs: the team type's Pair Catalog section plus the break, support and cheer sections (off-type teams: the Off-type section and any catalogued attacker). *New off-type team* makes a team usable against any leader on circuits without the super-effective-only rule (No. 5: C1–6). What a team can be used on is derived from its pairs: physical-only needs a physical damage dealer, special-only a special one (from the catalog category, else the pair's role), super-effective-only needs the leader's weakness type; status-required and move-gauge circuits are assumed fine (the setup run applies status). *Damage* takes center and per-side damage for a 3-ticket run (1–2 tickets scale linearly); Damage Log runs with the same team replace it, per unit.
+3. **Who can field.** A member × team grid: ✓ owns all three pairs (or an alternate), ½ missing one; builds (e.g. 5EXR) are shown for judgement, not required.
+4. **Cascade.** A day-by-day simulation of the rest of the event. Leaders run in parallel; circuit N+1 opens after N clears; center and side HP are tracked separately and carry over within a circuit (a circuit clears when all three are down); tickets are 12 on day 1 plus 3 a day; points are earned on clear. It starts from reported progress and remaining HP, prefers members allocated to a leader in the No. 5 strategy, and explains where each leader stalls (no team fits a rule, nobody can field it, out of tickets). **Apply to plan draft** writes the attempts into Battle Plan cells; in Battle Plan, pick a player for an attempt and its team column lists only the saved teams that player owns (attack: usable on that battle's rule; setup: any team for that leader); pairs can still be hand-picked by expanding the attempt (reported attempts stay in place; hand-edited cells are skipped unless you opt in; cheers are stored as setup attempts with a "Cheer:" note). Review, then **Save plan**.
+
+Re-run after reports come in: measured damage updates the teams and the cascade re-plans from the current state. Engine: `src/lib/team-planning.ts` (pure, `npm.cmd run test:teams`). The BattlePlanner damage engine can later replace estimates as a third damage source.
+
+**Dev proxy.** In dev the app calls Supabase through `/supabase` on its own origin (HTTP and realtime). This lets embedded browsers and phones on your LAN that block cross-port requests use it. Set `VITE_SUPABASE_DIRECT=true` to call `VITE_SUPABASE_URL` directly.
+
+**Event start.** When no Day 1 reset is saved, the planner uses the datamine's Battle start (day/month/year, read as UTC since the game resets at 06:00 UTC). *Event settings → Use datamine start* saves it into the plan so the Discord bot uses the same day numbers. Before the start, budgets use the planning day you pick.
 
 ## Local auth users
 - Member login: `member@gvgplanner.local` / `GauntletMember123!`

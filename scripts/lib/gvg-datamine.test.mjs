@@ -33,3 +33,22 @@ test('fails closed on incomplete or unrepresentable source', () => {
   assert.throws(() => parseGvgDatamine(text.replace('🆔 Gardenia', '🆔 Changed'), source), /identity/);
   assert.throws(() => parseGvgDatamine(text.replace('🎟️ Ticket x3', 'Ticket three'), source), /ticket/);
 });
+
+const no5 = { path: '2.75/🥊 Pasio Gym Battle No. 5 (Details).txt' };
+let no5Text = null;
+try { no5Text = execFileSync('git', ['-C', repo, 'show', `HEAD:${no5.path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* not synced yet */ }
+
+test('No. 5 maps Kanto leaders onto the preparation draft weakness order', { skip: !no5Text && 'run npm run datamine:sync -- --latest first' }, () => {
+  const result = parseGvgDatamine(no5Text, no5);
+  assert.equal(result.name, 'Pasio Gym Battle No. 5');
+  // Must match scripts/prepare-no5-assignments.ts slot order for adopt_gvg_datamine.
+  assert.deepEqual(result.leaders.map((l) => l.weakness_type), ['Fighting', 'Electric', 'Ground', 'Fire', 'Psychic', 'Ghost', 'Rock', 'Bug']);
+  assert.deepEqual(result.leaders.map((l) => l.leader_name), ['Brock', 'Misty', 'Lt. Surge', 'Erika', 'Koga', 'Sabrina', 'Blaine', 'Blue']);
+  // Cross-checked against another gym's independently transcribed No. 5 sheet.
+  assert.equal(result.rounds[0].middle_hp, 500500);
+  assert.equal(result.rounds[0].side_hp, 250250);
+  assert.equal(result.rounds[3].middle_hp, 7983360);
+  assert.equal(result.rounds[14].middle_hp, 80110800);
+  assert.equal(result.rounds[29].middle_hp, 80110800);
+  assert.equal(result.schedule.find((s) => s.phase === 'Battle').start, '3/12/2026 06:00:00');
+});

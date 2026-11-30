@@ -16,18 +16,25 @@ begin
   if (select count(*) from public.gym_challenge_leader_pairs where leader_id=l and pair_id=any(pair_ids[1:2]))<>2 then raise exception 'New challenge did not inherit live catalog'; end if;
   perform public.save_type_pair_catalog(jsonb_build_array(jsonb_build_object('useful_type','Fire','pair_id',pair_ids[1],'damage_category','special')));
   if (select damage_category from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[1])<>'special' then raise exception 'Catalog reclassification did not propagate'; end if;
-  -- Save one manual category override, an additional manual pair, and an exclusion.
+  -- Challenges no longer keep hand-picked pairs: a save with manual picks is re-derived from the catalog.
   select jsonb_agg(jsonb_build_object('slot_number',g.slot_number,'leader_name',g.leader_name,'weakness_type',g.weakness_type,
-    'catalog_selection',case when g.id=l then g.catalog_selection || jsonb_build_object('excludedPairIds',jsonb_build_array(pair_ids[2])) else g.catalog_selection end,
-    'important_pair_ids',case when g.id=l then jsonb_build_array(pair_ids[1],pair_ids[3]) else coalesce((select jsonb_agg(p.pair_id) from public.gym_challenge_leader_pairs p where p.leader_id=g.id),'[]') end,
-    'important_pairs',case when g.id=l then jsonb_build_array(jsonb_build_object('pair_id',pair_ids[1],'damage_category','physical'),jsonb_build_object('pair_id',pair_ids[3],'damage_category','special')) else coalesce((select jsonb_agg(jsonb_build_object('pair_id',p.pair_id,'damage_category',p.damage_category)) from public.gym_challenge_leader_pairs p where p.leader_id=g.id),'[]') end)) into leaders from public.gym_challenge_leaders g where g.challenge_id=c;
+    'important_pair_ids',jsonb_build_array(pair_ids[3]),'important_pairs',jsonb_build_array(jsonb_build_object('pair_id',pair_ids[3],'damage_category','special')))) into leaders
+    from public.gym_challenge_leaders g where g.challenge_id=c;
   perform public.save_gym_challenge(c,'Live catalog integration','',leaders,'A','B','C','{}',null);
+  if exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[3]) then raise exception 'Manual pick survived'; end if;
+  if (select count(*) from public.gym_challenge_leader_pairs where leader_id=l and pair_id=any(pair_ids[1:2]))<>2 then raise exception 'Save dropped catalog picks'; end if;
+  -- Rebuff entries feed the leader rebuff list, not attackers; generalist sections feed challenge setup lists.
   perform public.save_type_pair_catalog(jsonb_build_array(
-    jsonb_build_object('useful_type','Fire','pair_id',pair_ids[1],'damage_category','both'),
-    jsonb_build_object('useful_type','Fire','pair_id',pair_ids[4],'damage_category','physical')));
-  if (select damage_category from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[1])<>'physical' then raise exception 'Manual category override lost'; end if;
-  if not exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[3]) then raise exception 'Manual addition lost'; end if;
-  if exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[2]) then raise exception 'Excluded pair returned'; end if;
+    jsonb_build_object('useful_type','Fire','pair_id',pair_ids[3],'damage_category','rebuff'),
+    jsonb_build_object('useful_type','Physical break','pair_id',pair_ids[4],'damage_category','sub_dps'),
+    jsonb_build_object('useful_type','Cheer','pair_id',pair_ids[3],'damage_category','sub_dps')));
+  if exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[3]) then raise exception 'Rebuff pair listed as attacker'; end if;
+  if not exists(select 1 from public.gym_challenge_leader_setup_pairs where leader_id=l and pair_id=pair_ids[3] and setup_category='rebuff') then raise exception 'Rebuff entry not derived'; end if;
+  if not exists(select 1 from public.gym_challenge_setup_pairs where challenge_id=c and pair_id=pair_ids[4] and setup_category='physical_breaks') then raise exception 'Break section not derived'; end if;
+  if not exists(select 1 from public.gym_challenge_setup_pairs where challenge_id=c and pair_id=pair_ids[3] and setup_category='cheer') then raise exception 'Cheer section not derived'; end if;
+  perform public.delete_type_pair_catalog('Physical break',pair_ids[4]);
+  if exists(select 1 from public.gym_challenge_setup_pairs where challenge_id=c and pair_id=pair_ids[4]) then raise exception 'Deleted section pair remained'; end if;
+  perform public.save_type_pair_catalog(jsonb_build_array(jsonb_build_object('useful_type','Fire','pair_id',pair_ids[4],'damage_category','physical')));
   if not exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[4]) then raise exception 'New catalog pair did not propagate'; end if;
   perform public.delete_type_pair_catalog('Fire',pair_ids[4]);
   if exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[4]) then raise exception 'Deleted generated pick remained'; end if;

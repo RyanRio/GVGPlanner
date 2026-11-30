@@ -201,3 +201,53 @@ test("server-wide mode still rejects DMs, other servers and missing channels", a
   }
   assert.equal(calls, 0);
 });
+
+function planInteraction(options = []) {
+  const i = interaction();
+  i.options.getSubcommand = () => "plan";
+  i.options.data = [{ options }];
+  return i;
+}
+const planContext = (officer) => ({
+  actor: { memberId: "pab", officer },
+  challenge: { id: "c", name: "No. 5", leaders: [{ slot: 1, name: "Brock", weakness: "Fighting" }] },
+  members: [{ id: "pab", name: "Pab" }, { id: "rei", name: "Rei" }],
+  links: [{ userId: "444444444444444444", memberId: "pab" }],
+  workspace: {
+    plan: { start_at: null, circuit_count: 15 },
+    cells: [{ leader_slot: 1, circuit: 4, notes: "", attempts: [
+      { id: "a1", memberId: "pab", purpose: "attack", tickets: 2, day: 2, team: [], notes: "" },
+      { id: "a2", memberId: "rei", purpose: "setup", tickets: 1, day: 2, team: [], notes: "" },
+    ] }],
+    reports: [],
+  },
+});
+test("plan previews privately by default without mentions", async () => {
+  const handler = createHandler(config, { context: async () => planContext(false) });
+  const i = planInteraction([{ name: "day", value: 2 }]);
+  await handler(i);
+  assert.ok(!i.responses.some((r) => r.followUp));
+  assert.match(i.responses[1].content, /Day 2 plan/);
+  assert.match(i.responses[1].content, /Attack · Pab · 2t/);
+  assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
+});
+test("only officers can post publicly", async () => {
+  const handler = createHandler(config, { context: async () => planContext(false) });
+  const i = planInteraction([{ name: "day", value: 2 }, { name: "post", value: true }]);
+  await handler(i);
+  assert.ok(!i.responses.some((r) => r.followUp));
+  assert.match(i.responses.at(-1).content, /Only gym officers/);
+});
+test("officer post pings only linked assignees and reports unlinked ones", async () => {
+  const handler = createHandler(config, { context: async () => planContext(true) });
+  const i = planInteraction([{ name: "day", value: 2 }, { name: "post", value: true }, { name: "ping", value: true }]);
+  await handler(i);
+  const posts = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].flags, 0);
+  assert.match(posts[0].content, /Attack · <@444444444444444444> · 2t/);
+  assert.match(posts[0].content, /Setup · Rei · 1t/);
+  assert.deepEqual(posts[0].allowedMentions, { parse: [], users: ["444444444444444444"] });
+  assert.match(i.responses.at(-1).content, /pinging 1 linked player/);
+  assert.match(i.responses.at(-1).content, /Not linked, so not pinged: Rei/);
+});

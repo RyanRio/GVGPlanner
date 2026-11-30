@@ -222,6 +222,23 @@ export const command = new SlashCommandBuilder()
       ),
   )
   .addSubcommand((s) =>
+    day(
+      s
+        .setName("plan")
+        .setDescription("A day's rotation; officers can post it publicly and ping assignees"),
+    )
+      .addBooleanOption((o) =>
+        o
+          .setName("post")
+          .setDescription("Officer: post the plan publicly in this channel"),
+      )
+      .addBooleanOption((o) =>
+        o
+          .setName("ping")
+          .setDescription("Officer: mention linked players with attempts (needs post)"),
+      ),
+  )
+  .addSubcommand((s) =>
     s
       .setName("status")
       .setDescription("Check the current challenge and your roster link"),

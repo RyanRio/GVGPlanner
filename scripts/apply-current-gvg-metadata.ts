@@ -8,7 +8,8 @@ import { parseGvgDatamine } from './lib/gvg-datamine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
-  source: { type: 'string', default: '2.73/🥊 Pasio Gym Battle No. 4.txt' },
+  source: { type: 'string', default: '2.75/🥊 Pasio Gym Battle No. 5 (Details).txt' },
+  into: { type: 'string' },
   apply: { type: 'boolean', default: false },
   'gym-id': { type: 'string' },
   output: { type: 'string' }
@@ -47,9 +48,23 @@ if (values.apply) {
     if (data.length !== 1) throw new Error('Specify --gym-id when the database does not contain exactly one gym');
     gymId = data[0].id;
   }
-  const { data, error } = await client.rpc('import_gvg_datamine', { p_gym_id: gymId, p_metadata: metadata });
+  let target = values.into;
+  if (target === 'auto') {
+    // Adopt the hand-made challenge with the same name that has no datamine yet (e.g. a preparation draft).
+    const { data: matches, error: findError } = await client.from('gym_challenges')
+      .select('id,name,datamine').eq('gym_id', gymId).eq('name', metadata.name);
+    if (findError) throw findError;
+    const already = matches.find((c) => c.datamine?.source?.path === metadata.source.path);
+    const drafts = matches.filter((c) => !c.datamine);
+    if (already) { target = undefined; console.log(`${metadata.name} already imported (${already.id}); reimporting in place.`); }
+    else if (drafts.length !== 1) throw new Error(`--into auto found ${drafts.length} challenges named "${metadata.name}" without a datamine; pass --into <challenge UUID>`);
+    else target = drafts[0].id;
+  }
+  const { data, error } = target
+    ? await client.rpc('adopt_gvg_datamine', { p_gym_id: gymId, p_challenge_id: target, p_metadata: metadata })
+    : await client.rpc('import_gvg_datamine', { p_gym_id: gymId, p_metadata: metadata });
   if (error) throw error;
-  console.log(`Imported ${metadata.name} (${data}) into ${url}. Current challenge selection preserved.`);
+  console.log(`${target ? 'Attached datamine to existing challenge' : 'Imported'} ${metadata.name} (${data}) into ${url}. Current challenge selection preserved.`);
 } else {
-  console.log('Preview only. Use --apply to import as a separate challenge; choose it as current in the app when ready.');
+  console.log('Preview only. Use --apply to import (add --into auto to attach to an existing same-named draft); choose it as current in the app when ready.');
 }

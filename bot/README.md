@@ -6,6 +6,7 @@ Implemented commands:
 
 - `/gvg ping user:<Discord member>`: post `@member bonk stop being lazy` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
 
+- `/gvg plan [day] [post] [ping]`: the day's open attempts grouped by circuit/leader. Private preview by default; officers can `post:true` publicly and add `ping:true` to mention only linked players with attempts that day. Unlinked players are listed back privately.
 - `/gvg next [player] [day]`: upcoming attempts and attacks in progress, including exact attempt IDs.
 - `/gvg tickets [player] [day]`: released/actual/pending/unscheduled tickets and event budget warnings.
 - `/gvg start [attempt] [day]`: mark an attempt in progress; actual tickets are already spent.

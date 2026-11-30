@@ -24,7 +24,11 @@
     "test:challenge-form": "tsx --test scripts/lib/challenge-form.test.ts",
     "test:battle-plan": "tsx --test scripts/lib/battle-plan.test.ts scripts/lib/ticket-parameters.test.ts",
     "test:type-catalog": "tsx --test scripts/lib/type-pair-catalog.test.ts scripts/lib/important-pairs.test.ts",
-    "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs"
+    "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs",
+    "test:live": "tsx --test scripts/lib/live-collaboration.test.ts",
+    "test:damage-log": "tsx --test scripts/lib/damage-log.test.ts",
+    "test:discord-post": "node --test shared/discord-plan-post.test.mjs",
+    "test:teams": "tsx --test scripts/lib/team-planning.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BattleAttempt, BattleReport } from "./lib/battle-plan";
 import {
   activeReport,
@@ -6,6 +7,7 @@ import {
 } from "./lib/battle-plan";
 import type { ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
+import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
 
 export function AttemptEditor({
   attempts,
@@ -15,7 +17,10 @@ export function AttemptEditor({
   readOnly,
   onChange,
   onReport,
+  teamOptions = { attack: [], setup: [] },
 }: {
+  /** Saved teams for this battle: attack = usable on its rule; setup = any team for this leader. */
+  teamOptions?: { attack: TeamTemplate[]; setup: TeamTemplate[] };
   attempts: BattleAttempt[];
   members: ImportedMember[];
   catalog: PairCatalog;
@@ -40,6 +45,14 @@ export function AttemptEditor({
       return;
     onChange(next);
   }
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   return (
     <div className="attempt-list">
       {attempts.map((attempt, index) => {
@@ -47,15 +60,26 @@ export function AttemptEditor({
         const locked = readOnly || Boolean(report);
         const owner = members.find((m) => m.id === attempt.memberId);
         const warnings = ownershipWarnings(attempt, members);
+        // New, unassigned attempts open automatically so they can be filled in.
+        const open =
+          openIds.has(attempt.id) ||
+          (!locked && !attempt.memberId && attempt.team.length === 0);
         const pairOptions = [...catalog.byId.values()].sort(
           (a, b) =>
             Number(owner?.pairs.some((p) => p.pairId === b.pairId)) -
               Number(owner?.pairs.some((p) => p.pairId === a.pairId)) ||
             a.label.localeCompare(b.label),
         );
+        const status = report ? report.status.replaceAll("_", " ") : "planned";
+        // Player first, then only the teams they own that suit this attempt.
+        const ownedTeams = owner
+          ? (attempt.purpose === "setup" ? teamOptions.setup : teamOptions.attack)
+              .filter((t) => fieldTeam(t, owner).status === "full")
+              .sort((a, b) => a.name.localeCompare(b.name))
+          : [];
         return (
           <article
-            className={`attempt-card ${report ? "reported" : ""}`}
+            className={`attempt-row ${report ? "reported" : ""} ${locked ? "locked" : ""} ${open ? "open" : ""}`}
             key={attempt.id}
             draggable={!locked}
             onDragStart={(event) => {
@@ -69,218 +93,252 @@ export function AttemptEditor({
               if (source !== "") move(Number(source), index);
             }}
           >
-            <TeamPreview team={attempt.team} catalog={catalog} />
-            <div className="attempt-heading">
-              <strong>
-                {index + 1}. {attempt.purpose === "setup" ? "Setup" : "Attack"}
-              </strong>
-              <span>
-                {report ? report.status.replaceAll("_", " ") : "Planned"}
+            <div className="attempt-summary">
+              <span className="drag-handle" aria-hidden="true" title={locked ? "Reported attempts are fixed" : "Drag to reorder"}>
+                ⋮⋮
               </span>
-            </div>
-            <div className="attempt-fields">
-              <label className="field">
-                <span>Player</span>
-                <select
-                  aria-label={`Player for attempt ${index + 1}`}
-                  disabled={locked}
-                  value={attempt.memberId}
-                  onChange={(e) => update(index, { memberId: e.target.value })}
-                >
-                  <option value="">Unassigned</option>
-                  {!owner && attempt.memberId && (
-                    <option value={attempt.memberId}>
-                      {attempt.memberId} (inactive)
-                    </option>
-                  )}
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Purpose</span>
-                <select
-                  aria-label={`Purpose for attempt ${index + 1}`}
-                  disabled={locked}
-                  value={attempt.purpose}
-                  onChange={(e) =>
-                    update(index, {
-                      purpose: e.target.value as BattleAttempt["purpose"],
-                    })
-                  }
-                >
-                  <option value="setup">Setup</option>
-                  <option value="attack">Attack</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Tickets</span>
-                <select
-                  aria-label={`Tickets for attempt ${index + 1}`}
-                  disabled={locked}
-                  value={attempt.tickets}
-                  onChange={(e) =>
-                    update(index, { tickets: Number(e.target.value) })
-                  }
-                >
-                  {[1, 2, 3].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Event day</span>
-                <select
-                  aria-label={`Day for attempt ${index + 1}`}
-                  disabled={locked}
-                  value={attempt.day ?? ""}
-                  onChange={(e) =>
-                    update(index, {
-                      day: e.target.value ? Number(e.target.value) : null,
-                    })
-                  }
-                >
-                  <option value="">Unscheduled</option>
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n} value={n}>
-                      Day {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="team-slots">
-              {[0, 1, 2].map((slot) => (
-                <label className="field" key={slot}>
-                  <span>Team slot {slot + 1}</span>
+              <span className="attempt-index">{index + 1}</span>
+              <button
+                type="button"
+                className={`purpose-chip ${attempt.purpose}`}
+                aria-label={`Purpose for attempt ${index + 1}: ${attempt.purpose}. Click to switch.`}
+                disabled={locked}
+                onClick={() =>
+                  update(index, {
+                    purpose: attempt.purpose === "setup" ? "attack" : "setup",
+                  })
+                }
+              >
+                {attempt.purpose === "setup" ? "Setup" : "Attack"}
+              </button>
+              <select
+                aria-label={`Player for attempt ${index + 1}`}
+                disabled={locked}
+                value={attempt.memberId}
+                onChange={(e) => update(index, { memberId: e.target.value })}
+              >
+                <option value="">Unassigned</option>
+                {!owner && attempt.memberId && (
+                  <option value={attempt.memberId}>
+                    {attempt.memberId} (inactive)
+                  </option>
+                )}
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={`Tickets for attempt ${index + 1}`}
+                disabled={locked}
+                value={attempt.tickets}
+                onChange={(e) =>
+                  update(index, { tickets: Number(e.target.value) })
+                }
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n} tkt
+                  </option>
+                ))}
+              </select>
+              <select
+                className="attempt-day"
+                aria-label={`Day for attempt ${index + 1}`}
+                disabled={locked}
+                value={attempt.day ?? ""}
+                onChange={(e) =>
+                  update(index, {
+                    day: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+              >
+                <option value="">Unscheduled</option>
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    Day {n}
+                  </option>
+                ))}
+              </select>
+              <span className="attempt-team">
+                {attempt.team.length > 0 && <TeamPreview team={attempt.team} catalog={catalog} />}
+                {!locked && owner ? (
                   <select
-                    aria-label={`Team slot ${slot + 1} for attempt ${index + 1}`}
-                    disabled={locked}
-                    value={attempt.team[slot] ?? ""}
+                    className="team-pick"
+                    aria-label={`Team for attempt ${index + 1}`}
+                    value={ownedTeams.find((t) => reportMatchesTeam(t, attempt.team))?.id ?? ""}
                     onChange={(e) => {
-                      const team = [...attempt.team];
-                      team[slot] = e.target.value;
-                      update(index, { team: team.filter(Boolean) });
+                      const team = ownedTeams.find((t) => t.id === e.target.value);
+                      if (!team) return;
+                      update(index, { team: fieldTeam(team, owner).pairIds, notes: attempt.notes || team.name });
                     }}
                   >
-                    <option value="">No pair</option>
-                    {pairOptions
-                      .filter(
-                        (p) =>
-                          !attempt.team.includes(p.pairId) ||
-                          attempt.team[slot] === p.pairId,
-                      )
-                      .map((pair) => {
-                        const owned = owner?.pairs.find(
-                          (p) => p.pairId === pair.pairId,
-                        );
-                        return (
-                          <option key={pair.pairId} value={pair.pairId}>
-                            {owned
-                              ? `✓ ${owned.syncLevel}/5${owned.isEx ? " EX" : ""} · `
-                              : ""}
-                            {pair.label}
-                          </option>
-                        );
-                      })}
+                    <option value="">
+                      {ownedTeams.length
+                        ? attempt.team.length ? "Other pairs (expand to edit)" : `Choose a team (${ownedTeams.length})`
+                        : `No saved ${attempt.purpose} team owned`}
+                    </option>
+                    {ownedTeams.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
                   </select>
-                </label>
-              ))}
+                ) : (
+                  !attempt.team.length && <span className="attempt-team-empty">{locked ? "No team" : "Pick a player first"}</span>
+                )}
+                {warnings.length > 0 && (
+                  <span className="warning" title="Some pairs are not in this player's imported roster">
+                    ⚠
+                  </span>
+                )}
+              </span>
+              <span className="attempt-actions">
+                <span className={`attempt-status ${report ? "done" : ""}`}>{status}</span>
+                {onReport && !readOnly && (
+                  <button
+                    className="ghost-button"
+                    type="button"
+                    disabled={!attempt.memberId}
+                    onClick={() => onReport(attempt)}
+                  >
+                    {report ? "Correct" : "Report"}
+                  </button>
+                )}
+                <button
+                  className="ghost-button icon-button"
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`${open ? "Collapse" : "Expand"} attempt ${index + 1}`}
+                  onClick={() => toggle(attempt.id)}
+                >
+                  {open ? "▴" : "▾"}
+                </button>
+              </span>
+              {!open && attempt.notes && (
+                <span className="attempt-note-preview" title={attempt.notes}>
+                  {attempt.notes}
+                </span>
+              )}
             </div>
-            {warnings.length > 0 && (
-              <p className="warning">
-                Not in this player’s imported roster:{" "}
-                {warnings
-                  .map((id) => catalog.byId.get(id)?.label ?? id)
-                  .join(", ")}
-                . Verify ownership or refresh their roster.
-              </p>
-            )}
-            <label className="field">
-              <span>Instructions</span>
-              <input
-                aria-label={`Instructions for attempt ${index + 1}`}
-                disabled={locked}
-                value={attempt.notes}
-                onChange={(e) => update(index, { notes: e.target.value })}
-                placeholder="Team order, target, handoff…"
-              />
-            </label>
-            <div className="button-row">
-              {!readOnly && (
-                <>
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    disabled={
-                      locked ||
-                      index === 0 ||
-                      Boolean(activeReport(reports, attempts[index - 1]?.id))
-                    }
-                    onClick={() => move(index, index - 1)}
-                  >
-                    ↑ Earlier
-                  </button>
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    disabled={
-                      locked ||
-                      index === attempts.length - 1 ||
-                      Boolean(activeReport(reports, attempts[index + 1]?.id))
-                    }
-                    onClick={() => move(index, index + 1)}
-                  >
-                    ↓ Later
-                  </button>
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    disabled={attempts.length >= 30}
-                    onClick={() =>
-                      onChange([...attempts, ...cloneAttempts([attempt])])
-                    }
-                  >
-                    Duplicate
-                  </button>
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    disabled={
-                      locked ||
-                      attempts
-                        .slice(index + 1)
-                        .some((a) => activeReport(reports, a.id))
-                    }
-                    onClick={() =>
-                      onChange(attempts.filter((a) => a.id !== attempt.id))
-                    }
-                  >
-                    Remove
-                  </button>
-                  {onReport && (
+            {open && (
+              <div className="attempt-detail">
+                <div className="team-slots">
+                  {[0, 1, 2].map((slot) => (
+                    <label className="field" key={slot}>
+                      <span>Team slot {slot + 1}</span>
+                      <select
+                        aria-label={`Team slot ${slot + 1} for attempt ${index + 1}`}
+                        disabled={locked}
+                        value={attempt.team[slot] ?? ""}
+                        onChange={(e) => {
+                          const team = [...attempt.team];
+                          team[slot] = e.target.value;
+                          update(index, { team: team.filter(Boolean) });
+                        }}
+                      >
+                        <option value="">No pair</option>
+                        {pairOptions
+                          .filter(
+                            (p) =>
+                              !attempt.team.includes(p.pairId) ||
+                              attempt.team[slot] === p.pairId,
+                          )
+                          .map((pair) => {
+                            const owned = owner?.pairs.find(
+                              (p) => p.pairId === pair.pairId,
+                            );
+                            return (
+                              <option key={pair.pairId} value={pair.pairId}>
+                                {owned
+                                  ? `✓ ${owned.syncLevel}/5${owned.isEx ? " EX" : ""} · `
+                                  : ""}
+                                {pair.label}
+                              </option>
+                            );
+                          })}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                {warnings.length > 0 && (
+                  <p className="warning">
+                    Not in this player’s imported roster:{" "}
+                    {warnings
+                      .map((id) => catalog.byId.get(id)?.label ?? id)
+                      .join(", ")}
+                    . Verify ownership or refresh their roster.
+                  </p>
+                )}
+                <label className="field">
+                  <span>Instructions</span>
+                  <input
+                    aria-label={`Instructions for attempt ${index + 1}`}
+                    disabled={locked}
+                    value={attempt.notes}
+                    onChange={(e) => update(index, { notes: e.target.value })}
+                    placeholder="Team order, target, handoff…"
+                  />
+                </label>
+                {!readOnly && (
+                  <div className="button-row">
                     <button
                       className="ghost-button"
                       type="button"
-                      disabled={!attempt.memberId}
-                      onClick={() => onReport(attempt)}
+                      disabled={
+                        locked ||
+                        index === 0 ||
+                        Boolean(activeReport(reports, attempts[index - 1]?.id))
+                      }
+                      onClick={() => move(index, index - 1)}
                     >
-                      {report ? "View / correct report" : "Report attempt"}
+                      ↑ Earlier
                     </button>
-                  )}
-                </>
-              )}
-            </div>
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      disabled={
+                        locked ||
+                        index === attempts.length - 1 ||
+                        Boolean(activeReport(reports, attempts[index + 1]?.id))
+                      }
+                      onClick={() => move(index, index + 1)}
+                    >
+                      ↓ Later
+                    </button>
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      disabled={attempts.length >= 30}
+                      onClick={() =>
+                        onChange([...attempts, ...cloneAttempts([attempt])])
+                      }
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      className="ghost-button danger"
+                      type="button"
+                      disabled={
+                        locked ||
+                        attempts
+                          .slice(index + 1)
+                          .some((a) => activeReport(reports, a.id))
+                      }
+                      onClick={() =>
+                        onChange(attempts.filter((a) => a.id !== attempt.id))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </article>
         );
       })}
       {!attempts.length && (
-        <p className="helper">
+        <p className="helper attempt-empty">
           No attempts planned. Add setup and attack attempts, or paste a
           rotation.
         </p>

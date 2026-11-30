@@ -26,6 +26,16 @@ export const pokemonTypes = [
   "Steel",
   "Water",
 ];
+/** Pair Catalog sections that aren't a Pokémon type: generalists usable on any leader. */
+export const generalistSections = ["Physical break", "Special break", "Support & debuff", "Off-type", "Cheer"] as const;
+export const catalogSections: string[] = [...pokemonTypes, ...generalistSections];
+export const isGeneralistSection = (section: string) => (generalistSections as readonly string[]).includes(section);
+/** Categories offered per section: type sections classify attackers/support/rebuff; Off-type attackers need a damage kind. */
+export function sectionCategories(section: string): DamageCategory[] {
+  if (section === "Off-type") return ["physical", "special", "both"];
+  if (isGeneralistSection(section)) return ["sub_dps"];
+  return ["physical", "special", "both", "sub_dps", "rebuff"];
+}
 export interface TypePairEntry {
   usefulType: string;
   pairId: string;

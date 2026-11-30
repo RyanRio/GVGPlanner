@@ -186,6 +186,19 @@ export function eventDay(
     Math.min(7, Math.floor((now - new Date(startAt).getTime()) / 86400000) + 1),
   );
 }
+/**
+ * Battle-phase start from the datamine schedule ("3/12/2026 06:00:00", day/month/year).
+ * Pokémon Masters resets at 06:00 UTC (15:00 JST), so datamine times are read as UTC.
+ */
+export function datamineBattleStart(challenge: Pick<GymChallenge, "datamine">): string | null {
+  const schedule = (challenge.datamine as { schedule?: { phase: string; start: string }[] } | null | undefined)?.schedule;
+  const start = schedule?.find((s) => /^battle$/i.test(s.phase))?.start;
+  const m = start?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const [, d, mo, y, h, mi, sec] = m.map(Number);
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, sec || 0));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 export function ticketsReleased(day: number) {
   return day < 1 ? 0 : 12 + 3 * (Math.min(7, day) - 1);
 }

@@ -1,7 +1,7 @@
 import type { CatalogPair, DamageCategory, ImportantPair } from "../types";
 
 export const damageLabels: Record<DamageCategory, string> = {
-  physical: "Physical", special: "Special", both: "Physical + Special", sub_dps: "Sub DPS", unclassified: "Unclassified"
+  physical: "Physical", special: "Special", both: "Physical + Special", sub_dps: "Support", rebuff: "Rebuff", unclassified: "Unclassified"
 };
 
 export function importantPairLabel(pair: ImportantPair) {

@@ -67,7 +67,7 @@ export interface AuthProfile {
   appRole: AppRole;
 }
 
-export type DamageCategory = "physical" | "special" | "both" | "sub_dps" | "unclassified";
+export type DamageCategory = "physical" | "special" | "both" | "sub_dps" | "rebuff" | "unclassified";
 
 export interface ImportantPair extends CatalogPair {
   damageCategory?: DamageCategory;
