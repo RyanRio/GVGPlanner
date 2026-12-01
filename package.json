@@ -10,6 +10,7 @@
     "seed:catalog": "node scripts/generate-sync-pairs-seed.mjs",
     "seed:auth-local": "node scripts/seed-local-auth.mjs",
     "sync:catalog-local": "node scripts/sync-catalog-local.mjs",
+    "sync:catalog-remote": "node scripts/sync-catalog-remote.mjs",
     "import:rosters-local": "node scripts/import-rosters-local.mjs",
     "apply:gvg-meta-local": "tsx scripts/apply-current-gvg-metadata.ts",
     "export:challenge-local": "tsx scripts/export-challenge-local.ts",

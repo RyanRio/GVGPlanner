@@ -27,6 +27,9 @@ execFileSync(
     "postgres",
     "-d",
     "postgres",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "--single-transaction",
     "-f",
     "-"
   ],

@@ -60,6 +60,19 @@ function pairId(pair) {
   return `${pair.dexNumber}|${pair.pokemonNumber}`;
 }
 
+function normalizeReleaseDate(value, id) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const epochSeconds = typeof value === "number" || (typeof value === "string" && /^-?\d+$/.test(value))
+    ? Number(value)
+    : NaN;
+  const date = new Date(dateOnly ? value : Number.isSafeInteger(epochSeconds) ? epochSeconds * 1000 : NaN);
+  const iso = Number.isNaN(date.getTime()) ? "" : date.toISOString().split("T")[0];
+  if (/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(iso) && (!dateOnly || iso === value)) return iso;
+  throw new Error(`Invalid release date for sync pair ${id}: ${JSON.stringify(value)}`);
+}
+
 const header = [
   "insert into public.sync_pairs (",
   "  id,",
@@ -89,6 +102,7 @@ const header = [
 ];
 
 const values = SYNCPAIRS.map((pair) => {
+  const id = pairId(pair);
   const form = Array.isArray(pair.pokemonForm) && pair.pokemonForm.length ? pair.pokemonForm.join(" ") : null;
   const images = Array.isArray(pair.images) ? pair.images : [];
   const themes = Array.isArray(pair.themes) ? pair.themes : [];
@@ -105,7 +119,7 @@ const values = SYNCPAIRS.map((pair) => {
 
   return [
     "  (",
-    `    ${sqlText(pairId(pair))},`,
+    `    ${sqlText(id)},`,
     `    ${sqlText(buildDisplayLabel(pair))},`,
     `    ${sqlText(pair.trainerName)},`,
     `    ${sqlText(pair.trainerAlt || null)},`,
@@ -121,7 +135,7 @@ const values = SYNCPAIRS.map((pair) => {
     `    ${sqlText(pair.pokemonType)},`,
     `    ${sqlText(pair.pokemonWeak || null)},`,
     `    ${sqlText(pair.syncPairRegion)},`,
-    `    ${sqlText(pair.releaseDate || null)}::date,`,
+    `    ${sqlText(normalizeReleaseDate(pair.releaseDate, id))}::date,`,
     `    ${sqlText(images[0] || null)},`,
     `    ${sqlJson(images)},`,
     `    ${sqlJson(themes)},`,

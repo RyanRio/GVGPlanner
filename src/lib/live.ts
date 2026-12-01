@@ -16,6 +16,9 @@ export type LiveChange = {
 export type LiveStatus = "connecting" | "live" | "offline";
 
 const NAME_KEY = "gvg-display-name";
+// Hosted Realtime allows five Presence calls per client in 30 seconds.
+const PRESENCE_INTERVAL_MS = 8_000;
+let lastPresenceAt = -Infinity;
 export function readDisplayName(fallback: string) {
   try {
     return window.localStorage.getItem(NAME_KEY)?.trim() || fallback;
@@ -54,6 +57,7 @@ export function useLiveChallenge(
     if (!client) return;
     let disposed = false;
     let channel: RealtimeChannel | null = null;
+    setStatus("connecting");
     void (async () => {
       await client.realtime.setAuth();
       if (disposed) return;
@@ -78,7 +82,6 @@ export function useLiveChallenge(
           if (disposed) return;
           if (state === "SUBSCRIBED") {
             setStatus("live");
-            void channel?.track(presenceRef.current);
           } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
             setStatus("offline");
           }
@@ -91,11 +94,18 @@ export function useLiveChallenge(
     };
   }, [challengeId]);
 
-  // Re-announce when what we're looking at changes.
+  // Share the latest state once at join, then coalesce quick changes.
   const presenceKey = JSON.stringify(presence);
   useEffect(() => {
-    if (status === "live") void channelRef.current?.track(presenceRef.current);
-  }, [presenceKey, status]);
+    const channel = channelRef.current;
+    if (status !== "live" || !channel) return;
+    const delay = Math.max(0, lastPresenceAt + PRESENCE_INTERVAL_MS - performance.now());
+    const timer = setTimeout(() => {
+      lastPresenceAt = performance.now();
+      void channel.track(presenceRef.current);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [challengeId, presenceKey, status]);
 
   return { status, viewers };
 }

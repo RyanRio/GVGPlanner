@@ -47,8 +47,8 @@ values
     'icons/Scottie_0025_3.png',
     '["icons/Scottie_0025_3.png","icons/Bettie_0025_3.png","icons/Scottie_0025_4.png","icons/Bettie_0025_4.png","icons/Scottie_0025_5.png","icons/Bettie_0025_5.png","icons/Scottie_0025_EX.png","icons/Bettie_0025_EX.png"]'::jsonb,
     '["Electric","Main Character","Pasio"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"","internal_pokemon_name":"pm0025_00_pikachu"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0255',
@@ -71,8 +71,8 @@ values
     'icons/Bettie_0255_3.png',
     '["icons/Bettie_0255_3.png","icons/Scottie_0255_3.png","icons/Bettie_0255_4.png","icons/Scottie_0255_4.png","icons/Bettie_0255_5.png","icons/Scottie_0255_5.png"]'::jsonb,
     '["Fire","Main Character","Pasio"]'::jsonb,
-    '["Multiple Units","Starter","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"","internal_pokemon_name":"pm0255_00_achamo"}'::jsonb
+    '["Starter","Multiple Units","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0791',
@@ -95,8 +95,8 @@ values
     'icons/Scottie_0791_5.png',
     '["icons/Scottie_0791_5.png","icons/Bettie_0791_5.png","icons/Scottie_0791_EX.png","icons/Bettie_0791_EX.png"]'::jsonb,
     '["Steel","Main Character","Pasio"]'::jsonb,
-    '["Legendary Adventures","Multiple Units","Legendary","Grid3","GridExpansion","Multiple Pokemon","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"","internal_pokemon_name":"pm0873_00_sun"}'::jsonb
+    '["Legendary","Multiple Units","Multiple Pokemon","Grid3","GridExpansion","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0638',
@@ -119,8 +119,8 @@ values
     'icons/Scottie_0638_5.png',
     '["icons/Scottie_0638_5.png","icons/Bettie_0638_5.png"]'::jsonb,
     '["Fighting","Main Character","Pasio"]'::jsonb,
-    '["Multiple Units","Legendary","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0638_00_cobalon"}'::jsonb
+    '["Legendary","Multiple Units","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0377',
@@ -143,8 +143,8 @@ values
     'icons/Scottie_0377_5.png',
     '["icons/Scottie_0377_5.png","icons/Bettie_0377_5.png"]'::jsonb,
     '["Rock","Main Character","Pasio"]'::jsonb,
-    '["Multiple Units","Legendary","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0377_00_regirock"}'::jsonb
+    '["Legendary","Multiple Units","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: An Ally","Stat Boost: SpDef: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0481',
@@ -167,8 +167,8 @@ values
     'icons/Scottie_0481_5.png',
     '["icons/Scottie_0481_5.png","icons/Bettie_0481_5.png"]'::jsonb,
     '["Psychic","Main Character","Pasio"]'::jsonb,
-    '["Multiple Units","Legendary","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0481_00_emrit"}'::jsonb
+    '["Legendary","Multiple Units","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0379',
@@ -191,8 +191,8 @@ values
     'icons/Scottie_0379_5.png',
     '["icons/Scottie_0379_5.png","icons/Bettie_0379_5.png"]'::jsonb,
     '["Steel","Main Character","Pasio"]'::jsonb,
-    '["Legendary","Multiple Units","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0379_00_registeel"}'::jsonb
+    '["Legendary","Multiple Units","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0869',
@@ -215,8 +215,8 @@ values
     'icons/Scottie_0869_4.png',
     '["icons/Scottie_0869_4.png","icons/Bettie_0869_4.png","icons/Scottie_0869_5.png","icons/Bettie_0869_5.png","icons/Scottie_0869-2_4.png","icons/Bettie_0869-2_4.png","icons/Scottie_0869-2_5.png","icons/Bettie_0869-2_5.png","icons/Scottie_0869-3_4.png","icons/Bettie_0869-3_4.png","icons/Scottie_0869-3_5.png","icons/Bettie_0869-3_5.png","icons/Scottie_0869-4_4.png","icons/Bettie_0869-4_4.png","icons/Scottie_0869-4_5.png","icons/Bettie_0869-4_5.png","icons/Scottie_0869-5_4.png","icons/Bettie_0869-5_4.png","icons/Scottie_0869-5_5.png","icons/Bettie_0869-5_5.png","icons/Scottie_0869-6_4.png","icons/Bettie_0869-6_4.png","icons/Scottie_0869-6_5.png","icons/Bettie_0869-6_5.png","icons/Scottie_0869-7_4.png","icons/Bettie_0869-7_4.png","icons/Scottie_0869-7_5.png","icons/Bettie_0869-7_5.png"]'::jsonb,
     '["Fairy","Main Character","Pasio"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"","internal_pokemon_name":"pm0869_11_11_mawhip"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeFairy","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0869|2',
@@ -239,8 +239,8 @@ values
     'icons/Scottie_0869_4.png',
     '["icons/Scottie_0869_4.png","icons/Bettie_0869_4.png","icons/Scottie_0869_5.png","icons/Bettie_0869_5.png","icons/Scottie_0869-2_4.png","icons/Bettie_0869-2_4.png","icons/Scottie_0869-2_5.png","icons/Bettie_0869-2_5.png","icons/Scottie_0869-3_4.png","icons/Bettie_0869-3_4.png","icons/Scottie_0869-3_5.png","icons/Bettie_0869-3_5.png","icons/Scottie_0869-4_4.png","icons/Bettie_0869-4_4.png","icons/Scottie_0869-4_5.png","icons/Bettie_0869-4_5.png","icons/Scottie_0869-5_4.png","icons/Bettie_0869-5_4.png","icons/Scottie_0869-5_5.png","icons/Bettie_0869-5_5.png","icons/Scottie_0869-6_4.png","icons/Bettie_0869-6_4.png","icons/Scottie_0869-6_5.png","icons/Bettie_0869-6_5.png","icons/Scottie_0869-7_4.png","icons/Bettie_0869-7_4.png","icons/Scottie_0869-7_5.png","icons/Bettie_0869-7_5.png"]'::jsonb,
     '["Fairy","Main Character","Pasio"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"","internal_pokemon_name":"pm0869_11_11_mawhip"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeFairy","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0243',
@@ -263,8 +263,8 @@ values
     'icons/Scottie_0243_5.png',
     '["icons/Scottie_0243_5.png","icons/Bettie_0243_5.png"]'::jsonb,
     '["Electric","Main Character","Pasio"]'::jsonb,
-    '["Legendary","Multiple Pokemon","Multiple Units","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0243_00_raikou"}'::jsonb
+    '["Legendary","Multiple Units","Multiple Pokemon","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0794',
@@ -287,8 +287,8 @@ values
     'icons/Scottie_0794_5.png',
     '["icons/Scottie_0794_5.png","icons/Bettie_0794_5.png"]'::jsonb,
     '["Bug","Pasio","Main Character"]'::jsonb,
-    '["Ultra Beast","Multiple Units","Multiple Pokemon","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"","internal_pokemon_name":"pm0877_00_beastyellow"}'::jsonb
+    '["Ultra Beast","Multiple Units","Multiple Pokemon","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '001|0803',
@@ -311,8 +311,8 @@ values
     'icons/Scottie_0803_5.png',
     '["icons/Scottie_0803_5.png","icons/Bettie_0803_5.png"]'::jsonb,
     '["Poison","Pasio","Main Character"]'::jsonb,
-    '["Ultra Beast","Multiple Units","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"hero","internal_pokemon_name":"pm0886_00_beastdoku1"}'::jsonb
+    '["Ultra Beast","Multiple Units","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '002|0095',
@@ -335,8 +335,8 @@ values
     'icons/Brock_0095_3.png',
     '["icons/Brock_0095_3.png","icons/Brock_0095_4.png","icons/Brock_0095_5.png","icons/Brock_0095_EX.png"]'::jsonb,
     '["Rock","Kanto","Gym Leader","Rock Lover","Body Builder"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Units","Multiple Pokemon","Multiple Pairs","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0015_00_takeshi","internal_pokemon_name":"pm0095_00_iwark"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '002|0248',
@@ -359,8 +359,8 @@ values
     'icons/Brock_0248_3.png',
     '["icons/Brock_0248_3.png","icons/Brock_0248_4.png","icons/Brock_0248_5.png","icons/Brock_0248_EX.png"]'::jsonb,
     '["Rock","Kanto","Sygna Suit","Rock Lover","Body Builder"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0015_01_takeshi","internal_pokemon_name":"pm0248_00_bangiras"}'::jsonb
+    '["Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '002|0141',
@@ -383,8 +383,8 @@ values
     'icons/Brock_0141_5.png',
     '["icons/Brock_0141_5.png","icons/Brock_0141_EX.png"]'::jsonb,
     '["Rock","Kanto","Gym Leader","Rock Lover","Body Builder"]'::jsonb,
-    '["Fossil","Wish Zone","Region Circle","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0015_00_takeshi","internal_pokemon_name":"pm0141_00_kabutops"}'::jsonb
+    '["Fossil","Multiple Units","isMan","Zone: Rock","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Defense: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '002|0095|2',
@@ -407,8 +407,8 @@ values
     'icons/Brock_0095_2_5.png',
     '["icons/Brock_0095_2_5.png","icons/Brock_0095_2_EX.png"]'::jsonb,
     '["Rock","Kanto","Gym Leader","Arc Suit","Body Builder"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0015_90_takeshi","internal_pokemon_name":"pm0095_00_iwark"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","Zone: Rock","SyncMovePhysical","Rebuff: Rock","Up Rebuff: Rock","AttackMovePhysical","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '003|0121',
@@ -431,8 +431,8 @@ values
     'icons/Misty_0121_3.png',
     '["icons/Misty_0121_3.png","icons/Misty_0121_4.png","icons/Misty_0121_5.png","icons/Misty_0121_EX.png"]'::jsonb,
     '["Water","Kanto","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0110_01_kasumi","internal_pokemon_name":"pm0121_00_starmie"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Stat Boost: SpAtk: Self","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: An Ally","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '003|0054',
@@ -455,8 +455,8 @@ values
     'icons/Misty_0054_4.png',
     '["icons/Misty_0054_4.png","icons/Misty_0054_5.png","icons/Misty_0054_EX.png"]'::jsonb,
     '["Water","Kanto","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0110_00_kasumi","internal_pokemon_name":"pm0054_00_koduck"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '003|0134',
@@ -479,8 +479,8 @@ values
     'icons/Misty_0134_5.png',
     '["icons/Misty_0134_5.png","icons/Misty_0134_EX.png"]'::jsonb,
     '["Water","Kanto","Sygna Suit","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","Eeveelution","Multiple Pokemon","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0110_10_kasumi","internal_pokemon_name":"pm0134_00_showers"}'::jsonb
+    '["Eeveelution","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '003|0121|2',
@@ -503,8 +503,8 @@ values
     'icons/Misty_0121_2_5.png',
     '["icons/Misty_0121_2_5.png","icons/Misty_0121_2_EX.png"]'::jsonb,
     '["Water","Kanto","Gym Leader","Arc Suit","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Weather","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0110_90_kasumi","internal_pokemon_name":"pm0121_00_starmie"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","Weather: Rainy","Circle: Special","SyncMoveSpecial","Rebuff: Water","Up Rebuff: Water","AttackMoveSpecial","MoveTypeWater","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '003|0055',
@@ -527,8 +527,8 @@ values
     'icons/Misty_0055_4.png',
     '["icons/Misty_0055_4.png","icons/Misty_0055_5.png","icons/Misty_0055_EX.png"]'::jsonb,
     '["Water","Kanto","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0110_01_kasumi","internal_pokemon_name":"pm0055_00_golduck"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Status: Sleep","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '004|0101',
@@ -551,8 +551,8 @@ values
     'icons/Lt. Surge_0101_3.png',
     '["icons/Lt. Surge_0101_3.png","icons/Lt. Surge_0101_4.png","icons/Lt. Surge_0101_5.png","icons/Lt. Surge_0101_EX.png"]'::jsonb,
     '["Electric","Kanto","Gym Leader","Sunglasses","Body Builder"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0035_00_matthies","internal_pokemon_name":"pm0101_00_marumine"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '004|0026',
@@ -575,8 +575,8 @@ values
     'icons/Lt. Surge_0026_4.png',
     '["icons/Lt. Surge_0026_4.png","icons/Lt. Surge_0026_5.png","icons/Lt. Surge_0026_EX.png"]'::jsonb,
     '["Electric","Kanto","Gym Leader","Sunglasses","Body Builder"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0035_00_matthies","internal_pokemon_name":"pm0026_00_raichu"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '005|0045',
@@ -599,8 +599,8 @@ values
     'icons/Erika_0045_3.png',
     '["icons/Erika_0045_3.png","icons/Erika_0045_4.png","icons/Erika_0045_5.png","icons/Erika_0045_EX.png"]'::jsonb,
     '["Grass","Kanto","Gym Leader","Nature Lover","Fancy Lady"]'::jsonb,
-    '["Multiple Units","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0008_00_erika","internal_pokemon_name":"pm0045_01_ruffresia"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Status: Paralysis","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '005|0764',
@@ -623,8 +623,8 @@ values
     'icons/Erika_0764_5.png',
     '["icons/Erika_0764_5.png","icons/Erika_0764_EX.png"]'::jsonb,
     '["Fairy","Kanto","Seasonal Outfit","Free Spirit","Fancy Lady"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0008_40_erika","internal_pokemon_name":"pm0863_00_lei"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '005|0114',
@@ -647,8 +647,8 @@ values
     'icons/Erika_0114_4.png',
     '["icons/Erika_0114_4.png","icons/Erika_0114_5.png","icons/Erika_0114_EX.png"]'::jsonb,
     '["Grass","Kanto","Gym Leader","Nature Lover","Fancy Lady"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0008_00_erika","internal_pokemon_name":"pm0114_00_monjara"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeBug","Status: Badly Poison","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '005|0470',
@@ -671,8 +671,8 @@ values
     'icons/Erika_0470_5.png',
     '["icons/Erika_0470_5.png","icons/Erika_0470_EX.png"]'::jsonb,
     '["Grass","Kanto","Sygna Suit","Battle Facility Foe","Artistic"]'::jsonb,
-    '["Multiple Units","isWoman","Weather","Eeveelution","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0008_10_erika","internal_pokemon_name":"pm0470_00_leafia"}'::jsonb
+    '["Eeveelution","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '005|0754',
@@ -695,8 +695,8 @@ values
     'icons/Erika_0754_5.png',
     '["icons/Erika_0754_5.png","icons/Erika_0754_EX.png"]'::jsonb,
     '["Grass","Kanto","Gym Leader","Seasonal Outfit","Artistic"]'::jsonb,
-    '["Palentine","Buddy Move","Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0008_41_erika","internal_pokemon_name":"pm0869_00_hanakamakiri2"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","ItemBerry","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Status: Paralysis","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '006|0078',
@@ -719,8 +719,8 @@ values
     'icons/Blaine_0078_4.png',
     '["icons/Blaine_0078_4.png","icons/Blaine_0078_5.png","icons/Blaine_0078_EX.png"]'::jsonb,
     '["Fire","Kanto","Gym Leader","Sunglasses","Researcher"]'::jsonb,
-    '["isMan","Weather","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0059_00_katsura","internal_pokemon_name":"pm0078_00_gallop"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Confusion","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '007|0131',
@@ -743,8 +743,8 @@ values
     'icons/Lorelei_0131_4.png',
     '["icons/Lorelei_0131_4.png","icons/Lorelei_0131_5.png","icons/Lorelei_0131_EX.png"]'::jsonb,
     '["Ice","Kanto","Elite Four","Glasses","Grown Woman"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0005_00_kanna","internal_pokemon_name":"pm0131_00_laplace"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '007|0091',
@@ -767,8 +767,8 @@ values
     'icons/Lorelei_0091_5.png',
     '["icons/Lorelei_0091_5.png","icons/Lorelei_0091_EX.png"]'::jsonb,
     '["Ice","Kanto","Elite Four","Glasses","Grown Woman"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0005_00_kanna","internal_pokemon_name":"pm0091_00_parshen"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '008|0068',
@@ -791,8 +791,8 @@ values
     'icons/Bruno_0068_4.png',
     '["icons/Bruno_0068_4.png","icons/Bruno_0068_5.png","icons/Bruno_0068_EX.png"]'::jsonb,
     '["Fighting","Kanto","Elite Four","Body Builder","Sweet Tooth"]'::jsonb,
-    '["isMan","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0057_00_shiba","internal_pokemon_name":"pm0068_00_kairiky"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '008|0095',
@@ -815,8 +815,8 @@ values
     'icons/Bruno_0095_5.png',
     '["icons/Bruno_0095_5.png","icons/Bruno_0095_EX.png"]'::jsonb,
     '["Rock","Kanto","Elite Four","Body Builder","Sweet Tooth"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0057_00_shiba","internal_pokemon_name":"pm0095_00_iwark"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '009|0094',
@@ -839,8 +839,8 @@ values
     'icons/Agatha_0094_4.png',
     '["icons/Agatha_0094_4.png","icons/Agatha_0094_5.png","icons/Agatha_0094_EX.png"]'::jsonb,
     '["Ghost","Kanto","Elite Four","Veteran Trainer","Old-Timer"]'::jsonb,
-    '["GridMega","isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0061_00_kikuko","internal_pokemon_name":"pm0094_00_gangar"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","GridMega","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Status: Paralysis","Status: Sleep","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '009|0024',
@@ -863,8 +863,8 @@ values
     'icons/Agatha_0024_5.png',
     '["icons/Agatha_0024_5.png","icons/Agatha_0024_EX.png"]'::jsonb,
     '["Poison","Kanto","Elite Four","Veteran Trainer"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0061_00_kikuko","internal_pokemon_name":"pm0024_00_arbok"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","MoveTypePoison","Status: Poison","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '010|0160',
@@ -887,8 +887,8 @@ values
     'icons/Kris_0160_5.png',
     '["icons/Kris_0160_5.png","icons/Kris_0160_EX.png"]'::jsonb,
     '["Water","Johto","Main Character","Pigtails","Knowledgeable"]'::jsonb,
-    '["Multiple Units","isWoman","Starter","Grid3","GridExpansion","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0018_00_chris","internal_pokemon_name":"pm0160_00_ordile"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '010|0245',
@@ -911,8 +911,8 @@ values
     'icons/Kris_0245_5.png',
     '["icons/Kris_0245_5.png","icons/Kris_0245_EX.png"]'::jsonb,
     '["Water","Johto","Main Character","Sygna Suit","Knowledgeable"]'::jsonb,
-    '["Limited","Multiple Units","Grid5","GridExpansion","isWoman","Weather","Legendary","Multiple Pokemon","Unique Costume","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0018_10_chris","internal_pokemon_name":"pm0245_00_suicune"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Master Passive Flag Bearer","Grid5","GridExpansion","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '010|0135',
@@ -935,14 +935,14 @@ values
     'icons/Kris_0135_5.png',
     '["icons/Kris_0135_5.png","icons/Kris_0135_EX.png"]'::jsonb,
     '["Electric","Johto","Main Character","Pigtails","Knowledgeable"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Terrain","Eeveelution","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0018_00_chris","internal_pokemon_name":"pm0135_00_thunders"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","isWoman","Grid3","GridExpansion","Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '010|0174',
-    'Kris & Igglybuff',
+    'Kris (Academy) & Igglybuff',
     'Kris',
-    null,
+    'Academy',
     'Igglybuff',
     null,
     'support'::public.pair_role,
@@ -959,8 +959,8 @@ values
     'icons/Kris_0174_5.png',
     '["icons/Kris_0174_5.png","icons/Kris_0174_EX.png"]'::jsonb,
     '["Fairy","Johto","Main Character","Pigtails","Pasio Academy"]'::jsonb,
-    '["Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isWoman","Academy Sync Pair","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0018_40_chris","internal_pokemon_name":"pm0174_00_pupurin"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Academy Sync Pair","Zone: Fairy","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Status: Sleep","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '011|0015',
@@ -983,8 +983,8 @@ values
     'icons/Bugsy_0015_3.png',
     '["icons/Bugsy_0015_3.png","icons/Bugsy_0015_4.png","icons/Bugsy_0015_5.png","icons/Bugsy_0015_EX.png"]'::jsonb,
     '["Bug","Johto","Gym Leader","Knowledgeable","Researcher"]'::jsonb,
-    '["GridMega","Multiple Units","Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0045_00_tsukushi","internal_pokemon_name":"pm0015_00_spear"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '011|0123',
@@ -1007,8 +1007,8 @@ values
     'icons/Bugsy_0123_4.png',
     '["icons/Bugsy_0123_4.png","icons/Bugsy_0123_5.png","icons/Bugsy_0123_EX.png"]'::jsonb,
     '["Bug","Johto","Gym Leader","Knowledgeable","Researcher"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0045_00_tsukushi","internal_pokemon_name":"pm0123_00_strike"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '011|0402',
@@ -1031,8 +1031,8 @@ values
     'icons/Bugsy_0402_5.png',
     '["icons/Bugsy_0402_5.png","icons/Bugsy_0402_EX.png"]'::jsonb,
     '["Bug","Johto","Gym Leader","Seasonal Outfit","Artistic"]'::jsonb,
-    '["Holiday","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0045_40_tsukushi","internal_pokemon_name":"pm0402_00_korotock"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","Zone: Bug","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '012|0241',
@@ -1055,14 +1055,14 @@ values
     'icons/Whitney_0241_4.png',
     '["icons/Whitney_0241_4.png","icons/Whitney_0241_5.png","icons/Whitney_0241_EX.png"]'::jsonb,
     '["Normal","Johto","Gym Leader","Pigtails","Pokéathlete"]'::jsonb,
-    '["isWoman","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0026_00_akane","internal_pokemon_name":"pm0241_00_miltank"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '012|0586',
-    'Whitney (Holiday (2022)) & Sawsbuck Other Form',
+    'Whitney (Holiday 2022) & Sawsbuck Other Form',
     'Whitney',
-    'Holiday (2022)',
+    'Holiday 2022',
     'Sawsbuck',
     'Other Form',
     'tech'::public.pair_role,
@@ -1079,8 +1079,8 @@ values
     'icons/Whitney_0586_5.png',
     '["icons/Whitney_0586_5.png","icons/Whitney_0586_EX.png"]'::jsonb,
     '["Normal","Johto","Gym Leader","Seasonal Outfit","Pokéathlete"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Terrain","Holiday","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0026_40_akane","internal_pokemon_name":"pm0586_14_mebukijika"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Terrain: Electric","Terrain: Grassy","Terrain: Psychic","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGrass","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '012|0040',
@@ -1103,8 +1103,8 @@ values
     'icons/Whitney_0040_5.png',
     '["icons/Whitney_0040_5.png","icons/Whitney_0040_EX.png"]'::jsonb,
     '["Normal","Johto","Gym Leader","Pigtails","Pokéathlete"]'::jsonb,
-    '["Region Circle","Wish Zone","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0026_00_akane","internal_pokemon_name":"pm0040_00_pukurin"}'::jsonb
+    '["Multiple Units","isWoman","Zone: Normal","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '012|0203',
@@ -1127,8 +1127,8 @@ values
     'icons/Whitney_0203_4.png',
     '["icons/Whitney_0203_4.png","icons/Whitney_0203_5.png","icons/Whitney_0203_EX.png"]'::jsonb,
     '["Normal","Johto","Gym Leader","Pigtails","Pokéathlete"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0026_00_akane","internal_pokemon_name":"pm0203_01_kirinriki"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '013|0087',
@@ -1151,8 +1151,8 @@ values
     'icons/Pryce_0087_3.png',
     '["icons/Pryce_0087_3.png","icons/Pryce_0087_4.png","icons/Pryce_0087_5.png","icons/Pryce_0087_EX.png"]'::jsonb,
     '["Ice","Johto","Gym Leader","Scarf","Veteran Trainer"]'::jsonb,
-    '["isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0032_00_yanagi","internal_pokemon_name":"pm0087_00_jugon"}'::jsonb
+    '["First Unit","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '014|0230',
@@ -1175,8 +1175,8 @@ values
     'icons/Clair_0230_4.png',
     '["icons/Clair_0230_4.png","icons/Clair_0230_5.png","icons/Clair_0230_EX.png"]'::jsonb,
     '["Dragon","Johto","Gym Leader","Cape","Dragon Cousin"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0028_00_ibuki","internal_pokemon_name":"pm0230_00_kingdra"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '014|0780',
@@ -1199,8 +1199,8 @@ values
     'icons/Clair_0780_5.png',
     '["icons/Clair_0780_5.png","icons/Clair_0780_EX.png"]'::jsonb,
     '["Dragon","Johto","Gym Leader","Seasonal Outfit"]'::jsonb,
-    '["New Year","Limited","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0028_40_ibuki","internal_pokemon_name":"pm0856_00_doragon"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '015|0168',
@@ -1223,8 +1223,8 @@ values
     'icons/Janine_0168_3.png',
     '["icons/Janine_0168_3.png","icons/Janine_0168_4.png","icons/Janine_0168_5.png","icons/Janine_0168_EX.png"]'::jsonb,
     '["Poison","Kanto","Gym Leader","Scarf","Ninja Family"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0060_00_anzu","internal_pokemon_name":"pm0168_00_ariados"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison","Status: Poison","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '015|0169',
@@ -1247,8 +1247,8 @@ values
     'icons/Janine_0169_4.png',
     '["icons/Janine_0169_4.png","icons/Janine_0169_5.png","icons/Janine_0169_EX.png"]'::jsonb,
     '["Poison","Kanto","Gym Leader","Scarf"]'::jsonb,
-    '["Multiple Units","isWoman","Multiple Pokemon","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0060_00_anzu","internal_pokemon_name":"pm0169_00_crobat"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","Status: Badly Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '016|0178',
@@ -1271,8 +1271,8 @@ values
     'icons/Will_0178_4.png',
     '["icons/Will_0178_4.png","icons/Will_0178_5.png","icons/Will_0178_EX.png"]'::jsonb,
     '["Psychic","Johto","Elite Four","Masked"]'::jsonb,
-    '["isMan","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0047_00_itsuki","internal_pokemon_name":"pm0178_01_natio"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","MoveTypePsychic","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '016|0080',
@@ -1295,8 +1295,8 @@ values
     'icons/Will_0080_4.png',
     '["icons/Will_0080_4.png","icons/Will_0080_5.png","icons/Will_0080_EX.png"]'::jsonb,
     '["Psychic","Johto","Elite Four","Masked"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0047_00_itsuki","internal_pokemon_name":"pm0080_00_yadoran"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '017|0229',
@@ -1319,8 +1319,8 @@ values
     'icons/Karen_0229_5.png',
     '["icons/Karen_0229_5.png","icons/Karen_0229_EX.png"]'::jsonb,
     '["Dark","Johto","Elite Four","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","Grid3","GridExpansion","GridMega","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0062_00_karin","internal_pokemon_name":"pm0229_00_hellgar"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","GridMega","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeDark","Status: Poison","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '017|0197',
@@ -1343,8 +1343,8 @@ values
     'icons/Karen_0197_4.png',
     '["icons/Karen_0197_4.png","icons/Karen_0197_5.png","icons/Karen_0197_EX.png"]'::jsonb,
     '["Dark","Johto","Elite Four","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","Eeveelution","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0062_00_karin","internal_pokemon_name":"pm0197_00_blacky"}'::jsonb
+    '["Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0254',
@@ -1367,8 +1367,8 @@ values
     'icons/Brendan_0254_5.png',
     '["icons/Brendan_0254_5.png","icons/Brendan_0254_EX.png"]'::jsonb,
     '["Grass","Hoenn","Main Character","Hoenn Family","Space Cadet"]'::jsonb,
-    '["Multiple Units","isMan","Starter","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0019_00_yuki","internal_pokemon_name":"pm0254_00_jukain"}'::jsonb
+    '["First Unit","Starter","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0381',
@@ -1391,8 +1391,8 @@ values
     'icons/Brendan_0381_5.png',
     '["icons/Brendan_0381_5.png","icons/Brendan_0381_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Main Character","Sygna Suit","Space Cadet"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Legendary","Grid5","GridExpansion","GridMega","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0019_10_yuki","internal_pokemon_name":"pm0381_00_latios"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Grid5","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeDragon","Status: Paralysis","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0277',
@@ -1415,8 +1415,8 @@ values
     'icons/Brendan_0277_4.png',
     '["icons/Brendan_0277_4.png","icons/Brendan_0277_5.png","icons/Brendan_0277_EX.png"]'::jsonb,
     '["Flying","Hoenn","Main Character","Space Cadet"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0019_00_yuki","internal_pokemon_name":"pm0277_00_ohsubame"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0383',
@@ -1439,14 +1439,14 @@ values
     'icons/Brendan_0383_5.png',
     '["icons/Brendan_0383_5.png","icons/Brendan_0383_EX.png"]'::jsonb,
     '["Ground","Hoenn","Main Character","Champion","Space Cadet"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Limited","Weather","WeatherEX","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Song Key","Neo Champion","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0019_90_yuki","internal_pokemon_name":"pm0383_00_groudon_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Song Key","Master Passive Pride","Grid5","Buddy Move","EX Weather: Sunny","Zone: Ground","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Interference: Flinch","Stat Boost: Attack: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0259',
-    'Brendan & Marshtomp',
+    'Brendan (Academy) & Marshtomp',
     'Brendan',
-    null,
+    'Academy',
     'Marshtomp',
     null,
     'tech'::public.pair_role,
@@ -1463,8 +1463,8 @@ values
     'icons/Brendan_0259_5.png',
     '["icons/Brendan_0259_5.png","icons/Brendan_0259_EX.png"]'::jsonb,
     '["Water","Hoenn","Main Character","Space Cadet","Pasio Academy"]'::jsonb,
-    '["Starter","Limited","Weather","Region Circle","Unique Costume","Multiple Units","isMan","Academy Sync Pair","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0019_40_yuki","internal_pokemon_name":"pm0259_00_numacraw"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","isMan","Academy Sync Pair","Weather: Rainy","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '018|0373',
@@ -1487,8 +1487,8 @@ values
     'icons/Brendan_0373_5.png',
     '["icons/Brendan_0373_5.png","icons/Brendan_0373_EX.png"]'::jsonb,
     '["Flying","Hoenn","Main Character","Space Cadet"]'::jsonb,
-    '["GridMega","Buddy Move","Limited","Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isMan","Rebuff","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0019_00_yuki","internal_pokemon_name":"pm0373_00_bohmander"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","GridMega","Buddy Move","Zone: Flying","Circle: Physical","SyncMovePhysical","Rebuff: Flying","AttackMovePhysical","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '019|0476',
@@ -1511,8 +1511,8 @@ values
     'icons/Roxanne_0476_3.png',
     '["icons/Roxanne_0476_3.png","icons/Roxanne_0476_4.png","icons/Roxanne_0476_5.png","icons/Roxanne_0476_EX.png"]'::jsonb,
     '["Rock","Hoenn","Gym Leader","Pigtails","Rock Lover"]'::jsonb,
-    '["isWoman","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0044_00_tsutsuji","internal_pokemon_name":"pm0476_00_dainose"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '019|0867',
@@ -1535,8 +1535,8 @@ values
     'icons/Roxanne_0867_5.png',
     '["icons/Roxanne_0867_5.png","icons/Roxanne_0867_EX.png"]'::jsonb,
     '["Ground","Hoenn","Gym Leader","Seasonal Outfit","Rock Lover"]'::jsonb,
-    '["Fall","Buddy Move","Limited","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0044_40_tsutsuji","internal_pokemon_name":"pm0867_00_31_deathbarn"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '020|0297',
@@ -1559,8 +1559,8 @@ values
     'icons/Brawly_0297_3.png',
     '["icons/Brawly_0297_3.png","icons/Brawly_0297_4.png","icons/Brawly_0297_5.png","icons/Brawly_0297_EX.png"]'::jsonb,
     '["Fighting","Hoenn","Gym Leader","Body Builder","Nature Lover"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0043_00_toki","internal_pokemon_name":"pm0297_00_hariteyama"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '021|0324',
@@ -1583,8 +1583,8 @@ values
     'icons/Flannery_0324_3.png',
     '["icons/Flannery_0324_3.png","icons/Flannery_0324_4.png","icons/Flannery_0324_5.png","icons/Flannery_0324_EX.png"]'::jsonb,
     '["Fire","Hoenn","Gym Leader","Grown Woman","Passionate Spirit"]'::jsonb,
-    '["isWoman","First Unit","Multiple Pokemon","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0029_00_asuna","internal_pokemon_name":"pm0324_00_cotoise"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '021|0219',
@@ -1607,8 +1607,8 @@ values
     'icons/Flannery_0219_5.png',
     '["icons/Flannery_0219_5.png","icons/Flannery_0219_EX.png"]'::jsonb,
     '["Fire","Hoenn","Gym Leader","Special Costume","Passionate Spirit"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0029_40_asuna","internal_pokemon_name":"pm0219_00_magcargot"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Move Break: Special","Status: Burn","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '022|0289',
@@ -1631,8 +1631,8 @@ values
     'icons/Norman_0289_3.png',
     '["icons/Norman_0289_3.png","icons/Norman_0289_4.png","icons/Norman_0289_5.png","icons/Norman_0289_EX.png"]'::jsonb,
     '["Normal","Hoenn","Gym Leader","Hoenn Family","Passionate Spirit"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0009_00_senri","internal_pokemon_name":"pm0289_00_kekking"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Status: Paralysis","Stat Boost: Attack: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '023|0279',
@@ -1654,9 +1654,9 @@ values
     '2019-08-29'::date,
     'icons/Winona_0279_3.png',
     '["icons/Winona_0279_3.png","icons/Winona_0279_4.png","icons/Winona_0279_5.png","icons/Winona_0279_EX.png"]'::jsonb,
-    '["Flying","Hoenn","Gym Leader","Free Spirit","Nature Lover"]'::jsonb,
-    '["isWoman","Weather","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0042_00_nagi","internal_pokemon_name":"pm0279_00_pelipper"}'::jsonb
+    '["Flying","Hoenn","Gym Leader","Nature Lover","Free Spirit"]'::jsonb,
+    '["First Unit","Multiple Units","isWoman","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '023|0334',
@@ -1679,8 +1679,8 @@ values
     'icons/Winona_0334_5.png',
     '["icons/Winona_0334_5.png","icons/Winona_0334_EX.png"]'::jsonb,
     '["Flying","Hoenn","Gym Leader","Nature Lover","Free Spirit"]'::jsonb,
-    '["Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0042_00_nagi","internal_pokemon_name":"pm0334_00_tyltalis"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Zone: Flying","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '024|0338',
@@ -1703,8 +1703,8 @@ values
     'icons/Tate_0338_3.png',
     '["icons/Tate_0338_3.png","icons/Tate_0338_4.png","icons/Tate_0338_5.png","icons/Tate_0338_EX.png"]'::jsonb,
     '["Psychic","Hoenn","Gym Leader","Supernatural","Space Cadet"]'::jsonb,
-    '["isMan","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0031_00_fuu","internal_pokemon_name":"pm0338_00_solrock"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '024|0385',
@@ -1727,8 +1727,8 @@ values
     'icons/Tate_0385_5.png',
     '["icons/Tate_0385_5.png","icons/Tate_0385_EX.png"]'::jsonb,
     '["Steel","Hoenn","Gym Leader","Seasonal Outfit","Space Cadet"]'::jsonb,
-    '["Mythical","Summer","Limited","Multiple Units","isMan","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0031_40_fuu","internal_pokemon_name":"pm0385_00_jirachi"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeSteel","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '025|0337',
@@ -1751,8 +1751,8 @@ values
     'icons/Liza_0337_3.png',
     '["icons/Liza_0337_3.png","icons/Liza_0337_4.png","icons/Liza_0337_5.png","icons/Liza_0337_EX.png"]'::jsonb,
     '["Psychic","Hoenn","Gym Leader","Supernatural","Space Cadet"]'::jsonb,
-    '["isWoman","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0030_00_ran","internal_pokemon_name":"pm0337_00_lunatone"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '025|0797',
@@ -1775,8 +1775,8 @@ values
     'icons/Liza_0797_5.png',
     '["icons/Liza_0797_5.png","icons/Liza_0797_EX.png"]'::jsonb,
     '["Flying","Hoenn","Gym Leader","Seasonal Outfit","Space Cadet"]'::jsonb,
-    '["Ultra Beast","Summer","Limited","Multiple Units","isWoman","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0030_40_ran","internal_pokemon_name":"pm0881_00_beastpurple"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '026|0477',
@@ -1799,8 +1799,8 @@ values
     'icons/Phoebe_0477_5.png',
     '["icons/Phoebe_0477_5.png","icons/Phoebe_0477_EX.png"]'::jsonb,
     '["Ghost","Hoenn","Elite Four","Supernatural","Free Spirit"]'::jsonb,
-    '["isWoman","Grid3","GridExpansion","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0049_00_fuyo","internal_pokemon_name":"pm0477_00_yonoir"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGhost","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '026|0563',
@@ -1823,8 +1823,8 @@ values
     'icons/Phoebe_0563_5.png',
     '["icons/Phoebe_0563_5.png","icons/Phoebe_0563_EX.png"]'::jsonb,
     '["Ghost","Hoenn","Elite Four","Seasonal Outfit","Supernatural"]'::jsonb,
-    '["Fall","Limited","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0049_40_fuyo","internal_pokemon_name":"pm0563_00_desukarn"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '026|0302',
@@ -1847,8 +1847,8 @@ values
     'icons/Phoebe_0302_4.png',
     '["icons/Phoebe_0302_4.png","icons/Phoebe_0302_5.png","icons/Phoebe_0302_EX.png"]'::jsonb,
     '["Ghost","Hoenn","Elite Four","Supernatural","Free Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0049_00_fuyo","internal_pokemon_name":"pm0302_00_yamirami"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '027|0373',
@@ -1871,8 +1871,8 @@ values
     'icons/Drake_0373_4.png',
     '["icons/Drake_0373_4.png","icons/Drake_0373_5.png","icons/Drake_0373_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Elite Four","Veteran Trainer"]'::jsonb,
-    '["isMan","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0094_00_genji","internal_pokemon_name":"pm0373_00_bohmander"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '028|0127',
@@ -1895,8 +1895,8 @@ values
     'icons/Noland_0127_4.png',
     '["icons/Noland_0127_4.png","icons/Noland_0127_5.png","icons/Noland_0127_EX.png"]'::jsonb,
     '["Bug","Hoenn","Battle Facility Foe","Knowledgeable"]'::jsonb,
-    '["GridMega","isMan","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0046_00_datsura","internal_pokemon_name":"pm0127_00_kailios"}'::jsonb
+    '["First Unit","Multiple Units","isMan","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '028|0291',
@@ -1919,8 +1919,8 @@ values
     'icons/Noland_0291_5.png',
     '["icons/Noland_0291_5.png","icons/Noland_0291_EX.png"]'::jsonb,
     '["Bug","Hoenn","Battle Facility Foe","Knowledgeable"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0046_00_datsura","internal_pokemon_name":"pm0291_00_tekkanin"}'::jsonb
+    '["Limited","Multiple Units","isMan","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: Self","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '029|0395',
@@ -1943,8 +1943,8 @@ values
     'icons/Barry_0395_3.png',
     '["icons/Barry_0395_3.png","icons/Barry_0395_4.png","icons/Barry_0395_5.png","icons/Barry_0395_EX.png"]'::jsonb,
     '["Water","Sinnoh","Rival","Scarf","Passionate Spirit"]'::jsonb,
-    '["isMan","Starter","Song Key","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0099_00_jun","internal_pokemon_name":"pm0395_00_emperte"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '029|0407',
@@ -1967,8 +1967,8 @@ values
     'icons/Barry_0407_4.png',
     '["icons/Barry_0407_4.png","icons/Barry_0407_5.png","icons/Barry_0407_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Rival","Scarf","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0099_00_jun","internal_pokemon_name":"pm0407_00_roserade"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Status: Paralysis","Interference: Trap","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '029|0214',
@@ -1991,8 +1991,8 @@ values
     'icons/Barry_0214_5.png',
     '["icons/Barry_0214_5.png","icons/Barry_0214_EX.png"]'::jsonb,
     '["Bug","Sinnoh","Rival","Special Costume","Passionate Spirit"]'::jsonb,
-    '["GridMega","Buddy Move","Limited","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0099_40_jun","internal_pokemon_name":"pm0214_00_heracros"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","GridMega","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeBug","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '029|0419',
@@ -2015,8 +2015,8 @@ values
     'icons/Barry_0419_5.png',
     '["icons/Barry_0419_5.png","icons/Barry_0419_EX.png"]'::jsonb,
     '["Water","Sinnoh","Rival","Scarf","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0099_00_jun","internal_pokemon_name":"pm0419_00_floazel"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '029|0392',
@@ -2039,8 +2039,8 @@ values
     'icons/Barry_0392_5.png',
     '["icons/Barry_0392_5.png","icons/Barry_0392_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Rival","Scarf","Passionate Spirit"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Rebuff","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0099_00_jun","internal_pokemon_name":"pm0392_00_goukazaru"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Fighting","SyncMovePhysical","Rebuff: Fighting","AttackMovePhysical","MoveTypeFighting","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '030|0409',
@@ -2063,8 +2063,8 @@ values
     'icons/Roark_0409_3.png',
     '["icons/Roark_0409_3.png","icons/Roark_0409_4.png","icons/Roark_0409_5.png","icons/Roark_0409_EX.png"]'::jsonb,
     '["Rock","Sinnoh","Gym Leader","Glasses","Rock Lover"]'::jsonb,
-    '["Fossil","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0038_00_hyouta","internal_pokemon_name":"pm0409_00_rampald"}'::jsonb
+    '["First Unit","Fossil","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '031|0407',
@@ -2087,8 +2087,8 @@ values
     'icons/Gardenia_0407_4.png',
     '["icons/Gardenia_0407_4.png","icons/Gardenia_0407_5.png","icons/Gardenia_0407_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Gym Leader","Nature Lover","Battleground Foe"]'::jsonb,
-    '["isWoman","Multiple Pokemon","First Unit","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0027_00_natane","internal_pokemon_name":"pm0407_00_roserade"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '031|0781',
@@ -2111,8 +2111,8 @@ values
     'icons/Gardenia_0781_5.png',
     '["icons/Gardenia_0781_5.png","icons/Gardenia_0781_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Gym Leader","Seasonal Outfit","Nature Lover"]'::jsonb,
-    '["Summer","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0027_40_natane","internal_pokemon_name":"pm0857_00_darin"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Ghost","Zone: Steel","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","MoveTypeSteel","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '032|0308',
@@ -2135,8 +2135,8 @@ values
     'icons/Maylene_0308_3.png',
     '["icons/Maylene_0308_3.png","icons/Maylene_0308_4.png","icons/Maylene_0308_5.png","icons/Maylene_0308_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Gym Leader","Pokéathlete","Battleground Foe"]'::jsonb,
-    '["isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0050_00_sumomo","internal_pokemon_name":"pm0308_01_charem"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '033|0419',
@@ -2159,8 +2159,8 @@ values
     'icons/Crasher Wake_0419_3.png',
     '["icons/Crasher Wake_0419_3.png","icons/Crasher Wake_0419_4.png","icons/Crasher Wake_0419_5.png","icons/Crasher Wake_0419_EX.png"]'::jsonb,
     '["Water","Sinnoh","Gym Leader","Body Builder","Masked"]'::jsonb,
-    '["isMan","First Unit","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0010_00_maximum","internal_pokemon_name":"pm0419_00_floazel"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '034|0460',
@@ -2183,8 +2183,8 @@ values
     'icons/Candice_0460_3.png',
     '["icons/Candice_0460_3.png","icons/Candice_0460_4.png","icons/Candice_0460_5.png","icons/Candice_0460_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Gym Leader","Pigtails","Battleground Foe"]'::jsonb,
-    '["isWoman","Multiple Units","Weather","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0025_00_suzuna","internal_pokemon_name":"pm0460_01_yukinooh"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Weather: Hail","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '034|0478',
@@ -2207,8 +2207,8 @@ values
     'icons/Candice_0478_4.png',
     '["icons/Candice_0478_4.png","icons/Candice_0478_5.png","icons/Candice_0478_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Gym Leader","Pigtails","Battleground Foe"]'::jsonb,
-    '["Multiple Units","isWoman","Weather","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0025_00_suzuna","internal_pokemon_name":"pm0478_00_yukimenoko"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Weather: Hail","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '034|0555',
@@ -2231,8 +2231,8 @@ values
     'icons/Candice_0555_5.png',
     '["icons/Candice_0555_5.png","icons/Candice_0555_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Gym Leader","Seasonal Outfit","Cook"]'::jsonb,
-    '["Palentine","Buddy Move","Limited","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0025_40_suzuna","internal_pokemon_name":"pm0555_11_31_dhihidaruma"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '035|0392',
@@ -2255,8 +2255,8 @@ values
     'icons/Flint_0392_4.png',
     '["icons/Flint_0392_4.png","icons/Flint_0392_5.png","icons/Flint_0392_EX.png"]'::jsonb,
     '["Fire","Sinnoh","Elite Four","Sinnoh Bros","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","Starter","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0006_00_oba","internal_pokemon_name":"pm0392_00_goukazaru"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '035|0078',
@@ -2279,8 +2279,8 @@ values
     'icons/Flint_0078_4.png',
     '["icons/Flint_0078_4.png","icons/Flint_0078_5.png","icons/Flint_0078_EX.png"]'::jsonb,
     '["Fire","Sinnoh","Elite Four","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0006_00_oba","internal_pokemon_name":"pm0078_00_gallop"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFlying","Status: Burn","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '036|0437',
@@ -2303,8 +2303,8 @@ values
     'icons/Thorton_0437_4.png',
     '["icons/Thorton_0437_4.png","icons/Thorton_0437_5.png","icons/Thorton_0437_EX.png"]'::jsonb,
     '["Steel","Sinnoh","Battle Facility Foe","Knowledgeable","Gadgeteer"]'::jsonb,
-    '["isMan","Multiple Units","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypePsychic","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0041_00_nejiki","internal_pokemon_name":"pm0437_00_dohtakun"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypePsychic","MoveTypeSteel","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '036|0462',
@@ -2327,8 +2327,8 @@ values
     'icons/Thorton_0462_5.png',
     '["icons/Thorton_0462_5.png","icons/Thorton_0462_EX.png"]'::jsonb,
     '["Steel","Sinnoh","Battle Facility Foe","Knowledgeable","Gadgeteer"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Wish Zone","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0041_00_nejiki","internal_pokemon_name":"pm0462_00_jibacoil"}'::jsonb
+    '["Limited","Multiple Units","isMan","Zone: Steel","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypeSteel","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Speed: Self","Stat Boost: Crit: An Ally","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '036|0486',
@@ -2351,8 +2351,8 @@ values
     'icons/Thorton_0486_5.png',
     '["icons/Thorton_0486_5.png","icons/Thorton_0486_EX.png"]'::jsonb,
     '["Normal","Sinnoh","Battle Facility Foe","Knowledgeable","Gadgeteer"]'::jsonb,
-    '["Legendary","Multiple Units","Multiple Pokemon","isMan","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0041_00_nejiki","internal_pokemon_name":"pm0486_00_00_regigigas"}'::jsonb
+    '["Legendary","Multiple Units","Multiple Pokemon","isMan","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '037|0242',
@@ -2375,8 +2375,8 @@ values
     'icons/Cheryl_0242_3.png',
     '["icons/Cheryl_0242_3.png","icons/Cheryl_0242_4.png","icons/Cheryl_0242_5.png","icons/Cheryl_0242_EX.png"]'::jsonb,
     '["Normal","Sinnoh","Grown Woman","Battle Partner","Battleground Foe"]'::jsonb,
-    '["isWoman","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0023_00_momi","internal_pokemon_name":"pm0242_00_happinas"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","MoveTypeFire","Status: Burn","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: An Ally","Stat Boost: Speed: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '037|0321',
@@ -2399,8 +2399,8 @@ values
     'icons/Cheryl_0321_4.png',
     '["icons/Cheryl_0321_4.png","icons/Cheryl_0321_5.png","icons/Cheryl_0321_EX.png"]'::jsonb,
     '["Water","Sinnoh","Grown Woman","Battle Partner","Battleground Foe"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0023_00_momi","internal_pokemon_name":"pm0321_00_whaloh"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '038|0059',
@@ -2423,8 +2423,8 @@ values
     'icons/Marley_0059_3.png',
     '["icons/Marley_0059_3.png","icons/Marley_0059_4.png","icons/Marley_0059_5.png","icons/Marley_0059_EX.png"]'::jsonb,
     '["Fire","Sinnoh","Battle Partner","Battleground Foe"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0097_00_mai","internal_pokemon_name":"pm0059_00_windie"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '038|0492',
@@ -2447,8 +2447,8 @@ values
     'icons/Marley_0492_5.png',
     '["icons/Marley_0492_5.png","icons/Marley_0492_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Seasonal Outfit","Cape","Battle Partner"]'::jsonb,
-    '["Mythical","Palentine","Buddy Move","Limited","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0097_40_mai","internal_pokemon_name":"pm0492_11_shaymin"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0497',
@@ -2471,8 +2471,8 @@ values
     'icons/Rosa_0497_5.png',
     '["icons/Rosa_0497_5.png","icons/Rosa_0497_EX.png"]'::jsonb,
     '["Grass","Unova","Main Character","Pigtails","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","isWoman","Starter","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0101_00_mei","internal_pokemon_name":"pm0497_00_jalorda"}'::jsonb
+    '["First Unit","Starter","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Stat Boost: SpAtk: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0225',
@@ -2495,8 +2495,8 @@ values
     'icons/Rosa_0225_5.png',
     '["icons/Rosa_0225_5.png","icons/Rosa_0225_EX.png"]'::jsonb,
     '["Flying","Unova","Cape","Seasonal Outfit","Cook"]'::jsonb,
-    '["Limited","Wish Zone","Multiple Units","isWoman","Weather","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0101_10_mei","internal_pokemon_name":"pm0225_00_delibird"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Weather: Hail","Zone: Flying","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0502',
@@ -2519,8 +2519,8 @@ values
     'icons/Rosa_0502_4.png',
     '["icons/Rosa_0502_4.png","icons/Rosa_0502_5.png","icons/Rosa_0502_EX.png"]'::jsonb,
     '["Water","Unova","Main Character","Pigtails","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","isWoman","Starter","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0101_00_mei","internal_pokemon_name":"pm0502_00_futachimaru"}'::jsonb
+    '["Starter","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0492',
@@ -2543,8 +2543,8 @@ values
     'icons/Rosa_0492_5.png',
     '["icons/Rosa_0492_5.png","icons/Rosa_0492_EX.png"]'::jsonb,
     '["Grass","Unova","Main Character","Special Costume"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Mythical","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0101_41_mei","internal_pokemon_name":"pm0492_12_shaymin"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0648',
@@ -2567,14 +2567,14 @@ values
     'icons/Rosa_0648_5.png',
     '["icons/Rosa_0648_5.png","icons/Rosa_0648_EX.png"]'::jsonb,
     '["Psychic","Unova","Main Character","Champion","Unova Adventurer"]'::jsonb,
-    '["Mythical","Buddy Move","Limited","Terrain","Wish Zone","Multiple Units","Grid5","GridExpansion","isWoman","Rebuff","Unique Costume","Neo Champion","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0101_90_mei","internal_pokemon_name":"pm0648_11_meloetta"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Neo Champion","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Terrain: Psychic","Zone: Fighting","SyncMoveSpecial","Rebuff: Fighting","Rebuff: Psychic","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Status: Sleep","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0585',
-    'Rosa & Deerling Other Form',
+    'Rosa (Academy) & Deerling Other Form',
     'Rosa',
-    null,
+    'Academy',
     'Deerling',
     'Other Form',
     'field'::public.pair_role,
@@ -2591,14 +2591,14 @@ values
     'icons/Rosa_0585_5.png',
     '["icons/Rosa_0585_5.png","icons/Rosa_0585_EX.png"]'::jsonb,
     '["Grass","Unova","Main Character","Pigtails","Pasio Academy"]'::jsonb,
-    '["Limited","Weather","Terrain","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Academy Sync Pair","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0101_42_mei","internal_pokemon_name":"pm0585_11_shikijika"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Academy Sync Pair","Weather: Sunny","Terrain: Grassy","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '039|0585|2',
-    'Rosa & Deerling Other Form',
+    'Rosa (Academy) & Deerling Other Form',
     'Rosa',
-    null,
+    'Academy',
     'Deerling',
     'Other Form',
     'field'::public.pair_role,
@@ -2615,8 +2615,8 @@ values
     'icons/Rosa_0585_2_5.png',
     '["icons/Rosa_0585_2_5.png","icons/Rosa_0585_2_EX.png"]'::jsonb,
     '["Grass","Unova","Main Character","Pigtails","Pasio Academy"]'::jsonb,
-    '["Limited","Weather","Terrain","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Academy Sync Pair","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0101_42_mei","internal_pokemon_name":"pm0585_12_shikijika"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Academy Sync Pair","Weather: Sunny","Terrain: Grassy","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '040|0537',
@@ -2639,8 +2639,8 @@ values
     'icons/Clay_0537_3.png',
     '["icons/Clay_0537_3.png","icons/Clay_0537_4.png","icons/Clay_0537_5.png","icons/Clay_0537_EX.png"]'::jsonb,
     '["Ground","Unova","Gym Leader","Veteran Trainer","Rock Lover"]'::jsonb,
-    '["Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0033_00_yakon","internal_pokemon_name":"pm0537_00_gamageroge"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","Status: Poison","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '041|0581',
@@ -2663,8 +2663,8 @@ values
     'icons/Skyla_0581_3.png',
     '["icons/Skyla_0581_3.png","icons/Skyla_0581_4.png","icons/Skyla_0581_5.png","icons/Skyla_0581_EX.png"]'::jsonb,
     '["Flying","Unova","Gym Leader","Undella Town","Unova Gym Besties"]'::jsonb,
-    '["Multiple Units","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0016_00_huuro","internal_pokemon_name":"pm0581_00_swanna"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '041|0468',
@@ -2687,8 +2687,8 @@ values
     'icons/Skyla_0468_5.png',
     '["icons/Skyla_0468_5.png","icons/Skyla_0468_EX.png"]'::jsonb,
     '["Flying","Unova","Seasonal Outfit","Undella Town"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0016_40_huuro","internal_pokemon_name":"pm0468_00_togekiss"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","Status: Burn","Status: Freeze","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '041|0641',
@@ -2711,8 +2711,8 @@ values
     'icons/Skyla_0641_5.png',
     '["icons/Skyla_0641_5.png","icons/Skyla_0641_EX.png"]'::jsonb,
     '["Flying","Unova","Seasonal Outfit","Undella Town"]'::jsonb,
-    '["Limited","Multiple Pokemon","Multiple Units","isWoman","Wish Zone","Legendary","Unique Costume","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0016_41_huuro","internal_pokemon_name":"pm0641_12_tornelos"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","GridExpansion","Zone: Flying","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '041|0521',
@@ -2735,8 +2735,8 @@ values
     'icons/Skyla_0521_4.png',
     '["icons/Skyla_0521_4.png","icons/Skyla_0521_5.png","icons/Skyla_0521_EX.png"]'::jsonb,
     '["Flying","Unova","Gym Leader","Undella Town"]'::jsonb,
-    '["Multiple Units","isWoman","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0016_00_huuro","internal_pokemon_name":"pm0521_01_kenhallow"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '041|0189',
@@ -2759,8 +2759,8 @@ values
     'icons/Skyla_0189_5.png',
     '["icons/Skyla_0189_5.png","icons/Skyla_0189_EX.png"]'::jsonb,
     '["Grass","Unova","Gym Leader","Seasonal Outfit","Undella Town"]'::jsonb,
-    '["Summer","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0016_42_huuro","internal_pokemon_name":"pm0189_00_watacco"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Weather: Sunny","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '042|0615',
@@ -2783,8 +2783,8 @@ values
     'icons/Brycen_0615_3.png',
     '["icons/Brycen_0615_3.png","icons/Brycen_0615_4.png","icons/Brycen_0615_5.png","icons/Brycen_0615_EX.png"]'::jsonb,
     '["Ice","Unova","Gym Leader","Artistic","Masked"]'::jsonb,
-    '["Multiple Units","isMan","First Unit","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0040_00_hachiku","internal_pokemon_name":"pm0615_00_freegeo"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","MoveTypeRock","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '042|0365',
@@ -2807,8 +2807,8 @@ values
     'icons/Brycen_0365_4.png',
     '["icons/Brycen_0365_4.png","icons/Brycen_0365_5.png","icons/Brycen_0365_EX.png"]'::jsonb,
     '["Ice","Unova","Gym Leader","Artistic","Masked"]'::jsonb,
-    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0040_00_hachiku","internal_pokemon_name":"pm0365_00_todoseruga"}'::jsonb
+    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '043|0612',
@@ -2831,14 +2831,14 @@ values
     'icons/Iris_0612_3.png',
     '["icons/Iris_0612_3.png","icons/Iris_0612_4.png","icons/Iris_0612_5.png","icons/Iris_0612_EX.png"]'::jsonb,
     '["Dragon","Unova","Gym Leader","Undella Town"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0092_00_iris","internal_pokemon_name":"pm0612_00_ononokus"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '043|0635',
-    'Iris (Champion) & Hydreigon',
+    'Iris (Alt.) & Hydreigon',
     'Iris',
-    'Champion',
+    'Alt.',
     'Hydreigon',
     null,
     'tech'::public.pair_role,
@@ -2855,8 +2855,8 @@ values
     'icons/Iris_0635_5.png',
     '["icons/Iris_0635_5.png","icons/Iris_0635_EX.png"]'::jsonb,
     '["Dragon","Unova","Champion","Undella Town"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Grid5","GridExpansion","Song Key","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0092_80_iris","internal_pokemon_name":"pm0635_00_sazandora"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Song Key","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '043|0804',
@@ -2879,8 +2879,8 @@ values
     'icons/Iris_0804_5.png',
     '["icons/Iris_0804_5.png","icons/Iris_0804_EX.png"]'::jsonb,
     '["Poison","Unova","Seasonal Outfit","Pigtails","Undella Town"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Wish Zone","Ultra Beast","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0092_40_iris","internal_pokemon_name":"pm0887_00_beastdoku2"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","isWoman","Zone: Poison","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '043|0621',
@@ -2903,8 +2903,8 @@ values
     'icons/Iris_0621_4.png',
     '["icons/Iris_0621_4.png","icons/Iris_0621_5.png","icons/Iris_0621_EX.png"]'::jsonb,
     '["Dragon","Unova","Gym Leader","Undella Town"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0092_00_iris","internal_pokemon_name":"pm0621_00_crimgan"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","MoveTypeDark","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '043|0131',
@@ -2927,8 +2927,8 @@ values
     'icons/Iris_0131_5.png',
     '["icons/Iris_0131_5.png","icons/Iris_0131_EX.png"]'::jsonb,
     '["Ice","Unova","Special Costume","Undella Town","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Rebuff","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0092_41_iris","internal_pokemon_name":"pm0131_00_laplace"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Ice","Circle: Special","SyncMoveSpecial","Up Rebuff: Water","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '044|0545',
@@ -2951,8 +2951,8 @@ values
     'icons/Roxie_0545_4.png',
     '["icons/Roxie_0545_4.png","icons/Roxie_0545_5.png","icons/Roxie_0545_EX.png"]'::jsonb,
     '["Poison","Unova","Gym Leader","Artistic","Undella Town"]'::jsonb,
-    '["Multiple Units","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0011_00_homika","internal_pokemon_name":"pm0545_00_pendror"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","Status: Poison","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '044|0849',
@@ -2975,8 +2975,8 @@ values
     'icons/Roxie_0849_5.png',
     '["icons/Roxie_0849_5.png","icons/Roxie_0849_EX.png"]'::jsonb,
     '["Poison","Unova","Gym Leader","Sygna Suit","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","Song Key","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0011_10_homika","internal_pokemon_name":"pm0849_11_00_strinder"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Song Key","Grid5","Buddy Move","Terrain: Electric","Zone: Poison","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypePoison","Status: Badly Poison","Status: Paralysis","Status: Poison","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '044|0569',
@@ -2999,8 +2999,8 @@ values
     'icons/Roxie_0569_5.png',
     '["icons/Roxie_0569_5.png","icons/Roxie_0569_EX.png"]'::jsonb,
     '["Poison","Unova","Gym Leader","Artistic","Undella Town"]'::jsonb,
-    '["Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0011_00_homika","internal_pokemon_name":"pm0569_00_00_dustdas"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Zone: Poison","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","Status: Poison","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '045|0565',
@@ -3023,8 +3023,8 @@ values
     'icons/Marlon_0565_3.png',
     '["icons/Marlon_0565_3.png","icons/Marlon_0565_4.png","icons/Marlon_0565_5.png","icons/Marlon_0565_EX.png"]'::jsonb,
     '["Water","Unova","Gym Leader","Nature Lover","Body Builder"]'::jsonb,
-    '["Fossil","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0052_00_shizui","internal_pokemon_name":"pm0565_00_abagoura"}'::jsonb
+    '["First Unit","Fossil","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeRock","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '046|0609',
@@ -3047,8 +3047,8 @@ values
     'icons/Shauntal_0609_4.png',
     '["icons/Shauntal_0609_4.png","icons/Shauntal_0609_5.png","icons/Shauntal_0609_EX.png"]'::jsonb,
     '["Ghost","Unova","Elite Four","Glasses","Undella Town"]'::jsonb,
-    '["isWoman","First Unit","Multiple Pokemon","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0024_00_shikimi","internal_pokemon_name":"pm0609_00_chandela"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '046|0478',
@@ -3071,8 +3071,8 @@ values
     'icons/Shauntal_0478_5.png',
     '["icons/Shauntal_0478_5.png","icons/Shauntal_0478_EX.png"]'::jsonb,
     '["Ice","Unova","Elite Four","Seasonal Outfit","Glasses"]'::jsonb,
-    '["Fall","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0024_40_shikimi","internal_pokemon_name":"pm0478_00_yukimenoko"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Weather: Hail","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '047|0534',
@@ -3095,8 +3095,8 @@ values
     'icons/Marshal_0534_4.png',
     '["icons/Marshal_0534_4.png","icons/Marshal_0534_5.png","icons/Marshal_0534_EX.png"]'::jsonb,
     '["Fighting","Unova","Elite Four","Body Builder","Passionate Spirit"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0063_00_renbu","internal_pokemon_name":"pm0534_00_roubushin"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '048|0699',
@@ -3119,8 +3119,8 @@ values
     'icons/Grant_0699_4.png',
     '["icons/Grant_0699_4.png","icons/Grant_0699_5.png","icons/Grant_0699_EX.png"]'::jsonb,
     '["Rock","Kalos","Gym Leader","Sweet Tooth","Rock Lover"]'::jsonb,
-    '["Fossil","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0053_00_zakuro","internal_pokemon_name":"pm0740_00_aurora2"}'::jsonb
+    '["First Unit","Fossil","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Interference: Flinch","Stat Boost: SpDef: Self","Stat Boost: Accuracy: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '049|0448',
@@ -3143,8 +3143,8 @@ values
     'icons/Korrina_0448_3.png',
     '["icons/Korrina_0448_3.png","icons/Korrina_0448_4.png","icons/Korrina_0448_5.png","icons/Korrina_0448_EX.png"]'::jsonb,
     '["Fighting","Kalos","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["GridMega","Multiple Units","Multiple Pairs","isWoman","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0012_00_corni","internal_pokemon_name":"pm0448_00_lucario"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","GridMega","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '049|0802',
@@ -3167,8 +3167,8 @@ values
     'icons/Korrina_0802_5.png',
     '["icons/Korrina_0802_5.png","icons/Korrina_0802_EX.png"]'::jsonb,
     '["Ghost","Kalos","Sygna Suit","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Mythical","Unique Costume","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0012_10_corni","internal_pokemon_name":"pm0802_00_00_marshadow"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '049|0701',
@@ -3191,8 +3191,8 @@ values
     'icons/Korrina_0701_5.png',
     '["icons/Korrina_0701_5.png","icons/Korrina_0701_EX.png"]'::jsonb,
     '["Fighting","Kalos","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["Wish Zone","Region Circle","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0012_00_corni","internal_pokemon_name":"pm0761_00_rutya"}'::jsonb
+    '["Multiple Units","isWoman","Zone: Fighting","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '049|0448|2',
@@ -3215,8 +3215,8 @@ values
     'icons/Korrina_0448_2_5.png',
     '["icons/Korrina_0448_2_5.png","icons/Korrina_0448_2_EX.png"]'::jsonb,
     '["Fighting","Kalos","Gym Leader","Arc Suit","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0012_90_corni","internal_pokemon_name":"pm0448_00_lucario"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","EX Zone: Fighting","Circle: Physical","Circle: Special","SyncMovePhysical","Rebuff: Fighting","Up Rebuff: Fighting","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '049|0067',
@@ -3239,8 +3239,8 @@ values
     'icons/Korrina_0067_4.png',
     '["icons/Korrina_0067_4.png","icons/Korrina_0067_5.png","icons/Korrina_0067_EX.png"]'::jsonb,
     '["Fighting","Kalos","Gym Leader","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0012_00_corni","internal_pokemon_name":"pm0067_00_goriky"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","MoveTypeFighting","Status: Paralysis","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '050|0071',
@@ -3263,8 +3263,8 @@ values
     'icons/Ramos_0071_3.png',
     '["icons/Ramos_0071_3.png","icons/Ramos_0071_4.png","icons/Ramos_0071_5.png","icons/Ramos_0071_EX.png"]'::jsonb,
     '["Grass","Kalos","Gym Leader","Nature Lover","Veteran Trainer"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0037_00_fukuji","internal_pokemon_name":"pm0071_00_utsubot"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Status: Sleep","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '051|0713',
@@ -3287,8 +3287,8 @@ values
     'icons/Wulfric_0713_3.png',
     '["icons/Wulfric_0713_3.png","icons/Wulfric_0713_4.png","icons/Wulfric_0713_5.png","icons/Wulfric_0713_EX.png"]'::jsonb,
     '["Ice","Kalos","Gym Leader","Veteran Trainer","Passionate Spirit"]'::jsonb,
-    '["Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0022_00_urup","internal_pokemon_name":"pm0751_00_ice3"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '052|0693',
@@ -3311,8 +3311,8 @@ values
     'icons/Siebold_0693_4.png',
     '["icons/Siebold_0693_4.png","icons/Siebold_0693_5.png","icons/Siebold_0693_EX.png"]'::jsonb,
     '["Water","Kalos","Elite Four","Cook","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0096_00_zumi","internal_pokemon_name":"pm0757_00_shrimp2"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFighting","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '052|0224',
@@ -3335,8 +3335,8 @@ values
     'icons/Siebold_0224_5.png',
     '["icons/Siebold_0224_5.png","icons/Siebold_0224_EX.png"]'::jsonb,
     '["Water","Kalos","Seasonal Outfit","Cook","Artistic"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0096_10_zumi","internal_pokemon_name":"pm0224_00_okutank"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '053|0681',
@@ -3359,8 +3359,8 @@ values
     'icons/Wikstrom_0681_4.png',
     '["icons/Wikstrom_0681_4.png","icons/Wikstrom_0681_5.png","icons/Wikstrom_0681_EX.png"]'::jsonb,
     '["Steel","Kalos","Elite Four","Body Builder","Passionate Spirit"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0055_00_gampi","internal_pokemon_name":"pm0746_11_sword3"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '054|0026',
@@ -3383,8 +3383,8 @@ values
     'icons/Hau_0026_4.png',
     '["icons/Hau_0026_4.png","icons/Hau_0026_5.png","icons/Hau_0026_EX.png"]'::jsonb,
     '["Electric","Alola","Rival","Free Spirit","Melemele Family"]'::jsonb,
-    '["isMan","Multiple Units","ZMove","Song Key","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0098_00_hau","internal_pokemon_name":"pm0026_61_araichu"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '054|0785',
@@ -3407,8 +3407,8 @@ values
     'icons/Hau_0785_5.png',
     '["icons/Hau_0785_5.png","icons/Hau_0785_EX.png"]'::jsonb,
     '["Electric","Alola","Sygna Suit","Free Spirit","Passionate Spirit"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Terrain","Wish Zone","Multiple Units","isMan","ZMove","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0098_10_hau","internal_pokemon_name":"pm0830_00_tikitori"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Terrain: Electric","Zone: Fairy","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '054|0740',
@@ -3431,8 +3431,8 @@ values
     'icons/Hau_0740_5.png',
     '["icons/Hau_0740_5.png","icons/Hau_0740_EX.png"]'::jsonb,
     '["Ice","Alola","Rival","Free Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0098_00_hau","internal_pokemon_name":"pm0860_00_yashigani2"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '054|0727',
@@ -3455,8 +3455,8 @@ values
     'icons/Hau_0727_5.png',
     '["icons/Hau_0727_5.png","icons/Hau_0727_EX.png"]'::jsonb,
     '["Dark","Alola","Rival","Free Spirit"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0098_00_hau","internal_pokemon_name":"pm0846_00_tora3"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Dark","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '054|0128',
@@ -3479,8 +3479,32 @@ values
     'icons/Hau_0128_4.png',
     '["icons/Hau_0128_4.png","icons/Hau_0128_5.png","icons/Hau_0128_EX.png"]'::jsonb,
     '["Normal","Alola","Rival","Free Spirit"]'::jsonb,
-    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0098_00_hau","internal_pokemon_name":"pm0128_00_kentauros"}'::jsonb
+    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '054|0026|2',
+    'Hau (Arc Suit) & Raichu Regional Form',
+    'Hau',
+    'Arc Suit',
+    'Raichu',
+    'Regional Form',
+    'multi'::public.pair_role,
+    'Multi',
+    'strike'::public.pair_role,
+    'Strike (Physical)',
+    5,
+    'arc_fair'::public.pair_premium_category,
+    'Arc Suit Fair Scout',
+    'Electric',
+    'Ghost',
+    'Alola',
+    '2026-11-01'::date,
+    'icons/Hau_0026_2_5.png',
+    '["icons/Hau_0026_2_5.png","icons/Hau_0026_2_EX.png"]'::jsonb,
+    '["Electric","Alola","Rival","Arc Suit","Free Spirit"]'::jsonb,
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","Terrain: Electric","ZMove","SyncMovePhysical","Rebuff: Electric","Up Rebuff: Electric","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '055|0777',
@@ -3503,8 +3527,8 @@ values
     'icons/Sophocles_0777_4.png',
     '["icons/Sophocles_0777_4.png","icons/Sophocles_0777_5.png","icons/Sophocles_0777_EX.png"]'::jsonb,
     '["Electric","Alola","Trial Giver","Gadgeteer","Observatory Cousin"]'::jsonb,
-    '["isMan","Multiple Units","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0036_00_mamane","internal_pokemon_name":"pm0858_00_nijichu"}'::jsonb
+    '["First Unit","Multiple Units","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Drop: Defense: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '055|0076',
@@ -3527,8 +3551,8 @@ values
     'icons/Sophocles_0076_4.png',
     '["icons/Sophocles_0076_4.png","icons/Sophocles_0076_5.png","icons/Sophocles_0076_EX.png"]'::jsonb,
     '["Electric","Alola","Trial Giver","Gadgeteer"]'::jsonb,
-    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0036_00_mamane","internal_pokemon_name":"pm0076_61_agolonya"}'::jsonb
+    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '056|0210',
@@ -3551,8 +3575,8 @@ values
     'icons/Mina_0210_3.png',
     '["icons/Mina_0210_3.png","icons/Mina_0210_4.png","icons/Mina_0210_5.png","icons/Mina_0210_EX.png"]'::jsonb,
     '["Fairy","Alola","Trial Giver","Artistic","Free Spirit"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0034_00_matsurika","internal_pokemon_name":"pm0210_00_granbulu"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '056|0788',
@@ -3575,8 +3599,8 @@ values
     'icons/Mina_0788_5.png',
     '["icons/Mina_0788_5.png","icons/Mina_0788_EX.png"]'::jsonb,
     '["Fairy","Alola","Trial Giver","Sygna Suit","Free Spirit"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Weather","Wish Zone","Multiple Units","isWoman","ZMove","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0034_10_matsurika","internal_pokemon_name":"pm0833_00_tikisakana"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Grid5","Buddy Move","Weather: Rainy","Zone: Fairy","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '057|0745',
@@ -3599,8 +3623,8 @@ values
     'icons/Olivia_0745_5.png',
     '["icons/Olivia_0745_5.png","icons/Olivia_0745_EX.png"]'::jsonb,
     '["Rock","Alola","Elite Four","Rock Lover","Trial Giver"]'::jsonb,
-    '["isWoman","ZMove","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0051_00_litchi","internal_pokemon_name":"pm0829_12_okami2night"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '057|0703',
@@ -3623,8 +3647,8 @@ values
     'icons/Olivia_0703_4.png',
     '["icons/Olivia_0703_4.png","icons/Olivia_0703_5.png","icons/Olivia_0703_EX.png"]'::jsonb,
     '["Rock","Alola","Elite Four","Rock Lover","Trial Giver"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0051_00_litchi","internal_pokemon_name":"pm0766_00_diamond"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '058|0750',
@@ -3647,8 +3671,8 @@ values
     'icons/Hapu_0750_3.png',
     '["icons/Hapu_0750_3.png","icons/Hapu_0750_4.png","icons/Hapu_0750_5.png","icons/Hapu_0750_EX.png"]'::jsonb,
     '["Ground","Alola","Trial Giver","Pigtails","Nature Lover"]'::jsonb,
-    '["Multiple Pokemon","isWoman","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0013_00_hapu","internal_pokemon_name":"pm0840_00_roba2"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '059|0733',
@@ -3671,8 +3695,8 @@ values
     'icons/Kahili_0733_4.png',
     '["icons/Kahili_0733_4.png","icons/Kahili_0733_5.png","icons/Kahili_0733_EX.png"]'::jsonb,
     '["Flying","Alola","Elite Four","Fancy Lady","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0058_00_kahiri","internal_pokemon_name":"pm0809_00_kuchibashi3"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '059|0630',
@@ -3695,8 +3719,8 @@ values
     'icons/Kahili_0630_4.png',
     '["icons/Kahili_0630_4.png","icons/Kahili_0630_5.png","icons/Kahili_0630_EX.png"]'::jsonb,
     '["Flying","Alola","Elite Four","Fancy Lady","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0058_00_kahiri","internal_pokemon_name":"pm0630_00_vulgina"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '060|0284',
@@ -3719,8 +3743,8 @@ values
     'icons/Viola_0284_4.png',
     '["icons/Viola_0284_4.png","icons/Viola_0284_5.png","icons/Viola_0284_EX.png"]'::jsonb,
     '["Bug","Kalos","Gym Leader","Artistic"]'::jsonb,
-    '["Multiple Units","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0039_00_viola","internal_pokemon_name":"pm0284_00_amemoth"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '060|0666',
@@ -3743,8 +3767,8 @@ values
     'icons/Viola_0666_5.png',
     '["icons/Viola_0666_5.png","icons/Viola_0666_EX.png"]'::jsonb,
     '["Bug","Kalos","Gym Leader","Seasonal Outfit","Artistic"]'::jsonb,
-    '["Holiday","Buddy Move","Limited","Wish Zone","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0039_40_viola","internal_pokemon_name":"pm0708_11_butterfly"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Bug","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug","Status: Paralysis","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '061|0053',
@@ -3767,8 +3791,8 @@ values
     'icons/Nanu_0053_4.png',
     '["icons/Nanu_0053_4.png","icons/Nanu_0053_5.png","icons/Nanu_0053_EX.png"]'::jsonb,
     '["Dark","Alola","Trial Giver","Veteran Trainer"]'::jsonb,
-    '["isMan","ZMove","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0056_00_kuchinashi","internal_pokemon_name":"pm0053_61_apersian"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '062|0169',
@@ -3791,8 +3815,8 @@ values
     'icons/Koga_0169_4.png',
     '["icons/Koga_0169_4.png","icons/Koga_0169_5.png","icons/Koga_0169_EX.png"]'::jsonb,
     '["Poison","Kanto","Elite Four","Scarf","Ninja Family"]'::jsonb,
-    '["isMan","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0054_00_kyo","internal_pokemon_name":"pm0169_00_crobat"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","Status: Badly Poison","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '063|0770',
@@ -3815,8 +3839,8 @@ values
     'icons/Acerola_0770_5.png',
     '["icons/Acerola_0770_5.png","icons/Acerola_0770_EX.png"]'::jsonb,
     '["Ghost","Alola","Elite Four","Trial Giver","Fancy Lady"]'::jsonb,
-    '["Multiple Units","isWoman","Weather","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0007_00_acerola","internal_pokemon_name":"pm0823_00_sunaba2"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Weather: Sandstorm","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '063|0778',
@@ -3839,8 +3863,8 @@ values
     'icons/Acerola_0778_5.png',
     '["icons/Acerola_0778_5.png","icons/Acerola_0778_EX.png"]'::jsonb,
     '["Ghost","Alola","Trial Giver","Seasonal Outfit","Fancy Lady"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0007_40_acerola","internal_pokemon_name":"pm0819_11_horror"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '063|0354',
@@ -3863,8 +3887,8 @@ values
     'icons/Acerola_0354_4.png',
     '["icons/Acerola_0354_4.png","icons/Acerola_0354_5.png","icons/Acerola_0354_EX.png"]'::jsonb,
     '["Ghost","Alola","Elite Four","Trial Giver","Fancy Lady"]'::jsonb,
-    '["Multiple Units","isWoman","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0007_00_acerola","internal_pokemon_name":"pm0354_00_juppeta"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost","Status: Paralysis","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '063|0787',
@@ -3887,8 +3911,8 @@ values
     'icons/Acerola_0787_5.png',
     '["icons/Acerola_0787_5.png","icons/Acerola_0787_EX.png"]'::jsonb,
     '["Grass","Alola","Trial Giver","Sygna Suit","Free Spirit"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Weather","Terrain","Multiple Units","isWoman","ZMove","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0007_10_acerola","internal_pokemon_name":"pm0832_00_tikiushi"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Grid5","Buddy Move","Weather: Sunny","Terrain: Grassy","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '063|0593',
@@ -3911,8 +3935,8 @@ values
     'icons/Acerola_0593_5.png',
     '["icons/Acerola_0593_5.png","icons/Acerola_0593_EX.png"]'::jsonb,
     '["Ghost","Alola","Trial Giver","Seasonal Outfit","Free Spirit"]'::jsonb,
-    '["Summer","Buddy Move","Limited","Unique Costume","Multiple Units","isWoman","Rebuff","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0007_41_acerola","internal_pokemon_name":"pm0593_00_burungel"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","SyncMoveSpecial","Up Rebuff: Ghost","Up Rebuff: Water","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGhost","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '064|0508',
@@ -3935,8 +3959,8 @@ values
     'icons/Cheren_0508_5.png',
     '["icons/Cheren_0508_5.png","icons/Cheren_0508_EX.png"]'::jsonb,
     '["Normal","Unova","Gym Leader","Rival","Unova Adventurer"]'::jsonb,
-    '["isMan","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0014_01_cheren","internal_pokemon_name":"pm0508_00_mooland"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeDark","Stat Boost: Defense: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '064|0641',
@@ -3959,8 +3983,8 @@ values
     'icons/Cheren_0641_5.png',
     '["icons/Cheren_0641_5.png","icons/Cheren_0641_EX.png"]'::jsonb,
     '["Flying","Unova","Champion","Cape","Unova Adventurer"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Grid5","GridExpansion","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Rebuff","Neo Champion","Master Passive Spirit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0014_90_cheren","internal_pokemon_name":"pm0641_11_tornelos"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","SyncMoveSpecial","Rebuff: Flying","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '064|0509',
@@ -3983,8 +4007,8 @@ values
     'icons/Cheren_0509_4.png',
     '["icons/Cheren_0509_4.png","icons/Cheren_0509_5.png","icons/Cheren_0509_EX.png"]'::jsonb,
     '["Dark","Unova","Gym Leader","Rival","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0014_01_cheren","internal_pokemon_name":"pm0509_00_choroneko"}'::jsonb
+    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '064|0510',
@@ -4007,8 +4031,8 @@ values
     'icons/Cheren_0510_5.png',
     '["icons/Cheren_0510_5.png","icons/Cheren_0510_EX.png"]'::jsonb,
     '["Dark","Unova","Gym Leader","Rival","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0014_01_cheren","internal_pokemon_name":"pm0510_00_lepardas"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0018',
@@ -4031,8 +4055,8 @@ values
     'icons/Blue_0018_5.png',
     '["icons/Blue_0018_5.png","icons/Blue_0018_EX.png"]'::jsonb,
     '["Flying","Kanto","Champion","Rival","Pallet Town"]'::jsonb,
-    '["Multiple Units","isMan","Grid3","GridExpansion","GridMega","Song Key","Multiple Pokemon","Multiple Pairs","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0021_00_green","internal_pokemon_name":"pm0018_00_pigeot"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid3","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0009',
@@ -4055,8 +4079,8 @@ values
     'icons/Blue_0009_5.png',
     '["icons/Blue_0009_5.png","icons/Blue_0009_EX.png"]'::jsonb,
     '["Water","Kanto","Rival","Sygna Suit","Pallet Town"]'::jsonb,
-    '["Limited","Ticket Scout (after Victory Road)","Multiple Units","Multiple Pokemon","isMan","Starter","Grid3","Grid5","GridExpansion","GridMega","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0021_01_green","internal_pokemon_name":"pm0009_00_kamex"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid3","Grid5","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0142',
@@ -4079,8 +4103,8 @@ values
     'icons/Blue_0142_5.png',
     '["icons/Blue_0142_5.png","icons/Blue_0142_EX.png"]'::jsonb,
     '["Rock","Kanto","Rival","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Fossil","Limited","Wish Zone","Grid5","GridExpansion","GridMega","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0021_80_green","internal_pokemon_name":"pm0142_00_ptera"}'::jsonb
+    '["Limited","Fossil","Multiple Units","Multiple Pokemon","isMan","Grid5","GridExpansion","GridMega","Zone: Rock","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0059',
@@ -4103,8 +4127,8 @@ values
     'icons/Blue_0059_4.png',
     '["icons/Blue_0059_4.png","icons/Blue_0059_5.png","icons/Blue_0059_EX.png"]'::jsonb,
     '["Fire","Kanto","Champion","Rival","Pallet Town"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0021_00_green","internal_pokemon_name":"pm0059_00_windie"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0103',
@@ -4127,8 +4151,8 @@ values
     'icons/Blue_0103_4.png',
     '["icons/Blue_0103_4.png","icons/Blue_0103_5.png","icons/Blue_0103_EX.png"]'::jsonb,
     '["Grass","Kanto","Champion","Rival","Pallet Town"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0021_00_green","internal_pokemon_name":"pm0103_00_nassy"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGrass","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0145',
@@ -4151,8 +4175,8 @@ values
     'icons/Blue_0145_5.png',
     '["icons/Blue_0145_5.png","icons/Blue_0145_EX.png"]'::jsonb,
     '["Electric","Kanto","Rival","Champion","Pallet Town"]'::jsonb,
-    '["Legendary","Grid5","GridExpansion","Buddy Move","Limited","Multiple Units","isMan","Rebuff","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0021_90_green","internal_pokemon_name":"pm0145_00_thunder"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","SyncMoveSpecial","Rebuff: Electric","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0006',
@@ -4175,8 +4199,8 @@ values
     'icons/Blue_0006_5.png',
     '["icons/Blue_0006_5.png","icons/Blue_0006_EX.png"]'::jsonb,
     '["Fire","Kanto","Rival","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Weather","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0021_80_green","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Weather: Sunny","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0065',
@@ -4199,8 +4223,8 @@ values
     'icons/Blue_0065_5.png',
     '["icons/Blue_0065_5.png","icons/Blue_0065_EX.png"]'::jsonb,
     '["Psychic","Kanto","Champion","Rival","Pallet Town"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0021_00_green","internal_pokemon_name":"pm0065_00_foodin"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0018|2',
@@ -4223,8 +4247,8 @@ values
     'icons/Blue_0018_2_5.png',
     '["icons/Blue_0018_2_5.png","icons/Blue_0018_2_EX.png"]'::jsonb,
     '["Flying","Kanto","Champion","Arc Suit","Rival"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0021_91_green","internal_pokemon_name":"pm0018_00_pigeot"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","Zone: Flying","Circle: Special","SyncMoveSpecial","Rebuff: Flying","Up Rebuff: Flying","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '065|0149',
@@ -4247,8 +4271,8 @@ values
     'icons/Blue_0149_5.png',
     '["icons/Blue_0149_5.png","icons/Blue_0149_EX.png"]'::jsonb,
     '["Flying","Kanto","Rival","Seasonal Outfit","Cape"]'::jsonb,
-    '["Grid5","GridMega","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Anniversary","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0021_40_green","internal_pokemon_name":"pm0149_00_kairyu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Master Passive EX","Grid5","GridMega","Buddy Move","EX Zone: Flying","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0154',
@@ -4271,8 +4295,8 @@ values
     'icons/Lyra_0154_5.png',
     '["icons/Lyra_0154_5.png","icons/Lyra_0154_EX.png"]'::jsonb,
     '["Grass","Johto","Main Character","Pigtails","Pokéathlete"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","Weather","Starter","First Unit","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0002_00_kotone","internal_pokemon_name":"pm0154_01_meganium"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0039',
@@ -4294,9 +4318,9 @@ values
     '2020-07-31'::date,
     'icons/Lyra_0039_5.png',
     '["icons/Lyra_0039_5.png","icons/Lyra_0039_EX.png"]'::jsonb,
-    '["Fairy","Johto","Seasonal Outfit","Pigtails","Pokéathlete"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0002_40_kotone","internal_pokemon_name":"pm0039_00_purin"}'::jsonb
+    '["Fairy","Johto","Seasonal Outfit","Pokéathlete","Pigtails"]'::jsonb,
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFairy","Status: Sleep","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0251',
@@ -4319,8 +4343,8 @@ values
     'icons/Lyra_0251_5.png',
     '["icons/Lyra_0251_5.png","icons/Lyra_0251_EX.png"]'::jsonb,
     '["Grass","Johto","Main Character","Sygna Suit","Pigtails"]'::jsonb,
-    '["Grid5","GridExpansion","Limited","Grid5","GridExpansion","Multiple Units","isWoman","Terrain","Mythical","Unique Costume","Master Passive Pride","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0002_10_kotone","internal_pokemon_name":"pm0251_00_celebi"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Master Passive Pride","Grid5","GridExpansion","Terrain: Grassy","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0134',
@@ -4343,8 +4367,8 @@ values
     'icons/Lyra_0134_5.png',
     '["icons/Lyra_0134_5.png","icons/Lyra_0134_EX.png"]'::jsonb,
     '["Water","Johto","Main Character","Pigtails","Pokéathlete"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Weather","Eeveelution","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0002_00_kotone","internal_pokemon_name":"pm0134_00_showers"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0231',
@@ -4367,8 +4391,8 @@ values
     'icons/Lyra_0231_5.png',
     '["icons/Lyra_0231_5.png","icons/Lyra_0231_EX.png"]'::jsonb,
     '["Ground","Johto","Special Costume","Pigtails","Pokéathlete"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Rebuff","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0002_41_kotone","internal_pokemon_name":"pm0231_00_gomazou"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","Rebuff: Ground","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0244',
@@ -4391,8 +4415,8 @@ values
     'icons/Lyra_0244_5.png',
     '["icons/Lyra_0244_5.png","icons/Lyra_0244_EX.png"]'::jsonb,
     '["Fire","Johto","Main Character","Champion","Pokéathlete"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Song Key","Neo Champion","Master Passive","SyncMovePhysical","AttackMovePhysical","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0002_90_kotone","internal_pokemon_name":"pm0244_00_entei"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Song Key","Master Passive EX","Grid5","Buddy Move","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","Status: Burn","Interference: Flinch","Stat Boost: Attack: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '066|0183',
@@ -4411,12 +4435,12 @@ values
     'Water',
     'Poison',
     'Johto',
-    '2026-09-28'::date,
+    '2026-09-27'::date,
     'icons/Lyra_0183_5.png',
     '["icons/Lyra_0183_5.png","icons/Lyra_0183_EX.png"]'::jsonb,
     '["Water","Johto","Special Costume","Pigtails","Pokéathlete"]'::jsonb,
-    '["Unique Costume","Multiple Units","isWoman","Master Passive Teamwork","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0002_41_kotone","internal_pokemon_name":"pm0183_00_maril"}'::jsonb
+    '["Unique Costume","Multiple Units","isWoman","Master Passive Teamwork","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0503',
@@ -4439,8 +4463,8 @@ values
     'icons/Hilbert_0503_5.png',
     '["icons/Hilbert_0503_5.png","icons/Hilbert_0503_EX.png"]'::jsonb,
     '["Water","Unova","Main Character","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","Starter","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0020_00_toya","internal_pokemon_name":"pm0503_00_daikenki"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0262',
@@ -4463,8 +4487,8 @@ values
     'icons/Hilbert_0262_5.png',
     '["icons/Hilbert_0262_5.png","icons/Hilbert_0262_EX.png"]'::jsonb,
     '["Dark","Unova","Seasonal Outfit","Sweet Tooth"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0020_40_toya","internal_pokemon_name":"pm0262_00_graena"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0649',
@@ -4487,8 +4511,8 @@ values
     'icons/Hilbert_0649_5.png',
     '["icons/Hilbert_0649_5.png","icons/Hilbert_0649_EX.png"]'::jsonb,
     '["Bug","Unova","Main Character","Sygna Suit","Unova Adventurer"]'::jsonb,
-    '["isMan","Limited","Multiple Units","Mythical","Rebuff","Grid5","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0020_10_toya","internal_pokemon_name":"pm0649_11_genesect"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","Grid5","SyncMoveSpecial","Rebuff: Bug","Rebuff: Electric","Rebuff: Fire","Rebuff: Ice","Rebuff: Water","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug","Status: Freeze","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0471',
@@ -4511,8 +4535,8 @@ values
     'icons/Hilbert_0471_5.png',
     '["icons/Hilbert_0471_5.png","icons/Hilbert_0471_EX.png"]'::jsonb,
     '["Ice","Unova","Main Character","Unova Adventurer"]'::jsonb,
-    '["Eeveelution","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0020_00_toya","internal_pokemon_name":"pm0471_00_glacia"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","Zone: Ice","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Badly Poison","Status: Freeze","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: Self","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0642',
@@ -4535,8 +4559,8 @@ values
     'icons/Hilbert_0642_5.png',
     '["icons/Hilbert_0642_5.png","icons/Hilbert_0642_EX.png"]'::jsonb,
     '["Electric","Unova","Main Character","Unova Adventurer","Battle Partner"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","TerrainEX","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0020_00_toya","internal_pokemon_name":"pm0642_11_00_voltolos"}'::jsonb
+    '["Limited","Legendary","Multiple Units","Multiple Pokemon","isMan","Buddy Move","EX Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '067|0646',
@@ -4559,8 +4583,8 @@ values
     'icons/Hilbert_0646_5.png',
     '["icons/Hilbert_0646_5.png","icons/Hilbert_0646_EX.png"]'::jsonb,
     '["Ice","Unova","Main Character","Champion","Cape"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0020_90_toya","internal_pokemon_name":"pm0646_12_kyurem_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive EX","Grid5","Buddy Move","EX Zone: Ice","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Burn","Status: Freeze","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0500',
@@ -4583,8 +4607,8 @@ values
     'icons/Hilda_0500_5.png',
     '["icons/Hilda_0500_5.png","icons/Hilda_0500_EX.png"]'::jsonb,
     '["Fire","Unova","Main Character","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","Starter","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_00_toko","internal_pokemon_name":"pm0500_00_enbuoh"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0719',
@@ -4607,8 +4631,8 @@ values
     'icons/Hilda_0719_5.png',
     '["icons/Hilda_0719_5.png","icons/Hilda_0719_EX.png"]'::jsonb,
     '["Rock","Unova","Main Character","Passionate Spirit","Special Costume"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Mythical","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_40_toko","internal_pokemon_name":"pm0772_00_pinkdiamond"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0853',
@@ -4631,8 +4655,8 @@ values
     'icons/Hilda_0853_5.png',
     '["icons/Hilda_0853_5.png","icons/Hilda_0853_EX.png"]'::jsonb,
     '["Fighting","Unova","Seasonal Outfit","Passionate Spirit","Unova Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Shiny","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_41_toko","internal_pokemon_name":"pm0853_00_00_otosupus_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0494',
@@ -4655,8 +4679,8 @@ values
     'icons/Hilda_0494_5.png',
     '["icons/Hilda_0494_5.png","icons/Hilda_0494_EX.png"]'::jsonb,
     '["Fire","Unova","Main Character","Sygna Suit","Unova Adventurer"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Weather","Mythical","Grid5","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0004_10_toko","internal_pokemon_name":"pm0494_00_victini"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Grid5","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic","Status: Burn","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0470',
@@ -4679,8 +4703,8 @@ values
     'icons/Hilda_0470_5.png',
     '["icons/Hilda_0470_5.png","icons/Hilda_0470_EX.png"]'::jsonb,
     '["Grass","Unova","Main Character","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["Eeveelution","Limited","Terrain","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_00_toko","internal_pokemon_name":"pm0470_00_leafia"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","Terrain: Grassy","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: Self","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0641',
@@ -4703,8 +4727,8 @@ values
     'icons/Hilda_0641_5.png',
     '["icons/Hilda_0641_5.png","icons/Hilda_0641_EX.png"]'::jsonb,
     '["Flying","Unova","Main Character","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Wish ZoneEX","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_00_toko","internal_pokemon_name":"pm0641_11_tornelos"}'::jsonb
+    '["Limited","Legendary","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","EX Zone: Flying","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|1010',
@@ -4727,8 +4751,8 @@ values
     'icons/Hilda_1010_5.png',
     '["icons/Hilda_1010_5.png","icons/Hilda_1010_EX.png"]'::jsonb,
     '["Psychic","Unova","Main Character","Champion","Cape"]'::jsonb,
-    '["Paradox","Grid5","Buddy Move","Limited","Terrain","Unique Costume","Multiple Units","isWoman","Neo Champion","Master Passive","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0004_90_toko","internal_pokemon_name":"pm1010_00_00_tetsunoisaha"}'::jsonb
+    '["Limited","Paradox","Unique Costume","Multiple Units","isWoman","Neo Champion","Master Passive EX","Grid5","Buddy Move","Terrain: Electric","Terrain: Grassy","Terrain: Psychic","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic","Interference: Flinch","Stat Boost: Attack: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '068|0619',
@@ -4751,8 +4775,8 @@ values
     'icons/Hilda_0619_4.png',
     '["icons/Hilda_0619_4.png","icons/Hilda_0619_5.png","icons/Hilda_0619_EX.png"]'::jsonb,
     '["Fighting","Unova","Main Character","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0004_00_toko","internal_pokemon_name":"pm0619_00_kojofu"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0523',
@@ -4775,8 +4799,8 @@ values
     'icons/Elesa_0523_5.png',
     '["icons/Elesa_0523_5.png","icons/Elesa_0523_EX.png"]'::jsonb,
     '["Electric","Unova","Gym Leader","Undella Town","Artistic"]'::jsonb,
-    '["Multiple Units","isWoman","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0106_00_kamitsure","internal_pokemon_name":"pm0523_00_zebraika"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0479',
@@ -4799,8 +4823,8 @@ values
     'icons/Elesa_0479_5.png',
     '["icons/Elesa_0479_5.png","icons/Elesa_0479_EX.png"]'::jsonb,
     '["Electric","Unova","Sygna Suit","Unova Gym Besties","Free Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0106_10_kamitsure","internal_pokemon_name":"pm0479_11_rotom"}'::jsonb
+    '["Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: All Allies","Stat Boost: Accuracy: An Ally","Stat Boost: Evasiveness: Self","Stat Boost: Crit: An Ally"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0587',
@@ -4823,8 +4847,8 @@ values
     'icons/Elesa_0587_5.png',
     '["icons/Elesa_0587_5.png","icons/Elesa_0587_EX.png"]'::jsonb,
     '["Electric","Unova","Gym Leader","Passionate Spirit","Artistic"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Terrain","Grid5","GridExpansion","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0106_80_kamitsure","internal_pokemon_name":"pm0587_00_00_emonga"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Grid5","GridExpansion","Terrain: Electric","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0595',
@@ -4847,8 +4871,8 @@ values
     'icons/Elesa_0595_4.png',
     '["icons/Elesa_0595_4.png","icons/Elesa_0595_5.png","icons/Elesa_0595_EX.png"]'::jsonb,
     '["Electric","Unova","Gym Leader","Undella Town","Artistic"]'::jsonb,
-    '["isWoman","Multiple Units","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0106_00_kamitsure","internal_pokemon_name":"pm0595_00_bachuru"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric","MoveTypeBug","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0176',
@@ -4871,8 +4895,8 @@ values
     'icons/Elesa_0176_5.png',
     '["icons/Elesa_0176_5.png","icons/Elesa_0176_EX.png"]'::jsonb,
     '["Flying","Unova","Seasonal Outfit","Scarf","Artistic"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Palentine","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0106_40_kamitsure","internal_pokemon_name":"pm0176_00_togechick"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '069|0642',
@@ -4895,8 +4919,8 @@ values
     'icons/Elesa_0642_5.png',
     '["icons/Elesa_0642_5.png","icons/Elesa_0642_EX.png"]'::jsonb,
     '["Electric","Unova","Gym Leader","Sygna Suit","Artistic"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Weather","Terrain","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Rebuff","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0106_11_kamitsure","internal_pokemon_name":"pm0642_12_00_voltolos"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","Buddy Move","Weather: Rainy","Terrain: Electric","SyncMoveSpecial","Rebuff: Electric","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: An Ally","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: An Ally","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '070|0579',
@@ -4919,8 +4943,8 @@ values
     'icons/Caitlin_0579_5.png',
     '["icons/Caitlin_0579_5.png","icons/Caitlin_0579_EX.png"]'::jsonb,
     '["Psychic","Unova","Elite Four","Fancy Lady","Undella Town"]'::jsonb,
-    '["Multiple Units","isWoman","Grid3","GridExpansion","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0095_00_cattleya","internal_pokemon_name":"pm0579_00_lanculus"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '070|0302',
@@ -4943,8 +4967,8 @@ values
     'icons/Caitlin_0302_5.png',
     '["icons/Caitlin_0302_5.png","icons/Caitlin_0302_EX.png"]'::jsonb,
     '["Dark","Unova","Seasonal Outfit","Undella Town","Unova Adventurer"]'::jsonb,
-    '["Limited","GridMega","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0095_40_cattleya","internal_pokemon_name":"pm0302_00_yamirami"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","GridMega","Zone: Dark","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '071|0678',
@@ -4967,8 +4991,8 @@ values
     'icons/Calem_0678_5.png',
     '["icons/Calem_0678_5.png","icons/Calem_0678_EX.png"]'::jsonb,
     '["Psychic","Kalos","Main Character","Sunglasses","Kalos Neighbors"]'::jsonb,
-    '["isMan","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0003_00_calme","internal_pokemon_name":"pm0734_00_cat2"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Status: Paralysis","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '071|0658',
@@ -4991,8 +5015,8 @@ values
     'icons/Calem_0658_5.png',
     '["icons/Calem_0658_5.png","icons/Calem_0658_EX.png"]'::jsonb,
     '["Dark","Kalos","Main Character","Champion","Scarf"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Grid5","GridExpansion","Weather","Wish Zone","Shiny","Starter","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Pride","SyncMovePhysical","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0003_90_calme","internal_pokemon_name":"pm0725_00_frog3_rare"}'::jsonb
+    '["Limited","Starter","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Weather: Rainy","Zone: Dark","SyncMovePhysical","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeDark","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '071|0653',
@@ -5015,8 +5039,8 @@ values
     'icons/Calem_0653_4.png',
     '["icons/Calem_0653_4.png","icons/Calem_0653_5.png","icons/Calem_0653_EX.png"]'::jsonb,
     '["Fire","Kalos","Main Character","Sunglasses"]'::jsonb,
-    '["Starter","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0003_00_calme","internal_pokemon_name":"pm0717_00_fox1"}'::jsonb
+    '["Starter","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic","Status: Burn","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '071|0700',
@@ -5039,8 +5063,32 @@ values
     'icons/Calem_0700_5.png',
     '["icons/Calem_0700_5.png","icons/Calem_0700_EX.png"]'::jsonb,
     '["Fairy","Kalos","Main Character","Sunglasses"]'::jsonb,
-    '["Eeveelution","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0003_00_calme","internal_pokemon_name":"pm0767_00_ninnfi"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: Self","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '071|0655',
+    'Calem (Sygna Suit) & Delphox Mega Evolution',
+    'Calem',
+    'Sygna Suit',
+    'Delphox',
+    'Mega Evolution',
+    'strike'::public.pair_role,
+    'Strike (Special)',
+    'tech'::public.pair_role,
+    'Tech',
+    5,
+    'master_fair'::public.pair_premium_category,
+    'EX Master Fair Scout',
+    'Psychic',
+    'Water',
+    'Kalos',
+    '2026-11-30'::date,
+    'icons/Calem_0655_5.png',
+    '["icons/Calem_0655_5.png","icons/Calem_0655_EX.png"]'::jsonb,
+    '["Psychic","Kalos","Main Character","Sygna Suit","Cape"]'::jsonb,
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Master Passive EX","Grid5","GridMega","Buddy Move","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Move Break: Special","Status: Burn","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '072|0362',
@@ -5063,8 +5111,8 @@ values
     'icons/Glacia_0362_5.png',
     '["icons/Glacia_0362_5.png","icons/Glacia_0362_EX.png"]'::jsonb,
     '["Ice","Hoenn","Elite Four","Grown Woman"]'::jsonb,
-    '["isWoman","Grid3","GridExpansion","GridMega","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0153_00_prim","internal_pokemon_name":"pm0362_00_onigohri"}'::jsonb
+    '["First Unit","isWoman","Grid3","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '073|0510',
@@ -5087,8 +5135,8 @@ values
     'icons/Grimsley_0510_5.png',
     '["icons/Grimsley_0510_5.png","icons/Grimsley_0510_EX.png"]'::jsonb,
     '["Dark","Unova","Elite Four","Scarf"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0048_00_gima","internal_pokemon_name":"pm0510_00_lepardas"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '073|0319',
@@ -5111,8 +5159,8 @@ values
     'icons/Grimsley_0319_5.png',
     '["icons/Grimsley_0319_5.png","icons/Grimsley_0319_EX.png"]'::jsonb,
     '["Water","Unova","Cape","Sygna Suit"]'::jsonb,
-    '["Multiple Units","Grid3","GridExpansion","GridMega","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0048_10_gima","internal_pokemon_name":"pm0319_00_samehader"}'::jsonb
+    '["Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '073|0625',
@@ -5135,8 +5183,8 @@ values
     'icons/Grimsley_0625_5.png',
     '["icons/Grimsley_0625_5.png","icons/Grimsley_0625_EX.png"]'::jsonb,
     '["Steel","Alola","Scarf","Free Spirit"]'::jsonb,
-    '["Grid3","GridExpansion","Multiple Units","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0048_80_gima","internal_pokemon_name":"pm0625_00_kirikizan"}'::jsonb
+    '["Unique Costume","Multiple Units","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '073|0359',
@@ -5159,8 +5207,8 @@ values
     'icons/Grimsley_0359_5.png',
     '["icons/Grimsley_0359_5.png","icons/Grimsley_0359_EX.png"]'::jsonb,
     '["Dark","Alola","Scarf","Free Spirit"]'::jsonb,
-    '["GridMega","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0048_80_gima","internal_pokemon_name":"pm0359_00_absol"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","GridMega","Buddy Move","Zone: Dark","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Drop: Attack: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '073|0430',
@@ -5183,8 +5231,8 @@ values
     'icons/Grimsley_0430_4.png',
     '["icons/Grimsley_0430_4.png","icons/Grimsley_0430_5.png","icons/Grimsley_0430_EX.png"]'::jsonb,
     '["Flying","Unova","Elite Four","Scarf"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0048_00_gima","internal_pokemon_name":"pm0430_00_dongkarasu"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0150',
@@ -5207,8 +5255,8 @@ values
     'icons/Giovanni_0150_5.png',
     '["icons/Giovanni_0150_5.png","icons/Giovanni_0150_EX.png"]'::jsonb,
     '["Psychic","Kanto","Villain","Complicated Family"]'::jsonb,
-    '["Legendary Adventures","Multiple Units","isMan","Terrain","Legendary","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0140_00_sakaki","internal_pokemon_name":"pm0150_00_mewtwo"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","isMan","Song Key","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeGhost","Interference: Confusion","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0034',
@@ -5231,8 +5279,8 @@ values
     'icons/Giovanni_0034_5.png',
     '["icons/Giovanni_0034_5.png","icons/Giovanni_0034_EX.png"]'::jsonb,
     '["Ground","Johto","Villain","Sygna Suit"]'::jsonb,
-    '["Limited","Wish Zone","Grid5","GridExpansion","Multiple Units","isMan","Song Key","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeGround","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0140_10_sakaki","internal_pokemon_name":"pm0034_00_00_nidoking"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Song Key","Grid5","GridExpansion","Zone: Ground","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeGround","MoveTypeSteel","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0053',
@@ -5255,8 +5303,8 @@ values
     'icons/Giovanni_0053_4.png',
     '["icons/Giovanni_0053_4.png","icons/Giovanni_0053_5.png","icons/Giovanni_0053_EX.png"]'::jsonb,
     '["Normal","Kanto","Villain"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0140_80_sakaki","internal_pokemon_name":"pm0053_00_persian"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0112',
@@ -5279,8 +5327,8 @@ values
     'icons/Giovanni_0112_5.png',
     '["icons/Giovanni_0112_5.png","icons/Giovanni_0112_EX.png"]'::jsonb,
     '["Ground","Kanto","Villain"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Multiple Units","isMan","Wish Zone","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater","MoveTypeIce","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0140_00_sakaki","internal_pokemon_name":"pm0112_00_sidon"}'::jsonb
+    '["Limited","Multiple Units","isMan","Buddy Move","Weather: Sandstorm","Zone: Ground","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater","MoveTypeIce","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0033',
@@ -5303,8 +5351,8 @@ values
     'icons/Giovanni_0033_4.png',
     '["icons/Giovanni_0033_4.png","icons/Giovanni_0033_5.png","icons/Giovanni_0033_EX.png"]'::jsonb,
     '["Poison","Kanto","Villain"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0140_00_sakaki","internal_pokemon_name":"pm0033_00_nidorino"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeGround","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '074|0799',
@@ -5327,8 +5375,8 @@ values
     'icons/Giovanni_0799_5.png',
     '["icons/Giovanni_0799_5.png","icons/Giovanni_0799_EX.png"]'::jsonb,
     '["Dark","Johto","Villain","Sygna Suit","Sunglasses"]'::jsonb,
-    '["Ultra Beast","Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isMan","Song Key","Master Passive Flag Bearer","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0140_11_sakaki","internal_pokemon_name":"pm0876_00_beastorange"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","isMan","Song Key","Master Passive Flag Bearer","Grid5","Buddy Move","Zone: Dark","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0157',
@@ -5351,8 +5399,8 @@ values
     'icons/Ethan_0157_5.png',
     '["icons/Ethan_0157_5.png","icons/Ethan_0157_EX.png"]'::jsonb,
     '["Fire","Johto","Main Character","Pokéathlete"]'::jsonb,
-    '["Multiple Units","isMan","Starter","Grid3","GridExpansion","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0112_00_hibiki","internal_pokemon_name":"pm0157_00_bakphoon"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0249',
@@ -5375,8 +5423,8 @@ values
     'icons/Ethan_0249_5.png',
     '["icons/Ethan_0249_5.png","icons/Ethan_0249_EX.png"]'::jsonb,
     '["Flying","Johto","Main Character","Sygna Suit","Scarf"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","Grid5","GridExpansion","isMan","Legendary","Unique Costume","Master Passive Spirit","Wish Zone","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0112_10_hibiki","internal_pokemon_name":"pm0249_00_lugia"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Master Passive Spirit","Grid5","GridExpansion","Zone: Flying","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFlying","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0250',
@@ -5399,8 +5447,8 @@ values
     'icons/Ethan_0250_5.png',
     '["icons/Ethan_0250_5.png","icons/Ethan_0250_EX.png"]'::jsonb,
     '["Fire","Johto","Main Character","Pokéathlete"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Weather","Region Circle","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0112_00_hibiki","internal_pokemon_name":"pm0250_00_houou"}'::jsonb
+    '["Limited","Legendary","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Weather: Sunny","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0249|2',
@@ -5423,8 +5471,8 @@ values
     'icons/Ethan_0249_2_5.png',
     '["icons/Ethan_0249_2_5.png","icons/Ethan_0249_2_EX.png"]'::jsonb,
     '["Flying","Johto","Main Character","Arc Suit","Pokéathlete"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish ZoneEX","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0112_90_hibiki","internal_pokemon_name":"pm0249_00_lugia"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","EX Zone: Flying","SyncMoveSpecial","Rebuff: Flying","Up Rebuff: Flying","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Status: Paralysis","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0243',
@@ -5447,8 +5495,8 @@ values
     'icons/Ethan_0243_5.png',
     '["icons/Ethan_0243_5.png","icons/Ethan_0243_EX.png"]'::jsonb,
     '["Electric","Johto","Main Character","Champion","Pokéathlete"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Terrain","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0112_91_hibiki","internal_pokemon_name":"pm0243_00_raikou"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive EX","Grid5","Buddy Move","Terrain: Electric","Circle: Physical","Circle: Special","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '075|0130',
@@ -5471,8 +5519,8 @@ values
     'icons/Ethan_0130_5.png',
     '["icons/Ethan_0130_5.png","icons/Ethan_0130_EX.png"]'::jsonb,
     '["Water","Johto","Main Character","Pokéathlete"]'::jsonb,
-    '["Shiny","GridMega","Buddy Move","Limited","Weather","WeatherEX","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0112_00_hibiki","internal_pokemon_name":"pm0130_00_gyarados_rare"}'::jsonb
+    '["Limited","Shiny","Multiple Units","Multiple Pokemon","isMan","GridMega","Buddy Move","EX Weather: Rainy","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Speed: An Ally","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0133',
@@ -5495,8 +5543,8 @@ values
     'icons/Leaf_0133_5.png',
     '["icons/Leaf_0133_5.png","icons/Leaf_0133_EX.png"]'::jsonb,
     '["Normal","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","ZMove","Eeveelution","Grid3","GridExpansion","First Unit","SyncMoveStatus","AttackMovePhysical","MoveTypeNormal","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0017_00_leaf","internal_pokemon_name":"pm0133_00_eievui"}'::jsonb
+    '["First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","ZMove","SyncMoveStatus","AttackMovePhysical","MoveTypeNormal","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0003',
@@ -5519,8 +5567,8 @@ values
     'icons/Leaf_0003_5.png',
     '["icons/Leaf_0003_5.png","icons/Leaf_0003_EX.png"]'::jsonb,
     '["Grass","Kanto","Sygna Suit","Pallet Town"]'::jsonb,
-    '["Limited","Ticket Scout (after Victory Road)","Multiple Units","Multiple Pokemon","Rebuff","isWoman","Starter","Grid5","GridExpansion","GridMega","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0017_10_leaf","internal_pokemon_name":"pm0003_01_fushigibana"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","GridExpansion","GridMega","SyncMoveSpecial","Rebuff: Grass","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","Status: Badly Poison","Stat Boost: Accuracy: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0146',
@@ -5543,8 +5591,8 @@ values
     'icons/Leaf_0146_5.png',
     '["icons/Leaf_0146_5.png","icons/Leaf_0146_EX.png"]'::jsonb,
     '["Fire","Kanto","Main Character","Champion","Pallet Town"]'::jsonb,
-    '["Legendary","Grid5","GridExpansion","Buddy Move","Limited","Weather","Multiple Units","isWoman","Rebuff","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Pride","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0017_90_leaf","internal_pokemon_name":"pm0146_00_fire"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Weather: Sunny","SyncMoveSpecial","Rebuff: Fire","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0036',
@@ -5567,8 +5615,8 @@ values
     'icons/Leaf_0036_4.png',
     '["icons/Leaf_0036_4.png","icons/Leaf_0036_5.png","icons/Leaf_0036_EX.png"]'::jsonb,
     '["Fairy","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0017_00_leaf","internal_pokemon_name":"pm0036_00_pixy"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0009',
@@ -5591,8 +5639,8 @@ values
     'icons/Leaf_0009_5.png',
     '["icons/Leaf_0009_5.png","icons/Leaf_0009_EX.png"]'::jsonb,
     '["Water","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Weather","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0017_00_leaf","internal_pokemon_name":"pm0009_00_kamex"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Interference: Confusion","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '076|0015',
@@ -5615,8 +5663,8 @@ values
     'icons/Leaf_0015_5.png',
     '["icons/Leaf_0015_5.png","icons/Leaf_0015_EX.png"]'::jsonb,
     '["Bug","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["GridMega","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0017_00_leaf","internal_pokemon_name":"pm0015_00_spear"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","GridMega","Buddy Move","EX Zone: Bug","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Status: Badly Poison","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0149',
@@ -5639,8 +5687,8 @@ values
     'icons/Lance_0149_5.png',
     '["icons/Lance_0149_5.png","icons/Lance_0149_EX.png"]'::jsonb,
     '["Dragon","Kanto","Champion","Cape","Dragon Cousin"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Grid3","Grid5","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0111_00_wataru","internal_pokemon_name":"pm0149_00_kairyu"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid3","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0130',
@@ -5663,8 +5711,8 @@ values
     'icons/Lance_0130_5.png',
     '["icons/Lance_0130_5.png","icons/Lance_0130_EX.png"]'::jsonb,
     '["Flying","Kanto","Seasonal Outfit","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0111_40_wataru","internal_pokemon_name":"pm0130_00_gyarados"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0148',
@@ -5687,8 +5735,8 @@ values
     'icons/Lance_0148_5.png',
     '["icons/Lance_0148_5.png","icons/Lance_0148_EX.png"]'::jsonb,
     '["Dragon","Kanto","Champion","Cape"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Rebuff","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0111_00_wataru","internal_pokemon_name":"pm0148_00_hakuryu"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMoveSpecial","Rebuff: Dragon","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0230',
@@ -5711,8 +5759,8 @@ values
     'icons/Lance_0230_4.png',
     '["icons/Lance_0230_4.png","icons/Lance_0230_5.png","icons/Lance_0230_EX.png"]'::jsonb,
     '["Dragon","Kanto","Champion","Cape"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0111_00_wataru","internal_pokemon_name":"pm0230_00_kingdra"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Stat Boost: SpAtk: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0149|2',
@@ -5735,8 +5783,8 @@ values
     'icons/Lance_0149_2_5.png',
     '["icons/Lance_0149_2_5.png","icons/Lance_0149_2_EX.png"]'::jsonb,
     '["Dragon","Kanto","Champion","Arc Suit","Cape"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0111_90_wataru","internal_pokemon_name":"pm0149_00_kairyu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","Rebuff: Dragon","Up Rebuff: Dragon","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '077|0006',
@@ -5759,8 +5807,32 @@ values
     'icons/Lance_0006_5.png',
     '["icons/Lance_0006_5.png","icons/Lance_0006_EX.png"]'::jsonb,
     '["Flying","Kanto","Champion","Cape"]'::jsonb,
-    '["Starter","GridMega","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0111_00_wataru","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","GridMega","Buddy Move","Zone: Flying","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '077|0142',
+    'Lance & Aerodactyl',
+    'Lance',
+    null,
+    'Aerodactyl',
+    null,
+    'sprint'::public.pair_role,
+    'Sprint',
+    'field'::public.pair_role,
+    'Field',
+    5,
+    'general'::public.pair_premium_category,
+    'Mix Scout',
+    'Rock',
+    'Electric',
+    'Kanto',
+    '2026-11-01'::date,
+    'icons/Lance_0142_5.png',
+    '["icons/Lance_0142_5.png","icons/Lance_0142_EX.png"]'::jsonb,
+    '["Rock","Kanto","Champion","Cape"]'::jsonb,
+    '["Limited","Fossil","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Rock","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeRock","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0445',
@@ -5783,8 +5855,8 @@ values
     'icons/Cynthia_0445_5.png',
     '["icons/Cynthia_0445_5.png","icons/Cynthia_0445_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Champion","Undella Town","Researcher"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Limited","Weather","Grid3","Grid5","GridExpansion","GridMega","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0091_00_shirona","internal_pokemon_name":"pm0445_01_gaburias"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid3","Grid5","GridExpansion","GridMega","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0784',
@@ -5807,8 +5879,8 @@ values
     'icons/Cynthia_0784_5.png',
     '["icons/Cynthia_0784_5.png","icons/Cynthia_0784_EX.png"]'::jsonb,
     '["Dragon","Sinnoh","Battle Facility Foe","Sygna Suit","Researcher"]'::jsonb,
-    '["Limited","Wish Zone","Multiple Units","Grid3","Grid5","GridExpansion","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0091_01_shirona","internal_pokemon_name":"pm0818_00_uroko3"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Grid3","Grid5","GridExpansion","Zone: Dragon","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0487',
@@ -5831,8 +5903,8 @@ values
     'icons/Cynthia_0487_5.png',
     '["icons/Cynthia_0487_5.png","icons/Cynthia_0487_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Sygna Suit","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Grid5","GridExpansion","Wish Zone","Legendary","Song Key","Unique Costume","Master Passive Flag Bearer","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0091_20_shirona","internal_pokemon_name":"pm0487_11_giratina"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Song Key","Master Passive Flag Bearer","Grid5","GridExpansion","Zone: Ghost","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0423',
@@ -5855,8 +5927,8 @@ values
     'icons/Cynthia_0423_4.png',
     '["icons/Cynthia_0423_4.png","icons/Cynthia_0423_5.png","icons/Cynthia_0423_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Champion","Undella Town","Researcher"]'::jsonb,
-    '["Multiple Units","Limited","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0091_00_shirona","internal_pokemon_name":"pm0423_11_tritodon"}'::jsonb
+    '["Limited","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeRock","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0448',
@@ -5879,8 +5951,8 @@ values
     'icons/Cynthia_0448_5.png',
     '["icons/Cynthia_0448_5.png","icons/Cynthia_0448_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Champion","Sygna Suit","Passionate Spirit"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Buddy Move","Wish Zone","Grid5","GridExpansion","Multiple Pokemon","Unique Costume","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0091_10_shirona","internal_pokemon_name":"pm0448_00_lucario"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Master Passive Flag Bearer","Grid5","GridExpansion","GridMega","Buddy Move","Zone: Fighting","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting","Status: Paralysis","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0445|2',
@@ -5903,8 +5975,8 @@ values
     'icons/Cynthia_0445_2_5.png',
     '["icons/Cynthia_0445_2_5.png","icons/Cynthia_0445_2_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Champion","Arc Suit","Researcher"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Weather","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0091_90_shirona","internal_pokemon_name":"pm0445_01_gaburias"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","Weather: Sandstorm","Zone: Ground","SyncMovePhysical","Rebuff: Ground","Up Rebuff: Ground","AttackMovePhysical","AttackMoveStatus","MoveTypeGround","Interference: Trap","Stat Boost: Attack: Self","Stat Drop: Defense: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0442',
@@ -5927,8 +5999,8 @@ values
     'icons/Cynthia_0442_5.png',
     '["icons/Cynthia_0442_5.png","icons/Cynthia_0442_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Champion","Undella Town","Researcher"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0091_00_shirona","internal_pokemon_name":"pm0442_00_mikaruge"}'::jsonb
+    '["Limited","Multiple Units","isWoman","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Status: Burn","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0350',
@@ -5951,8 +6023,8 @@ values
     'icons/Cynthia_0350_5.png',
     '["icons/Cynthia_0350_5.png","icons/Cynthia_0350_EX.png"]'::jsonb,
     '["Water","Sinnoh","Champion","Seasonal Outfit","Undella Town"]'::jsonb,
-    '["Summer","Buddy Move","Limited","Weather","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0091_40_shirona","internal_pokemon_name":"pm0350_01_milokaross"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Weather: Rainy","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '078|0471',
@@ -5975,8 +6047,8 @@ values
     'icons/Cynthia_0471_5.png',
     '["icons/Cynthia_0471_5.png","icons/Cynthia_0471_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Champion","Undella Town","Researcher"]'::jsonb,
-    '["Eeveelution","Limited","Weather","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0091_00_shirona","internal_pokemon_name":"pm0471_00_glacia"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Weather: Hail","Zone: Ice","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '079|0745',
@@ -5999,8 +6071,8 @@ values
     'icons/Kukui_0745_5.png',
     '["icons/Kukui_0745_5.png","icons/Kukui_0745_EX.png"]'::jsonb,
     '["Rock","Alola","Sunglasses","Researcher","Knowledgeable"]'::jsonb,
-    '["isMan","ZMove","Song Key","Multiple Pokemon","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0001_00_kukui","internal_pokemon_name":"pm0829_11_okami2noon"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","Song Key","Grid3","GridExpansion","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '080|0384',
@@ -6023,8 +6095,8 @@ values
     'icons/Zinnia_0384_5.png',
     '["icons/Zinnia_0384_5.png","icons/Zinnia_0384_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Cape","Space Cadet"]'::jsonb,
-    '["Legendary Adventures","Multiple Units","isWoman","Legendary","Song Key","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0129_00_higana","internal_pokemon_name":"pm0384_00_rayquaza"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","Multiple Pokemon","isWoman","Song Key","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpAtk: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '080|0373',
@@ -6047,8 +6119,8 @@ values
     'icons/Zinnia_0373_4.png',
     '["icons/Zinnia_0373_4.png","icons/Zinnia_0373_5.png","icons/Zinnia_0373_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Cape","Space Cadet"]'::jsonb,
-    '["Multiple Units","isWoman","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0129_00_higana","internal_pokemon_name":"pm0373_00_bohmander"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '080|0828',
@@ -6071,8 +6143,8 @@ values
     'icons/Zinnia_0828_5.png',
     '["icons/Zinnia_0828_5.png","icons/Zinnia_0828_EX.png"]'::jsonb,
     '["Dark","Hoenn","Special Costume","Cape","Space Cadet"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isWoman","Rebuff","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0129_40_higana","internal_pokemon_name":"pm0828_00_00_foxly"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","SyncMovePhysical","Rebuff: Dark","AttackMovePhysical","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0376',
@@ -6095,8 +6167,8 @@ values
     'icons/Steven_0376_5.png',
     '["icons/Steven_0376_5.png","icons/Steven_0376_EX.png"]'::jsonb,
     '["Steel","Hoenn","Champion","Rock Lover","Space Cadet"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Grid5","GridMega","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0090_00_daigo","internal_pokemon_name":"pm0376_00_metagross"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0028',
@@ -6119,8 +6191,8 @@ values
     'icons/Steven_0028_5.png',
     '["icons/Steven_0028_5.png","icons/Steven_0028_EX.png"]'::jsonb,
     '["Ice","Hoenn","Seasonal Outfit","Sunglasses","Rock Lover"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Weather","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0090_40_daigo","internal_pokemon_name":"pm0028_61_asandpan"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Weather: Hail","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0384',
@@ -6143,8 +6215,8 @@ values
     'icons/Steven_0384_5.png',
     '["icons/Steven_0384_5.png","icons/Steven_0384_EX.png"]'::jsonb,
     '["Flying","Hoenn","Seasonal Outfit","Battle Facility Foe","Rock Lover"]'::jsonb,
-    '["Grid5","GridExpansion","GridMega","Limited","Wish Zone","Multiple Units","isMan","Legendary","Shiny","Multiple Pokemon","Unique Costume","Master Passive Flag Bearer","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0090_50_daigo","internal_pokemon_name":"pm0384_00_rayquaza_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Master Passive Flag Bearer","Grid5","GridExpansion","GridMega","Zone: Flying","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpAtk: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0386',
@@ -6167,8 +6239,8 @@ values
     'icons/Steven_0386_5.png',
     '["icons/Steven_0386_5.png","icons/Steven_0386_EX.png"]'::jsonb,
     '["Psychic","Hoenn","Champion","Sygna Suit","Space Cadet"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Terrain","Mythical","Song Key","Grid5","GridExpansion","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveType"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0090_10_daigo","internal_pokemon_name":"pm0386_11_deoxys"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","Song Key","Grid5","GridExpansion","Terrain: Psychic","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveType","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0508',
@@ -6191,8 +6263,8 @@ values
     'icons/Steven_0508_5.png',
     '["icons/Steven_0508_5.png","icons/Steven_0508_EX.png"]'::jsonb,
     '["Normal","Hoenn","Special Costume","Rock Lover","Space Cadet"]'::jsonb,
-    '["Shiny","Buddy Move","Limited","Multiple Units","isMan","Rebuff","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0090_41_daigo","internal_pokemon_name":"pm0508_00_mooland_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Buddy Move","SyncMovePhysical","Rebuff: Weakness","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: An Ally","Stat Boost: Speed: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0346',
@@ -6215,8 +6287,8 @@ values
     'icons/Steven_0346_4.png',
     '["icons/Steven_0346_4.png","icons/Steven_0346_5.png","icons/Steven_0346_EX.png"]'::jsonb,
     '["Rock","Hoenn","Champion","Rock Lover","Space Cadet"]'::jsonb,
-    '["Fossil","Limited","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0090_00_daigo","internal_pokemon_name":"pm0346_00_yuradle"}'::jsonb
+    '["Limited","Fossil","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0376|2',
@@ -6239,8 +6311,8 @@ values
     'icons/Steven_0376_2_5.png',
     '["icons/Steven_0376_2_5.png","icons/Steven_0376_2_EX.png"]'::jsonb,
     '["Steel","Hoenn","Champion","Arc Suit","Rock Lover"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0090_90_daigo","internal_pokemon_name":"pm0376_00_metagross"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","Rebuff: Steel","Up Rebuff: Steel","AttackMovePhysical","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '081|0227',
@@ -6263,8 +6335,8 @@ values
     'icons/Steven_0227_5.png',
     '["icons/Steven_0227_5.png","icons/Steven_0227_EX.png"]'::jsonb,
     '["Steel","Hoenn","Champion","Rock Lover","Space Cadet"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0090_00_daigo","internal_pokemon_name":"pm0227_00_00_airmd"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '082|0151',
@@ -6287,8 +6359,8 @@ values
     'icons/Professor Oak_0151_3.png',
     '["icons/Professor Oak_0151_3.png","icons/Professor Oak_0151_4.png","icons/Professor Oak_0151_5.png","icons/Professor Oak_0151_EX.png"]'::jsonb,
     '["Psychic","Kanto","Researcher","Old-Timer"]'::jsonb,
-    '["Log-in from February 14 to March 16, 2020 and from August 28, 2020 indefinitely","Main Story: PML Arc","isMan","Mythical","First Unit","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0137_00_orchid1","internal_pokemon_name":"pm0151_00_mew"}'::jsonb
+    '["First Unit","Mythical","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","MoveTypePsychic","Status: Burn","Status: Freeze","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent","Main Story: PML Arc"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '082|0033',
@@ -6311,8 +6383,8 @@ values
     'icons/Professor Oak_0033_5.png',
     '["icons/Professor Oak_0033_5.png","icons/Professor Oak_0033_EX.png"]'::jsonb,
     '["Poison","Kanto","Researcher","Knowledgeable"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0137_00_orchid1","internal_pokemon_name":"pm0033_00_nidorino"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '083|0700',
@@ -6335,8 +6407,8 @@ values
     'icons/Valerie_0700_4.png',
     '["icons/Valerie_0700_4.png","icons/Valerie_0700_5.png","icons/Valerie_0700_EX.png"]'::jsonb,
     '["Fairy","Kalos","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["isWoman","Eeveelution","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0157_00_mache","internal_pokemon_name":"pm0767_00_ninnfi"}'::jsonb
+    '["First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '083|0303',
@@ -6359,8 +6431,8 @@ values
     'icons/Valerie_0303_4.png',
     '["icons/Valerie_0303_4.png","icons/Valerie_0303_5.png","icons/Valerie_0303_EX.png"]'::jsonb,
     '["Fairy","Kalos","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["Multiple Units","isWoman","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0157_00_mache","internal_pokemon_name":"pm0303_00_kucheat"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","MoveTypeFairy","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0006',
@@ -6383,14 +6455,14 @@ values
     'icons/Red_0006_5.png',
     '["icons/Red_0006_5.png","icons/Red_0006_EX.png"]'::jsonb,
     '["Fire","Kanto","Main Character","Sygna Suit","Pallet Town"]'::jsonb,
-    '["Limited","Ticket Scout (after Victory Road)","Multiple Units","isMan","Starter","Weather","Song Key","Grid5","GridExpansion","GridMega","Multiple Pokemon","Multiple Pairs","Unique Costume","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0000_00_red","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","First Unit","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","GridExpansion","GridMega","Weather: Sunny","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0143',
-    'Red (Classic) & Snorlax Dynamax Gigantamax',
+    'Red & Snorlax Dynamax Gigantamax',
     'Red',
-    'Classic',
+    null,
     'Snorlax',
     'Dynamax Gigantamax',
     'support'::public.pair_role,
@@ -6407,8 +6479,8 @@ values
     'icons/Red_0143_5.png',
     '["icons/Red_0143_5.png","icons/Red_0143_EX.png"]'::jsonb,
     '["Normal","Kanto","Main Character","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Multiple Pokemon","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0000_80_red","internal_pokemon_name":"pm0143_00_kabigon"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFighting","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0025',
@@ -6431,8 +6503,8 @@ values
     'icons/Red_0025_5.png',
     '["icons/Red_0025_5.png","icons/Red_0025_EX.png"]'::jsonb,
     '["Electric","Kanto","Main Character","Sygna Suit","Pallet Town"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Buddy Move","Terrain","Grid5","GridExpansion","Multiple Pokemon","Multiple Pairs","Unique Costume","Master Passive Flag Bearer","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0000_10_red","internal_pokemon_name":"pm0025_00_pikachu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0144',
@@ -6455,8 +6527,8 @@ values
     'icons/Red_0144_5.png',
     '["icons/Red_0144_5.png","icons/Red_0144_EX.png"]'::jsonb,
     '["Ice","Kanto","Main Character","Champion","Pallet Town"]'::jsonb,
-    '["Legendary","Buddy Move","Grid5","GridExpansion","Limited","Weather","Wish Zone","Multiple Units","isMan","Rebuff","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0000_90_red","internal_pokemon_name":"pm0144_00_freezer"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","Weather: Hail","Zone: Ice","SyncMoveSpecial","Rebuff: Ice","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0003',
@@ -6479,8 +6551,8 @@ values
     'icons/Red_0003_5.png',
     '["icons/Red_0003_5.png","icons/Red_0003_EX.png"]'::jsonb,
     '["Grass","Kanto","Main Character","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Terrain","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0000_80_red","internal_pokemon_name":"pm0003_00_fushigibana"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Terrain: Grassy","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpDef: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0006|2',
@@ -6503,8 +6575,8 @@ values
     'icons/Red_0006_2_5.png',
     '["icons/Red_0006_2_5.png","icons/Red_0006_2_EX.png"]'::jsonb,
     '["Dragon","Kanto","Main Character","Seasonal Outfit","Pallet Town"]'::jsonb,
-    '["Starter","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Anniversary","Master Passive","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0000_40_red","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Master Passive EX","Grid5","Buddy Move","Zone: Dragon","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon","Move Break: Physical","Stat Boost: Attack: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '084|0025|2',
@@ -6527,8 +6599,8 @@ values
     'icons/Red_0025_2_5.png',
     '["icons/Red_0025_2_5.png","icons/Red_0025_2_EX.png"]'::jsonb,
     '["Electric","Kanto","Main Character","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","Region Circle","Song Key","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Anniversary","Master Passive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0365_00_red2","internal_pokemon_name":"pm0025_03_pikachu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Master Passive EX","Grid5","Buddy Move","Terrain: Electric","Circle: Defensive","Circle: Physical","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '085|0065',
@@ -6551,8 +6623,8 @@ values
     'icons/Sabrina_0065_5.png',
     '["icons/Sabrina_0065_5.png","icons/Sabrina_0065_EX.png"]'::jsonb,
     '["Psychic","Kanto","Gym Leader","Supernatural"]'::jsonb,
-    '["Multiple Units","Multiple Pairs","Grid3","GridExpansion","GridMega","isWoman","First Unit","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0114_00_natsume","internal_pokemon_name":"pm0065_00_foodin"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Grid3","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: An Ally","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '085|0433',
@@ -6575,8 +6647,8 @@ values
     'icons/Sabrina_0433_5.png',
     '["icons/Sabrina_0433_5.png","icons/Sabrina_0433_EX.png"]'::jsonb,
     '["Psychic","Kanto","Seasonal Outfit","Supernatural"]'::jsonb,
-    '["Limited","Terrain","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0114_40_natsume","internal_pokemon_name":"pm0433_00_lisyan"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '085|0065|2',
@@ -6599,8 +6671,8 @@ values
     'icons/Sabrina_0065_2_5.png',
     '["icons/Sabrina_0065_2_5.png","icons/Sabrina_0065_2_EX.png"]'::jsonb,
     '["Psychic","Kanto","Gym Leader","Arc Suit","Supernatural"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","TerrainEX","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0114_90_natsume","internal_pokemon_name":"pm0065_00_foodin"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","EX Terrain: Psychic","Circle: Special","SyncMoveSpecial","Rebuff: Psychic","Up Rebuff: Psychic","AttackMoveSpecial","MoveTypePsychic","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '086|0429',
@@ -6623,8 +6695,8 @@ values
     'icons/Fantina_0429_5.png',
     '["icons/Fantina_0429_5.png","icons/Fantina_0429_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Gym Leader","Artistic","Contest Lover"]'::jsonb,
-    '["isWoman","Grid3","GridExpansion","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0151_00_melissa","internal_pokemon_name":"pm0429_00_mumargi"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '086|0477',
@@ -6647,8 +6719,8 @@ values
     'icons/Fantina_0477_5.png',
     '["icons/Fantina_0477_5.png","icons/Fantina_0477_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Gym Leader","Artistic","Contest Lover"]'::jsonb,
-    '["Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0151_00_melissa","internal_pokemon_name":"pm0477_00_yonoir"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Zone: Ghost","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '087|0758',
@@ -6671,8 +6743,8 @@ values
     'icons/Plumeria_0758_5.png',
     '["icons/Plumeria_0758_5.png","icons/Plumeria_0758_EX.png"]'::jsonb,
     '["Poison","Alola","Villain","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","ZMove","Song Key","Grid3","GridExpansion","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0121_00_plumeria","internal_pokemon_name":"pm0806_00_dokutokage2"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Song Key","Grid3","GridExpansion","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","Status: Poison","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '087|0094',
@@ -6694,9 +6766,9 @@ values
     '2024-05-11'::date,
     'icons/Plumeria_0094_5.png',
     '["icons/Plumeria_0094_5.png","icons/Plumeria_0094_EX.png"]'::jsonb,
-    '["Poison","Alola","Villain","Beauty"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","Multiple Pokemon","isWoman","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0121_00_plumeria","internal_pokemon_name":"pm0094_00_gangar"}'::jsonb
+    '["Poison","Alola","Villain","Grown Woman"]'::jsonb,
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Status: Poison","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '088|0768',
@@ -6719,8 +6791,8 @@ values
     'icons/Guzma_0768_5.png',
     '["icons/Guzma_0768_5.png","icons/Guzma_0768_EX.png"]'::jsonb,
     '["Bug","Alola","Villain","Sunglasses"]'::jsonb,
-    '["Multiple Units","isMan","Song Key","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0125_00_guzma","internal_pokemon_name":"pm0867_00_gusokumushi2"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '088|0794',
@@ -6743,8 +6815,8 @@ values
     'icons/Guzma_0794_5.png',
     '["icons/Guzma_0794_5.png","icons/Guzma_0794_EX.png"]'::jsonb,
     '["Fighting","Alola","Villain","Passionate Spirit","Special Costume"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","Ultra Beast","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0125_40_guzma","internal_pokemon_name":"pm0877_00_beastyellow"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self","Stat Drop: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '088|0168',
@@ -6767,8 +6839,8 @@ values
     'icons/Guzma_0168_5.png',
     '["icons/Guzma_0168_5.png","icons/Guzma_0168_EX.png"]'::jsonb,
     '["Bug","Alola","Villain","Sunglasses"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0125_00_guzma","internal_pokemon_name":"pm0168_00_ariados"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeBug","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '089|0695',
@@ -6791,8 +6863,8 @@ values
     'icons/Clemont_0695_5.png',
     '["icons/Clemont_0695_5.png","icons/Clemont_0695_EX.png"]'::jsonb,
     '["Electric","Kalos","Gym Leader","Glasses","Gadgeteer"]'::jsonb,
-    '["isMan","Multiple Units","Grid3","GridExpansion","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0131_00_citron","internal_pokemon_name":"pm0732_00_frilledlizard2"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypeGround","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '089|0082',
@@ -6815,8 +6887,8 @@ values
     'icons/Clemont_0082_4.png',
     '["icons/Clemont_0082_4.png","icons/Clemont_0082_5.png","icons/Clemont_0082_EX.png"]'::jsonb,
     '["Electric","Kalos","Gym Leader","Glasses","Gadgeteer"]'::jsonb,
-    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0131_00_citron","internal_pokemon_name":"pm0082_00_rarecoil"}'::jsonb
+    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '090|0350',
@@ -6839,8 +6911,8 @@ values
     'icons/Wallace_0350_5.png',
     '["icons/Wallace_0350_5.png","icons/Wallace_0350_EX.png"]'::jsonb,
     '["Water","Hoenn","Gym Leader","Scarf","Contest Lover"]'::jsonb,
-    '["isMan","Multiple Units","Song Key","First Unit","Multiple Pokemon","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0127_00_mikuri","internal_pokemon_name":"pm0350_01_milokaross"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","Song Key","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypePsychic","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '090|0806',
@@ -6862,9 +6934,9 @@ values
     '2024-01-01'::date,
     'icons/Wallace_0806_5.png',
     '["icons/Wallace_0806_5.png","icons/Wallace_0806_EX.png"]'::jsonb,
-    '["Fire","Hoenn","Gym Leader","Seasonal Outfit","Contest"]'::jsonb,
-    '["Ultra Beast","New Year","Buddy Move","Limited","Weather","Region Circle","Multiple Units","isMan","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0127_40_mikuri","internal_pokemon_name":"pm0806_00_00_zugadoon"}'::jsonb
+    '["Fire","Hoenn","Gym Leader","Seasonal Outfit","Contest Lover"]'::jsonb,
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","isMan","Buddy Move","Weather: Sunny","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeGhost","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0250',
@@ -6887,8 +6959,8 @@ values
     'icons/Silver_0250_5.png',
     '["icons/Silver_0250_5.png","icons/Silver_0250_EX.png"]'::jsonb,
     '["Fire","Johto","Rival","Battle Partner","Complicated Family"]'::jsonb,
-    '["Legendary Adventures","isMan","Multiple Units","Weather","Legendary","Grid3","GridExpansion","Song Key","Multiple Pokemon","Multiple Pairs","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0133_00_shilver","internal_pokemon_name":"pm0250_00_houou"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid3","GridExpansion","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypeGrass","Status: Burn","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0160',
@@ -6911,8 +6983,8 @@ values
     'icons/Silver_0160_4.png',
     '["icons/Silver_0160_4.png","icons/Silver_0160_5.png","icons/Silver_0160_EX.png"]'::jsonb,
     '["Water","Johto","Rival","Battle Partner"]'::jsonb,
-    '["Multiple Units","isMan","Starter","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0133_00_shilver","internal_pokemon_name":"pm0160_00_ordile"}'::jsonb
+    '["Starter","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0215',
@@ -6935,8 +7007,8 @@ values
     'icons/Silver_0215_5.png',
     '["icons/Silver_0215_5.png","icons/Silver_0215_EX.png"]'::jsonb,
     '["Ice","Johto","Rival","Sygna Suit","Battle Partner"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Multiple Units","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0133_10_shilver","internal_pokemon_name":"pm0215_00_nyula"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0248',
@@ -6959,8 +7031,8 @@ values
     'icons/Silver_0248_5.png',
     '["icons/Silver_0248_5.png","icons/Silver_0248_EX.png"]'::jsonb,
     '["Rock","Johto","Rival","Champion","Battle Partner"]'::jsonb,
-    '["Shiny","Buddy Move","Limited","Weather","Region Circle","Grid5","GridExpansion","GridMega","Multiple Units","Multiple Pokemon","isMan","Song Key","Unique Costume","Neo Champion","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0133_90_shilver","internal_pokemon_name":"pm0248_00_bangiras_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Song Key","Master Passive Pride","Grid5","GridExpansion","GridMega","Buddy Move","Weather: Sandstorm","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0169',
@@ -6983,8 +7055,8 @@ values
     'icons/Silver_0169_5.png',
     '["icons/Silver_0169_5.png","icons/Silver_0169_EX.png"]'::jsonb,
     '["Flying","Johto","Rival","Battle Partner"]'::jsonb,
-    '["Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0133_00_shilver","internal_pokemon_name":"pm0169_00_crobat"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","Zone: Flying","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: An Ally","Stat Boost: Accuracy: An Ally","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: An Ally","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '091|0250|2',
@@ -7007,8 +7079,8 @@ values
     'icons/Silver_0250_2_5.png',
     '["icons/Silver_0250_2_5.png","icons/Silver_0250_2_EX.png"]'::jsonb,
     '["Fire","Johto","Rival","Arc Suit","Battle Partner"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","WeatherEX","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0133_91_shilver","internal_pokemon_name":"pm0250_00_houou"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","EX Weather: Sunny","SyncMovePhysical","Rebuff: Fire","Up Rebuff: Fire","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '092|0475',
@@ -7031,8 +7103,8 @@ values
     'icons/Wally_0475_5.png',
     '["icons/Wally_0475_5.png","icons/Wally_0475_EX.png"]'::jsonb,
     '["Fighting","Hoenn","Rival","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["isMan","Multiple Units","Grid3","GridExpansion","GridMega","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0128_00_mitsuru","internal_pokemon_name":"pm0475_00_erureido"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Song Key","Grid3","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '092|0282',
@@ -7055,8 +7127,8 @@ values
     'icons/Wally_0282_5.png',
     '["icons/Wally_0282_5.png","icons/Wally_0282_EX.png"]'::jsonb,
     '["Fairy","Hoenn","Rival","Sygna Suit","Passionate Spirit"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Wish Zone","Shiny","Rebuff","GridMega","Grid5","Multiple Pokemon","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0128_10_mitsuru","internal_pokemon_name":"pm0282_00_sirnight_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid5","GridMega","Buddy Move","Zone: Fairy","SyncMoveSpecial","Rebuff: Fairy","AttackMoveSpecial","MoveTypeFairy","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '092|0301',
@@ -7079,8 +7151,8 @@ values
     'icons/Wally_0301_4.png',
     '["icons/Wally_0301_4.png","icons/Wally_0301_5.png","icons/Wally_0301_EX.png"]'::jsonb,
     '["Normal","Hoenn","Rival","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0128_00_mitsuru","internal_pokemon_name":"pm0301_00_enekororo"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '092|0334',
@@ -7103,8 +7175,8 @@ values
     'icons/Wally_0334_5.png',
     '["icons/Wally_0334_5.png","icons/Wally_0334_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Rival","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0128_00_mitsuru","internal_pokemon_name":"pm0334_00_tyltalis"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '093|0208',
@@ -7127,8 +7199,8 @@ values
     'icons/Jasmine_0208_5.png',
     '["icons/Jasmine_0208_5.png","icons/Jasmine_0208_EX.png"]'::jsonb,
     '["Steel","Johto","Gym Leader","Pokéathlete","Contest Lover"]'::jsonb,
-    '["GridMega","Multiple Units","Multiple Pokemon","isWoman","First Unit","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0113_00_mikan","internal_pokemon_name":"pm0208_01_haganeil"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '093|0797',
@@ -7151,14 +7223,14 @@ values
     'icons/Jasmine_0797_5.png',
     '["icons/Jasmine_0797_5.png","icons/Jasmine_0797_EX.png"]'::jsonb,
     '["Steel","Johto","Pokéathlete","Contest Lover","Special Costume"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Ultra Beast","Multiple Pokemon","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0113_40_mikan","internal_pokemon_name":"pm0881_00_beastpurple"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeSteel","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '093|0181',
-    'Jasmine (Holiday (2022)) & Ampharos Mega Evolution',
+    'Jasmine (Holiday 2022) & Ampharos Mega Evolution',
     'Jasmine',
-    'Holiday (2022)',
+    'Holiday 2022',
     'Ampharos',
     'Mega Evolution',
     'support'::public.pair_role,
@@ -7175,8 +7247,8 @@ values
     'icons/Jasmine_0181_5.png',
     '["icons/Jasmine_0181_5.png","icons/Jasmine_0181_EX.png"]'::jsonb,
     '["Electric","Johto","Gym Leader","Seasonal Outfit","Pokéathlete"]'::jsonb,
-    '["isWoman","GridMega","Terrain","Limited","Multiple Units","Holiday","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0113_41_mikan","internal_pokemon_name":"pm0181_00_denryu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","GridMega","Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: An Ally","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '093|0081',
@@ -7199,8 +7271,8 @@ values
     'icons/Jasmine_0081_4.png',
     '["icons/Jasmine_0081_4.png","icons/Jasmine_0081_5.png","icons/Jasmine_0081_EX.png"]'::jsonb,
     '["Steel","Johto","Gym Leader","Pokéathlete","Contest Lover"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0113_00_mikan","internal_pokemon_name":"pm0081_00_coil"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","MoveTypeSteel","Status: Paralysis","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '093|0205',
@@ -7223,8 +7295,8 @@ values
     'icons/Jasmine_0205_5.png',
     '["icons/Jasmine_0205_5.png","icons/Jasmine_0205_EX.png"]'::jsonb,
     '["Bug","Johto","Gym Leader","Special Costume","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0113_42_mikan","internal_pokemon_name":"pm0205_00_foretos"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Bug","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug","Move Break: Special","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0389',
@@ -7247,8 +7319,8 @@ values
     'icons/Dawn_0389_5.png',
     '["icons/Dawn_0389_5.png","icons/Dawn_0389_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Main Character","Scarf","Contest Lover"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","Starter","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0116_00_hikari","internal_pokemon_name":"pm0389_00_dodaitose"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Defense: An Ally","Stat Boost: Defense: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0869',
@@ -7271,8 +7343,8 @@ values
     'icons/Dawn_0869_5.png',
     '["icons/Dawn_0869_5.png","icons/Dawn_0869_EX.png"]'::jsonb,
     '["Fairy","Sinnoh","Seasonal Outfit","Sweet Tooth","Cook"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Multiple Pokemon","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0116_40_hikari","internal_pokemon_name":"pm0869_11_11_mawhip"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: Attack: An Ally","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0488',
@@ -7295,8 +7367,8 @@ values
     'icons/Dawn_0488_5.png',
     '["icons/Dawn_0488_5.png","icons/Dawn_0488_EX.png"]'::jsonb,
     '["Psychic","Sinnoh","Main Character","Sygna Suit"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Legendary","Unique Costume","Grid5","GridExpansion","SyncMoveStatus","AttackMoveSpecial","MoveTypePsychic","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0116_10_hikari","internal_pokemon_name":"pm0488_00_cresselia"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Grid5","GridExpansion","SyncMoveStatus","AttackMoveSpecial","MoveTypePsychic","MoveTypeFairy","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0741',
@@ -7319,8 +7391,8 @@ values
     'icons/Dawn_0741_5.png',
     '["icons/Dawn_0741_5.png","icons/Dawn_0741_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Main Character","Seasonal Outfit","Contest Lover"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","New Year","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0116_41_hikari","internal_pokemon_name":"pm0825_14_mitsusuinichibu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Interference: Confusion","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0413',
@@ -7343,8 +7415,8 @@ values
     'icons/Dawn_0413_4.png',
     '["icons/Dawn_0413_4.png","icons/Dawn_0413_5.png","icons/Dawn_0413_EX.png"]'::jsonb,
     '["Bug","Sinnoh","Main Character","Scarf","Contest Lover"]'::jsonb,
-    '["isWoman","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0116_00_hikari","internal_pokemon_name":"pm0413_11_minomadam"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeBug","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0395',
@@ -7367,8 +7439,8 @@ values
     'icons/Dawn_0395_5.png',
     '["icons/Dawn_0395_5.png","icons/Dawn_0395_EX.png"]'::jsonb,
     '["Steel","Sinnoh","Main Character","Scarf","Contest Lover"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0116_00_hikari","internal_pokemon_name":"pm0395_00_emperte"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Steel","SyncMoveSpecial","AttackMoveSpecial","MoveTypeSteel","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '094|0484',
@@ -7391,8 +7463,8 @@ values
     'icons/Dawn_0484_5.png',
     '["icons/Dawn_0484_5.png","icons/Dawn_0484_EX.png"]'::jsonb,
     '["Dragon","Sinnoh","Main Character","Champion","Contest Lover"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","ItemBerry","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0116_90_hikari","internal_pokemon_name":"pm0484_12_00_palkia"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive EX","Grid5","Buddy Move","ItemBerry","Zone: Dragon","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Stat Boost: SpAtk: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '095|0542',
@@ -7415,8 +7487,8 @@ values
     'icons/Burgh_0542_5.png',
     '["icons/Burgh_0542_5.png","icons/Burgh_0542_EX.png"]'::jsonb,
     '["Bug","Unova","Gym Leader","Scarf","Artistic"]'::jsonb,
-    '["Multiple Units","isMan","Grid3","GridExpansion","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0170_00_arty","internal_pokemon_name":"pm0542_00_hahakomori"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '095|0175',
@@ -7439,8 +7511,8 @@ values
     'icons/Burgh_0175_5.png',
     '["icons/Burgh_0175_5.png","icons/Burgh_0175_EX.png"]'::jsonb,
     '["Fairy","Unova","Seasonal Outfit","Artistic","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","Unique Costume","SyncMovePhysical","AttackMoveStatus","MoveType"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0170_40_arty","internal_pokemon_name":"pm0175_00_togepy"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMoveStatus","MoveType","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0655',
@@ -7463,8 +7535,8 @@ values
     'icons/Serena_0655_5.png',
     '["icons/Serena_0655_5.png","icons/Serena_0655_EX.png"]'::jsonb,
     '["Fire","Kalos","Main Character","Sunglasses","Kalos Neighbors"]'::jsonb,
-    '["Multiple Units","isWoman","Starter","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0130_00_serena","internal_pokemon_name":"pm0719_00_fox3"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Sleep","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0547',
@@ -7487,8 +7559,8 @@ values
     'icons/Serena_0547_5.png',
     '["icons/Serena_0547_5.png","icons/Serena_0547_EX.png"]'::jsonb,
     '["Fairy","Kalos","Seasonal Outfit","Sweet Tooth","Cook"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0130_40_serena","internal_pokemon_name":"pm0547_00_elfuun"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0718',
@@ -7511,8 +7583,8 @@ values
     'icons/Serena_0718_5.png',
     '["icons/Serena_0718_5.png","icons/Serena_0718_EX.png"]'::jsonb,
     '["Dragon","Kalos","Main Character","Sygna Suit"]'::jsonb,
-    '["Limited","Grid5","GridExpansion","Multiple Units","isWoman","Legendary","Unique Costume","Master Passive Flag Bearer","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0130_10_serena","internal_pokemon_name":"pm0770_00_pokemonZ"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Master Passive Flag Bearer","Grid5","GridExpansion","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0658',
@@ -7535,8 +7607,8 @@ values
     'icons/Serena_0658_5.png',
     '["icons/Serena_0658_5.png","icons/Serena_0658_EX.png"]'::jsonb,
     '["Water","Kalos","Main Character","Champion"]'::jsonb,
-    '["Buddy Move","isWoman","Limited","Multiple Units","Weather","Wish Zone","Rebuff","Starter","Grid5","GridExpansion","Multiple Pokemon","Multiple Pairs","Unique Costume","Neo Champion","Master Passive Spirit","SyncMoveSpecial","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeWater","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0130_90_serena","internal_pokemon_name":"pm0725_00_frog3"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Neo Champion","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","Weather: Rainy","Zone: Dark","SyncMovePhysical","SyncMoveSpecial","Rebuff: Dark","Rebuff: Water","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeWater","MoveTypeDark","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0661',
@@ -7559,8 +7631,8 @@ values
     'icons/Serena_0661_4.png',
     '["icons/Serena_0661_4.png","icons/Serena_0661_5.png","icons/Serena_0661_EX.png"]'::jsonb,
     '["Flying","Kalos","Main Character","Sunglasses"]'::jsonb,
-    '["isWoman","Multiple Units","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0130_00_serena","internal_pokemon_name":"pm0753_00_robin1"}'::jsonb
+    '["Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFlying","Status: Burn","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '096|0658|2',
@@ -7583,8 +7655,8 @@ values
     'icons/Serena_0658_2_5.png',
     '["icons/Serena_0658_2_5.png","icons/Serena_0658_2_EX.png"]'::jsonb,
     '["Dark","Kalos","Main Character","Seasonal Outfit","Passionate Spirit"]'::jsonb,
-    '["Starter","Grid5","GridMega","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Anniversary","Rebuff","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0130_41_serena","internal_pokemon_name":"pm0725_00_frog3"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Master Passive EX","Grid5","GridMega","Buddy Move","Zone: Dark","Circle: Physical","SyncMovePhysical","Rebuff: Dark","AttackMovePhysical","AttackMoveSpecial","MoveTypeWater","MoveTypeDark","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Drop: Defense: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '097|0024',
@@ -7607,8 +7679,8 @@ values
     'icons/Jessie_0024_3.png',
     '["icons/Jessie_0024_3.png","icons/Jessie_0024_4.png","icons/Jessie_0024_5.png"]'::jsonb,
     '["Poison","Kanto","Villain","Team Rocket Forever"]'::jsonb,
-    '["Limited","isWoman","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0240_00_musashi","internal_pokemon_name":"pm0024_00_arbok"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","Status: Poison","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '098|0336',
@@ -7631,8 +7703,8 @@ values
     'icons/Lucy_0336_4.png',
     '["icons/Lucy_0336_4.png","icons/Lucy_0336_5.png","icons/Lucy_0336_EX.png"]'::jsonb,
     '["Poison","Hoenn","Battle Facility Foe","Grown Woman","Passionate Spirit"]'::jsonb,
-    '["isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0198_00_azami","internal_pokemon_name":"pm0336_00_habunake"}'::jsonb
+    '["First Unit","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison","Status: Badly Poison","Status: Poison","Interference: Trap","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0426',
@@ -7655,8 +7727,8 @@ values
     'icons/Morty_0426_5.png',
     '["icons/Morty_0426_5.png","icons/Morty_0426_EX.png"]'::jsonb,
     '["Ghost","Johto","Gym Leader","Scarf","Supernatural"]'::jsonb,
-    '["Multiple Units","isMan","First Unit","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0148_00_matsuba","internal_pokemon_name":"pm0426_00_fuwaride"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0429',
@@ -7679,8 +7751,8 @@ values
     'icons/Morty_0429_4.png',
     '["icons/Morty_0429_4.png","icons/Morty_0429_5.png","icons/Morty_0429_EX.png"]'::jsonb,
     '["Ghost","Johto","Gym Leader","Scarf","Supernatural"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0148_00_matsuba","internal_pokemon_name":"pm0429_00_mumargi"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0354',
@@ -7703,8 +7775,8 @@ values
     'icons/Morty_0354_5.png',
     '["icons/Morty_0354_5.png","icons/Morty_0354_EX.png"]'::jsonb,
     '["Ghost","Johto","Seasonal Outfit","Cape","Supernatural"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isMan","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0148_40_matsuba","internal_pokemon_name":"pm0354_00_juppeta"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","GridMega","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGhost","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0250',
@@ -7727,8 +7799,8 @@ values
     'icons/Morty_0250_5.png',
     '["icons/Morty_0250_5.png","icons/Morty_0250_EX.png"]'::jsonb,
     '["Fire","Johto","Gym Leader","Sygna Suit","Supernatural"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Weather","Legendary","Shiny","Grid5","GridExpansion","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0148_10_matsuba","internal_pokemon_name":"pm0250_00_houou_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid5","GridExpansion","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0092',
@@ -7751,8 +7823,8 @@ values
     'icons/Morty_0092_4.png',
     '["icons/Morty_0092_4.png","icons/Morty_0092_5.png","icons/Morty_0092_EX.png"]'::jsonb,
     '["Ghost","Johto","Gym Leader","Scarf","Supernatural"]'::jsonb,
-    '["isMan","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0148_00_matsuba","internal_pokemon_name":"pm0092_00_ghos"}'::jsonb
+    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '099|0157',
@@ -7775,8 +7847,8 @@ values
     'icons/Morty_0157_5.png',
     '["icons/Morty_0157_5.png","icons/Morty_0157_EX.png"]'::jsonb,
     '["Ghost","Johto","Gym Leader","Special Costume","Pasio Academy"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0148_41_matsuba","internal_pokemon_name":"pm0157_00_41_bakphoon"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Ghost","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","Status: Burn","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '100|0484',
@@ -7799,8 +7871,8 @@ values
     'icons/Cyrus_0484_5.png',
     '["icons/Cyrus_0484_5.png","icons/Cyrus_0484_EX.png"]'::jsonb,
     '["Dragon","Sinnoh","Villain","Gadgeteer"]'::jsonb,
-    '["Legendary Adventures","Multiple Units","Multiple Pokemon","isMan","Legendary","Grid3","GridExpansion","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0194_00_akagi","internal_pokemon_name":"pm0484_00_palkia"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","Multiple Pokemon","isMan","Song Key","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeDragon","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '100|0491',
@@ -7823,8 +7895,8 @@ values
     'icons/Cyrus_0491_5.png',
     '["icons/Cyrus_0491_5.png","icons/Cyrus_0491_EX.png"]'::jsonb,
     '["Dark","Sinnoh","Sygna Suit","Scarf","Villain"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Wish Zone","Mythical","Unique Costume","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0194_10_akagi","internal_pokemon_name":"pm0491_00_darkrai"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","Grid5","GridExpansion","Zone: Dark","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Status: Sleep","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '100|0461',
@@ -7847,8 +7919,8 @@ values
     'icons/Cyrus_0461_5.png',
     '["icons/Cyrus_0461_5.png","icons/Cyrus_0461_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Villain","Gadgeteer"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0194_00_akagi","internal_pokemon_name":"pm0461_00_manyula"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Ice","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Crit: An Ally"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '101|0795',
@@ -7871,8 +7943,8 @@ values
     'icons/Lusamine_0795_5.png',
     '["icons/Lusamine_0795_5.png","icons/Lusamine_0795_EX.png"]'::jsonb,
     '["Bug","Alola","Villain","Grown Woman","Alola Adventurer"]'::jsonb,
-    '["Multiple Units","isWoman","Ultra Beast","Grid3","GridExpansion","ZMove","Song Key","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeIce","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0120_00_lusamine","internal_pokemon_name":"pm0879_00_beastblue"}'::jsonb
+    '["First Unit","Ultra Beast","Multiple Units","isWoman","Song Key","Grid3","GridExpansion","ZMove","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeIce","MoveTypeBug","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '101|0800',
@@ -7895,8 +7967,8 @@ values
     'icons/Lusamine_0800_5.png',
     '["icons/Lusamine_0800_5.png","icons/Lusamine_0800_EX.png"]'::jsonb,
     '["Psychic","Alola","Villain","Sygna Suit","Grown Woman"]'::jsonb,
-    '["Limited","Multiple Pokemon","Multiple Units","Grid5","GridExpansion","isWoman","Legendary","ZMove","Unique Costume","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0120_10_lusamine","internal_pokemon_name":"pm0865_12_prismsun"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Master Passive Spirit","Grid5","GridExpansion","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","MoveTypeSteel","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Speed: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '101|0549',
@@ -7919,8 +7991,8 @@ values
     'icons/Lusamine_0549_4.png',
     '["icons/Lusamine_0549_4.png","icons/Lusamine_0549_5.png","icons/Lusamine_0549_EX.png"]'::jsonb,
     '["Grass","Alola","Villain","Grown Woman","Alola Adventurer"]'::jsonb,
-    '["Weather","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0120_00_lusamine","internal_pokemon_name":"pm0549_00_dredear"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '101|0350',
@@ -7943,8 +8015,32 @@ values
     'icons/Lusamine_0350_4.png',
     '["icons/Lusamine_0350_4.png","icons/Lusamine_0350_5.png","icons/Lusamine_0350_EX.png"]'::jsonb,
     '["Water","Alola","Villain","Grown Woman","Alola Adventurer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0120_00_lusamine","internal_pokemon_name":"pm0350_01_milokaross"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '101|0793',
+    'Lusamine (Sygna Suit (Alt.)) & Nihilego',
+    'Lusamine',
+    'Sygna Suit (Alt.)',
+    'Nihilego',
+    null,
+    'strike'::public.pair_role,
+    'Strike (Special)',
+    'field'::public.pair_role,
+    'Field',
+    5,
+    'master_fair'::public.pair_premium_category,
+    'EX Master Fair Scout',
+    'Rock',
+    'Ground',
+    'Alola',
+    '2026-12-18'::date,
+    'icons/Lusamine_0793_5.png',
+    '["icons/Lusamine_0793_5.png","icons/Lusamine_0793_EX.png"]'::jsonb,
+    '["Rock","Alola","Villain","Sygna Suit","Grown Woman"]'::jsonb,
+    '["Limited","Ultra Beast","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Master Passive EX","Grid5","Buddy Move","Zone: Rock","SyncMoveSpecial","Rebuff: Rock","AttackMoveSpecial","MoveTypeRock","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '102|0773',
@@ -7967,8 +8063,8 @@ values
     'icons/Gladion_0773_5.png',
     '["icons/Gladion_0773_5.png","icons/Gladion_0773_EX.png"]'::jsonb,
     '["Normal","Alola","Rival","Villain","Alola Adventurer"]'::jsonb,
-    '["isMan","Legendary","Grid3","GridExpansion","Multiple Units","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0119_00_gladion","internal_pokemon_name":"pm0862_11_gryps2"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '102|0042',
@@ -7991,8 +8087,8 @@ values
     'icons/Gladion_0042_4.png',
     '["icons/Gladion_0042_4.png","icons/Gladion_0042_5.png","icons/Gladion_0042_EX.png"]'::jsonb,
     '["Poison","Alola","Rival","Villain","Alola Adventurer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0119_00_gladion","internal_pokemon_name":"pm0042_00_golbat"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '102|0801',
@@ -8015,8 +8111,8 @@ values
     'icons/Gladion_0801_5.png',
     '["icons/Gladion_0801_5.png","icons/Gladion_0801_EX.png"]'::jsonb,
     '["Fairy","Alola","Rival","Sygna Suit","Villain"]'::jsonb,
-    '["Mythical","Buddy Move","Grid5","GridExpansion","Limited","Multiple Units","isMan","Unique Costume","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0119_10_gladion","internal_pokemon_name":"pm0882_11_maboroshi16"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '102|0461',
@@ -8039,8 +8135,8 @@ values
     'icons/Gladion_0461_5.png',
     '["icons/Gladion_0461_5.png","icons/Gladion_0461_EX.png"]'::jsonb,
     '["Ice","Alola","Rival","Villain","Alola Adventurer"]'::jsonb,
-    '["Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0119_00_gladion","internal_pokemon_name":"pm0461_00_manyula"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","Zone: Ice","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeIce","Stat Boost: Defense: An Ally","Stat Boost: SpDef: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '102|0474',
@@ -8063,8 +8159,32 @@ values
     'icons/Gladion_0474_5.png',
     '["icons/Gladion_0474_5.png","icons/Gladion_0474_EX.png"]'::jsonb,
     '["Normal","Alola","Rival","Special Costume","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Unique Costume","Multiple Units","isMan","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0119_40_gladion","internal_pokemon_name":"pm0474_00_porygon-z"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '102|0773|2',
+    'Gladion (Arc Suit) & Silvally',
+    'Gladion',
+    'Arc Suit',
+    'Silvally',
+    null,
+    'multi'::public.pair_role,
+    'Multi',
+    'strike'::public.pair_role,
+    'Strike (Physical)',
+    5,
+    'arc_fair'::public.pair_premium_category,
+    'Arc Suit Fair Scout',
+    'Normal',
+    'Fighting',
+    'Alola',
+    '2026-10-30'::date,
+    'icons/Gladion_0773_2_5.png',
+    '["icons/Gladion_0773_2_5.png","icons/Gladion_0773_2_EX.png"]'::jsonb,
+    '["Normal","Alola","Rival","Arc Suit","Villain"]'::jsonb,
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","Zone: Normal","Circle: Physical","SyncMovePhysical","Rebuff: Normal","Up Rebuff: Normal","AttackMovePhysical","MoveTypeNormal","Move Break: Physical","Status: Paralysis","Interference: Confusion","Stat Boost: Attack: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0035',
@@ -8087,8 +8207,8 @@ values
     'icons/Lillie_0035_5.png',
     '["icons/Lillie_0035_5.png","icons/Lillie_0035_EX.png"]'::jsonb,
     '["Fairy","Alola","Fancy Lady","Battle Partner","Alola Adventurer"]'::jsonb,
-    '["Multiple Units","Grid3","GridExpansion","isWoman","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_00_lillie","internal_pokemon_name":"pm0035_00_pippi"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Song Key","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy","Stat Boost: Attack: An Ally","Stat Boost: Defense: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: Self","Stat Boost: Accuracy: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0743',
@@ -8111,8 +8231,8 @@ values
     'icons/Lillie_0743_5.png',
     '["icons/Lillie_0743_5.png","icons/Lillie_0743_EX.png"]'::jsonb,
     '["Bug","Alola","Seasonal Outfit","Fancy Lady","Battle Partner"]'::jsonb,
-    '["Limited","Wish Zone","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_40_lillie","internal_pokemon_name":"pm0835_00_abu2"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Zone: Bug","SyncMovePhysical","AttackMovePhysical","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0792',
@@ -8135,8 +8255,8 @@ values
     'icons/Lillie_0792_5.png',
     '["icons/Lillie_0792_5.png","icons/Lillie_0792_EX.png"]'::jsonb,
     '["Ghost","Alola","Seasonal Outfit","Pigtails","Alola Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","Grid5","GridExpansion","isWoman","Legendary","Unique Costume","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0118_50_lillie","internal_pokemon_name":"pm0874_00_moon"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Master Passive Flag Bearer","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0855',
@@ -8159,8 +8279,8 @@ values
     'icons/Lillie_0855_5.png',
     '["icons/Lillie_0855_5.png","icons/Lillie_0855_EX.png"]'::jsonb,
     '["Ghost","Alola","Special Costume","Fancy Lady"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Wish Zone","Unique Costume","SyncMoveSpecial","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_41_lillie","internal_pokemon_name":"pm0855_11_00_potdeath"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","MoveTypeGhost","Status: Paralysis","Interference: Flinch","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0764',
@@ -8183,8 +8303,8 @@ values
     'icons/Lillie_0764_4.png',
     '["icons/Lillie_0764_4.png","icons/Lillie_0764_5.png","icons/Lillie_0764_EX.png"]'::jsonb,
     '["Fairy","Alola","Fancy Lady","Alola Adventurer","Battle Partner"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeGrass","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_00_lillie","internal_pokemon_name":"pm0863_00_lei"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeGrass","MoveTypeFairy","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0791',
@@ -8207,8 +8327,8 @@ values
     'icons/Lillie_0791_5.png',
     '["icons/Lillie_0791_5.png","icons/Lillie_0791_EX.png"]'::jsonb,
     '["Steel","Alola","Seasonal Outfit","Pigtails","Alola Adventurer"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Anniversary","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_51_lillie","internal_pokemon_name":"pm0873_00_sun"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Steel","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '103|0730',
@@ -8231,8 +8351,8 @@ values
     'icons/Lillie_0730_5.png',
     '["icons/Lillie_0730_5.png","icons/Lillie_0730_EX.png"]'::jsonb,
     '["Fairy","Alola","Seasonal Outfit","Fancy Lady","Artistic"]'::jsonb,
-    '["Shiny","Starter","Holiday","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0118_42_lillie","internal_pokemon_name":"pm0849_00_ashika3_rare"}'::jsonb
+    '["Limited","Starter","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Status: Sleep","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '104|0110',
@@ -8255,8 +8375,8 @@ values
     'icons/James_0110_3.png',
     '["icons/James_0110_3.png","icons/James_0110_4.png","icons/James_0110_5.png"]'::jsonb,
     '["Poison","Kanto","Villain","Team Rocket Forever"]'::jsonb,
-    '["Limited","isMan","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0241_00_kojiro","internal_pokemon_name":"pm0110_00_matadogas"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Poison","Stat Boost: Defense: Self","Stat Boost: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '105|0405',
@@ -8279,8 +8399,8 @@ values
     'icons/Volkner_0405_5.png',
     '["icons/Volkner_0405_5.png","icons/Volkner_0405_EX.png"]'::jsonb,
     '["Electric","Sinnoh","Gym Leader","Sinnoh Bros","Gadgeteer"]'::jsonb,
-    '["Multiple Units","isMan","Grid3","GridExpansion","Terrain","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0115_00_denji","internal_pokemon_name":"pm0405_00_rentorar"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Grid3","GridExpansion","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '105|0466',
@@ -8303,8 +8423,8 @@ values
     'icons/Volkner_0466_5.png',
     '["icons/Volkner_0466_5.png","icons/Volkner_0466_EX.png"]'::jsonb,
     '["Electric","Sinnoh","Seasonal Outfit","Gadgeteer","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Terrain","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0115_40_denji","internal_pokemon_name":"pm0466_00_elekible"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '105|0026',
@@ -8327,8 +8447,8 @@ values
     'icons/Volkner_0026_4.png',
     '["icons/Volkner_0026_4.png","icons/Volkner_0026_5.png","icons/Volkner_0026_EX.png"]'::jsonb,
     '["Electric","Sinnoh","Gym Leader","Gadgeteer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0115_00_denji","internal_pokemon_name":"pm0026_00_raichu"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '106|0051',
@@ -8351,8 +8471,8 @@ values
     'icons/Molayne_0051_4.png',
     '["icons/Molayne_0051_4.png","icons/Molayne_0051_5.png","icons/Molayne_0051_EX.png"]'::jsonb,
     '["Steel","Alola","Elite Four","Glasses","Observatory Cousin"]'::jsonb,
-    '["isMan","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0183_00_molayne","internal_pokemon_name":"pm0051_61_adugtrio"}'::jsonb
+    '["First Unit","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '107|0334',
@@ -8375,8 +8495,8 @@ values
     'icons/Lisia_0334_5.png',
     '["icons/Lisia_0334_5.png","icons/Lisia_0334_EX.png"]'::jsonb,
     '["Dragon","Hoenn","Artistic","Contest Lover"]'::jsonb,
-    '["isWoman","Multiple Units","Grid3","GridExpansion","GridMega","Song Key","First Unit","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0215_00_lutia","internal_pokemon_name":"pm0334_00_tyltalis"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Song Key","Grid3","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon","MoveTypeFairy","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '107|0078',
@@ -8399,8 +8519,8 @@ values
     'icons/Lisia_0078_5.png',
     '["icons/Lisia_0078_5.png","icons/Lisia_0078_EX.png"]'::jsonb,
     '["Fairy","Hoenn","Seasonal Outfit","Artistic","Contest Lover"]'::jsonb,
-    '["isWoman","Limited","Wish Zone","Multiple Units","Shiny","New Year","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0215_40_lutia","internal_pokemon_name":"pm0078_00_31_dgallop_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Zone: Fairy","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '108|0637',
@@ -8423,8 +8543,8 @@ values
     'icons/Alder_0637_5.png',
     '["icons/Alder_0637_5.png","icons/Alder_0637_EX.png"]'::jsonb,
     '["Bug","Unova","Champion","Cape","Veteran Trainer"]'::jsonb,
-    '["Limited","Wish Zone","isMan","Grid5","GridExpansion","Multiple Units","Multiple Pokemon","Multiple Pairs","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0132_00_adeku","internal_pokemon_name":"pm0637_00_ulgamoth"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","GridExpansion","Zone: Bug","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '108|0637|2',
@@ -8447,8 +8567,8 @@ values
     'icons/Alder_0637_2_5.png',
     '["icons/Alder_0637_2_5.png","icons/Alder_0637_2_EX.png"]'::jsonb,
     '["Bug","Unova","Champion","Arc Suit","Veteran Trainer"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0132_90_adeku","internal_pokemon_name":"pm0637_00_ulgamoth"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","Zone: Bug","SyncMoveSpecial","Rebuff: Bug","Up Rebuff: Bug","AttackMoveSpecial","MoveTypeBug","Stat Boost: SpAtk: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '109|0628',
@@ -8471,8 +8591,8 @@ values
     'icons/Nate_0628_5.png',
     '["icons/Nate_0628_5.png","icons/Nate_0628_EX.png"]'::jsonb,
     '["Flying","Unova","Main Character","Unova Adventurer","Battle Partner"]'::jsonb,
-    '["Grid3","GridExpansion","isMan","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0100_00_kyohei","internal_pokemon_name":"pm0628_00_warrgle"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '109|0612',
@@ -8495,8 +8615,8 @@ values
     'icons/Nate_0612_5.png',
     '["icons/Nate_0612_5.png","icons/Nate_0612_EX.png"]'::jsonb,
     '["Dragon","Unova","Main Character","Champion","Unova Adventurer"]'::jsonb,
-    '["Shiny","Buddy Move","Limited","Grid5","GridExpansion","Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isMan","Unique Costume","Neo Champion","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0100_90_kyohei","internal_pokemon_name":"pm0612_00_ononokus_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Zone: Dragon","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '110|0518',
@@ -8519,8 +8639,8 @@ values
     'icons/Bianca_0518_5.png',
     '["icons/Bianca_0518_5.png","icons/Bianca_0518_EX.png"]'::jsonb,
     '["Psychic","Unova","Rival","Glasses","Unova Adventurer"]'::jsonb,
-    '["Grid3","GridExpansion","Multiple Units","isWoman","Terrain","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0102_00_bell","internal_pokemon_name":"pm0518_00_musharna"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Song Key","Grid3","GridExpansion","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '110|0640',
@@ -8543,8 +8663,8 @@ values
     'icons/Bianca_0640_5.png',
     '["icons/Bianca_0640_5.png","icons/Bianca_0640_EX.png"]'::jsonb,
     '["Fighting","Unova","Champion","Glasses","Unova Adventurer"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Grid5","GridExpansion","Region Circle","Unique Costume","Multiple Pokemon","Multiple Units","isWoman","Rebuff","Neo Champion","Master Passive Flag Bearer","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0102_90_bell","internal_pokemon_name":"pm0640_00_virizion"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Circle: Defensive","SyncMovePhysical","Rebuff: Fighting","AttackMovePhysical","MoveTypeFighting","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '110|0609',
@@ -8567,8 +8687,8 @@ values
     'icons/Bianca_0609_5.png',
     '["icons/Bianca_0609_5.png","icons/Bianca_0609_EX.png"]'::jsonb,
     '["Fire","Unova","Rival","Glasses","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0102_00_bell","internal_pokemon_name":"pm0609_00_chandela"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0888',
@@ -8591,8 +8711,8 @@ values
     'icons/Gloria_0888_5.png',
     '["icons/Gloria_0888_5.png","icons/Gloria_0888_EX.png"]'::jsonb,
     '["Steel","Galar","Main Character","Cook","Galar Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Legendary","Multiple Pokemon","Rebuff","Grid5","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0243_00_yuri","internal_pokemon_name":"pm0888_12_00_zacian"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","Multiple Pokemon","isWoman","Grid5","GridExpansion","SyncMovePhysical","Rebuff: Steel","AttackMovePhysical","MoveTypeSteel","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0818',
@@ -8615,8 +8735,8 @@ values
     'icons/Gloria_0818_5.png',
     '["icons/Gloria_0818_5.png","icons/Gloria_0818_EX.png"]'::jsonb,
     '["Water","Galar","Main Character","Seasonal Outfit","Galar Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Starter","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFlying","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0243_40_yuri","internal_pokemon_name":"pm0818_00_00_intereon"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFlying","MoveTypeDark","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0892',
@@ -8639,8 +8759,8 @@ values
     'icons/Gloria_0892_5.png',
     '["icons/Gloria_0892_5.png","icons/Gloria_0892_EX.png"]'::jsonb,
     '["Water","Galar","Main Character","Passionate Spirit","Galar Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","Rebuff","isWoman","Legendary","Grid5","GridExpansion","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeFighting","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0243_80_yuri","internal_pokemon_name":"pm0892_12_00_wulaosu"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","GridExpansion","SyncMovePhysical","Rebuff: Fighting","Rebuff: Steel","Rebuff: Water","AttackMovePhysical","MoveTypeWater","MoveTypeFighting","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0811',
@@ -8663,8 +8783,8 @@ values
     'icons/Gloria_0811_4.png',
     '["icons/Gloria_0811_4.png","icons/Gloria_0811_5.png","icons/Gloria_0811_EX.png"]'::jsonb,
     '["Grass","Galar","Main Character","Cook","Galar Adventurer"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Starter","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0243_00_yuri","internal_pokemon_name":"pm0811_00_00_bachinkey"}'::jsonb
+    '["Limited","Starter","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0815',
@@ -8687,8 +8807,8 @@ values
     'icons/Gloria_0815_5.png',
     '["icons/Gloria_0815_5.png","icons/Gloria_0815_EX.png"]'::jsonb,
     '["Fire","Galar","Main Character","Passionate Spirit","Galar Adventurer"]'::jsonb,
-    '["Starter","Grid5","Limited","Multiple Pokemon","Multiple Units","Multiple Pairs","Weather","Wish Zone","isWoman","Rebuff","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFighting","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0243_81_yuri","internal_pokemon_name":"pm0815_00_00_aceburn"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Grid5","Weather: Sunny","Zone: Fighting","Zone: Flying","SyncMovePhysical","Rebuff: Fighting","Rebuff: Fire","Rebuff: Flying","AttackMovePhysical","MoveTypeFire","MoveTypeFighting","MoveTypeFlying","Status: Burn","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '111|0815|2',
@@ -8707,12 +8827,12 @@ values
     'Rock',
     'Water',
     'Galar',
-    '2025-09-01'::date,
+    '2025-08-28'::date,
     'icons/Gloria_0815_2_5.png',
     '["icons/Gloria_0815_2_5.png","icons/Gloria_0815_2_EX.png"]'::jsonb,
     '["Rock","Galar","Main Character","Seasonal Outfit","Passionate Spirit"]'::jsonb,
-    '["Starter","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Anniversary","Master Passive","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFire","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0243_41_yuri","internal_pokemon_name":"pm0815_00_00_aceburn"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Master Passive EX","Grid5","Buddy Move","Zone: Rock","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFire","MoveTypeRock","Move Break: Physical","Move Break: Special","Status: Burn","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0644',
@@ -8735,8 +8855,8 @@ values
     'icons/N_0644_5.png',
     '["icons/N_0644_5.png","icons/N_0644_EX.png"]'::jsonb,
     '["Electric","Unova","Rival","Villain","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","isMan","Limited","Terrain","Legendary","Grid5","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0089_00_n","internal_pokemon_name":"pm0644_00_zekrom"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","isMan","Song Key","Grid5","GridExpansion","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","MoveTypeDragon","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0643',
@@ -8759,8 +8879,8 @@ values
     'icons/N_0643_5.png',
     '["icons/N_0643_5.png","icons/N_0643_EX.png"]'::jsonb,
     '["Fire","Unova","Rival","Seasonal Outfit","Supernatural"]'::jsonb,
-    '["Limited","Grid5","GridExpansion","Multiple Units","isMan","Legendary","Unique Costume","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0089_40_n","internal_pokemon_name":"pm0643_00_reshiram"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Master Passive Flag Bearer","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0571',
@@ -8783,8 +8903,8 @@ values
     'icons/N_0571_5.png',
     '["icons/N_0571_5.png","icons/N_0571_EX.png"]'::jsonb,
     '["Dark","Unova","Seasonal Outfit","Supernatural","Unova Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0089_41_n","internal_pokemon_name":"pm0571_00_zoroark"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDark","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0561',
@@ -8807,8 +8927,8 @@ values
     'icons/N_0561_4.png',
     '["icons/N_0561_4.png","icons/N_0561_5.png","icons/N_0561_EX.png"]'::jsonb,
     '["Psychic","Unova","Rival","Villain","Unova Adventurer"]'::jsonb,
-    '["Multiple Units","Limited","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0089_00_n","internal_pokemon_name":"pm0561_00_symboler"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Status: Sleep","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0646',
@@ -8831,8 +8951,8 @@ values
     'icons/N_0646_5.png',
     '["icons/N_0646_5.png","icons/N_0646_EX.png"]'::jsonb,
     '["Ice","Unova","Rival","Sygna Suit","Unova Adventurer"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Legendary","Grid5","Song Key","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0089_10_n","internal_pokemon_name":"pm0646_13_kyurem"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0571|2',
@@ -8855,8 +8975,8 @@ values
     'icons/N_0571_2_5.png',
     '["icons/N_0571_2_5.png","icons/N_0571_2_EX.png"]'::jsonb,
     '["Dark","Unova","Rival","Arc Suit","Unova Adventurer"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0089_90_n","internal_pokemon_name":"pm0571_00_zoroark"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","SyncMoveSpecial","Rebuff: Dark","Up Rebuff: Dark","AttackMoveSpecial","MoveTypeDark","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0567',
@@ -8879,8 +8999,8 @@ values
     'icons/N_0567_5.png',
     '["icons/N_0567_5.png","icons/N_0567_EX.png"]'::jsonb,
     '["Rock","Unova","Rival","Villain","Unova Adventurer"]'::jsonb,
-    '["Fossil","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0089_00_n","internal_pokemon_name":"pm0567_00_archeos"}'::jsonb
+    '["Fossil","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '112|0645',
@@ -8903,8 +9023,8 @@ values
     'icons/N_0645_5.png',
     '["icons/N_0645_5.png","icons/N_0645_EX.png"]'::jsonb,
     '["Ground","Unova","Rival","Villain","Unova Adventurer"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Wish ZoneEX","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0089_00_n","internal_pokemon_name":"pm0645_11_landlos"}'::jsonb
+    '["Limited","Legendary","Multiple Units","Multiple Pokemon","isMan","Buddy Move","EX Zone: Ground","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround","Status: Burn","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0260',
@@ -8927,8 +9047,8 @@ values
     'icons/May_0260_5.png',
     '["icons/May_0260_5.png","icons/May_0260_EX.png"]'::jsonb,
     '["Water","Hoenn","Main Character","Space Cadet","Contest Lover"]'::jsonb,
-    '["GridMega","Multiple Units","Grid3","GridExpansion","isWoman","Weather","Starter","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0126_00_haruka","internal_pokemon_name":"pm0260_00_laglarge"}'::jsonb
+    '["First Unit","Starter","Multiple Units","isWoman","Grid3","GridExpansion","GridMega","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGround","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0428',
@@ -8951,8 +9071,8 @@ values
     'icons/May_0428_5.png',
     '["icons/May_0428_5.png","icons/May_0428_EX.png"]'::jsonb,
     '["Normal","Hoenn","Seasonal Outfit","Researcher","Battle Partner"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0126_40_haruka","internal_pokemon_name":"pm0428_00_mimilop"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFighting","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0380',
@@ -8975,8 +9095,8 @@ values
     'icons/May_0380_5.png',
     '["icons/May_0380_5.png","icons/May_0380_EX.png"]'::jsonb,
     '["Psychic","Hoenn","Seasonal Outfit","Free Spirit","Battle Partner"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Terrain","Legendary","Grid5","GridExpansion","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0126_41_haruka","internal_pokemon_name":"pm0380_00_latias"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Grid5","GridExpansion","GridMega","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0257',
@@ -8999,8 +9119,8 @@ values
     'icons/May_0257_5.png',
     '["icons/May_0257_5.png","icons/May_0257_EX.png"]'::jsonb,
     '["Fire","Hoenn","Main Character","Sygna Suit","Pigtails"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Starter","Grid5","GridExpansion","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0126_10_haruka","internal_pokemon_name":"pm0257_00_bursyamo"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","isWoman","Grid5","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeFighting","Status: Burn","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0320',
@@ -9023,8 +9143,8 @@ values
     'icons/May_0320_4.png',
     '["icons/May_0320_4.png","icons/May_0320_5.png","icons/May_0320_EX.png"]'::jsonb,
     '["Water","Hoenn","Main Character","Space Cadet","Contest Lover"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0126_00_haruka","internal_pokemon_name":"pm0320_00_hoeruko"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '113|0382',
@@ -9047,8 +9167,8 @@ values
     'icons/May_0382_5.png',
     '["icons/May_0382_5.png","icons/May_0382_EX.png"]'::jsonb,
     '["Water","Hoenn","Main Character","Champion","Space Cadet"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Limited","Weather","WeatherEX","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Song Key","Neo Champion","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0126_90_haruka","internal_pokemon_name":"pm0382_00_kyogre_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Song Key","Master Passive Spirit","Grid5","Buddy Move","EX Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '114|0763',
@@ -9071,8 +9191,8 @@ values
     'icons/Mallow_0763_5.png',
     '["icons/Mallow_0763_5.png","icons/Mallow_0763_EX.png"]'::jsonb,
     '["Grass","Alola","Trial Giver","Cook"]'::jsonb,
-    '["isWoman","Multiple Units","Grid3","GridExpansion","ZMove","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0124_00_mao","internal_pokemon_name":"pm0814_00_mangosteen3"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '114|0842',
@@ -9095,8 +9215,8 @@ values
     'icons/Mallow_0842_5.png',
     '["icons/Mallow_0842_5.png","icons/Mallow_0842_EX.png"]'::jsonb,
     '["Dragon","Alola","Seasonal Outfit","Pigtails","Cook"]'::jsonb,
-    '["isWoman","Limited","Multiple Units","Palentine","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0124_40_mao","internal_pokemon_name":"pm0842_00_00_tarupple"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypeDragon","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '114|0756',
@@ -9119,8 +9239,8 @@ values
     'icons/Mallow_0756_5.png',
     '["icons/Mallow_0756_5.png","icons/Mallow_0756_EX.png"]'::jsonb,
     '["Grass","Alola","Trial Giver","Cook"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0124_00_mao","internal_pokemon_name":"pm0804_00_Kinoko2"}'::jsonb
+    '["Limited","Multiple Units","isWoman","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Status: Paralysis","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '115|0717',
@@ -9143,8 +9263,8 @@ values
     'icons/Lysandre_0717_5.png',
     '["icons/Lysandre_0717_5.png","icons/Lysandre_0717_EX.png"]'::jsonb,
     '["Flying","Kalos","Villain","Gadgeteer","Old Colleagues"]'::jsonb,
-    '["Limited","isMan","Legendary","Multiple Units","Grid5","GridExpansion","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0196_00_fleurdelis","internal_pokemon_name":"pm0769_00_pokemonY"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","isMan","Song Key","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFlying","MoveTypeDark","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '115|0721',
@@ -9167,8 +9287,8 @@ values
     'icons/Lysandre_0721_5.png',
     '["icons/Lysandre_0721_5.png","icons/Lysandre_0721_EX.png"]'::jsonb,
     '["Water","Kalos","Villain","Sygna Suit","Researcher"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Mythical","Weather","Grid5","Song Key","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0196_10_fleurdelis","internal_pokemon_name":"pm0773_00_steam"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isMan","Song Key","Grid5","Buddy Move","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeWater","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '115|1004',
@@ -9191,8 +9311,8 @@ values
     'icons/Lysandre_1004_5.png',
     '["icons/Lysandre_1004_5.png","icons/Lysandre_1004_EX.png"]'::jsonb,
     '["Fire","Kalos","Villain","Sygna Suit","Sunglasses"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Weather","Region Circle","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0196_11_fleurdelis","internal_pokemon_name":"pm1004_00_00_yiyui"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Weather: Sunny","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '116|0716',
@@ -9215,8 +9335,8 @@ values
     'icons/Professor Sycamore_0716_5.png',
     '["icons/Professor Sycamore_0716_5.png","icons/Professor Sycamore_0716_EX.png"]'::jsonb,
     '["Fairy","Kalos","Knowledgeable","Researcher","Old Colleagues"]'::jsonb,
-    '["Legendary Adventures","isMan","Multiple Units","Legendary","Grid3","GridExpansion","Song Key","First Unit","SyncMoveStatus","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0136_00_platane","internal_pokemon_name":"pm0768_00_pokemonX"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","isMan","Song Key","Grid3","GridExpansion","SyncMoveStatus","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeFairy","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '116|0001',
@@ -9239,8 +9359,8 @@ values
     'icons/Professor Sycamore_0001_4.png',
     '["icons/Professor Sycamore_0001_4.png","icons/Professor Sycamore_0001_5.png","icons/Professor Sycamore_0001_EX.png"]'::jsonb,
     '["Grass","Kalos","Knowledgeable","Researcher"]'::jsonb,
-    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0136_00_platane","internal_pokemon_name":"pm0001_00_fushigidane"}'::jsonb
+    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypePoison","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '116|0673',
@@ -9263,8 +9383,32 @@ values
     'icons/Professor Sycamore_0673_5.png',
     '["icons/Professor Sycamore_0673_5.png","icons/Professor Sycamore_0673_EX.png"]'::jsonb,
     '["Grass","Kalos","Seasonal Outfit","Knowledgeable","Researcher"]'::jsonb,
-    '["Holiday","Limited","Multiple Units","isMan","Rebuff","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0136_40_platane","internal_pokemon_name":"pm0729_00_goat2"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","SyncMovePhysical","Rebuff: Grass","Up Rebuff: Grass","AttackMovePhysical","MoveTypeGrass","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '116|0004',
+    'Professor Sycamore & Charmander',
+    'Professor Sycamore',
+    null,
+    'Charmander',
+    null,
+    'field'::public.pair_role,
+    'Field',
+    'support'::public.pair_role,
+    'Support',
+    5,
+    'general'::public.pair_premium_category,
+    'Battle Points Exchange',
+    'Fire',
+    'Rock',
+    'Kalos',
+    '2026-12-01'::date,
+    'icons/Professor Sycamore_0004_5.png',
+    '["icons/Professor Sycamore_0004_5.png","icons/Professor Sycamore_0004_EX.png"]'::jsonb,
+    '["Fire","Kalos","Knowledgeable","Researcher"]'::jsonb,
+    '["Starter","Multiple Units","isMan","Master Passive Teamwork","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Interference: Trap","Stat Boost: SpAtk: An Ally","Stat Boost: Accuracy: An Ally","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '117|0862',
@@ -9287,8 +9431,8 @@ values
     'icons/Piers_0862_5.png',
     '["icons/Piers_0862_5.png","icons/Piers_0862_EX.png"]'::jsonb,
     '["Dark","Galar","Gym Leader","Artistic"]'::jsonb,
-    '["isMan","Multiple Units","Grid3","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0256_00_nezz","internal_pokemon_name":"pm0862_00_31_tachifusaguma"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '117|0849',
@@ -9311,8 +9455,8 @@ values
     'icons/Piers_0849_5.png',
     '["icons/Piers_0849_5.png","icons/Piers_0849_EX.png"]'::jsonb,
     '["Electric","Galar","Gym Leader","Sygna Suit","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","Wish Zone","Multiple Units","Multiple Pokemon","isMan","Song Key","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0256_10_nezz","internal_pokemon_name":"pm0849_12_00_strinder"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Song Key","Grid5","Buddy Move","Terrain: Electric","Zone: Poison","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","MoveTypePoison","Status: Paralysis","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '117|0435',
@@ -9335,8 +9479,8 @@ values
     'icons/Piers_0435_4.png',
     '["icons/Piers_0435_4.png","icons/Piers_0435_5.png","icons/Piers_0435_EX.png"]'::jsonb,
     '["Dark","Galar","Gym Leader","Artistic"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0256_00_nezz","internal_pokemon_name":"pm0435_00_skutank"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Status: Poison","Interference: Confusion","Interference: Flinch","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0006',
@@ -9359,8 +9503,8 @@ values
     'icons/Leon_0006_5.png',
     '["icons/Leon_0006_5.png","icons/Leon_0006_EX.png"]'::jsonb,
     '["Fire","Galar","Champion","Battle Facility Foe","Free Spirit"]'::jsonb,
-    '["Grid5","GridExpansion","Limited","Multiple Units","isMan","Starter","Song Key","Multiple Pokemon","Multiple Pairs","Master Passive Flag Bearer","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypeGround","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0247_00_dande","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Master Passive Flag Bearer","Grid5","GridExpansion","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFire","MoveTypeGround","MoveTypeFlying","Status: Burn","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0890',
@@ -9383,8 +9527,8 @@ values
     'icons/Leon_0890_5.png',
     '["icons/Leon_0890_5.png","icons/Leon_0890_EX.png"]'::jsonb,
     '["Dragon","Galar","Sygna Suit","Battle Facility Foe","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","Grid5","GridExpansion","isMan","Legendary","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0247_10_dande","internal_pokemon_name":"pm0890_00_00_mugendina"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0898',
@@ -9407,14 +9551,14 @@ values
     'icons/Leon_0898_5.png',
     '["icons/Leon_0898_5.png","icons/Leon_0898_EX.png"]'::jsonb,
     '["Ice","Galar","Seasonal Outfit","Battle Facility Foe","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Legendary","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0247_40_dande","internal_pokemon_name":"pm0898_12_00_budrex"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0887',
-    'Leon (Alt) & Dragapult Dynamax',
+    'Leon (Alt.) & Dragapult Dynamax',
     'Leon',
-    'Alt',
+    'Alt.',
     'Dragapult',
     'Dynamax',
     'tech'::public.pair_role,
@@ -9431,8 +9575,8 @@ values
     'icons/Leon_0887_5.png',
     '["icons/Leon_0887_5.png","icons/Leon_0887_EX.png"]'::jsonb,
     '["Dragon","Galar","Champion","Battle Facility Foe","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Multiple Units","isMan","Song Key","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0247_80_dande","internal_pokemon_name":"pm0887_00_00_dorapult"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon","Status: Burn","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0006|2',
@@ -9455,8 +9599,8 @@ values
     'icons/Leon_0006_2_5.png',
     '["icons/Leon_0006_2_5.png","icons/Leon_0006_2_EX.png"]'::jsonb,
     '["Fire","Galar","Champion","Arc Suit","Free Spirit"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0247_90_dande","internal_pokemon_name":"pm0006_00_lizardon"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Song Key","Grid5","Buddy Move","SyncMoveSpecial","Rebuff: Fire","Up Rebuff: Fire","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '118|0537',
@@ -9479,8 +9623,8 @@ values
     'icons/Leon_0537_4.png',
     '["icons/Leon_0537_4.png","icons/Leon_0537_5.png","icons/Leon_0537_EX.png"]'::jsonb,
     '["Ground","Galar","Champion","Battle Facility Foe","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0247_00_dande","internal_pokemon_name":"pm0537_00_gamageroge"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeGround","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0877',
@@ -9503,8 +9647,8 @@ values
     'icons/Marnie_0877_5.png',
     '["icons/Marnie_0877_5.png","icons/Marnie_0877_EX.png"]'::jsonb,
     '["Electric","Galar","Rival","Pigtails","Fancy Lady"]'::jsonb,
-    '["Multiple Units","Limited","isWoman","Grid5","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0245_00_mary","internal_pokemon_name":"pm0877_11_00_morpeko"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Song Key","Grid5","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeElectric","MoveTypeDark","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0861',
@@ -9527,8 +9671,8 @@ values
     'icons/Marnie_0861_5.png',
     '["icons/Marnie_0861_5.png","icons/Marnie_0861_EX.png"]'::jsonb,
     '["Fairy","Galar","Rival","Seasonal Outfit","Galar Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_40_mary","internal_pokemon_name":"pm0861_00_00_ohlonge"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","MoveTypeFairy","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0303',
@@ -9551,8 +9695,8 @@ values
     'icons/Marnie_0303_5.png',
     '["icons/Marnie_0303_5.png","icons/Marnie_0303_EX.png"]'::jsonb,
     '["Steel","Galar","Seasonal Outfit","Pigtails","Cook"]'::jsonb,
-    '["Limited","GridMega","Multiple Units","isWoman","Wish Zone","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_41_mary","internal_pokemon_name":"pm0303_00_kucheat"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","GridMega","Zone: Steel","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0454',
@@ -9575,8 +9719,8 @@ values
     'icons/Marnie_0454_4.png',
     '["icons/Marnie_0454_4.png","icons/Marnie_0454_5.png","icons/Marnie_0454_EX.png"]'::jsonb,
     '["Poison","Galar","Rival","Pigtails","Fancy Lady"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","Limited","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_00_mary","internal_pokemon_name":"pm0454_01_dokurog"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeGround","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0146',
@@ -9599,8 +9743,8 @@ values
     'icons/Marnie_0146_5.png',
     '["icons/Marnie_0146_5.png","icons/Marnie_0146_EX.png"]'::jsonb,
     '["Dark","Galar","Champion","Pigtails","Galar Adventurer"]'::jsonb,
-    '["Buddy Move","Wish Zone","Grid5","GridExpansion","isWoman","Limited","Multiple Units","Legendary","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0245_90_mary","internal_pokemon_name":"pm0146_00_31_dfire"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","Zone: Dark","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0560',
@@ -9623,8 +9767,8 @@ values
     'icons/Marnie_0560_5.png',
     '["icons/Marnie_0560_5.png","icons/Marnie_0560_EX.png"]'::jsonb,
     '["Dark","Galar","Rival","Pigtails","Fancy Lady"]'::jsonb,
-    '["Wish Zone","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_00_mary","internal_pokemon_name":"pm0560_00_zuruzukin"}'::jsonb
+    '["Multiple Units","isWoman","Zone: Dark","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypeDark","Stat Boost: Attack: An Ally","Stat Boost: SpAtk: An Ally","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0815',
@@ -9647,8 +9791,8 @@ values
     'icons/Marnie_0815_5.png',
     '["icons/Marnie_0815_5.png","icons/Marnie_0815_EX.png"]'::jsonb,
     '["Fire","Galar","Rival","Pigtails","Fancy Lady"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Weather","Region Circle","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_00_mary","internal_pokemon_name":"pm0815_00_00_aceburn"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Weather: Sunny","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0510',
@@ -9671,8 +9815,8 @@ values
     'icons/Marnie_0510_5.png',
     '["icons/Marnie_0510_5.png","icons/Marnie_0510_EX.png"]'::jsonb,
     '["Dark","Galar","Rival","Pigtails","Fancy Lady"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_00_mary","internal_pokemon_name":"pm0510_00_lepardas"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Status: Paralysis","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0967',
@@ -9695,8 +9839,8 @@ values
     'icons/Marnie_0967_5.png',
     '["icons/Marnie_0967_5.png","icons/Marnie_0967_EX.png"]'::jsonb,
     '["Dragon","Galar","Rival","Special Costume","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0245_42_mary","internal_pokemon_name":"pm0967_00_00_mototokage"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","ItemBerry","SyncMovePhysical","AttackMovePhysical","MoveTypeDragon","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '119|0861|2',
@@ -9719,8 +9863,8 @@ values
     'icons/Marnie_0861_2_5.png',
     '["icons/Marnie_0861_2_5.png","icons/Marnie_0861_2_EX.png"]'::jsonb,
     '["Dark","Galar","Rival","Pigtails","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0245_80_mary","internal_pokemon_name":"pm0861_00_00_ohlonge"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Grid5","Buddy Move","EX Zone: Dark","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Status: Sleep","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '120|0282',
@@ -9743,8 +9887,8 @@ values
     'icons/Diantha_0282_5.png',
     '["icons/Diantha_0282_5.png","icons/Diantha_0282_EX.png"]'::jsonb,
     '["Fairy","Kalos","Champion","Artistic","Grown Woman"]'::jsonb,
-    '["GridMega","Limited","Multiple Units","isWoman","Grid5","GridExpansion","Song Key","Multiple Pokemon","Multiple Pairs","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0158_00_carnet","internal_pokemon_name":"pm0282_00_sirnight"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","GridExpansion","GridMega","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '120|0647',
@@ -9767,8 +9911,8 @@ values
     'icons/Diantha_0647_5.png',
     '["icons/Diantha_0647_5.png","icons/Diantha_0647_EX.png"]'::jsonb,
     '["Fighting","Kalos","Artistic","Grown Woman","Special Costume"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Mythical","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0158_40_carnet","internal_pokemon_name":"pm0647_12_Keldeo"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '120|0719',
@@ -9791,8 +9935,8 @@ values
     'icons/Diantha_0719_5.png',
     '["icons/Diantha_0719_5.png","icons/Diantha_0719_EX.png"]'::jsonb,
     '["Rock","Kalos","Champion","Sygna Suit","Artistic"]'::jsonb,
-    '["Buddy Move","isWoman","Limited","GridMega","Multiple Units","Wish Zone","Mythical","Shiny","Grid5","Song Key","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0158_10_carnet","internal_pokemon_name":"pm0772_00_pinkdiamond_rare"}'::jsonb
+    '["Limited","Mythical","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Song Key","Grid5","GridMega","Buddy Move","Zone: Rock","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '120|0697',
@@ -9815,8 +9959,8 @@ values
     'icons/Diantha_0697_4.png',
     '["icons/Diantha_0697_4.png","icons/Diantha_0697_5.png","icons/Diantha_0697_EX.png"]'::jsonb,
     '["Rock","Kalos","Champion","Artistic","Grown Woman"]'::jsonb,
-    '["Fossil","Limited","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0158_00_carnet","internal_pokemon_name":"pm0738_00_tyranno2"}'::jsonb
+    '["Limited","Fossil","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Speed: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '120|0282|2',
@@ -9839,8 +9983,8 @@ values
     'icons/Diantha_0282_2_5.png',
     '["icons/Diantha_0282_2_5.png","icons/Diantha_0282_2_EX.png"]'::jsonb,
     '["Fairy","Kalos","Champion","Arc Suit","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0158_90_carnet","internal_pokemon_name":"pm0282_00_sirnight"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","Zone: Fairy","Circle: Special","SyncMoveSpecial","Rebuff: Fairy","Up Rebuff: Fairy","AttackMoveSpecial","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0724',
@@ -9863,8 +10007,8 @@ values
     'icons/Selene_0724_5.png',
     '["icons/Selene_0724_5.png","icons/Selene_0724_EX.png"]'::jsonb,
     '["Grass","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["isWoman","Grid3","GridExpansion","Multiple Units","Multiple Pokemon","Starter","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0123_00_mizuki","internal_pokemon_name":"pm0843_00_fukurou3"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0197',
@@ -9887,8 +10031,8 @@ values
     'icons/Selene_0197_5.png',
     '["icons/Selene_0197_5.png","icons/Selene_0197_EX.png"]'::jsonb,
     '["Dark","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["Eeveelution","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0123_00_mizuki","internal_pokemon_name":"pm0197_00_blacky"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Grid3","GridExpansion","Zone: Dark","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0212',
@@ -9911,8 +10055,8 @@ values
     'icons/Selene_0212_5.png',
     '["icons/Selene_0212_5.png","icons/Selene_0212_EX.png"]'::jsonb,
     '["Steel","Alola","Main Character","Special Costume","Passionate Spirit"]'::jsonb,
-    '["Buddy Move","Limited","GridMega","Wish Zone","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0123_40_mizuki","internal_pokemon_name":"pm0212_01_hassam"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","GridMega","Buddy Move","Zone: Steel","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0793',
@@ -9935,8 +10079,8 @@ values
     'icons/Selene_0793_5.png',
     '["icons/Selene_0793_5.png","icons/Selene_0793_EX.png"]'::jsonb,
     '["Rock","Alola","Main Character","Pigtails","Alola Adventurer"]'::jsonb,
-    '["Ultra Beast","Grid5","Buddy Move","Limited","Region Circle","Unique Costume","Multiple Units","isWoman","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0123_80_mizuki","internal_pokemon_name":"pm0875_00_beastred"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","Buddy Move","Circle: Special","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeRock","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0800',
@@ -9959,8 +10103,8 @@ values
     'icons/Selene_0800_5.png',
     '["icons/Selene_0800_5.png","icons/Selene_0800_EX.png"]'::jsonb,
     '["Ghost","Alola","Main Character","Champion","Nature Lover"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive Spirit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0123_90_mizuki","internal_pokemon_name":"pm0865_13_prismmoon_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Neo Champion","Master Passive Spirit","Grid5","Buddy Move","Zone: Ghost","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '121|0730',
@@ -9983,8 +10127,32 @@ values
     'icons/Selene_0730_5.png',
     '["icons/Selene_0730_5.png","icons/Selene_0730_EX.png"]'::jsonb,
     '["Fairy","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0123_00_mizuki","internal_pokemon_name":"pm0849_00_ashika3"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Fairy","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '121|0745',
+    'Selene & Lycanroc Other Form',
+    'Selene',
+    null,
+    'Lycanroc',
+    'Other Form',
+    'support'::public.pair_role,
+    'Support',
+    'field'::public.pair_role,
+    'Field',
+    5,
+    'general'::public.pair_premium_category,
+    'Battle Points Exchange',
+    'Rock',
+    'Steel',
+    'Alola',
+    '2026-11-01'::date,
+    'icons/Selene_0745_5.png',
+    '["icons/Selene_0745_5.png","icons/Selene_0745_EX.png"]'::jsonb,
+    '["Rock","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
+    '["Multiple Units","Multiple Pokemon","isWoman","Master Passive Teamwork","Weather: Sandstorm","Zone: Rock","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '122|0730',
@@ -10007,8 +10175,8 @@ values
     'icons/Elio_0730_5.png',
     '["icons/Elio_0730_5.png","icons/Elio_0730_EX.png"]'::jsonb,
     '["Water","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["isMan","Starter","Grid3","GridExpansion","Multiple Units","Multiple Pokemon","ZMove","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0122_00_yo","internal_pokemon_name":"pm0849_00_ashika3"}'::jsonb
+    '["First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Status: Sleep","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '122|0196',
@@ -10031,8 +10199,8 @@ values
     'icons/Elio_0196_5.png',
     '["icons/Elio_0196_5.png","icons/Elio_0196_EX.png"]'::jsonb,
     '["Psychic","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["Eeveelution","Limited","Terrain","Multiple Units","Multiple Pokemon","isMan","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0122_00_yo","internal_pokemon_name":"pm0196_00_eifie"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","Terrain: Psychic","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '122|0805',
@@ -10055,8 +10223,8 @@ values
     'icons/Elio_0805_5.png',
     '["icons/Elio_0805_5.png","icons/Elio_0805_EX.png"]'::jsonb,
     '["Rock","Alola","Main Character","Passionate Spirit","Alola Adventurer"]'::jsonb,
-    '["Ultra Beast","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0122_80_yo","internal_pokemon_name":"pm0884_00_beastishigaki"}'::jsonb
+    '["Limited","Ultra Beast","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Zone: Rock","Circle: Defensive","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '122|0800',
@@ -10079,8 +10247,8 @@ values
     'icons/Elio_0800_5.png',
     '["icons/Elio_0800_5.png","icons/Elio_0800_EX.png"]'::jsonb,
     '["Steel","Alola","Main Character","Champion","Nature Lover"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Limited","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0122_90_yo","internal_pokemon_name":"pm0865_12_prismsun_rare"}'::jsonb
+    '["Limited","Legendary","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Pride","Grid5","Buddy Move","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Stat Boost: Attack: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '122|0724',
@@ -10103,8 +10271,8 @@ values
     'icons/Elio_0724_5.png',
     '["icons/Elio_0724_5.png","icons/Elio_0724_EX.png"]'::jsonb,
     '["Ghost","Alola","Main Character","Nature Lover","Alola Adventurer"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0122_00_yo","internal_pokemon_name":"pm0843_00_fukurou3"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Ghost","SyncMovePhysical","AttackMovePhysical","MoveTypeGhost","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '123|0884',
@@ -10127,8 +10295,8 @@ values
     'icons/Raihan_0884_5.png',
     '["icons/Raihan_0884_5.png","icons/Raihan_0884_EX.png"]'::jsonb,
     '["Steel","Galar","Gym Leader","Gadgeteer","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isMan","Limited","Weather","Grid5","GridExpansion","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeRock","MoveTypeDragon","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0257_00_qibana","internal_pokemon_name":"pm0884_00_00_duraludon"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Grid5","GridExpansion","Weather: Sandstorm","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeRock","MoveTypeDragon","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '123|0330',
@@ -10151,8 +10319,8 @@ values
     'icons/Raihan_0330_5.png',
     '["icons/Raihan_0330_5.png","icons/Raihan_0330_EX.png"]'::jsonb,
     '["Dragon","Galar","Seasonal Outfit","Sunglasses","Gadgeteer"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Weather","Grid5","GridExpansion","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0257_40_qibana","internal_pokemon_name":"pm0330_00_flygon"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Grid5","GridExpansion","Weather: Sandstorm","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","MoveTypeDragon","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '123|0526',
@@ -10175,8 +10343,8 @@ values
     'icons/Raihan_0526_4.png',
     '["icons/Raihan_0526_4.png","icons/Raihan_0526_5.png","icons/Raihan_0526_EX.png"]'::jsonb,
     '["Rock","Galar","Gym Leader","Gadgeteer","Passionate Spirit"]'::jsonb,
-    '["isMan","Multiple Units","Limited","Weather","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0257_00_qibana","internal_pokemon_name":"pm0526_00_gigaiath"}'::jsonb
+    '["Limited","Multiple Units","isMan","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '123|0844',
@@ -10199,8 +10367,8 @@ values
     'icons/Raihan_0844_5.png',
     '["icons/Raihan_0844_5.png","icons/Raihan_0844_EX.png"]'::jsonb,
     '["Ground","Galar","Gym Leader","Seasonal Outfit","Scarf"]'::jsonb,
-    '["New Year","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0257_41_qibana","internal_pokemon_name":"pm0844_00_00_sadaija"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeRock","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '124|0646',
@@ -10223,8 +10391,8 @@ values
     'icons/Ghetsis_0646_5.png',
     '["icons/Ghetsis_0646_5.png","icons/Ghetsis_0646_EX.png"]'::jsonb,
     '["Ice","Unova","Villain","Cape"]'::jsonb,
-    '["Legendary Adventures","isMan","Legendary","Grid3","GridExpansion","Song Key","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0195_00_ghetsis","internal_pokemon_name":"pm0646_11_kyurem"}'::jsonb
+    '["First Unit","Legendary","Multiple Units","Multiple Pokemon","isMan","Song Key","Grid3","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","MoveTypeDragon","Status: Freeze","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '124|1002',
@@ -10247,8 +10415,8 @@ values
     'icons/Ghetsis_1002_5.png',
     '["icons/Ghetsis_1002_5.png","icons/Ghetsis_1002_EX.png"]'::jsonb,
     '["Ice","Unova","Villain","Sygna Suit","Cape"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0195_10_ghetsis","internal_pokemon_name":"pm1002_00_00_paojian"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Zone: Ice","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce","Move Break: Physical","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '125|0834',
@@ -10271,8 +10439,8 @@ values
     'icons/Nessa_0834_5.png',
     '["icons/Nessa_0834_5.png","icons/Nessa_0834_EX.png"]'::jsonb,
     '["Water","Galar","Gym Leader","Artistic"]'::jsonb,
-    '["Multiple Units","isWoman","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeRock","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0249_00_rulina","internal_pokemon_name":"pm0834_00_00_kajirigame"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeRock","MoveTypeDark","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '125|0875',
@@ -10295,8 +10463,8 @@ values
     'icons/Nessa_0875_5.png',
     '["icons/Nessa_0875_5.png","icons/Nessa_0875_EX.png"]'::jsonb,
     '["Ice","Galar","Seasonal Outfit","Artistic","Grown Woman"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Weather","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0249_40_rulina","internal_pokemon_name":"pm0875_11_00_korippo"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Weather: Hail","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '125|0847',
@@ -10319,8 +10487,8 @@ values
     'icons/Nessa_0847_4.png',
     '["icons/Nessa_0847_4.png","icons/Nessa_0847_5.png","icons/Nessa_0847_EX.png"]'::jsonb,
     '["Water","Galar","Gym Leader","Artistic"]'::jsonb,
-    '["Weather","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0249_00_rulina","internal_pokemon_name":"pm0847_00_00_kamasujaw"}'::jsonb
+    '["Multiple Units","isWoman","Weather: Rainy","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '126|0865',
@@ -10343,8 +10511,8 @@ values
     'icons/Bea_0865_5.png',
     '["icons/Bea_0865_5.png","icons/Bea_0865_EX.png"]'::jsonb,
     '["Fighting","Galar","Gym Leader","Body Builder","Sweet Tooth"]'::jsonb,
-    '["Multiple Units","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0250_00_saida","internal_pokemon_name":"pm0865_00_31_negigaknight"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '126|0584',
@@ -10367,8 +10535,8 @@ values
     'icons/Bea_0584_5.png',
     '["icons/Bea_0584_5.png","icons/Bea_0584_EX.png"]'::jsonb,
     '["Ice","Galar","Seasonal Outfit","Scarf","Sweet Tooth"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Weather","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0250_40_saida","internal_pokemon_name":"pm0584_00_baivanilla"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Weather: Hail","Zone: Ice","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","MoveTypeGhost","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '126|0237',
@@ -10391,8 +10559,32 @@ values
     'icons/Bea_0237_4.png',
     '["icons/Bea_0237_4.png","icons/Bea_0237_5.png","icons/Bea_0237_EX.png"]'::jsonb,
     '["Fighting","Galar","Gym Leader","Body Builder","Sweet Tooth"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0250_00_saida","internal_pokemon_name":"pm0237_00_kapoerer"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFighting","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '126|0068',
+    'Bea (Alt.) & Machamp Dynamax Gigantamax',
+    'Bea',
+    'Alt.',
+    'Machamp',
+    'Dynamax Gigantamax',
+    'sprint'::public.pair_role,
+    'Sprint',
+    'field'::public.pair_role,
+    'Field',
+    5,
+    'general'::public.pair_premium_category,
+    'EX Fair Scout',
+    'Fighting',
+    'Fairy',
+    'Galar',
+    '2026-11-12'::date,
+    'icons/Bea_0068_5.png',
+    '["icons/Bea_0068_5.png","icons/Bea_0068_EX.png"]'::jsonb,
+    '["Fighting","Galar","Gym Leader","Body Builder","Sweet Tooth"]'::jsonb,
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","Buddy Move","Zone: Fighting","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Move Break: Physical","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '127|0383',
@@ -10415,8 +10607,8 @@ values
     'icons/Maxie_0383_5.png',
     '["icons/Maxie_0383_5.png","icons/Maxie_0383_EX.png"]'::jsonb,
     '["Ground","Hoenn","Villain","Glasses","Researcher"]'::jsonb,
-    '["Grid5","GridExpansion","Limited","isMan","Weather","Legendary","Multiple Units","Multiple Pokemon","Song Key","Master Passive Pride","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0192_00_matsubusa","internal_pokemon_name":"pm0383_00_groudon"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","Multiple Pokemon","isMan","Song Key","Master Passive Pride","Grid5","GridExpansion","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '127|1003',
@@ -10439,8 +10631,8 @@ values
     'icons/Maxie_1003_5.png',
     '["icons/Maxie_1003_5.png","icons/Maxie_1003_EX.png"]'::jsonb,
     '["Ground","Hoenn","Villain","Seasonal Outfit","Glasses"]'::jsonb,
-    '["Legendary","Fall","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0192_40_matsubusa","internal_pokemon_name":"pm1003_00_00_dinlu"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Buddy Move","Zone: Ground","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","Interference: Trap","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '128|0382',
@@ -10463,8 +10655,8 @@ values
     'icons/Archie_0382_5.png',
     '["icons/Archie_0382_5.png","icons/Archie_0382_EX.png"]'::jsonb,
     '["Water","Hoenn","Villain","Body Builder","Nature Lover"]'::jsonb,
-    '["Grid5","GridExpansion","Limited","isMan","Weather","Legendary","Multiple Units","Multiple Pokemon","Song Key","Master Passive Spirit","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0193_00_aogiri","internal_pokemon_name":"pm0382_00_kyogre"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","Multiple Pokemon","isMan","Song Key","Master Passive Spirit","Grid5","GridExpansion","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '128|1001',
@@ -10487,8 +10679,8 @@ values
     'icons/Archie_1001_5.png',
     '["icons/Archie_1001_5.png","icons/Archie_1001_EX.png"]'::jsonb,
     '["Grass","Hoenn","Villain","Seasonal Outfit","Body Builder"]'::jsonb,
-    '["Legendary","Fall","Buddy Move","Limited","Terrain","TerrainEX","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0193_40_aogiri","internal_pokemon_name":"pm1001_00_00_chionjen"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Buddy Move","EX Terrain: Grassy","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGrass","MoveTypeGround","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '129|0752',
@@ -10511,8 +10703,8 @@ values
     'icons/Lana_0752_5.png',
     '["icons/Lana_0752_5.png","icons/Lana_0752_EX.png"]'::jsonb,
     '["Water","Alola","Trial Giver","Free Spirit","Nature Lover"]'::jsonb,
-    '["isWoman","Multiple Units","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0160_00_suiren","internal_pokemon_name":"pm0851_00_mizugumo2"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '129|0786',
@@ -10535,8 +10727,8 @@ values
     'icons/Lana_0786_5.png',
     '["icons/Lana_0786_5.png","icons/Lana_0786_EX.png"]'::jsonb,
     '["Psychic","Alola","Trial Giver","Sygna Suit","Free Spirit"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Terrain","Multiple Units","isWoman","ZMove","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0160_10_suiren","internal_pokemon_name":"pm0831_00_tikichou"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Grid5","Buddy Move","Terrain: Psychic","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '129|0171',
@@ -10559,8 +10751,8 @@ values
     'icons/Lana_0171_4.png',
     '["icons/Lana_0171_4.png","icons/Lana_0171_5.png","icons/Lana_0171_EX.png"]'::jsonb,
     '["Water","Alola","Trial Giver","Free Spirit","Nature Lover"]'::jsonb,
-    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0160_00_suiren","internal_pokemon_name":"pm0171_00_lantern"}'::jsonb
+    '["Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Status: Burn","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '129|0091',
@@ -10583,8 +10775,8 @@ values
     'icons/Lana_0091_5.png',
     '["icons/Lana_0091_5.png","icons/Lana_0091_EX.png"]'::jsonb,
     '["Water","Alola","Trial Giver","Free Spirit","Nature Lover"]'::jsonb,
-    '["Weather","Region Circle","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0160_00_suiren","internal_pokemon_name":"pm0091_00_parshen"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Weather: Rainy","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","Interference: Confusion","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '129|0977',
@@ -10607,8 +10799,8 @@ values
     'icons/Lana_0977_5.png',
     '["icons/Lana_0977_5.png","icons/Lana_0977_EX.png"]'::jsonb,
     '["Dragon","Alola","Trial Giver","Seasonal Outfit","Free Spirit"]'::jsonb,
-    '["Shiny","New Year","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0160_40_suiren","internal_pokemon_name":"pm0977_00_00_heyrusher_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Dragon","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","MoveTypeDragon","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '130|0105',
@@ -10631,8 +10823,8 @@ values
     'icons/Kiawe_0105_5.png',
     '["icons/Kiawe_0105_5.png","icons/Kiawe_0105_EX.png"]'::jsonb,
     '["Fire","Alola","Trial Giver","Body Builder","Artistic"]'::jsonb,
-    '["isMan","ZMove","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0149_00_kaki","internal_pokemon_name":"pm0105_61_agaragara"}'::jsonb
+    '["First Unit","Multiple Units","isMan","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeGhost","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '130|0059',
@@ -10655,8 +10847,8 @@ values
     'icons/Kiawe_0059_5.png',
     '["icons/Kiawe_0059_5.png","icons/Kiawe_0059_EX.png"]'::jsonb,
     '["Fire","Alola","Trial Giver","Body Builder","Artistic"]'::jsonb,
-    '["Limited","Multiple Units","isMan","ZMove","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0149_00_kaki","internal_pokemon_name":"pm0059_00_windie"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","ZMove","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '131|0740',
@@ -10679,8 +10871,8 @@ values
     'icons/Hala_0740_5.png',
     '["icons/Hala_0740_5.png","icons/Hala_0740_EX.png"]'::jsonb,
     '["Ice","Alola","Trial Giver","Passionate Spirit","Melemele Family"]'::jsonb,
-    '["isMan","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0161_00_hara","internal_pokemon_name":"pm0860_00_yashigani2"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '132|0727',
@@ -10703,8 +10895,8 @@ values
     'icons/The Masked Royal_0727_5.png',
     '["icons/The Masked Royal_0727_5.png","icons/The Masked Royal_0727_EX.png"]'::jsonb,
     '["Dark","Alola","Battle Facility Foe","Masked","Body Builder"]'::jsonb,
-    '["isMan","Grid3","GridExpansion","Multiple Pokemon","Starter","ZMove","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0117_00_royalmask","internal_pokemon_name":"pm0846_00_tora3"}'::jsonb
+    '["First Unit","Starter","Multiple Pokemon","isMan","Song Key","Grid3","GridExpansion","ZMove","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '133|0530',
@@ -10727,8 +10919,8 @@ values
     'icons/Ingo_0530_5.png',
     '["icons/Ingo_0530_5.png","icons/Ingo_0530_EX.png"]'::jsonb,
     '["Ground","Unova","Battle Facility Foe","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Weather","Grid5","GridExpansion","First Unit","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0108_00_nobori","internal_pokemon_name":"pm0530_00_doryuzu"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Grid5","GridExpansion","Weather: Sandstorm","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '133|0617',
@@ -10751,8 +10943,8 @@ values
     'icons/Ingo_0617_5.png',
     '["icons/Ingo_0617_5.png","icons/Ingo_0617_EX.png"]'::jsonb,
     '["Bug","Unova","Special Costume","Glasses","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Wish Zone","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0108_40_nobori","internal_pokemon_name":"pm0617_00_agilder"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Zone: Bug","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeBug","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '133|0609',
@@ -10775,8 +10967,8 @@ values
     'icons/Ingo_0609_5.png',
     '["icons/Ingo_0609_5.png","icons/Ingo_0609_EX.png"]'::jsonb,
     '["Ghost","Unova","Battle Facility Foe","Sygna Suit","Battle Partner"]'::jsonb,
-    '["Grid5","Wish Zone","Buddy Move","Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0108_10_nobori","internal_pokemon_name":"pm0609_00_chandela"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid5","Buddy Move","Zone: Ghost","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Status: Burn","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '133|0525',
@@ -10799,8 +10991,8 @@ values
     'icons/Ingo_0525_4.png',
     '["icons/Ingo_0525_4.png","icons/Ingo_0525_5.png","icons/Ingo_0525_EX.png"]'::jsonb,
     '["Rock","Unova","Battle Facility Foe","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0108_00_nobori","internal_pokemon_name":"pm0525_00_gantle"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '134|0567',
@@ -10823,8 +11015,8 @@ values
     'icons/Emmet_0567_5.png',
     '["icons/Emmet_0567_5.png","icons/Emmet_0567_EX.png"]'::jsonb,
     '["Rock","Unova","Battle Facility Foe","Battle Partner"]'::jsonb,
-    '["Fossil","Limited","Grid5","GridExpansion","Multiple Units","Multiple Pokemon","isMan","Weather","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0109_00_kudari","internal_pokemon_name":"pm0567_00_archeos"}'::jsonb
+    '["Limited","First Unit","Fossil","Multiple Units","Multiple Pokemon","isMan","Grid5","GridExpansion","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '134|0589',
@@ -10847,8 +11039,8 @@ values
     'icons/Emmet_0589_5.png',
     '["icons/Emmet_0589_5.png","icons/Emmet_0589_EX.png"]'::jsonb,
     '["Bug","Unova","Special Costume","Glasses","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0109_40_kudari","internal_pokemon_name":"pm0589_00_chevargo"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '134|0604',
@@ -10871,8 +11063,8 @@ values
     'icons/Emmet_0604_5.png',
     '["icons/Emmet_0604_5.png","icons/Emmet_0604_EX.png"]'::jsonb,
     '["Electric","Unova","Battle Facility Foe","Sygna Suit","Battle Partner"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","Region Circle","Unique Costume","Multiple Units","isMan","Rebuff","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0109_10_kudari","internal_pokemon_name":"pm0604_00_shibirudon"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Terrain: Electric","Circle: Defensive","SyncMovePhysical","Up Rebuff: Ground","AttackMovePhysical","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '134|0533',
@@ -10895,8 +11087,8 @@ values
     'icons/Emmet_0533_4.png',
     '["icons/Emmet_0533_4.png","icons/Emmet_0533_5.png","icons/Emmet_0533_EX.png"]'::jsonb,
     '["Fighting","Unova","Battle Facility Foe","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0109_00_kudari","internal_pokemon_name":"pm0533_00_dotekkotsu"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '135|0244',
@@ -10919,8 +11111,8 @@ values
     'icons/Evelyn_0244_5.png',
     '["icons/Evelyn_0244_5.png","icons/Evelyn_0244_EX.png"]'::jsonb,
     '["Fire","Kalos","Battle Facility Foe","Battle Partner","Fancy Lady"]'::jsonb,
-    '["isWoman","Legendary","Multiple Pokemon","Master Passive Teamwork","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0205_00_lesoir","internal_pokemon_name":"pm0244_00_entei"}'::jsonb
+    '["First Unit","Legendary","Multiple Pokemon","isWoman","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","Status: Burn","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '136|0720',
@@ -10943,8 +11135,8 @@ values
     'icons/Lear_0720_5.png',
     '["icons/Lear_0720_5.png","icons/Lear_0720_EX.png"]'::jsonb,
     '["Psychic","Rival","Sunglasses","Pasio"]'::jsonb,
-    '["Limited","isMan","Mythical","Grid5","GridExpansion","Song Key","Multiple Units","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0066_01_boss","internal_pokemon_name":"pm0774_00_majin"}'::jsonb
+    '["Limited","First Unit","Mythical","Multiple Units","isMan","Song Key","Grid5","GridExpansion","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '136|1000',
@@ -10966,9 +11158,9 @@ values
     '2024-09-17'::date,
     'icons/Lear_1000_5.png',
     '["icons/Lear_1000_5.png","icons/Lear_1000_EX.png"]'::jsonb,
-    '["Steel","Rival","Sygna Suit","Sunglasses","Pasio"]'::jsonb,
-    '["Buddy Move","Limited","Region Circle","Unique Costume","Multiple Units","isMan","Song Key","Grid5","GridExpansion","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0066_10_boss","internal_pokemon_name":"pm1000_00_00_surfugo"}'::jsonb
+    '["Steel","Pasio","Rival","Sygna Suit","Sunglasses"]'::jsonb,
+    '["Limited","Unique Costume","Multiple Units","isMan","Song Key","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeSteel","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '136|0553',
@@ -10991,8 +11183,8 @@ values
     'icons/Lear_0553_4.png',
     '["icons/Lear_0553_4.png","icons/Lear_0553_5.png","icons/Lear_0553_EX.png"]'::jsonb,
     '["Dark","Pasio","Rival","Sunglasses"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0066_01_boss","internal_pokemon_name":"pm0553_00_waruvial"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '137|0197',
@@ -11015,8 +11207,8 @@ values
     'icons/Rachel_0197_4.png',
     '["icons/Rachel_0197_4.png","icons/Rachel_0197_5.png","icons/Rachel_0197_EX.png"]'::jsonb,
     '["Dark","Sunglasses","Free Spirit","Pasio"]'::jsonb,
-    '["Limited","isWoman","Eeveelution","Multiple Pokemon","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0067_01_leader1","internal_pokemon_name":"pm0197_00_blacky"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeDark","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '137|0999',
@@ -11038,9 +11230,9 @@ values
     '2024-09-17'::date,
     'icons/Rachel_0999_5.png',
     '["icons/Rachel_0999_5.png","icons/Rachel_0999_EX.png"]'::jsonb,
-    '["Ghost","Sunglasses","Free Spirit","Pasio"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0067_01_leader1","internal_pokemon_name":"pm0999_12_00_collecurei"}'::jsonb
+    '["Ghost","Pasio","Sunglasses","Free Spirit"]'::jsonb,
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost","Interference: Flinch","Stat Boost: SpAtk: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '138|0430',
@@ -11063,8 +11255,8 @@ values
     'icons/Sawyer_0430_4.png',
     '["icons/Sawyer_0430_4.png","icons/Sawyer_0430_5.png","icons/Sawyer_0430_EX.png"]'::jsonb,
     '["Dark","Sunglasses","Body Builder","Pasio"]'::jsonb,
-    '["Limited","isMan","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0068_01_leader2","internal_pokemon_name":"pm0430_00_dongkarasu"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '138|0999',
@@ -11086,9 +11278,9 @@ values
     '2024-09-17'::date,
     'icons/Sawyer_0999_5.png',
     '["icons/Sawyer_0999_5.png","icons/Sawyer_0999_EX.png"]'::jsonb,
-    '["Ghost","Sunglasses","Body Builder","Pasio"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0068_01_leader2","internal_pokemon_name":"pm0999_11_00_collecurei"}'::jsonb
+    '["Ghost","Pasio","Sunglasses","Body Builder"]'::jsonb,
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '139|0277',
@@ -11111,8 +11303,8 @@ values
     'icons/Falkner_0277_5.png',
     '["icons/Falkner_0277_5.png","icons/Falkner_0277_EX.png"]'::jsonb,
     '["Flying","Johto","Gym Leader","Pokéathlete"]'::jsonb,
-    '["isMan","Grid3","GridExpansion","Multiple Units","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0150_00_hayato","internal_pokemon_name":"pm0277_00_ohsubame"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeFlying","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '139|0018',
@@ -11135,8 +11327,8 @@ values
     'icons/Falkner_0018_4.png',
     '["icons/Falkner_0018_4.png","icons/Falkner_0018_5.png","icons/Falkner_0018_EX.png"]'::jsonb,
     '["Flying","Johto","Gym Leader","Pokéathlete"]'::jsonb,
-    '["Multiple Units","isMan","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0150_00_hayato","internal_pokemon_name":"pm0018_00_pigeot"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeFlying","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '139|0164',
@@ -11159,8 +11351,8 @@ values
     'icons/Falkner_0164_5.png',
     '["icons/Falkner_0164_5.png","icons/Falkner_0164_EX.png"]'::jsonb,
     '["Flying","Johto","Gym Leader","Pokéathlete"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0150_00_hayato","internal_pokemon_name":"pm0164_00_yorunozuku"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Status: Sleep","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '140|0359',
@@ -11183,8 +11375,8 @@ values
     'icons/Sidney_0359_5.png',
     '["icons/Sidney_0359_5.png","icons/Sidney_0359_EX.png"]'::jsonb,
     '["Dark","Hoenn","Elite Four","Passionate Spirit"]'::jsonb,
-    '["GridMega","Grid3","GridExpansion","Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0135_00_kagetsu","internal_pokemon_name":"pm0359_00_absol"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","Grid3","GridExpansion","GridMega","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '141|0889',
@@ -11207,8 +11399,8 @@ values
     'icons/Hop_0889_5.png',
     '["icons/Hop_0889_5.png","icons/Hop_0889_EX.png"]'::jsonb,
     '["Steel","Galar","Rival","Galar Adventurer","Researcher"]'::jsonb,
-    '["Legendary Adventures","isMan","Multiple Units","Grid3","GridExpansion","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0244_00_hop","internal_pokemon_name":"pm0889_12_00_zamazenta"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '141|0145',
@@ -11231,8 +11423,8 @@ values
     'icons/Hop_0145_5.png',
     '["icons/Hop_0145_5.png","icons/Hop_0145_EX.png"]'::jsonb,
     '["Fighting","Galar","Champion","Cape","Galar Adventurer"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Wish Zone","Legendary","Grid5","GridExpansion","Multiple Pokemon","Unique Costume","Neo Champion","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0244_90_hop","internal_pokemon_name":"pm0145_00_31_dthunder"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Zone: Fighting","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '141|0812',
@@ -11255,8 +11447,8 @@ values
     'icons/Hop_0812_5.png',
     '["icons/Hop_0812_5.png","icons/Hop_0812_EX.png"]'::jsonb,
     '["Grass","Galar","Rival","Galar Adventurer","Researcher"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Terrain","Region Circle","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0244_00_hop","internal_pokemon_name":"pm0812_00_00_gorirander"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Terrain: Grassy","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '141|0871',
@@ -11279,15 +11471,15 @@ values
     'icons/Hop_0871_5.png',
     '["icons/Hop_0871_5.png","icons/Hop_0871_EX.png"]'::jsonb,
     '["Electric","Galar","Rival","Galar Adventurer","Researcher"]'::jsonb,
-    '["Terrain","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0244_00_hop","internal_pokemon_name":"pm0871_00_00_bachinuni"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Evasiveness: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '141|0888',
-    'Hop & Zacian  Other Form',
+    'Hop & Zacian Other Form',
     'Hop',
     null,
-    'Zacian ',
+    'Zacian',
     'Other Form',
     'sprint'::public.pair_role,
     'Sprint',
@@ -11303,8 +11495,8 @@ values
     'icons/Hop_0888_5.png',
     '["icons/Hop_0888_5.png","icons/Hop_0888_EX.png"]'::jsonb,
     '["Steel","Galar","Rival","Galar Adventurer","Researcher"]'::jsonb,
-    '["Legendary","Buddy Move","Limited","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0244_00_hop","internal_pokemon_name":"pm0888_12_00_zacian"}'::jsonb
+    '["Limited","Legendary","Multiple Units","Multiple Pokemon","isMan","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '142|0094',
@@ -11327,8 +11519,8 @@ values
     'icons/Allister_0094_5.png',
     '["icons/Allister_0094_5.png","icons/Allister_0094_EX.png"]'::jsonb,
     '["Ghost","Galar","Gym Leader","Masked","Supernatural"]'::jsonb,
-    '["Grid3","GridExpansion","isMan","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypePoison","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0251_00_onion","internal_pokemon_name":"pm0094_00_gangar"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypePoison","MoveTypeGhost","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '142|0711',
@@ -11351,8 +11543,8 @@ values
     'icons/Allister_0711_5.png',
     '["icons/Allister_0711_5.png","icons/Allister_0711_EX.png"]'::jsonb,
     '["Ghost","Galar","Seasonal Outfit","Masked","Cape"]'::jsonb,
-    '["isMan","Limited","Wish Zone","Multiple Units","Rebuff","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0251_40_onion","internal_pokemon_name":"pm0736_14_pumpkin2"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Zone: Ghost","SyncMoveSpecial","Rebuff: Ghost","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Status: Paralysis","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '143|0398',
@@ -11375,8 +11567,8 @@ values
     'icons/Darach_0398_5.png',
     '["icons/Darach_0398_5.png","icons/Darach_0398_EX.png"]'::jsonb,
     '["Flying","Sinnoh","Battle Facility Foe","Glasses","Undella Town"]'::jsonb,
-    '["Grid3","GridExpansion","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0159_00_kokuran","internal_pokemon_name":"pm0398_00_mukuhawk"}'::jsonb
+    '["First Unit","isMan","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFlying","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '144|0835',
@@ -11399,8 +11591,8 @@ values
     'icons/Sonia_0835_5.png',
     '["icons/Sonia_0835_5.png","icons/Sonia_0835_EX.png"]'::jsonb,
     '["Electric","Galar","Sunglasses","Researcher","Grown Woman"]'::jsonb,
-    '["Multiple Units","isWoman","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0259_00_sania","internal_pokemon_name":"pm0835_00_00_wanpachi"}'::jsonb
+    '["First Unit","Multiple Units","isWoman","Song Key","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '144|0763',
@@ -11423,8 +11615,8 @@ values
     'icons/Sonia_0763_5.png',
     '["icons/Sonia_0763_5.png","icons/Sonia_0763_EX.png"]'::jsonb,
     '["Grass","Galar","Special Costume","Knowledgeable","Grown Woman"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Shiny","Multiple Pokemon","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0259_40_sania","internal_pokemon_name":"pm0814_00_mangosteen3_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '144|0823',
@@ -11447,8 +11639,8 @@ values
     'icons/Sonia_0823_5.png',
     '["icons/Sonia_0823_5.png","icons/Sonia_0823_EX.png"]'::jsonb,
     '["Steel","Galar","Special Costume","Sunglasses","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0259_41_sania","internal_pokemon_name":"pm0823_00_00_armorga"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Steel","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '145|0483',
@@ -11471,8 +11663,8 @@ values
     'icons/Lucas_0483_5.png',
     '["icons/Lucas_0483_5.png","icons/Lucas_0483_EX.png"]'::jsonb,
     '["Dragon","Sinnoh","Main Character","Scarf","Knowledgeable"]'::jsonb,
-    '["Limited","isMan","Wish Zone","Legendary","Grid5","GridExpansion","Multiple Units","Multiple Pokemon","Multiple Pairs","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0162_00_koki","internal_pokemon_name":"pm0483_00_dialga"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Grid5","GridExpansion","Zone: Dragon","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '145|0136',
@@ -11495,8 +11687,8 @@ values
     'icons/Lucas_0136_5.png',
     '["icons/Lucas_0136_5.png","icons/Lucas_0136_EX.png"]'::jsonb,
     '["Fire","Sinnoh","Main Character","Scarf","Knowledgeable"]'::jsonb,
-    '["isMan","Limited","Multiple Units","Weather","Eeveelution","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0162_00_koki","internal_pokemon_name":"pm0136_00_booster"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '145|0389',
@@ -11519,8 +11711,8 @@ values
     'icons/Lucas_0389_5.png',
     '["icons/Lucas_0389_5.png","icons/Lucas_0389_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Main Character","Scarf","Knowledgeable"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0162_00_koki","internal_pokemon_name":"pm0389_00_dodaitose"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Zone: Ground","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '145|0483|2',
@@ -11543,8 +11735,8 @@ values
     'icons/Lucas_0483_2_5.png',
     '["icons/Lucas_0483_2_5.png","icons/Lucas_0483_2_EX.png"]'::jsonb,
     '["Dragon","Sinnoh","Main Character","Champion","Knowledgeable"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Neo Champion","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0162_90_koki","internal_pokemon_name":"pm0483_12_00_dialga"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Neo Champion","Master Passive EX","Grid5","Buddy Move","EX Zone: Dragon","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeDragon","Status: Paralysis","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '146|0416',
@@ -11567,8 +11759,8 @@ values
     'icons/Aaron_0416_5.png',
     '["icons/Aaron_0416_5.png","icons/Aaron_0416_EX.png"]'::jsonb,
     '["Bug","Sinnoh","Elite Four","Nature Lover"]'::jsonb,
-    '["Multiple Units","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0152_00_ryo","internal_pokemon_name":"pm0416_00_beequen"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '146|0269',
@@ -11591,8 +11783,8 @@ values
     'icons/Aaron_0269_4.png',
     '["icons/Aaron_0269_4.png","icons/Aaron_0269_5.png","icons/Aaron_0269_EX.png"]'::jsonb,
     '["Bug","Sinnoh","Elite Four","Nature Lover"]'::jsonb,
-    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0152_00_ryo","internal_pokemon_name":"pm0269_00_dokucale"}'::jsonb
+    '["Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeBug","Status: Badly Poison","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '147|0450',
@@ -11615,8 +11807,8 @@ values
     'icons/Bertha_0450_5.png',
     '["icons/Bertha_0450_5.png","icons/Bertha_0450_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Elite Four","Scarf","Veteran Trainer"]'::jsonb,
-    '["isWoman","Weather","Grid3","GridExpansion","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0154_00_kikuno","internal_pokemon_name":"pm0450_01_kabaldon"}'::jsonb
+    '["First Unit","isWoman","Grid3","GridExpansion","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '148|0203',
@@ -11639,8 +11831,8 @@ values
     'icons/Lucian_0203_5.png',
     '["icons/Lucian_0203_5.png","icons/Lucian_0203_EX.png"]'::jsonb,
     '["Psychic","Sinnoh","Elite Four","Glasses","Knowledgeable"]'::jsonb,
-    '["isMan","First Unit","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0176_00_goyo","internal_pokemon_name":"pm0203_00_kirinriki"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|0858',
@@ -11663,8 +11855,8 @@ values
     'icons/Bede_0858_5.png',
     '["icons/Bede_0858_5.png","icons/Bede_0858_EX.png"]'::jsonb,
     '["Fairy","Galar","Rival","Galar Adventurer"]'::jsonb,
-    '["Limited","isMan","Weather","Terrain","Wish Zone","Multiple Units","Grid5","GridExpansion","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0246_00_beet","internal_pokemon_name":"pm0858_00_00_brimuon"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Song Key","Grid5","GridExpansion","Weather: Sunny","Terrain: Psychic","Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypePsychic","MoveTypeFairy","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|0144',
@@ -11687,8 +11879,8 @@ values
     'icons/Bede_0144_5.png',
     '["icons/Bede_0144_5.png","icons/Bede_0144_EX.png"]'::jsonb,
     '["Psychic","Galar","Champion","Scarf","Galar Adventurer"]'::jsonb,
-    '["Buddy Move","isMan","Limited","Multiple Units","Legendary","Multiple Pokemon","Grid5","GridExpansion","Unique Costume","Neo Champion","Master Passive Flag Bearer","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0246_90_beet","internal_pokemon_name":"pm0144_00_31_dfreezer"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Neo Champion","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Status: Freeze","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|0818',
@@ -11711,8 +11903,8 @@ values
     'icons/Bede_0818_5.png',
     '["icons/Bede_0818_5.png","icons/Bede_0818_EX.png"]'::jsonb,
     '["Water","Galar","Rival","Galar Adventurer"]'::jsonb,
-    '["Starter","Buddy Move","Limited","Weather","Region Circle","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0246_00_beet","internal_pokemon_name":"pm0818_00_00_intereon"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Weather: Rainy","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|1006',
@@ -11735,8 +11927,8 @@ values
     'icons/Bede_1006_5.png',
     '["icons/Bede_1006_5.png","icons/Bede_1006_EX.png"]'::jsonb,
     '["Fighting","Galar","Rival","Sygna Suit","Sunglasses"]'::jsonb,
-    '["Paradox","Grid5","Buddy Move","Wish Zone","Limited","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0246_10_beet","internal_pokemon_name":"pm1006_00_00_tetsunobujin"}'::jsonb
+    '["Limited","Paradox","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Zone: Fighting","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|0303',
@@ -11759,8 +11951,8 @@ values
     'icons/Bede_0303_5.png',
     '["icons/Bede_0303_5.png","icons/Bede_0303_EX.png"]'::jsonb,
     '["Fairy","Galar","Rival","Galar Adventurer"]'::jsonb,
-    '["Wish Zone","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0246_00_beet","internal_pokemon_name":"pm0303_00_kucheat"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '149|0078',
@@ -11783,8 +11975,32 @@ values
     'icons/Bede_0078_5.png',
     '["icons/Bede_0078_5.png","icons/Bede_0078_EX.png"]'::jsonb,
     '["Fairy","Galar","Rival","Galar Adventurer","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0246_80_beet","internal_pokemon_name":"pm0078_00_31_dgallop"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid5","Buddy Move","Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '149|0857',
+    'Bede & Hattrem',
+    'Bede',
+    null,
+    'Hattrem',
+    null,
+    'field'::public.pair_role,
+    'Field',
+    null,
+    null,
+    4,
+    'general'::public.pair_premium_category,
+    'Trainer Lodge Exchange',
+    'Psychic',
+    'Dark',
+    'Galar',
+    '2026-11-01'::date,
+    'icons/Bede_0857_4.png',
+    '["icons/Bede_0857_4.png","icons/Bede_0857_5.png","icons/Bede_0857_EX.png"]'::jsonb,
+    '["Psychic","Galar","Rival","Galar Adventurer"]'::jsonb,
+    '["Limited","Multiple Units","isMan","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Interference: Confusion","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpDef: An Ally","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '150|0453',
@@ -11807,8 +12023,8 @@ values
     'icons/Looker_0453_5.png',
     '["icons/Looker_0453_5.png","icons/Looker_0453_EX.png"]'::jsonb,
     '["Poison","Sinnoh","Veteran Trainer"]'::jsonb,
-    '["isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0217_00_handsome","internal_pokemon_name":"pm0453_00_gureggru"}'::jsonb
+    '["First Unit","isMan","Song Key","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '151|0323',
@@ -11831,8 +12047,8 @@ values
     'icons/Courtney_0323_5.png',
     '["icons/Courtney_0323_5.png","icons/Courtney_0323_EX.png"]'::jsonb,
     '["Ground","Hoenn","Villain","Battle Partner"]'::jsonb,
-    '["Grid3","GridExpansion","GridMega","Multiple Pokemon","isWoman","Wish Zone","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0222_00_kagari","internal_pokemon_name":"pm0323_00_bakuuda"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","Grid3","GridExpansion","GridMega","Zone: Ground","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '152|0025',
@@ -11855,8 +12071,8 @@ values
     'icons/Ash_0025_5.png',
     '["icons/Ash_0025_5.png","icons/Ash_0025_EX.png"]'::jsonb,
     '["Electric","Kanto","Main Character","Pallet Town","Passionate Spirit"]'::jsonb,
-    '["Limited","isMan","Buddy Move","ZMove","Multiple Pokemon","Master Passive Spirit","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0264_00_satoshi","internal_pokemon_name":"pm0025_00_pikachu"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Master Passive Spirit","Buddy Move","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '153|0645',
@@ -11879,8 +12095,8 @@ values
     'icons/Nita_0645_5.png',
     '["icons/Nita_0645_5.png","icons/Nita_0645_EX.png"]'::jsonb,
     '["Ground","Kalos","Battle Facility Foe","Battle Partner","Free Spirit"]'::jsonb,
-    '["isWoman","Legendary","Multiple Pokemon","Master Passive Teamwork","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0204_00_lanuit","internal_pokemon_name":"pm0645_11_landlos"}'::jsonb
+    '["First Unit","Legendary","Multiple Pokemon","isWoman","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeFlying","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '154|0028',
@@ -11903,8 +12119,8 @@ values
     'icons/Naomi_0028_3.png',
     '["icons/Naomi_0028_3.png","icons/Naomi_0028_4.png","icons/Naomi_0028_5.png"]'::jsonb,
     '["Ground","Alola","Sunglasses"]'::jsonb,
-    '["Limited","isWoman","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0651_78_nanase","internal_pokemon_name":"pm0028_00_sandpan"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '155|0839',
@@ -11927,8 +12143,8 @@ values
     'icons/Gordie_0839_5.png',
     '["icons/Gordie_0839_5.png","icons/Gordie_0839_EX.png"]'::jsonb,
     '["Rock","Galar","Gym Leader","Sunglasses"]'::jsonb,
-    '["isMan","Multiple Units","Weather","Rebuff","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0254_00_gordie","internal_pokemon_name":"pm0839_00_00_sekitanzan"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Grid3","GridExpansion","Weather: Sunny","SyncMovePhysical","Rebuff: Fire","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","MoveTypeRock","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '155|0689',
@@ -11951,8 +12167,8 @@ values
     'icons/Gordie_0689_5.png',
     '["icons/Gordie_0689_5.png","icons/Gordie_0689_EX.png"]'::jsonb,
     '["Rock","Galar","Gym Leader","Sunglasses"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0254_00_gordie","internal_pokemon_name":"pm0748_00_kamenote2"}'::jsonb
+    '["Limited","Multiple Units","isMan","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '156|0131',
@@ -11975,8 +12191,8 @@ values
     'icons/Melony_0131_5.png',
     '["icons/Melony_0131_5.png","icons/Melony_0131_EX.png"]'::jsonb,
     '["Ice","Galar","Gym Leader","Veteran Trainer","Grown Woman"]'::jsonb,
-    '["isWoman","Multiple Units","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0255_00_melon","internal_pokemon_name":"pm0131_00_laplace"}'::jsonb
+    '["First Unit","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Status: Sleep","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '156|0873',
@@ -11999,8 +12215,8 @@ values
     'icons/Melony_0873_5.png',
     '["icons/Melony_0873_5.png","icons/Melony_0873_EX.png"]'::jsonb,
     '["Ice","Galar","Gym Leader","Veteran Trainer","Grown Woman"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0255_00_melon","internal_pokemon_name":"pm0873_00_00_mothnow"}'::jsonb
+    '["Limited","Multiple Units","isWoman","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeIce","Status: Freeze","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '157|0812',
@@ -12023,8 +12239,8 @@ values
     'icons/Victor_0812_5.png',
     '["icons/Victor_0812_5.png","icons/Victor_0812_EX.png"]'::jsonb,
     '["Grass","Galar","Main Character","Galar Adventurer"]'::jsonb,
-    '["isMan","Limited","Starter","Terrain","Grid5","Multiple Pokemon","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0242_00_masaru","internal_pokemon_name":"pm0812_00_00_gorirander"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Grid5","Terrain: Grassy","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '157|0897',
@@ -12047,8 +12263,8 @@ values
     'icons/Victor_0897_5.png',
     '["icons/Victor_0897_5.png","icons/Victor_0897_EX.png"]'::jsonb,
     '["Ghost","Galar","Main Character","Galar Adventurer"]'::jsonb,
-    '["Legendary","Limited","Wish Zone","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0242_00_masaru","internal_pokemon_name":"pm0897_00_00_wraithpos"}'::jsonb
+    '["Limited","Legendary","Multiple Units","isMan","Zone: Ghost","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","MoveTypeGhost","Interference: Confusion","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '157|0820',
@@ -12071,8 +12287,56 @@ values
     'icons/Victor_0820_5.png',
     '["icons/Victor_0820_5.png","icons/Victor_0820_EX.png"]'::jsonb,
     '["Normal","Galar","Main Character","Seasonal Outfit","Cook"]'::jsonb,
-    '["Palentine","Buddy Move","Limited","Multiple Units","isMan","Unique Costume","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0242_40_masaru","internal_pokemon_name":"pm0820_00_00_yokubarisu"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","ItemBerry","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison","Status: Badly Poison","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '157|0892',
+    'Victor (Academy) & Urshifu Other Form',
+    'Victor',
+    'Academy',
+    'Urshifu',
+    'Other Form',
+    'strike'::public.pair_role,
+    'Strike (Physical)',
+    'support'::public.pair_role,
+    'Support',
+    5,
+    'general'::public.pair_premium_category,
+    'Event Reward',
+    'Dark',
+    'Flying',
+    'Galar',
+    '2026-11-12'::date,
+    'icons/Victor_0892_5.png',
+    '["icons/Victor_0892_5.png","icons/Victor_0892_EX.png"]'::jsonb,
+    '["Dark","Galar","Main Character","Galar Adventurer","Pasio Academy"]'::jsonb,
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Academy Sync Pair","Zone: Dark","Circle: Defensive","SyncMovePhysical","Rebuff: Dark","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '157|0892|2',
+    'Victor (Academy) & Urshifu Other Form',
+    'Victor',
+    'Academy',
+    'Urshifu',
+    'Other Form',
+    'strike'::public.pair_role,
+    'Strike (Physical)',
+    'support'::public.pair_role,
+    'Support',
+    5,
+    'general'::public.pair_premium_category,
+    'Event Reward',
+    'Water',
+    'Flying',
+    'Galar',
+    '2026-11-12'::date,
+    'icons/Victor_0892_2_5.png',
+    '["icons/Victor_0892_2_5.png","icons/Victor_0892_2_EX.png"]'::jsonb,
+    '["Water","Galar","Main Character","Galar Adventurer","Pasio Academy"]'::jsonb,
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isMan","Academy Sync Pair","Weather: Rainy","Circle: Defensive","SyncMovePhysical","Rebuff: Water","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Status: Burn","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '158|0093',
@@ -12095,8 +12359,8 @@ values
     'icons/Helena_0093_3.png',
     '["icons/Helena_0093_3.png","icons/Helena_0093_4.png","icons/Helena_0093_5.png"]'::jsonb,
     '["Ghost","Kalos","Supernatural"]'::jsonb,
-    '["Limited","isWoman","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0521_60_hexmaniac","internal_pokemon_name":"pm0093_00_ghost"}'::jsonb
+    '["Limited","First Unit","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '159|0626',
@@ -12119,8 +12383,8 @@ values
     'icons/Hugh_0626_5.png',
     '["icons/Hugh_0626_5.png","icons/Hugh_0626_EX.png"]'::jsonb,
     '["Normal","Unova","Rival","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["isMan","Song Key","First Unit","Grid3","GridExpansion","Multiple Units","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0147_00_hugh","internal_pokemon_name":"pm0626_00_buffron"}'::jsonb
+    '["First Unit","Multiple Units","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '159|0521',
@@ -12143,14 +12407,14 @@ values
     'icons/Hugh_0521_5.png',
     '["icons/Hugh_0521_5.png","icons/Hugh_0521_EX.png"]'::jsonb,
     '["Flying","Unova","Rival","Unova Adventurer","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0147_00_hugh","internal_pokemon_name":"pm0521_00_kenhallow"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '159|0499',
-    'Hugh & Pignite',
+    'Hugh (Academy) & Pignite',
     'Hugh',
-    null,
+    'Academy',
     'Pignite',
     null,
     'support'::public.pair_role,
@@ -12167,8 +12431,8 @@ values
     'icons/Hugh_0499_5.png',
     '["icons/Hugh_0499_5.png","icons/Hugh_0499_EX.png"]'::jsonb,
     '["Fire","Unova","Rival","Passionate Spirit","Pasio Academy"]'::jsonb,
-    '["Starter","Limited","Weather","Wish Zone","Unique Costume","Multiple Units","isMan","Rebuff","Academy Sync Pair","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0147_40_hugh","internal_pokemon_name":"pm0499_00_chaoboo"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","isMan","Academy Sync Pair","Weather: Sunny","Zone: Fighting","SyncMovePhysical","Rebuff: Fire","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '160|0601',
@@ -12191,8 +12455,8 @@ values
     'icons/Colress_0601_5.png',
     '["icons/Colress_0601_5.png","icons/Colress_0601_EX.png"]'::jsonb,
     '["Steel","Unova","Villain","Glasses","Researcher"]'::jsonb,
-    '["isMan","GridExpansion","Grid3","Song Key","First Unit","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0191_00_achroma","internal_pokemon_name":"pm0601_00_gigigiaru"}'::jsonb
+    '["First Unit","isMan","Song Key","Grid3","GridExpansion","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeSteel","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '161|0184',
@@ -12215,8 +12479,8 @@ values
     'icons/Kali_0184_3.png',
     '["icons/Kali_0184_3.png","icons/Kali_0184_4.png","icons/Kali_0184_5.png"]'::jsonb,
     '["Fairy","Kalos","Pigtails"]'::jsonb,
-    '["Limited","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0610_60_furisodegirl","internal_pokemon_name":"pm0184_00_marilli"}'::jsonb
+    '["Limited","First Unit","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeFairy","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '162|0652',
@@ -12239,8 +12503,8 @@ values
     'icons/Shauna_0652_5.png',
     '["icons/Shauna_0652_5.png","icons/Shauna_0652_EX.png"]'::jsonb,
     '["Grass","Kalos","Rival","Pigtails"]'::jsonb,
-    '["isWoman","Starter","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0139_00_sana","internal_pokemon_name":"pm0722_00_hedgehog3"}'::jsonb
+    '["First Unit","Starter","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '162|0707',
@@ -12263,8 +12527,8 @@ values
     'icons/Shauna_0707_5.png',
     '["icons/Shauna_0707_5.png","icons/Shauna_0707_EX.png"]'::jsonb,
     '["Steel","Kalos","Special Costume","Pigtails"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Unique Costume","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0139_40_sana","internal_pokemon_name":"pm0760_00_key"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypeSteel","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '162|0301',
@@ -12287,8 +12551,8 @@ values
     'icons/Shauna_0301_4.png',
     '["icons/Shauna_0301_4.png","icons/Shauna_0301_5.png","icons/Shauna_0301_EX.png"]'::jsonb,
     '["Normal","Kalos","Rival","Pigtails"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0139_00_sana","internal_pokemon_name":"pm0301_00_enekororo"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Status: Sleep","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '162|0700',
@@ -12311,8 +12575,8 @@ values
     'icons/Shauna_0700_5.png',
     '["icons/Shauna_0700_5.png","icons/Shauna_0700_EX.png"]'::jsonb,
     '["Fairy","Kalos","Rival","Pigtails"]'::jsonb,
-    '["Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0139_00_sana","internal_pokemon_name":"pm0767_00_ninnfi"}'::jsonb
+    '["Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '163|0143',
@@ -12335,8 +12599,8 @@ values
     'icons/Anabel_0143_5.png',
     '["icons/Anabel_0143_5.png","icons/Anabel_0143_EX.png"]'::jsonb,
     '["Normal","Alola","Grown Woman"]'::jsonb,
-    '["isWoman","Limited","Grid5","Multiple Pokemon","First Unit","Wish Zone","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0178_00_lira","internal_pokemon_name":"pm0143_00_kabigon"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Grid5","Zone: Normal","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '164|0169',
@@ -12359,8 +12623,8 @@ values
     'icons/Emma_0169_5.png',
     '["icons/Emma_0169_5.png","icons/Emma_0169_EX.png"]'::jsonb,
     '["Poison","Kalos","Passionate Spirit"]'::jsonb,
-    '["Buddy Move","isWoman","Limited","Rebuff","Grid5","Song Key","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0220_00_matiere","internal_pokemon_name":"pm0169_00_crobat"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Song Key","Grid5","Buddy Move","SyncMovePhysical","Rebuff: Poison","AttackMovePhysical","MoveTypePoison","Status: Badly Poison","Status: Poison","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '165|0591',
@@ -12383,8 +12647,8 @@ values
     'icons/Ball Guy_0591_5.png',
     '["icons/Ball Guy_0591_5.png","icons/Ball Guy_0591_EX.png"]'::jsonb,
     '["Poison","Galar"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0282_00_ballguy","internal_pokemon_name":"pm0591_00_morobareru"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","MoveTypePoison","Status: Paralysis","Status: Poison","Status: Sleep","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '165|0101',
@@ -12407,8 +12671,8 @@ values
     'icons/Ball Guy_0101_5.png',
     '["icons/Ball Guy_0101_5.png","icons/Ball Guy_0101_EX.png"]'::jsonb,
     '["Grass","Galar","Sygna Suit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","TerrainEX","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0282_10_ballguy","internal_pokemon_name":"pm0101_00_41_marumine"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Grid5","Buddy Move","EX Terrain: Grassy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Interference: Flinch","Stat Boost: SpAtk: An Ally","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '165|0100',
@@ -12431,8 +12695,8 @@ values
     'icons/Ball Guy_0100_4.png',
     '["icons/Ball Guy_0100_4.png","icons/Ball Guy_0100_5.png","icons/Ball Guy_0100_EX.png"]'::jsonb,
     '["Electric","Galar"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0282_00_ballguy","internal_pokemon_name":"pm0100_00_biriridama"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '166|0470',
@@ -12455,8 +12719,8 @@ values
     'icons/Adaman_0470_5.png',
     '["icons/Adaman_0470_5.png","icons/Adaman_0470_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Nature Lover","Knowledgeable","Hisui Adventurer"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Terrain","Multiple Units","Grid5","GridExpansion","isMan","Rebuff","Hisui","Eeveelution","Multiple Pokemon","Master Passive Pride","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0284_00_seki","internal_pokemon_name":"pm0470_00_leafia"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Hisui","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Weather: Sunny","Terrain: Grassy","SyncMovePhysical","Rebuff: Grass","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '166|0134',
@@ -12479,8 +12743,8 @@ values
     'icons/Adaman_0134_4.png',
     '["icons/Adaman_0134_4.png","icons/Adaman_0134_5.png","icons/Adaman_0134_EX.png"]'::jsonb,
     '["Water","Sinnoh","Nature Lover","Knowledgeable","Hisui Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","isMan","Hisui","Eeveelution","Multiple Pokemon","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0284_00_seki","internal_pokemon_name":"pm0134_00_showers"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Hisui","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '166|0901',
@@ -12503,8 +12767,8 @@ values
     'icons/Adaman_0901_5.png',
     '["icons/Adaman_0901_5.png","icons/Adaman_0901_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Special Costume","Nature Lover","Artistic"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","isMan","Hisui","Unique Costume","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0284_40_seki","internal_pokemon_name":"pm0901_00_00_gachiguma"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Hisui","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeGround","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '166|0700',
@@ -12527,8 +12791,8 @@ values
     'icons/Adaman_0700_5.png',
     '["icons/Adaman_0700_5.png","icons/Adaman_0700_EX.png"]'::jsonb,
     '["Fairy","Sinnoh","Seasonal Outfit","Hisui Adventurer","Cook"]'::jsonb,
-    '["Shiny","Eeveelution","Palentine","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Hisui","ItemBerry","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0284_41_seki","internal_pokemon_name":"pm0767_00_ninnfi_rare"}'::jsonb
+    '["Limited","Eeveelution","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Hisui","Buddy Move","ItemBerry","Zone: Fairy","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeFairy","Move Break: Physical","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '167|0471',
@@ -12551,8 +12815,8 @@ values
     'icons/Irida_0471_5.png',
     '["icons/Irida_0471_5.png","icons/Irida_0471_EX.png"]'::jsonb,
     '["Ice","Sinnoh","Nature Lover","Artistic","Hisui Adventurer"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Wish Zone","Grid5","GridExpansion","Multiple Units","Multiple Pokemon","isWoman","Hisui","Eeveelution","Master Passive Spirit","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0285_00_kai","internal_pokemon_name":"pm0471_00_glacia"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Hisui","Master Passive Spirit","Grid5","GridExpansion","Buddy Move","Weather: Hail","Zone: Ice","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '167|0136',
@@ -12575,8 +12839,8 @@ values
     'icons/Irida_0136_4.png',
     '["icons/Irida_0136_4.png","icons/Irida_0136_5.png","icons/Irida_0136_EX.png"]'::jsonb,
     '["Fire","Sinnoh","Nature Lover","Artistic","Hisui Adventurer"]'::jsonb,
-    '["Eeveelution","Limited","Multiple Units","isWoman","Hisui","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0285_00_kai","internal_pokemon_name":"pm0136_00_booster"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Hisui","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","Status: Burn","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '167|0571',
@@ -12599,8 +12863,8 @@ values
     'icons/Irida_0571_5.png',
     '["icons/Irida_0571_5.png","icons/Irida_0571_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Special Costume","Nature Lover","Artistic"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Units","Multiple Pokemon","isWoman","Hisui","Unique Costume","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0285_40_kai","internal_pokemon_name":"pm0571_00_41_zoroark"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Hisui","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '167|0157',
@@ -12619,12 +12883,12 @@ values
     'Poison',
     'Ground',
     'Sinnoh',
-    '2025-08-30'::date,
+    '2025-08-28'::date,
     'icons/Irida_0157_5.png',
     '["icons/Irida_0157_5.png","icons/Irida_0157_EX.png"]'::jsonb,
     '["Poison","Sinnoh","Seasonal Outfit","Nature Lover","Hisui Adventurer"]'::jsonb,
-    '["Starter","Grid5","Buddy Move","Limited","Wish ZoneEX","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Anniversary","Hisui","Master Passive","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0285_41_kai","internal_pokemon_name":"pm0157_00_41_bakphoon"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Hisui","Master Passive EX","Grid5","Buddy Move","EX Zone: Poison","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","MoveTypeGhost","Move Break: Special","Status: Badly Poison","Interference: Confusion","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '168|0245',
@@ -12647,8 +12911,8 @@ values
     'icons/Eusine_0245_5.png',
     '["icons/Eusine_0245_5.png","icons/Eusine_0245_EX.png"]'::jsonb,
     '["Water","Johto","Cape","Passionate Spirit"]'::jsonb,
-    '["Legendary","Shiny","Grid5","Buddy Move","Weather","Limited","isMan","Song Key","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0216_00_minaki","internal_pokemon_name":"pm0245_00_suicune_rare"}'::jsonb
+    '["Limited","First Unit","Legendary","Shiny","Multiple Pokemon","isMan","Song Key","Grid5","Buddy Move","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeIce","Status: Freeze","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '169|0879',
@@ -12671,8 +12935,8 @@ values
     'icons/Rose_0879_5.png',
     '["icons/Rose_0879_5.png","icons/Rose_0879_EX.png"]'::jsonb,
     '["Steel","Galar","Villain","Passionate Spirit"]'::jsonb,
-    '["Grid5","Limited","Weather","isMan","Song Key","Multiple Units","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeRock","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0262_00_rose","internal_pokemon_name":"pm0879_00_00_daioudou"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Song Key","Grid5","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","MoveTypeRock","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '169|0863',
@@ -12695,8 +12959,8 @@ values
     'icons/Rose_0863_4.png',
     '["icons/Rose_0863_4.png","icons/Rose_0863_5.png","icons/Rose_0863_EX.png"]'::jsonb,
     '["Steel","Galar","Villain","Passionate Spirit"]'::jsonb,
-    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0262_00_rose","internal_pokemon_name":"pm0863_00_31_nyaiking"}'::jsonb
+    '["Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '170|0569',
@@ -12719,8 +12983,8 @@ values
     'icons/Oleana_0569_5.png',
     '["icons/Oleana_0569_5.png","icons/Oleana_0569_EX.png"]'::jsonb,
     '["Poison","Galar","Villain","Researcher","Grown Woman"]'::jsonb,
-    '["Grid5","Limited","isWoman","Rebuff","Song Key","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0263_00_olea","internal_pokemon_name":"pm0569_00_00_dustdas"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Song Key","Grid5","SyncMovePhysical","Rebuff: Poison","AttackMovePhysical","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Status: Poison","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '171|0561',
@@ -12743,8 +13007,8 @@ values
     'icons/Olympia_0561_5.png',
     '["icons/Olympia_0561_5.png","icons/Olympia_0561_EX.png"]'::jsonb,
     '["Psychic","Kalos","Gym Leader","Supernatural","Cape"]'::jsonb,
-    '["isWoman","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0175_00_gojika","internal_pokemon_name":"pm0561_00_symboler"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '172|0691',
@@ -12767,8 +13031,8 @@ values
     'icons/Drasna_0691_5.png',
     '["icons/Drasna_0691_5.png","icons/Drasna_0691_EX.png"]'::jsonb,
     '["Dragon","Kalos","Elite Four","Free Spirit"]'::jsonb,
-    '["isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0155_00_dracaena","internal_pokemon_name":"pm0710_00_seadragon2"}'::jsonb
+    '["First Unit","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","MoveTypeDragon","Status: Badly Poison","Status: Poison","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '173|0923',
@@ -12791,8 +13055,8 @@ values
     'icons/Nemona_0923_5.png',
     '["icons/Nemona_0923_5.png","icons/Nemona_0923_EX.png"]'::jsonb,
     '["Electric","Paldea","Rival","Champion","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","isWoman","Song Key","First Unit","Multiple Units","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0289_00_nemo","internal_pokemon_name":"pm0923_00_00_parmot"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Song Key","Grid5","Buddy Move","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Speed: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '173|0745',
@@ -12815,8 +13079,8 @@ values
     'icons/Nemona_0745_5.png',
     '["icons/Nemona_0745_5.png","icons/Nemona_0745_EX.png"]'::jsonb,
     '["Rock","Paldea","Rival","Champion","Passionate Spirit"]'::jsonb,
-    '["Wish Zone","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0289_00_nemo","internal_pokemon_name":"pm0829_11_okami2noon"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isWoman","Zone: Rock","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Defense: Self","Stat Boost: Crit: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '173|0985',
@@ -12839,8 +13103,8 @@ values
     'icons/Nemona_0985_5.png',
     '["icons/Nemona_0985_5.png","icons/Nemona_0985_EX.png"]'::jsonb,
     '["Fairy","Paldea","Rival","Sygna Suit","Champion"]'::jsonb,
-    '["Paradox","Buddy Move","Limited","Weather","Region Circle","Unique Costume","Multiple Units","Grid5","GridExpansion","isWoman","Song Key","Master Passive Pride","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0289_10_nemo","internal_pokemon_name":"pm0985_00_00_sakebushippo"}'::jsonb
+    '["Limited","Paradox","Unique Costume","Multiple Units","isWoman","Song Key","Master Passive Pride","Grid5","GridExpansion","Buddy Move","Weather: Sunny","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFairy","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '173|0912',
@@ -12863,8 +13127,8 @@ values
     'icons/Nemona_0912_5.png',
     '["icons/Nemona_0912_5.png","icons/Nemona_0912_EX.png"]'::jsonb,
     '["Water","Paldea","Rival","Champion","Passionate Spirit"]'::jsonb,
-    '["Starter","Limited","Weather","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0289_00_nemo","internal_pokemon_name":"pm0912_00_00_kuwassu"}'::jsonb
+    '["Limited","Starter","Multiple Units","isWoman","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '174|0378',
@@ -12887,8 +13151,8 @@ values
     'icons/Dana_0378_5.png',
     '["icons/Dana_0378_5.png","icons/Dana_0378_EX.png"]'::jsonb,
     '["Ice","Kalos","Battle Facility Foe","Battle Partner","Passionate Spirit"]'::jsonb,
-    '["Legendary","isWoman","Master Passive Teamwork","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0206_00_lajournee","internal_pokemon_name":"pm0378_00_regice"}'::jsonb
+    '["First Unit","Legendary","isWoman","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '175|0745',
@@ -12911,8 +13175,8 @@ values
     'icons/Paulo_0745_5.png',
     '["icons/Paulo_0745_5.png","icons/Paulo_0745_EX.png"]'::jsonb,
     '["Rock","Rival","Knowledgeable","Pasio"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Weather","Wish Zone","isMan","Song Key","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0064_01_rival","internal_pokemon_name":"pm0745_13_00_lugarugan"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Song Key","Grid5","Buddy Move","Weather: Sandstorm","Zone: Rock","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '176|0136',
@@ -12935,8 +13199,8 @@ values
     'icons/Tina_0136_4.png',
     '["icons/Tina_0136_4.png","icons/Tina_0136_5.png","icons/Tina_0136_EX.png"]'::jsonb,
     '["Fire","Free Spirit","Passionate Spirit","Pasio"]'::jsonb,
-    '["Eeveelution","Limited","isWoman","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0105_01_rival2","internal_pokemon_name":"pm0136_00_booster"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '177|0229',
@@ -12959,8 +13223,8 @@ values
     'icons/Archer_0229_5.png',
     '["icons/Archer_0229_5.png","icons/Archer_0229_EX.png"]'::jsonb,
     '["Dark","Johto","Villain"]'::jsonb,
-    '["Limited","isMan","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0141_00_apollo","internal_pokemon_name":"pm0229_00_hellgar"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFire","MoveTypeDark","Status: Burn","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '178|0024',
@@ -12983,8 +13247,8 @@ values
     'icons/Ariana_0024_5.png',
     '["icons/Ariana_0024_5.png","icons/Ariana_0024_EX.png"]'::jsonb,
     '["Poison","Johto","Villain"]'::jsonb,
-    '["Limited","isWoman","Multiple Pokemon","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0142_00_athena","internal_pokemon_name":"pm0024_00_arbok"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '179|0110',
@@ -13007,8 +13271,8 @@ values
     'icons/Petrel_0110_5.png',
     '["icons/Petrel_0110_5.png","icons/Petrel_0110_EX.png"]'::jsonb,
     '["Poison","Johto","Villain"]'::jsonb,
-    '["Limited","isMan","Multiple Pokemon","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0143_00_lambda","internal_pokemon_name":"pm0110_00_matadogas"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","Status: Poison","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '180|0042',
@@ -13031,8 +13295,8 @@ values
     'icons/Proton_0042_5.png',
     '["icons/Proton_0042_5.png","icons/Proton_0042_EX.png"]'::jsonb,
     '["Flying","Johto","Villain"]'::jsonb,
-    '["Limited","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0144_00_lance","internal_pokemon_name":"pm0042_00_golbat"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Confusion","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '181|0486',
@@ -13055,8 +13319,8 @@ values
     'icons/Palmer_0486_5.png',
     '["icons/Palmer_0486_5.png","icons/Palmer_0486_EX.png"]'::jsonb,
     '["Normal","Sinnoh","Battle Facility Foe","Passionate Spirit","Veteran Trainer"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Multiple Pokemon","Limited","Wish Zone","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0134_00_kurotsugu","internal_pokemon_name":"pm0486_00_00_regigigas"}'::jsonb
+    '["Limited","First Unit","Legendary","Multiple Pokemon","isMan","Grid5","Buddy Move","Zone: Normal","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '182|0227',
@@ -13079,8 +13343,8 @@ values
     'icons/Argenta_0227_5.png',
     '["icons/Argenta_0227_5.png","icons/Argenta_0227_EX.png"]'::jsonb,
     '["Steel","Sinnoh","Battle Facility Foe","Grown Woman","Artistic"]'::jsonb,
-    '["Grid5","Limited","Multiple Pokemon","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0203_00_kate","internal_pokemon_name":"pm0227_00_00_airmd"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Grid5","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '183|0503',
@@ -13103,15 +13367,15 @@ values
     'icons/Akari_0503_5.png',
     '["icons/Akari_0503_5.png","icons/Akari_0503_EX.png"]'::jsonb,
     '["Dark","Sinnoh","Main Character","Scarf","Hisui Adventurer"]'::jsonb,
-    '["Starter","Grid5","Buddy Move","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isWoman","Hisui","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0291_00_sho","internal_pokemon_name":"pm0503_00_41_daikenki"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","Multiple Pokemon","isWoman","Hisui","Grid5","Buddy Move","Zone: Dark","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: An Ally","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '183|0439',
-    'Akari & Mime Jr',
+    'Akari & Mime Jr.',
     'Akari',
     null,
-    'Mime Jr',
+    'Mime Jr.',
     null,
     'support'::public.pair_role,
     'Support',
@@ -13127,8 +13391,8 @@ values
     'icons/Akari_0439_4.png',
     '["icons/Akari_0439_4.png","icons/Akari_0439_5.png","icons/Akari_0439_EX.png"]'::jsonb,
     '["Psychic","Sinnoh","Main Character","Scarf","Hisui Adventurer"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","Hisui","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0291_00_sho","internal_pokemon_name":"pm0439_00_manene"}'::jsonb
+    '["Limited","Multiple Units","isWoman","Hisui","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Interference: Flinch","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '183|0490',
@@ -13151,8 +13415,8 @@ values
     'icons/Akari_0490_5.png',
     '["icons/Akari_0490_5.png","icons/Akari_0490_EX.png"]'::jsonb,
     '["Water","Sinnoh","Main Character","Seasonal Outfit","Hisui Adventurer"]'::jsonb,
-    '["Mythical","Summer","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","isWoman","Hisui","ItemBerry","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0291_40_sho","internal_pokemon_name":"pm0490_00_manaphy"}'::jsonb
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Hisui","Buddy Move","ItemBerry","Weather: Rainy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '184|0724',
@@ -13175,8 +13439,8 @@ values
     'icons/Rei_0724_5.png',
     '["icons/Rei_0724_5.png","icons/Rei_0724_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Main Character","Scarf","Hisui Adventurer"]'::jsonb,
-    '["Starter","Grid5","Wish Zone","Buddy Move","Limited","Multiple Units","Multiple Pokemon","isMan","Hisui","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0290_00_teru","internal_pokemon_name":"pm0724_00_41_junaiper"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Hisui","Grid5","Buddy Move","Zone: Fighting","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '184|0628',
@@ -13199,8 +13463,8 @@ values
     'icons/Rei_0628_5.png',
     '["icons/Rei_0628_5.png","icons/Rei_0628_EX.png"]'::jsonb,
     '["Psychic","Sinnoh","Main Character","Special Costume","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Terrain","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Hisui","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0290_40_teru","internal_pokemon_name":"pm0628_00_41_warrgle"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Hisui","Buddy Move","Terrain: Psychic","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '185|0505',
@@ -13223,8 +13487,8 @@ values
     'icons/Lenora_0505_5.png',
     '["icons/Lenora_0505_5.png","icons/Lenora_0505_EX.png"]'::jsonb,
     '["Normal","Unova","Knowledgeable","Rock Lover"]'::jsonb,
-    '["isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0169_00_aloe","internal_pokemon_name":"pm0505_00_miruhog"}'::jsonb
+    '["First Unit","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '186|0776',
@@ -13247,8 +13511,8 @@ values
     'icons/Ryuki_0776_5.png',
     '["icons/Ryuki_0776_5.png","icons/Ryuki_0776_EX.png"]'::jsonb,
     '["Dragon","Alola","Artistic","Passionate Spirit"]'::jsonb,
-    '["isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0190_00_ryuki","internal_pokemon_name":"pm0854_00_matamata"}'::jsonb
+    '["First Unit","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","MoveTypeDragon","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '187|0700',
@@ -13270,9 +13534,9 @@ values
     '2023-11-10'::date,
     'icons/Penny_0700_5.png',
     '["icons/Penny_0700_5.png","icons/Penny_0700_EX.png"]'::jsonb,
-    '["Fairy","Paldea","Team Star","Glasses","Gadgeteer"]'::jsonb,
-    '["Eeveelution","Grid5","Buddy Move","Limited","Multiple Units","Multiple Pokemon","isWoman","Rebuff","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0293_00_button","internal_pokemon_name":"pm0767_00_ninnfi"}'::jsonb
+    '["Fairy","Paldea","Glasses","Gadgeteer","Team Star"]'::jsonb,
+    '["Limited","First Unit","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","Song Key","Grid5","Buddy Move","SyncMoveSpecial","Rebuff: Fairy","AttackMoveSpecial","MoveTypeFairy","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '187|0133',
@@ -13295,8 +13559,32 @@ values
     'icons/Penny_0133_4.png',
     '["icons/Penny_0133_4.png","icons/Penny_0133_5.png","icons/Penny_0133_EX.png"]'::jsonb,
     '["Normal","Paldea","Team Star","Glasses","Gadgeteer"]'::jsonb,
-    '["Eeveelution","Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0293_00_button","internal_pokemon_name":"pm0133_01_00_eievui"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '187|0991',
+    'Penny (Holiday 2026) & Iron Bundle',
+    'Penny',
+    'Holiday 2026',
+    'Iron Bundle',
+    null,
+    'sprint'::public.pair_role,
+    'Sprint',
+    'tech'::public.pair_role,
+    'Tech',
+    5,
+    'seasonal'::public.pair_premium_category,
+    'Seasonal Scout',
+    'Water',
+    'Rock',
+    'Paldea',
+    '2026-12-11'::date,
+    'icons/Penny_0991_5.png',
+    '["icons/Penny_0991_5.png","icons/Penny_0991_EX.png"]'::jsonb,
+    '["Water","Paldea","Team Star","Seasonal Outfit","Glasses"]'::jsonb,
+    '["Limited","Paradox","Unique Costume","Multiple Units","isWoman","Buddy Move","Weather: Rainy","Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '188|0133',
@@ -13319,14 +13607,14 @@ values
     'icons/Elaine_0133_5.png',
     '["icons/Elaine_0133_5.png","icons/Elaine_0133_EX.png"]'::jsonb,
     '["Normal","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Eeveelution","Grid5","Limited","Multiple Pokemon","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0269_00_ayumi","internal_pokemon_name":"pm0133_00_eievui"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Pokemon","isWoman","Grid5","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '189|0133',
-    'Eve & Eevee',
+    'Eve (Poké Kid) & Eevee',
     'Eve',
-    null,
+    'Poké Kid',
     'Eevee',
     null,
     'tech'::public.pair_role,
@@ -13343,8 +13631,8 @@ values
     'icons/Eve_0133_3.png',
     '["icons/Eve_0133_3.png","icons/Eve_0133_4.png","icons/Eve_0133_5.png"]'::jsonb,
     '["Normal","Galar"]'::jsonb,
-    '["Eeveelution","Limited","Multiple Pokemon","isWoman","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0654_00_pokekidf","internal_pokemon_name":"pm0133_00_eievui"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Interference: Confusion","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '190|0685',
@@ -13367,8 +13655,8 @@ values
     'icons/Katherine_0685_3.png',
     '["icons/Katherine_0685_3.png","icons/Katherine_0685_4.png","icons/Katherine_0685_5.png"]'::jsonb,
     '["Fairy","Kalos","Pigtails"]'::jsonb,
-    '["Limited","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0659_00_furisodegirl","internal_pokemon_name":"pm0743_00_sweets2"}'::jsonb
+    '["Limited","First Unit","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '191|0939',
@@ -13391,8 +13679,8 @@ values
     'icons/Iono_0939_5.png',
     '["icons/Iono_0939_5.png","icons/Iono_0939_EX.png"]'::jsonb,
     '["Electric","Paldea","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","isWoman","First Unit","Multiple Units","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0296_00_nanjamo","internal_pokemon_name":"pm0939_00_00_harabarie"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Grid5","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '191|0940',
@@ -13415,8 +13703,8 @@ values
     'icons/Iono_0940_4.png',
     '["icons/Iono_0940_4.png","icons/Iono_0940_5.png","icons/Iono_0940_EX.png"]'::jsonb,
     '["Electric","Paldea","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0296_00_nanjamo","internal_pokemon_name":"pm0940_00_00_kaiden"}'::jsonb
+    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '191|0987',
@@ -13439,8 +13727,8 @@ values
     'icons/Iono_0987_5.png',
     '["icons/Iono_0987_5.png","icons/Iono_0987_EX.png"]'::jsonb,
     '["Ghost","Paldea","Gym Leader","Seasonal Outfit","Artistic"]'::jsonb,
-    '["Paradox","Fall","Buddy Move","Limited","Unique Costume","Multiple Units","isWoman","Rebuff","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0296_40_nanjamo","internal_pokemon_name":"pm0987_00_00_habatakukami"}'::jsonb
+    '["Limited","Paradox","Unique Costume","Multiple Units","isWoman","Buddy Move","SyncMoveSpecial","Rebuff: Ghost","AttackMoveSpecial","MoveTypeGhost","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '191|0941',
@@ -13463,8 +13751,8 @@ values
     'icons/Iono_0941_5.png',
     '["icons/Iono_0941_5.png","icons/Iono_0941_EX.png"]'::jsonb,
     '["Electric","Paldea","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0296_00_nanjamo","internal_pokemon_name":"pm0941_00_00_taikaiden"}'::jsonb
+    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '191|1021',
@@ -13487,8 +13775,8 @@ values
     'icons/Iono_1021_5.png',
     '["icons/Iono_1021_5.png","icons/Iono_1021_EX.png"]'::jsonb,
     '["Electric","Paldea","Gym Leader","Sygna Suit","Artistic"]'::jsonb,
-    '["Paradox","Grid5","Buddy Move","Limited","Terrain","TerrainEX","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0296_10_nanjamo","internal_pokemon_name":"pm1021_00_00_takeruraiko"}'::jsonb
+    '["Limited","Paradox","Unique Costume","Multiple Units","isWoman","Grid5","Buddy Move","EX Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: An Ally","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '192|0975',
@@ -13511,8 +13799,8 @@ values
     'icons/Grusha_0975_5.png',
     '["icons/Grusha_0975_5.png","icons/Grusha_0975_EX.png"]'::jsonb,
     '["Ice","Paldea","Gym Leader","Scarf","Nature Lover"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Multiple Units","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0294_00_grusha","internal_pokemon_name":"pm0975_00_00_hulkujira"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Grid5","Buddy Move","Zone: Ice","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '192|0614',
@@ -13535,8 +13823,8 @@ values
     'icons/Grusha_0614_5.png',
     '["icons/Grusha_0614_5.png","icons/Grusha_0614_EX.png"]'::jsonb,
     '["Ice","Paldea","Gym Leader","Scarf","Nature Lover"]'::jsonb,
-    '["Wish Zone","Region Circle","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0294_00_grusha","internal_pokemon_name":"pm0614_00_tunbear"}'::jsonb
+    '["Multiple Units","isMan","Zone: Ice","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '193|0025',
@@ -13559,8 +13847,8 @@ values
     'icons/Chase_0025_5.png',
     '["icons/Chase_0025_5.png","icons/Chase_0025_EX.png"]'::jsonb,
     '["Electric","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Grid5","Limited","Region Circle","Multiple Units","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0279_00_kakeru","internal_pokemon_name":"pm0025_00_pikachu"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isMan","Grid5","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Interference: Flinch","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '193|0133',
@@ -13583,14 +13871,14 @@ values
     'icons/Chase_0133_5.png',
     '["icons/Chase_0133_5.png","icons/Chase_0133_EX.png"]'::jsonb,
     '["Normal","Kanto","Main Character","Pallet Town"]'::jsonb,
-    '["Eeveelution","Limited","Wish Zone","Multiple Units","Multiple Pokemon","isMan","Rebuff","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0279_00_kakeru","internal_pokemon_name":"pm0133_00_eievui"}'::jsonb
+    '["Limited","Eeveelution","Multiple Units","Multiple Pokemon","isMan","Grid3","GridExpansion","Zone: Normal","SyncMovePhysical","Rebuff: Dark","Rebuff: Electric","Rebuff: Fairy","Rebuff: Fire","Rebuff: Grass","Rebuff: Ice","Rebuff: Normal","Rebuff: Psychic","Rebuff: Water","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '194|0025',
-    'Petey & Pikachu',
+    'Petey (Poké Kid) & Pikachu',
     'Petey',
-    null,
+    'Poké Kid',
     'Pikachu',
     null,
     'tech'::public.pair_role,
@@ -13607,8 +13895,8 @@ values
     'icons/Petey_0025_3.png',
     '["icons/Petey_0025_3.png","icons/Petey_0025_4.png","icons/Petey_0025_5.png"]'::jsonb,
     '["Electric","Galar"]'::jsonb,
-    '["Limited","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0655_00_pokekidm","internal_pokemon_name":"pm0025_01_pikachu"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeElectric","Status: Paralysis","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '195|0448',
@@ -13631,8 +13919,8 @@ values
     'icons/Riley_0448_5.png',
     '["icons/Riley_0448_5.png","icons/Riley_0448_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Supernatural","Battle Partner","Battleground Foe"]'::jsonb,
-    '["Limited","Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0156_00_gen","internal_pokemon_name":"pm0448_00_lucario"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeSteel","Stat Boost: Attack: Self","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: Self"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '196|0970',
@@ -13655,8 +13943,8 @@ values
     'icons/Geeta_0970_5.png',
     '["icons/Geeta_0970_5.png","icons/Geeta_0970_EX.png"]'::jsonb,
     '["Poison","Paldea","Champion","Passionate Spirit","Veteran Trainer"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Grid5","GridExpansion","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Master Passive Flag Bearer","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0295_00_omodaka","internal_pokemon_name":"pm0970_00_00_kiraflor"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Master Passive Flag Bearer","Grid5","GridExpansion","Buddy Move","Zone: Poison","SyncMovePhysical","AttackMovePhysical","MoveTypePoison","MoveTypeRock","Status: Poison","Interference: Flinch","Stat Boost: Attack: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '196|0970|2',
@@ -13679,8 +13967,8 @@ values
     'icons/Geeta_0970_2_5.png',
     '["icons/Geeta_0970_2_5.png","icons/Geeta_0970_2_EX.png"]'::jsonb,
     '["Poison","Paldea","Champion","Arc Suit","Veteran Trainer"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Rebuff","Song Key","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":"ch0295_90_omodaka","internal_pokemon_name":"pm0970_00_00_kiraflor"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","Multiple Pairs","isWoman","Song Key","Grid5","Buddy Move","Zone: Poison","SyncMovePhysical","Rebuff: Poison","Up Rebuff: Poison","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","Move Break: Physical","Move Break: Special","Status: Badly Poison","Status: Poison","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Arc","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '197|0342',
@@ -13703,8 +13991,8 @@ values
     'icons/Tierno_0342_5.png',
     '["icons/Tierno_0342_5.png","icons/Tierno_0342_EX.png"]'::jsonb,
     '["Dark","Kalos","Rival","Artistic"]'::jsonb,
-    '["isMan","First Unit","Multiple Units","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0180_00_tierno","internal_pokemon_name":"pm0342_00_shizariger"}'::jsonb
+    '["First Unit","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDark","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '197|0663',
@@ -13727,8 +14015,8 @@ values
     'icons/Tierno_0663_5.png',
     '["icons/Tierno_0663_5.png","icons/Tierno_0663_EX.png"]'::jsonb,
     '["Fire","Kalos","Rival","Artistic"]'::jsonb,
-    '["Weather","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0180_00_tierno","internal_pokemon_name":"pm0755_00_robin3"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '198|0272',
@@ -13751,8 +14039,8 @@ values
     'icons/Dahlia_0272_5.png',
     '["icons/Dahlia_0272_5.png","icons/Dahlia_0272_EX.png"]'::jsonb,
     '["Water","Sinnoh","Battle Facility Foe","Artistic","Grown Woman"]'::jsonb,
-    '["Grid5","Limited","Weather","Terrain","isWoman","Rebuff","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0202_00_dahlia","internal_pokemon_name":"pm0272_01_runpappa"}'::jsonb
+    '["Limited","First Unit","isWoman","Grid5","Weather: Rainy","Terrain: Grassy","SyncMoveSpecial","Rebuff: Grass","Rebuff: Water","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","MoveTypeGrass","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '199|0175',
@@ -13775,8 +14063,8 @@ values
     'icons/Volo_0175_5.png',
     '["icons/Volo_0175_5.png","icons/Volo_0175_EX.png"]'::jsonb,
     '["Fairy","Sinnoh","Knowledgeable","Researcher"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Hisui","Wish Zone","Region Circle","Multiple Units","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0297_00_volo","internal_pokemon_name":"pm0175_00_togepy"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isMan","Hisui","Grid5","Buddy Move","Zone: Fairy","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '199|0443',
@@ -13799,8 +14087,8 @@ values
     'icons/Volo_0443_4.png',
     '["icons/Volo_0443_4.png","icons/Volo_0443_5.png","icons/Volo_0443_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Knowledgeable","Researcher"]'::jsonb,
-    '["Limited","Hisui","Weather","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0297_00_volo","internal_pokemon_name":"pm0443_00_fukamaru"}'::jsonb
+    '["Limited","Multiple Units","isMan","Hisui","Weather: Sandstorm","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '199|0487',
@@ -13823,8 +14111,8 @@ values
     'icons/Volo_0487_5.png',
     '["icons/Volo_0487_5.png","icons/Volo_0487_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Knowledgeable","Researcher"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish ZoneEX","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Rebuff","Hisui","Song Key","Master Passive","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0359_00_volo2","internal_pokemon_name":"pm0487_12_giratina"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Hisui","Song Key","Master Passive EX","Grid5","Buddy Move","EX Zone: Ghost","SyncMovePhysical","Rebuff: Ghost","AttackMovePhysical","AttackMoveSpecial","MoveTypeGhost","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '200|0981',
@@ -13847,8 +14135,8 @@ values
     'icons/Jacq_0981_5.png',
     '["icons/Jacq_0981_5.png","icons/Jacq_0981_EX.png"]'::jsonb,
     '["Psychic","Paldea","Knowledgeable","Gadgeteer","Free Spirit"]'::jsonb,
-    '["Multiple Units","Grid5","Buddy Move","Limited","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0298_00_zinnia","internal_pokemon_name":"pm0981_00_00_rikikirin"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Grid5","Buddy Move","ItemBerry","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '200|0750',
@@ -13871,8 +14159,8 @@ values
     'icons/Jacq_0750_4.png',
     '["icons/Jacq_0750_4.png","icons/Jacq_0750_5.png","icons/Jacq_0750_EX.png"]'::jsonb,
     '["Ground","Paldea","Knowledgeable","Gadgeteer","Free Spirit"]'::jsonb,
-    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0298_00_zinnia","internal_pokemon_name":"pm0840_00_roba2"}'::jsonb
+    '["Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '201|0980',
@@ -13895,8 +14183,8 @@ values
     'icons/Rika_0980_5.png',
     '["icons/Rika_0980_5.png","icons/Rika_0980_EX.png"]'::jsonb,
     '["Ground","Paldea","Elite Four","Knowledgeable","Grown Woman"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Multiple Units","isWoman","Song Key","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0302_00_chiri","internal_pokemon_name":"pm0980_00_51_dooh"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Song Key","Grid5","Buddy Move","Zone: Ground","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","MoveTypeGround","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '201|0340',
@@ -13919,8 +14207,8 @@ values
     'icons/Rika_0340_4.png',
     '["icons/Rika_0340_4.png","icons/Rika_0340_5.png","icons/Rika_0340_EX.png"]'::jsonb,
     '["Ground","Paldea","Elite Four","Knowledgeable","Grown Woman"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0302_00_chiri","internal_pokemon_name":"pm0340_00_namazun"}'::jsonb
+    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGround","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '201|0195',
@@ -13943,8 +14231,8 @@ values
     'icons/Rika_0195_5.png',
     '["icons/Rika_0195_5.png","icons/Rika_0195_EX.png"]'::jsonb,
     '["Ground","Paldea","Elite Four","Seasonal Outfit","Grown Woman"]'::jsonb,
-    '["Shiny","Palentine","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0302_40_chiri","internal_pokemon_name":"pm0195_01_nuoh_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","isWoman","Buddy Move","Zone: Ground","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","Status: Badly Poison","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '201|0984',
@@ -13967,8 +14255,8 @@ values
     'icons/Rika_0984_5.png',
     '["icons/Rika_0984_5.png","icons/Rika_0984_EX.png"]'::jsonb,
     '["Ground","Paldea","Elite Four","Knowledgeable","Grown Woman"]'::jsonb,
-    '["Paradox","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Multiple Units","isWoman","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0302_00_chiri","internal_pokemon_name":"pm0984_00_00_idainakiba"}'::jsonb
+    '["Limited","Paradox","Multiple Units","isWoman","Buddy Move","EX Zone: Ground","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: Self","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '202|0571',
@@ -13991,8 +14279,8 @@ values
     'icons/Brycen-Man_0571_5.png',
     '["icons/Brycen-Man_0571_5.png","icons/Brycen-Man_0571_EX.png"]'::jsonb,
     '["Dark","Unova","Special Costume","Artistic","Masked"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Pokemon","isMan","Rebuff","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0301_00_hachikuman","internal_pokemon_name":"pm0571_00_zoroark"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Buddy Move","SyncMoveSpecial","Rebuff: Dark","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '203|0528',
@@ -14015,8 +14303,8 @@ values
     'icons/Bellelba_0528_5.png',
     '["icons/Bellelba_0528_5.png","icons/Bellelba_0528_EX.png"]'::jsonb,
     '["Psychic","Unova","Special Costume","Artistic","Grown Woman"]'::jsonb,
-    '["Limited","Terrain","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0300_00_jujube","internal_pokemon_name":"pm0528_00_kokoromori"}'::jsonb
+    '["Limited","First Unit","isWoman","Terrain: Psychic","SyncMovePhysical","AttackMovePhysical","MoveTypePsychic","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '204|0959',
@@ -14039,8 +14327,8 @@ values
     'icons/Poppy_0959_5.png',
     '["icons/Poppy_0959_5.png","icons/Poppy_0959_EX.png"]'::jsonb,
     '["Steel","Paldea","Elite Four","Fancy Lady","Free Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Multiple Units","Limited","isWoman","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0303_00_poppy","internal_pokemon_name":"pm0959_00_00_dekanuchan"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Song Key","Grid5","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeSteel","MoveTypeFairy","Status: Paralysis","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '204|0208',
@@ -14063,8 +14351,8 @@ values
     'icons/Poppy_0208_5.png',
     '["icons/Poppy_0208_5.png","icons/Poppy_0208_EX.png"]'::jsonb,
     '["Steel","Paldea","Elite Four","Seasonal Outfit","Fancy Lady"]'::jsonb,
-    '["Shiny","New Year","Buddy Move","GridMega","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0303_40_poppy","internal_pokemon_name":"pm0208_01_haganeil_rare"}'::jsonb
+    '["Limited","Shiny","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","GridMega","Buddy Move","ItemBerry","Zone: Steel","SyncMovePhysical","AttackMovePhysical","MoveTypeSteel","Interference: Flinch","Stat Boost: Attack: An Ally","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '204|0990',
@@ -14087,8 +14375,8 @@ values
     'icons/Poppy_0990_5.png',
     '["icons/Poppy_0990_5.png","icons/Poppy_0990_EX.png"]'::jsonb,
     '["Steel","Paldea","Elite Four","Fancy Lady","Free Spirit"]'::jsonb,
-    '["Paradox","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Multiple Units","isWoman","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0303_00_poppy","internal_pokemon_name":"pm0990_00_00_tetsunowadachi"}'::jsonb
+    '["Limited","Paradox","Multiple Units","isWoman","Buddy Move","EX Zone: Steel","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeSteel","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '205|0982',
@@ -14111,8 +14399,8 @@ values
     'icons/Larry_0982_5.png',
     '["icons/Larry_0982_5.png","icons/Larry_0982_EX.png"]'::jsonb,
     '["Normal","Paldea","Gym Leader","Elite Four","Free Spirit"]'::jsonb,
-    '["Grid5","Wish Zone","Buddy Move","Limited","Multiple Units","isMan","Rebuff","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0304_00_aoki","internal_pokemon_name":"pm0982_11_00_nokokocchi"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Song Key","Grid5","Buddy Move","Zone: Normal","SyncMovePhysical","Rebuff: Normal","Rebuff: Weakness","AttackMovePhysical","MoveTypeNormal","Status: Paralysis","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '205|0916',
@@ -14135,8 +14423,8 @@ values
     'icons/Larry_0916_4.png',
     '["icons/Larry_0916_4.png","icons/Larry_0916_5.png","icons/Larry_0916_EX.png"]'::jsonb,
     '["Normal","Paldea","Gym Leader","Elite Four","Free Spirit"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0304_00_aoki","internal_pokemon_name":"pm0916_01_00_perfuton"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '205|0973',
@@ -14159,8 +14447,8 @@ values
     'icons/Larry_0973_5.png',
     '["icons/Larry_0973_5.png","icons/Larry_0973_EX.png"]'::jsonb,
     '["Flying","Paldea","Gym Leader","Special Costume","Elite Four"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0304_40_aoki","internal_pokemon_name":"pm0973_00_00_karamingo"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","Zone: Flying","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '205|0775',
@@ -14183,8 +14471,8 @@ values
     'icons/Larry_0775_5.png',
     '["icons/Larry_0775_5.png","icons/Larry_0775_EX.png"]'::jsonb,
     '["Normal","Paldea","Gym Leader","Special Costume","Elite Four"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Wish ZoneEX","Region Circle","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0304_41_aoki","internal_pokemon_name":"pm0811_00_koara"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","EX Zone: Normal","Circle: Special","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","MoveTypeRock","Status: Sleep","Stat Boost: Attack: Self","Stat Boost: Attack: An Ally","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '206|0851',
@@ -14207,8 +14495,8 @@ values
     'icons/Kabu_0851_5.png',
     '["icons/Kabu_0851_5.png","icons/Kabu_0851_EX.png"]'::jsonb,
     '["Fire","Galar","Gym Leader","Passionate Spirit","Veteran Trainer"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Weather","isMan","Rebuff","First Unit","Multiple Units","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0252_00_kabu","internal_pokemon_name":"pm0851_00_00_maruyakude"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Grid5","Buddy Move","Weather: Sunny","SyncMovePhysical","Up Rebuff: Fire","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '206|0324',
@@ -14231,8 +14519,8 @@ values
     'icons/Kabu_0324_4.png',
     '["icons/Kabu_0324_4.png","icons/Kabu_0324_5.png","icons/Kabu_0324_EX.png"]'::jsonb,
     '["Fire","Galar","Gym Leader","Passionate Spirit","Veteran Trainer"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0252_00_kabu","internal_pokemon_name":"pm0324_00_cotoise"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '206|0038',
@@ -14255,8 +14543,8 @@ values
     'icons/Kabu_0038_5.png',
     '["icons/Kabu_0038_5.png","icons/Kabu_0038_EX.png"]'::jsonb,
     '["Fire","Galar","Gym Leader","Passionate Spirit","Veteran Trainer"]'::jsonb,
-    '["Region Circle","Weather","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0252_00_kabu","internal_pokemon_name":"pm0038_00_kyukon"}'::jsonb
+    '["Multiple Units","isMan","Weather: Sunny","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Interference: Trap","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '206|0323',
@@ -14279,8 +14567,8 @@ values
     'icons/Kabu_0323_5.png',
     '["icons/Kabu_0323_5.png","icons/Kabu_0323_EX.png"]'::jsonb,
     '["Ground","Galar","Gym Leader","Special Costume","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0252_40_kabu","internal_pokemon_name":"pm0323_00_bakuuda"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","Buddy Move","Weather: Sunny","Zone: Ground","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGround","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '207|0080',
@@ -14303,8 +14591,8 @@ values
     'icons/Klara_0080_5.png',
     '["icons/Klara_0080_5.png","icons/Klara_0080_EX.png"]'::jsonb,
     '["Poison","Galar","Gym Leader","Grown Woman","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","isWoman","Wish Zone","Song Key","First Unit","Multiple Pokemon","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0272_00_klara","internal_pokemon_name":"pm0080_00_31_dyadoran"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Song Key","Grid5","Buddy Move","Zone: Poison","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypePoison","Status: Poison","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: SpAtk: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '208|0199',
@@ -14327,8 +14615,8 @@ values
     'icons/Avery_0199_5.png',
     '["icons/Avery_0199_5.png","icons/Avery_0199_EX.png"]'::jsonb,
     '["Psychic","Galar","Gym Leader","Glasses","Supernatural"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Weather","Terrain","Region Circle","isMan","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0273_00_savory","internal_pokemon_name":"pm0199_00_31_dyadoking"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","Weather: Hail","Terrain: Psychic","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Stat Boost: SpAtk: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '209|0286',
@@ -14351,8 +14639,8 @@ values
     'icons/Greta_0286_5.png',
     '["icons/Greta_0286_5.png","icons/Greta_0286_EX.png"]'::jsonb,
     '["Grass","Hoenn","Battle Facility Foe","Body Builder","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0199_00_kogomi","internal_pokemon_name":"pm0286_00_kinogassa"}'::jsonb
+    '["Limited","First Unit","isWoman","Grid5","Buddy Move","Terrain: Grassy","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Status: Sleep","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '210|0943',
@@ -14375,8 +14663,8 @@ values
     'icons/Arven_0943_5.png',
     '["icons/Arven_0943_5.png","icons/Arven_0943_EX.png"]'::jsonb,
     '["Dark","Paldea","Rival","Cook","Knowledgeable"]'::jsonb,
-    '["Grid5","Buddy Move","Multiple Units","Limited","isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0317_00_pepper","internal_pokemon_name":"pm0943_00_00_mafitiff"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isMan","Song Key","Grid5","Buddy Move","ItemBerry","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '210|0932',
@@ -14399,8 +14687,8 @@ values
     'icons/Arven_0932_4.png',
     '["icons/Arven_0932_4.png","icons/Arven_0932_5.png","icons/Arven_0932_EX.png"]'::jsonb,
     '["Rock","Paldea","Rival","Cook","Knowledgeable"]'::jsonb,
-    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":null,"sync_pair_icon":"none","internal_trainer_name":"ch0317_00_pepper","internal_pokemon_name":"pm0932_00_00_kojio"}'::jsonb
+    '["Limited","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '210|0952',
@@ -14423,8 +14711,8 @@ values
     'icons/Arven_0952_5.png',
     '["icons/Arven_0952_5.png","icons/Arven_0952_EX.png"]'::jsonb,
     '["Fire","Paldea","Rival","Seasonal Outfit","Cook"]'::jsonb,
-    '["Holiday","Buddy Move","Limited","Weather","Unique Costume","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0317_40_pepper","internal_pokemon_name":"pm0952_00_00_scovillain"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Buddy Move","ItemBerry","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '210|0819',
@@ -14447,8 +14735,8 @@ values
     'icons/Arven_0819_5.png',
     '["icons/Arven_0819_5.png","icons/Arven_0819_EX.png"]'::jsonb,
     '["Normal","Paldea","Rival","Cook","Knowledgeable"]'::jsonb,
-    '["Limited","Wish Zone","Region Circle","Multiple Units","isMan","Academy Sync Pair","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0317_00_pepper","internal_pokemon_name":"pm0819_00_00_hoshigarisu"}'::jsonb
+    '["Limited","Multiple Units","isMan","Academy Sync Pair","Zone: Normal","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","Status: Paralysis","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '211|0640',
@@ -14471,8 +14759,8 @@ values
     'icons/Morgan_0640_5.png',
     '["icons/Morgan_0640_5.png","icons/Morgan_0640_EX.png"]'::jsonb,
     '["Grass","Kalos","Battle Facility Foe","Battle Partner","Grown Woman"]'::jsonb,
-    '["Legendary","Multiple Pokemon","isWoman","Master Passive Teamwork","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0207_00_lematin","internal_pokemon_name":"pm0640_00_virizion"}'::jsonb
+    '["First Unit","Legendary","Multiple Pokemon","isWoman","Master Passive Teamwork","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '212|0663',
@@ -14495,8 +14783,8 @@ values
     'icons/Malva_0663_5.png',
     '["icons/Malva_0663_5.png","icons/Malva_0663_EX.png"]'::jsonb,
     '["Fire","Kalos","Elite Four","Sunglasses","Grown Woman"]'::jsonb,
-    '["isWoman","First Unit","Multiple Pokemon","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0177_00_pachira","internal_pokemon_name":"pm0755_00_robin3"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeNormal","MoveTypeFire","Status: Burn","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '213|0062',
@@ -14519,8 +14807,8 @@ values
     'icons/Chuck_0062_5.png',
     '["icons/Chuck_0062_5.png","icons/Chuck_0062_EX.png"]'::jsonb,
     '["Fighting","Johto","Gym Leader","Body Builder","Sweet Tooth"]'::jsonb,
-    '["isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0171_00_shijima","internal_pokemon_name":"pm0062_00_nyorobon"}'::jsonb
+    '["First Unit","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '214|0671',
@@ -14543,8 +14831,8 @@ values
     'icons/Trevor_0671_5.png',
     '["icons/Trevor_0671_5.png","icons/Trevor_0671_EX.png"]'::jsonb,
     '["Fairy","Kalos","Rival","Knowledgeable"]'::jsonb,
-    '["isMan","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0181_00_trova","internal_pokemon_name":"pm0715_13_flower3"}'::jsonb
+    '["First Unit","isMan","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeFairy","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '215|0983',
@@ -14567,8 +14855,8 @@ values
     'icons/Giacomo_0983_5.png',
     '["icons/Giacomo_0983_5.png","icons/Giacomo_0983_EX.png"]'::jsonb,
     '["Dark","Paldea","Team Star","Artistic","Free Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","MoveTypeSteel"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0327_00_pina","internal_pokemon_name":"pm0983_00_00_dodogezan"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","MoveTypeSteel","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpDef: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '216|0914',
@@ -14591,8 +14879,8 @@ values
     'icons/Clavell_0914_5.png',
     '["icons/Clavell_0914_5.png","icons/Clavell_0914_EX.png"]'::jsonb,
     '["Water","Paldea","Glasses","Knowledgeable","Veteran Trainer"]'::jsonb,
-    '["Starter","Grid5","Buddy Move","Limited","Weather","Multiple Units","isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0318_00_claver","internal_pokemon_name":"pm0914_00_00_wanival"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","isMan","Song Key","Grid5","Buddy Move","Weather: Rainy","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '216|0906',
@@ -14615,8 +14903,8 @@ values
     'icons/Clavell_0906_5.png',
     '["icons/Clavell_0906_5.png","icons/Clavell_0906_EX.png"]'::jsonb,
     '["Grass","Paldea","Glasses","Knowledgeable","Veteran Trainer"]'::jsonb,
-    '["Starter","Limited","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0318_80_claver","internal_pokemon_name":"pm0906_00_00_nyahoja"}'::jsonb
+    '["Limited","Starter","Unique Costume","Multiple Units","Multiple Pokemon","isMan","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","Stat Boost: Attack: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '217|0979',
@@ -14638,9 +14926,9 @@ values
     '2024-11-09'::date,
     'icons/Eri_0979_5.png',
     '["icons/Eri_0979_5.png","icons/Eri_0979_EX.png"]'::jsonb,
-    '["Fighting","Paldea","Team Star","Body Builder","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Region Circle","isWoman","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0330_00_biwa","internal_pokemon_name":"pm0979_00_00_konoyozaru"}'::jsonb
+    '["Fighting","Paldea","Body Builder","Passionate Spirit","Team Star"]'::jsonb,
+    '["Limited","First Unit","isWoman","Song Key","Grid5","Buddy Move","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","MoveTypeFighting","MoveTypeGhost","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '218|0471',
@@ -14663,8 +14951,8 @@ values
     'icons/Sina_0471_5.png',
     '["icons/Sina_0471_5.png","icons/Sina_0471_EX.png"]'::jsonb,
     '["Ice","Kalos","Battle Facility Foe","Knowledgeable"]'::jsonb,
-    '["Eeveelution","Grid5","Wish Zone","Buddy Move","Limited","Multiple Pokemon","isWoman","ZMove","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0187_00_sina","internal_pokemon_name":"pm0471_00_glacia"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Pokemon","isWoman","Grid5","Buddy Move","ItemBerry","Zone: Ice","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Status: Freeze","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: All Allies","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '219|0196',
@@ -14687,8 +14975,8 @@ values
     'icons/Dexio_0196_5.png',
     '["icons/Dexio_0196_5.png","icons/Dexio_0196_EX.png"]'::jsonb,
     '["Psychic","Kalos","Battle Facility Foe","Knowledgeable"]'::jsonb,
-    '["Eeveelution","Grid5","Terrain","Buddy Move","Limited","Multiple Pokemon","isMan","ZMove","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0188_00_dexio","internal_pokemon_name":"pm0196_00_eifie"}'::jsonb
+    '["Limited","First Unit","Eeveelution","Multiple Pokemon","isMan","Grid5","Buddy Move","ItemBerry","Terrain: Psychic","ZMove","SyncMoveSpecial","AttackMoveSpecial","MoveTypePsychic","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '220|0830',
@@ -14711,8 +14999,8 @@ values
     'icons/Milo_0830_5.png',
     '["icons/Milo_0830_5.png","icons/Milo_0830_EX.png"]'::jsonb,
     '["Grass","Galar","Gym Leader","Nature Lover","Body Builder"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0248_00_yarrow","internal_pokemon_name":"pm0830_00_00_watashiraga"}'::jsonb
+    '["Limited","First Unit","isMan","Grid5","Buddy Move","Terrain: Grassy","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Status: Paralysis","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: Speed: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '221|0281',
@@ -14735,8 +15023,8 @@ values
     'icons/Blossom_0281_3.png',
     '["icons/Blossom_0281_3.png","icons/Blossom_0281_4.png","icons/Blossom_0281_5.png"]'::jsonb,
     '["Fairy","Kalos","Artistic"]'::jsonb,
-    '["Limited","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0660_00_furisodegirl","internal_pokemon_name":"pm0281_00_kirlia"}'::jsonb
+    '["Limited","First Unit","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Status: Sleep","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: Self","Stat Boost: Accuracy: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '222|0936',
@@ -14759,8 +15047,8 @@ values
     'icons/Mela_0936_5.png',
     '["icons/Mela_0936_5.png","icons/Mela_0936_EX.png"]'::jsonb,
     '["Fire","Paldea","Team Star","Passionate Spirit","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Region Circle","isWoman","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0320_00_meroko","internal_pokemon_name":"pm0936_00_00_gurenarma"}'::jsonb
+    '["Limited","First Unit","isWoman","Song Key","Grid5","Buddy Move","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Defense: Self","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: Self","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '223|0966',
@@ -14783,8 +15071,8 @@ values
     'icons/Atticus_0966_5.png',
     '["icons/Atticus_0966_5.png","icons/Atticus_0966_EX.png"]'::jsonb,
     '["Poison","Paldea","Team Star","Artistic","Free Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Rebuff","Limited","isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0328_00_shuumei","internal_pokemon_name":"pm0966_00_00_burororoom"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","SyncMovePhysical","Rebuff: Poison","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","MoveTypePoison","Status: Badly Poison","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '224|1007',
@@ -14807,8 +15095,8 @@ values
     'icons/Juliana_1007_5.png',
     '["icons/Juliana_1007_5.png","icons/Juliana_1007_EX.png"]'::jsonb,
     '["Fighting","Paldea","Main Character","Cook","Free Spirit"]'::jsonb,
-    '["Legendary","Paradox","Grid5","Buddy Move","Multiple Units","Limited","Weather","isWoman","Master Passive Pride","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0287_00_svgirl","internal_pokemon_name":"pm1007_11_00_koraidon"}'::jsonb
+    '["Limited","First Unit","Legendary","Paradox","Multiple Units","isWoman","Master Passive Pride","Grid5","Buddy Move","Weather: Sunny","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '224|0906',
@@ -14831,8 +15119,8 @@ values
     'icons/Juliana_0906_5.png',
     '["icons/Juliana_0906_5.png","icons/Juliana_0906_EX.png"]'::jsonb,
     '["Grass","Paldea","Main Character","Cook","Free Spirit"]'::jsonb,
-    '["Starter","Limited","Terrain","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0287_00_svgirl","internal_pokemon_name":"pm0906_00_00_nyahoja"}'::jsonb
+    '["Limited","Starter","Multiple Units","Multiple Pokemon","isWoman","Terrain: Grassy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Interference: Trap","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Accuracy: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '224|1024',
@@ -14851,12 +15139,12 @@ values
     'Normal',
     'Fighting',
     'Paldea',
-    '2026-03-02'::date,
+    '2026-02-28'::date,
     'icons/Juliana_1024_5.png',
     '["icons/Juliana_1024_5.png","icons/Juliana_1024_EX.png"]'::jsonb,
     '["Normal","Paldea","Main Character","Seasonal Outfit","Free Spirit"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isWoman","Anniversary","Rebuff","Song Key","Master Passive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeNormal","MoveTypeStellar"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0287_40_svgirl","internal_pokemon_name":"pm1024_11_00_terapagos"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isWoman","Song Key","Master Passive EX","Grid5","Buddy Move","Zone: Normal","SyncMoveSpecial","Rebuff: Normal","Rebuff: Stellar","AttackMoveSpecial","MoveTypeNormal","MoveTypeStellar","Move Break: Special","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '224|0358',
@@ -14879,8 +15167,8 @@ values
     'icons/Juliana_0358_5.png',
     '["icons/Juliana_0358_5.png","icons/Juliana_0358_EX.png"]'::jsonb,
     '["Psychic","Paldea","Main Character","Cook","Free Spirit"]'::jsonb,
-    '["Limited","Terrain","Region Circle","Multiple Units","isWoman","Academy Sync Pair","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0287_00_svgirl","internal_pokemon_name":"pm0358_00_chirean"}'::jsonb
+    '["Limited","Multiple Units","isWoman","Academy Sync Pair","Terrain: Psychic","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypePsychic","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '225|1008',
@@ -14903,8 +15191,8 @@ values
     'icons/Florian_1008_5.png',
     '["icons/Florian_1008_5.png","icons/Florian_1008_EX.png"]'::jsonb,
     '["Electric","Paldea","Main Character","Cook","Knowledgeable"]'::jsonb,
-    '["Legendary","Paradox","Grid5","Buddy Move","Multiple Units","Limited","Terrain","isMan","Master Passive Spirit","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0286_00_svboy","internal_pokemon_name":"pm1008_11_00_miraidon"}'::jsonb
+    '["Limited","First Unit","Legendary","Paradox","Multiple Units","isMan","Master Passive Spirit","Grid5","Buddy Move","Terrain: Electric","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeElectric","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '225|0915',
@@ -14927,8 +15215,8 @@ values
     'icons/Florian_0915_5.png',
     '["icons/Florian_0915_5.png","icons/Florian_0915_EX.png"]'::jsonb,
     '["Normal","Paldea","Main Character","Cook","Knowledgeable"]'::jsonb,
-    '["Limited","Region Circle","Multiple Units","isMan","Rebuff","Academy Sync Pair","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":"ch0286_00_svboy","internal_pokemon_name":"pm0915_00_00_gourton"}'::jsonb
+    '["Limited","Multiple Units","isMan","Academy Sync Pair","Circle: Defensive","SyncMovePhysical","Rebuff: Normal","AttackMovePhysical","AttackMoveSpecial","MoveTypeNormal","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: SpDef: An Ally","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"Academy","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '225|0909',
@@ -14951,8 +15239,8 @@ values
     'icons/Florian_0909_5.png',
     '["icons/Florian_0909_5.png","icons/Florian_0909_EX.png"]'::jsonb,
     '["Fire","Paldea","Main Character","Cook","Knowledgeable"]'::jsonb,
-    '["Starter","Limited","Weather","Multiple Units","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0286_00_svboy","internal_pokemon_name":"pm0909_00_00_hogator"}'::jsonb
+    '["Limited","Starter","Multiple Units","isMan","Weather: Sunny","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: SpAtk: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '225|1017',
@@ -14975,8 +15263,8 @@ values
     'icons/Florian_1017_5.png',
     '["icons/Florian_1017_5.png","icons/Florian_1017_EX.png"]'::jsonb,
     '["Grass","Paldea","Main Character","Seasonal Outfit","Knowledgeable"]'::jsonb,
-    '["Legendary","Grid5","Buddy Move","Limited","Terrain","Unique Costume","Multiple Units","isMan","Anniversary","Rebuff","Song Key","Master Passive","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0286_40_svboy","internal_pokemon_name":"pm1017_11_00_ogerpon"}'::jsonb
+    '["Limited","Legendary","Unique Costume","Multiple Units","isMan","Song Key","Master Passive EX","Grid5","Buddy Move","Terrain: Grassy","SyncMovePhysical","Up Rebuff: Grass","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Move Break: Physical","Interference: Confusion","Stat Boost: Attack: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '225|0469',
@@ -14999,8 +15287,8 @@ values
     'icons/Florian_0469_5.png',
     '["icons/Florian_0469_5.png","icons/Florian_0469_EX.png"]'::jsonb,
     '["Bug","Paldea","Main Character","Cook","Knowledgeable"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0286_80_svboy","internal_pokemon_name":"pm0469_00_00_megayanma"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Grid5","Buddy Move","Zone: Bug","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeBug","Status: Sleep","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '226|0927',
@@ -15023,8 +15311,8 @@ values
     'icons/Ortega_0927_5.png',
     '["icons/Ortega_0927_5.png","icons/Ortega_0927_EX.png"]'::jsonb,
     '["Fairy","Paldea","Team Star","Gadgeteer","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","isMan","Rebuff","Song Key","First Unit","SyncMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0329_00_ortiga","internal_pokemon_name":"pm0927_00_00_bowtzel"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","Zone: Fairy","Circle: Defensive","SyncMovePhysical","Up Rebuff: Fire","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '227|0210',
@@ -15046,9 +15334,9 @@ values
     '2025-03-31'::date,
     'icons/Lacey_0210_5.png',
     '["icons/Lacey_0210_5.png","icons/Lacey_0210_EX.png"]'::jsonb,
-    '["Fairy","Paldea","Elite Four","Fancy Lady"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Multiple Units","Multiple Pokemon","Wish Zone","Wish ZoneEX","isWoman","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0352_00_taro","internal_pokemon_name":"pm0210_00_granbulu"}'::jsonb
+    '["Fairy","Paldea","Elite Four","Fancy Lady","Blueberry Academy"]'::jsonb,
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isWoman","Song Key","Grid5","Buddy Move","EX Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","MoveTypeFairy","Stat Boost: SpAtk: An Ally","Stat Boost: Speed: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '227|0869',
@@ -15070,9 +15358,9 @@ values
     '2025-04-01'::date,
     'icons/Lacey_0869_4.png',
     '["icons/Lacey_0869_4.png","icons/Lacey_0869_5.png","icons/Lacey_0869_EX.png"]'::jsonb,
-    '["Fairy","Paldea","Elite Four","Fancy Lady"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0352_00_taro","internal_pokemon_name":"pm0869_17_27_mawhip"}'::jsonb
+    '["Fairy","Paldea","Elite Four","Fancy Lady","Blueberry Academy"]'::jsonb,
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '227|0547',
@@ -15095,8 +15383,8 @@ values
     'icons/Lacey_0547_5.png',
     '["icons/Lacey_0547_5.png","icons/Lacey_0547_EX.png"]'::jsonb,
     '["Dark","Paldea","Elite Four","Seasonal Outfit","Fancy Lady"]'::jsonb,
-    '["Fall","Buddy Move","Limited","Wish Zone","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0352_40_taro","internal_pokemon_name":"pm0547_00_elfuun"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Dark","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDark","Status: Badly Poison","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '228|0735',
@@ -15119,8 +15407,8 @@ values
     'icons/Ilima_0735_5.png',
     '["icons/Ilima_0735_5.png","icons/Ilima_0735_EX.png"]'::jsonb,
     '["Normal","Alola","Trial Giver","Knowledgeable"]'::jsonb,
-    '["Wish Zone","isMan","ZMove","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0182_00_ilima","internal_pokemon_name":"pm0827_00_mongoose2"}'::jsonb
+    '["First Unit","isMan","Zone: Normal","ZMove","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Status: Paralysis","Stat Boost: Attack: An Ally","Stat Boost: Evasiveness: Self","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '229|0953',
@@ -15143,8 +15431,8 @@ values
     'icons/Teddy_0953_3.png',
     '["icons/Teddy_0953_3.png","icons/Teddy_0953_4.png","icons/Teddy_0953_5.png"]'::jsonb,
     '["Bug","Sinnoh","Nature Lover"]'::jsonb,
-    '["Shiny","Limited","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0080_00_yamaotoko","internal_pokemon_name":"pm0953_00_00_shigaroko_rare"}'::jsonb
+    '["Limited","First Unit","Shiny","isMan","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","MoveTypeGround","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: An Opponent","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '230|0637',
@@ -15167,8 +15455,8 @@ values
     'icons/Benga_0637_5.png',
     '["icons/Benga_0637_5.png","icons/Benga_0637_EX.png"]'::jsonb,
     '["Bug","Unova","Battle Facility Foe","Free Spirit","Passionate Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0212_00_banjiro","internal_pokemon_name":"pm0637_00_ulgamoth"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Grid5","Buddy Move","EX Zone: Bug","SyncMoveSpecial","AttackMoveSpecial","MoveTypeBug","Stat Boost: SpAtk: An Ally","Stat Boost: Speed: All Allies","Stat Boost: Crit: An Ally","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '231|0591',
@@ -15191,8 +15479,8 @@ values
     'icons/Clive_0591_5.png',
     '["icons/Clive_0591_5.png","icons/Clive_0591_EX.png"]'::jsonb,
     '["Poison","Paldea","Special Costume","Sunglasses","Knowledgeable"]'::jsonb,
-    '["Buddy Move","Limited","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0358_00_nelke","internal_pokemon_name":"pm0591_00_morobareru"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Buddy Move","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Poison","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: An Ally","Stat Boost: Defense: Self","Stat Boost: Defense: An Ally","Stat Boost: SpAtk: An Ally","Stat Boost: SpDef: Self","Stat Boost: SpDef: An Ally","Stat Boost: Speed: An Ally","Stat Boost: Accuracy: An Ally","Stat Boost: Evasiveness: Self","Stat Boost: Evasiveness: An Ally","Stat Boost: Crit: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '232|0103',
@@ -15215,8 +15503,8 @@ values
     'icons/Samson Oak_0103_5.png',
     '["icons/Samson Oak_0103_5.png","icons/Samson Oak_0103_EX.png"]'::jsonb,
     '["Dragon","Alola","Sunglasses","Researcher","Nature Lover"]'::jsonb,
-    '["Buddy Move","Limited","Weather","Terrain","Wish Zone","Multiple Pokemon","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeDragon","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0138_00_orchid2","internal_pokemon_name":"pm0103_61_00_anassy"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","Buddy Move","ItemBerry","Weather: Sunny","Terrain: Grassy","Zone: Dragon","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeDragon","Status: Paralysis","Interference: Confusion","Stat Boost: Attack: All Allies","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '233|1013',
@@ -15238,9 +15526,9 @@ values
     '2025-07-29'::date,
     'icons/Carmine_1013_5.png',
     '["icons/Carmine_1013_5.png","icons/Carmine_1013_EX.png"]'::jsonb,
-    '["Grass","Paldea","Rival","Battle Partner"]'::jsonb,
-    '["Grid5","Limited","Terrain","Multiple Units","Region Circle","isWoman","Song Key","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0356_00_zeiyu","internal_pokemon_name":"pm1013_11_00_yabasocha"}'::jsonb
+    '["Grass","Paldea","Rival","Battle Partner","Blueberry Academy"]'::jsonb,
+    '["Limited","First Unit","Multiple Units","isWoman","Song Key","Grid5","Terrain: Grassy","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeGhost","Status: Burn","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '233|0541',
@@ -15262,9 +15550,9 @@ values
     '2025-09-01'::date,
     'icons/Carmine_0541_4.png',
     '["icons/Carmine_0541_4.png","icons/Carmine_0541_5.png","icons/Carmine_0541_EX.png"]'::jsonb,
-    '["Bug","Paldea","Rival","Battle Partner"]'::jsonb,
-    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeBug"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0356_00_zeiyu","internal_pokemon_name":"pm0541_00_kurumayu"}'::jsonb
+    '["Bug","Paldea","Rival","Battle Partner","Blueberry Academy"]'::jsonb,
+    '["Limited","Multiple Units","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","MoveTypeBug","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpAtk: All Opponents","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '233|1025',
@@ -15286,9 +15574,9 @@ values
     '2025-12-27'::date,
     'icons/Carmine_1025_5.png',
     '["icons/Carmine_1025_5.png","icons/Carmine_1025_EX.png"]'::jsonb,
-    '["Poison","Paldea","Rival","Sygna Suit"]'::jsonb,
-    '["Mythical","Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isWoman","Song Key","Master Passive","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0356_10_zeiyu","internal_pokemon_name":"pm1025_00_00_momowarou"}'::jsonb
+    '["Poison","Paldea","Rival","Sygna Suit","Blueberry Academy"]'::jsonb,
+    '["Limited","Mythical","Unique Costume","Multiple Units","isWoman","Song Key","Master Passive EX","Grid5","Buddy Move","Zone: Poison","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypePoison","Status: Badly Poison","Interference: Confusion","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '233|0262',
@@ -15311,8 +15599,8 @@ values
     'icons/Carmine_0262_5.png',
     '["icons/Carmine_0262_5.png","icons/Carmine_0262_EX.png"]'::jsonb,
     '["Dark","Paldea","Rival","Battle Partner","Blueberry Academy"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0356_80_zeiyu","internal_pokemon_name":"pm0262_00_graena"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Grid5","Buddy Move","Zone: Dark","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeDark","Move Break: Physical","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '234|1019',
@@ -15334,9 +15622,9 @@ values
     '2025-08-18'::date,
     'icons/Kieran_1019_5.png',
     '["icons/Kieran_1019_5.png","icons/Kieran_1019_EX.png"]'::jsonb,
-    '["Fighting","Paldea","Rival","Champion"]'::jsonb,
-    '["Grid5","Limited","Weather","Wish Zone","Buddy Move","isMan","Multiple Units","Song Key","Master Passive Flag Bearer","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0357_00_suguri","internal_pokemon_name":"pm1019_00_00_kamitsuorochi"}'::jsonb
+    '["Fighting","Paldea","Rival","Champion","Blueberry Academy"]'::jsonb,
+    '["Limited","First Unit","Multiple Units","isMan","Song Key","Master Passive Flag Bearer","Grid5","Buddy Move","Weather: Sunny","Zone: Fighting","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFighting","MoveTypeDragon","Interference: Trap","Stat Boost: Attack: An Ally","Stat Boost: Crit: An Ally","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: All Opponents","Stat Drop: Accuracy: All Opponents","Stat Drop: Evasiveness: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '234|0162',
@@ -15359,8 +15647,8 @@ values
     'icons/Kieran_0162_5.png',
     '["icons/Kieran_0162_5.png","icons/Kieran_0162_EX.png"]'::jsonb,
     '["Ice","Paldea","Rival","Sygna Suit","Blueberry Academy"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","isMan","Song Key","Master Passive","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":"ch0357_10_suguri","internal_pokemon_name":"pm0162_00_00_ootachi"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isMan","Song Key","Master Passive EX","Grid5","Buddy Move","Zone: Ice","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeIce","Move Break: Special","Status: Freeze","Interference: Confusion","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"MasterEX","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '235|0549',
@@ -15383,8 +15671,8 @@ values
     'icons/Arezu_0549_5.png',
     '["icons/Arezu_0549_5.png","icons/Arezu_0549_EX.png"]'::jsonb,
     '["Grass","Sinnoh","Nature Lover","Artistic"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Region Circle","Multiple Units","Multiple Pokemon","isWoman","Hisui","First Unit","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0312_00_hinatsu","internal_pokemon_name":"pm0549_00_41_dredear"}'::jsonb
+    '["Limited","First Unit","Multiple Units","Multiple Pokemon","isWoman","Hisui","Grid5","Buddy Move","Circle: Defensive","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGrass","Move Break: Physical","Move Break: Special","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Defense: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '235|0902',
@@ -15407,8 +15695,8 @@ values
     'icons/Arezu_0902_5.png',
     '["icons/Arezu_0902_5.png","icons/Arezu_0902_EX.png"]'::jsonb,
     '["Ghost","Sinnoh","Seasonal Outfit","Nature Lover","Artistic"]'::jsonb,
-    '["Summer","Buddy Move","Limited","Unique Costume","Multiple Units","isWoman","Hisui","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0312_40_hinatsu","internal_pokemon_name":"pm0902_11_41_idaitou"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","isWoman","Hisui","Buddy Move","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '236|0446',
@@ -15431,8 +15719,8 @@ values
     'icons/Mai_0446_5.png',
     '["icons/Mai_0446_5.png","icons/Mai_0446_EX.png"]'::jsonb,
     '["Normal","Sinnoh","Nature Lover","Grown Woman"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","isWoman","Hisui","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0311_00_yone","internal_pokemon_name":"pm0446_00_gonbe"}'::jsonb
+    '["Limited","First Unit","isWoman","Hisui","Grid5","Buddy Move","Zone: Normal","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeNormal","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '237|0058',
@@ -15455,8 +15743,8 @@ values
     'icons/Perrin_0058_5.png',
     '["icons/Perrin_0058_5.png","icons/Perrin_0058_EX.png"]'::jsonb,
     '["Rock","Paldea","Artistic","Grown Woman"]'::jsonb,
-    '["Grid5","Buddy Move","Multiple Units","Limited","Wish ZoneEX","Region Circle","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0338_00_sazare","internal_pokemon_name":"pm0058_00_41_gardie"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Grid5","Buddy Move","EX Zone: Rock","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeRock","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '237|0164',
@@ -15479,8 +15767,8 @@ values
     'icons/Perrin_0164_5.png',
     '["icons/Perrin_0164_5.png","icons/Perrin_0164_EX.png"]'::jsonb,
     '["Flying","Paldea","Special Costume","Artistic","Pasio Academy"]'::jsonb,
-    '["Buddy Move","Limited","Wish Zone","Region Circle","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","MoveTypePsychic"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0338_40_sazare","internal_pokemon_name":"pm0164_00_yorunozuku"}'::jsonb
+    '["Limited","Unique Costume","Multiple Units","Multiple Pokemon","isWoman","Buddy Move","Zone: Flying","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeFlying","MoveTypePsychic","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Defense: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '238|0512',
@@ -15503,8 +15791,8 @@ values
     'icons/Cilan_0512_5.png',
     '["icons/Cilan_0512_5.png","icons/Cilan_0512_EX.png"]'::jsonb,
     '["Grass","Unova","Gym Leader","Cook"]'::jsonb,
-    '["Limited","Region Circle","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","ItemBerry"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0107_00_dent","internal_pokemon_name":"pm0512_00_yanakkie"}'::jsonb
+    '["Limited","First Unit","isMan","ItemBerry","Circle: Defensive","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeGrass","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Evasiveness: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '239|0514',
@@ -15527,8 +15815,8 @@ values
     'icons/Chili_0514_5.png',
     '["icons/Chili_0514_5.png","icons/Chili_0514_EX.png"]'::jsonb,
     '["Fire","Unova","Gym Leader","Cook"]'::jsonb,
-    '["Buddy Move","Limited","Region Circle","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0145_00_pod","internal_pokemon_name":"pm0514_00_baokkie"}'::jsonb
+    '["Limited","First Unit","isMan","Buddy Move","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Status: Burn","Stat Boost: Attack: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '240|0516',
@@ -15551,8 +15839,8 @@ values
     'icons/Cress_0516_5.png',
     '["icons/Cress_0516_5.png","icons/Cress_0516_EX.png"]'::jsonb,
     '["Water","Unova","Gym Leader","Cook"]'::jsonb,
-    '["Buddy Move","Limited","Region Circle","isMan","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0146_00_corn","internal_pokemon_name":"pm0516_00_hiyakkie"}'::jsonb
+    '["Limited","First Unit","isMan","Buddy Move","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeWater","Move Break: Physical","Status: Badly Poison","Stat Boost: Attack: Self","Stat Boost: Speed: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: Speed: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '241|0748',
@@ -15575,8 +15863,32 @@ values
     'icons/Miriam_0748_5.png',
     '["icons/Miriam_0748_5.png","icons/Miriam_0748_EX.png"]'::jsonb,
     '["Poison","Paldea","Sweet Tooth","Grown Woman"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0336_00_mimoza","internal_pokemon_name":"pm0748_00_00_dohidoide"}'::jsonb
+    '["Limited","First Unit","Multiple Units","isWoman","Grid5","Zone: Poison","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypePoison","Status: Poison","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: Defense: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '241|0871',
+    'Miriam & Pincurchin',
+    'Miriam',
+    null,
+    'Pincurchin',
+    null,
+    'support'::public.pair_role,
+    'Support',
+    null,
+    null,
+    4,
+    'general'::public.pair_premium_category,
+    'Trainer Lodge Exchange',
+    'Electric',
+    'Ground',
+    'Paldea',
+    '2026-12-01'::date,
+    'icons/Miriam_0871_4.png',
+    '["icons/Miriam_0871_4.png","icons/Miriam_0871_5.png","icons/Miriam_0871_EX.png"]'::jsonb,
+    '["Electric","Paldea","Sweet Tooth","Grown Woman"]'::jsonb,
+    '["Limited","Multiple Units","Multiple Pokemon","isWoman","Terrain: Electric","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeElectric","Status: Paralysis","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: All Allies","Stat Boost: Evasiveness: Self","Stat Boost: Crit: All Allies","Stat Drop: Defense: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '242|0683',
@@ -15599,8 +15911,8 @@ values
     'icons/Linnea_0683_3.png',
     '["icons/Linnea_0683_3.png","icons/Linnea_0683_4.png","icons/Linnea_0683_5.png"]'::jsonb,
     '["Fairy","Kalos","Free Spirit"]'::jsonb,
-    '["Limited","Wish Zone","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0661_00_furisodegirl","internal_pokemon_name":"pm0759_00_perfume2"}'::jsonb
+    '["Limited","First Unit","isWoman","Zone: Fairy","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFairy","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":false,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '243|0185',
@@ -15623,8 +15935,8 @@ values
     'icons/Brassius_0185_5.png',
     '["icons/Brassius_0185_5.png","icons/Brassius_0185_EX.png"]'::jsonb,
     '["Grass","Paldea","Gym Leader","Artistic","Free Spirit"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Terrain","Wish Zone","isMan","Rebuff","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGrass","MoveTypeRock"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0337_00_corusa","internal_pokemon_name":"pm0185_00_00_usokkie"}'::jsonb
+    '["Limited","First Unit","isMan","Grid5","Buddy Move","Terrain: Grassy","Zone: Rock","SyncMovePhysical","Rebuff: Grass","Rebuff: Rock","AttackMovePhysical","MoveTypeGrass","MoveTypeRock","Move Break: Physical","Interference: Confusion","Interference: Flinch","Stat Boost: Attack: Self","Stat Boost: Accuracy: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '244|0998',
@@ -15647,8 +15959,8 @@ values
     'icons/Hassel_0998_5.png',
     '["icons/Hassel_0998_5.png","icons/Hassel_0998_EX.png"]'::jsonb,
     '["Dragon","Paldea","Elite Four","Cape","Veteran Trainer"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Wish ZoneEX","Region Circle","isMan","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0335_00_hassaku","internal_pokemon_name":"pm0998_00_00_seglaive"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","EX Zone: Dragon","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeDragon","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '245|1018',
@@ -15671,8 +15983,8 @@ values
     'icons/Drayton_1018_5.png',
     '["icons/Drayton_1018_5.png","icons/Drayton_1018_EX.png"]'::jsonb,
     '["Dragon","Paldea","Elite Four","Free Spirit","Blueberry Academy"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","isMan","Song Key","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0360_00_kakitsubata","internal_pokemon_name":"pm1018_00_00_briduras"}'::jsonb
+    '["Limited","First Unit","isMan","Song Key","Grid5","Buddy Move","Zone: Dragon","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeDragon","Move Break: Special","Status: Paralysis","Interference: Confusion","Interference: Flinch","Interference: Trap","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '246|0094',
@@ -15695,8 +16007,8 @@ values
     'icons/Raifort_0094_5.png',
     '["icons/Raifort_0094_5.png","icons/Raifort_0094_EX.png"]'::jsonb,
     '["Ghost","Paldea","Glasses","Knowledgeable","Researcher"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Multiple Pokemon","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0348_00_raifort","internal_pokemon_name":"pm0094_00_gangar"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Grid5","Buddy Move","Zone: Ghost","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGhost","Status: Badly Poison","Interference: Confusion","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Speed: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '247|0464',
@@ -15719,8 +16031,8 @@ values
     'icons/Sabi_0464_5.png',
     '["icons/Sabi_0464_5.png","icons/Sabi_0464_EX.png"]'::jsonb,
     '["Ground","Sinnoh","Pigtails","Supernatural"]'::jsonb,
-    '["Grid5","Buddy Move","Limited","Wish Zone","Region Circle","isWoman","Hisui","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0315_00_wasabi","internal_pokemon_name":"pm0464_01_dosidon"}'::jsonb
+    '["Limited","First Unit","isWoman","Hisui","Grid5","Buddy Move","Zone: Ground","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeGround","Move Break: Physical","Interference: Confusion","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: All Opponents","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '248|0160',
@@ -15743,8 +16055,8 @@ values
     'icons/Harmony_0160_5.png',
     '["icons/Harmony_0160_5.png","icons/Harmony_0160_EX.png"]'::jsonb,
     '["Water","Kalos","Main Character","Sweet Tooth"]'::jsonb,
-    '["Starter","Grid5","GridMega","Buddy Move","Limited","Region Circle","Multiple Pokemon","isWoman","Lumiose City","Song Key","First Unit","SyncMovePhysical","AttackMovePhysical","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0366_00_zagirl","internal_pokemon_name":"pm0160_00_ordile"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Pokemon","isWoman","Lumiose City","Song Key","Grid5","GridMega","Buddy Move","Circle: Physical","SyncMovePhysical","AttackMovePhysical","MoveTypeWater","Move Break: Physical","Stat Boost: Attack: Self","Stat Boost: Crit: Self","Stat Drop: Defense: All Opponents","Stat Drop: Accuracy: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '249|0154',
@@ -15767,8 +16079,8 @@ values
     'icons/Urbain_0154_5.png',
     '["icons/Urbain_0154_5.png","icons/Urbain_0154_EX.png"]'::jsonb,
     '["Grass","Kalos","Rival","Passionate Spirit"]'::jsonb,
-    '["Starter","Grid5","GridMega","Buddy Move","Limited","Terrain","Region Circle","Multiple Units","Multiple Pokemon","isMan","Lumiose City","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":"ch0367_00_gai","internal_pokemon_name":"pm0154_00_meganium"}'::jsonb
+    '["Limited","First Unit","Starter","Multiple Units","Multiple Pokemon","isMan","Lumiose City","Grid5","GridMega","Buddy Move","Terrain: Grassy","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeGrass","Interference: Flinch","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: All Opponents","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '249|0713',
@@ -15791,8 +16103,8 @@ values
     'icons/Urbain_0713_4.png',
     '["icons/Urbain_0713_4.png","icons/Urbain_0713_5.png","icons/Urbain_0713_EX.png"]'::jsonb,
     '["Ice","Kalos","Rival","Passionate Spirit"]'::jsonb,
-    '["Limited","Multiple Units","Multiple Pokemon","isMan","Lumiose City","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0367_00_gai","internal_pokemon_name":"pm0751_00_ice3"}'::jsonb
+    '["Limited","Multiple Units","Multiple Pokemon","isMan","Lumiose City","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeIce","Status: Freeze","Interference: Flinch","Stat Boost: Defense: All Allies","Stat Boost: Speed: All Allies","Stat Drop: Attack: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":false,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '250|0144',
@@ -15815,8 +16127,8 @@ values
     'icons/Brandon_0144_5.png',
     '["icons/Brandon_0144_5.png","icons/Brandon_0144_EX.png"]'::jsonb,
     '["Flying","Hoenn","Battle Facility Foe","Passionate Spirit","Knowledgeable"]'::jsonb,
-    '["Legendary","Multiple Pokemon","isMan","Master Passive Teamwork","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying"]'::jsonb,
-    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":"ch0201_00_jindai","internal_pokemon_name":"pm0144_00_freezer"}'::jsonb
+    '["First Unit","Legendary","Multiple Pokemon","isMan","Master Passive Teamwork","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFlying","Interference: Flinch","Stat Boost: Attack: All Allies","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Boost: Crit: All Allies","Stat Drop: SpDef: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"Master","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '251|0432',
@@ -15839,8 +16151,8 @@ values
     'icons/Mars_0432_5.png',
     '["icons/Mars_0432_5.png","icons/Mars_0432_EX.png"]'::jsonb,
     '["Normal","Sinnoh","Villain","Battle Partner"]'::jsonb,
-    '["Limited","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0225_00_mars","internal_pokemon_name":"pm0432_00_bunyatto"}'::jsonb
+    '["Limited","First Unit","isWoman","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeNormal","Status: Badly Poison","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Evasiveness: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '252|0435',
@@ -15863,8 +16175,8 @@ values
     'icons/Jupiter_0435_5.png',
     '["icons/Jupiter_0435_5.png","icons/Jupiter_0435_EX.png"]'::jsonb,
     '["Poison","Sinnoh","Villain","Battle Partner"]'::jsonb,
-    '["Limited","Wish Zone","Multiple Pokemon","isWoman","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0226_00_jupiter","internal_pokemon_name":"pm0435_00_skutank"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Zone: Poison","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypePoison","Status: Badly Poison","Stat Boost: Defense: All Allies","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '253|0454',
@@ -15887,8 +16199,8 @@ values
     'icons/Saturn_0454_5.png',
     '["icons/Saturn_0454_5.png","icons/Saturn_0454_EX.png"]'::jsonb,
     '["Fighting","Sinnoh","Villain","Knowledgeable"]'::jsonb,
-    '["Limited","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFighting"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0227_00_saturn","internal_pokemon_name":"pm0454_01_dokurog"}'::jsonb
+    '["Limited","First Unit","Multiple Pokemon","isMan","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeFighting","Status: Badly Poison","Stat Boost: SpAtk: Self","Stat Boost: SpDef: All Allies","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '254|0323',
@@ -15911,8 +16223,8 @@ values
     'icons/Tabitha_0323_5.png',
     '["icons/Tabitha_0323_5.png","icons/Tabitha_0323_EX.png"]'::jsonb,
     '["Ground","Hoenn","Villain","Battle Partner"]'::jsonb,
-    '["Region Circle","Multiple Pokemon","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0221_00_homura","internal_pokemon_name":"pm0323_00_bakuuda"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","Circle: Defensive","SyncMoveSpecial","AttackMoveSpecial","AttackMoveStatus","MoveTypeGround","Status: Burn","Stat Boost: Defense: All Allies","Stat Boost: SpDef: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '255|0319',
@@ -15935,8 +16247,8 @@ values
     'icons/Shelly_0319_5.png',
     '["icons/Shelly_0319_5.png","icons/Shelly_0319_EX.png"]'::jsonb,
     '["Water","Hoenn","Villain","Battle Partner"]'::jsonb,
-    '["Weather","Multiple Pokemon","isWoman","First Unit","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater"]'::jsonb,
-    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0224_00_izumi","internal_pokemon_name":"pm0319_00_samehader"}'::jsonb
+    '["First Unit","Multiple Pokemon","isWoman","Weather: Rainy","SyncMovePhysical","AttackMovePhysical","AttackMoveSpecial","AttackMoveStatus","MoveTypeWater","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Speed: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   ),
   (
     '256|0319',
@@ -15959,8 +16271,56 @@ values
     'icons/Matt_0319_5.png',
     '["icons/Matt_0319_5.png","icons/Matt_0319_EX.png"]'::jsonb,
     '["Water","Hoenn","Villain","Battle Partner"]'::jsonb,
-    '["Region Circle","Multiple Pokemon","GridMega","isMan","First Unit","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeDark"]'::jsonb,
-    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":"ch0223_00_ushio","internal_pokemon_name":"pm0319_00_samehader"}'::jsonb
+    '["First Unit","Multiple Pokemon","isMan","GridMega","Circle: Special","SyncMoveSpecial","AttackMoveSpecial","MoveTypeWater","MoveTypeDark","Interference: Trap","Stat Boost: Defense: Self","Stat Boost: SpAtk: All Allies","Stat Boost: SpDef: Self","Stat Boost: Speed: All Allies","Stat Drop: Attack: An Opponent","Stat Drop: SpAtk: All Opponents"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":false,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '257|0308',
+    'Dendra & Medicham Terastallization',
+    'Dendra',
+    null,
+    'Medicham',
+    'Terastallization',
+    'strike'::public.pair_role,
+    'Strike (Special)',
+    'field'::public.pair_role,
+    'Field',
+    5,
+    'general'::public.pair_premium_category,
+    'EX Fair Scout',
+    'Fighting',
+    'Flying',
+    'Paldea',
+    '2026-11-12'::date,
+    'icons/Dendra_0308_5.png',
+    '["icons/Dendra_0308_5.png","icons/Dendra_0308_EX.png"]'::jsonb,
+    '["Fighting","Paldea","Body Builder","Passionate Spirit"]'::jsonb,
+    '["Limited","First Unit","Multiple Pokemon","isWoman","Grid5","Buddy Move","Zone: Fighting","SyncMoveSpecial","AttackMovePhysical","AttackMoveSpecial","MoveTypeFighting","MoveTypePsychic","Status: Paralysis","Interference: Flinch","Interference: Trap","Stat Boost: Attack: Self","Stat Boost: SpAtk: Self","Stat Boost: Crit: Self","Stat Drop: Attack: An Opponent","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: An Opponent","Stat Drop: SpDef: All Opponents","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♀","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
+  ),
+  (
+    '258|0500',
+    'Paxton & Emboar Mega Evolution',
+    'Paxton',
+    null,
+    'Emboar',
+    'Mega Evolution',
+    'sprint'::public.pair_role,
+    'Sprint',
+    'support'::public.pair_role,
+    'Support',
+    5,
+    'general'::public.pair_premium_category,
+    'EX Fair Scout',
+    'Fire',
+    'Flying',
+    'Kalos',
+    '2026-11-28'::date,
+    'icons/Paxton_0500_5.png',
+    '["icons/Paxton_0500_5.png","icons/Paxton_0500_EX.png"]'::jsonb,
+    '["Fire","Kalos","Main Character","Knowledgeable"]'::jsonb,
+    '["Limited","First Unit","Starter","Multiple Pokemon","isMan","Lumiose City","Song Key","Grid5","GridMega","Buddy Move","Weather: Sunny","Circle: Physical","SyncMovePhysical","AttackMovePhysical","AttackMoveStatus","MoveTypeFire","Move Break: Physical","Status: Burn","Interference: Trap","Stat Boost: Attack: Self","Stat Drop: Attack: All Opponents","Stat Drop: Defense: An Opponent","Stat Drop: SpAtk: All Opponents","Stat Drop: SpDef: An Opponent","Stat Drop: Speed: An Opponent","Stat Drop: Accuracy: An Opponent","Stat Drop: Evasiveness: An Opponent"]'::jsonb,
+    '{"pokemon_gender":"♂","sync_pair_ex_pose":true,"sync_pair_ex_color":true,"sync_pair_superawakening":true,"sync_pair_icon":"none","internal_trainer_name":null,"internal_pokemon_name":null}'::jsonb
   )
 on conflict (id) do update
 set
