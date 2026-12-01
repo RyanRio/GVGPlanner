@@ -70,6 +70,14 @@ npm run browser:data
 
 The roster importer defaults to the same `mastersofdiscord` folder as the browser; pass another directory as a positional argument if needed. Catalog updates alone do not recover pairs previously recorded as unmatched. Reimporting preserves import history and refreshes ownership without altering challenge pair selections.
 
+To update a hosted catalog, set `SUPABASE_ACCESS_TOKEN` in your shell to a [Supabase personal access token](https://supabase.com/docs/guides/platform/personal-access-tokens) scoped to the target project with **Database → Read and write** access. Then run:
+
+```sh
+npm run sync:catalog-remote -- <project-ref>
+```
+
+This regenerates the SQL from the checked-out SyncPairsTracker data and upserts `sync_pairs` in the specified project. The local sync command targets the Docker database.
+
 In Challenge Admin, each leader has separate **Physical damage**, **Special damage**, and **Sub DPS** important-pair inputs. Sub DPS is for pairs providing important effects such as EX zones without being the main damage dealer. Adding a pair to Sub DPS moves it out of the primary damage lists; adding it back to a damage list reclassifies it. Add a mixed attacker to both damage lists; ownership and recommendation scoring still count it once. Existing selections appear as **Unclassified** with buttons to classify them. Categories are saved per leader, displayed in the planner and standard challenge workbook, and preserved by datamine reimports. Setup-pair inputs are unchanged. Recommendations remain overall leader coverage; categories do not automatically filter recommendations by the selected round.
 
 For an existing database, apply `npx supabase migration up --local` before using these inputs (migrations `20260930020000_important_pair_damage_categories.sql` and `20260930030000_sub_dps_important_pairs.sql`). Category tests run with `npx tsx --test scripts/lib/important-pairs.test.ts`; `scripts/lib/important-pairs.integration.sql` verifies database saves and rollback against local Supabase in a rolled-back transaction.
