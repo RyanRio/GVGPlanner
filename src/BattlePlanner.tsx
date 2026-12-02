@@ -37,6 +37,8 @@ import { DamageLog } from "./DamageLog";
 import { TeamsWorkbench } from "./TeamsWorkbench";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
+import { fetchCheerTeams } from "./lib/cheer-teams-data";
+import type { CheerTeam } from "./lib/cheer-teams";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
@@ -121,6 +123,11 @@ export default function BattlePlanner({
     Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()])
       .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
       .catch(() => {});
+  }, [challenge.id, view]);
+  const [cheerTeams, setCheerTeams] = useState<CheerTeam[]>([]);
+  useEffect(() => {
+    // Members' cheer teams are offered on setup attempts; optional like the team library.
+    fetchCheerTeams().then(setCheerTeams).catch(() => {});
   }, [challenge.id, view]);
   const editEpoch = useRef(0);
   const interaction = useRef(false);
@@ -1104,6 +1111,7 @@ export default function BattlePlanner({
         </label>
         <AttemptEditor
           teamOptions={battleTeams}
+          cheerTeams={cheerTeams}
           attempts={selected.attempts}
           members={members}
           catalog={catalog}

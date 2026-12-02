@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHandler } from "../src/handler.mjs";
+import { createDraftStore, draftRun, finalizeRun, matchMemberName } from "../src/run.mjs";
+import { mapWorkspace } from "../src/domain.mjs";
+
+const USER = "333333333333333333";
+const config = { guildId: "111111111111111111", channelIds: ["222222222222222222"] };
+const tiers = [10000, 35000, 80000, 100000, 125000, 150000, 175000, 200000, 225000, 260000, 295000, 330000, 370000, 410000, 450000];
+const roundStats = tiers.map((points, i) => ({ roundNumber: i + 1, points, middleHp: 1000000, sideHp: 500000 }));
+const attempt = { id: "a-planned", memberId: "pab", purpose: "attack", tickets: 3, day: 1, team: ["p1"], notes: "" };
+const context = () => ({
+  actor: { memberId: "pab", officer: false },
+  challenge: { id: "c1", name: "No. 6", circuitCount: 17, roundStats, leaders: [{ slot: 1, name: "Falkner", weakness: "Electric" }, { slot: 2, name: "Bugsy", weakness: "Fire" }] },
+  members: [{ id: "pab", name: "Pab" }, { id: "rei", name: "Rei" }],
+  links: [{ userId: USER, memberId: "pab" }, { userId: "444444444444444444", memberId: "rei" }],
+  workspace: {
+    plan: { start_at: new Date(Date.now() - 2 * 86400000).toISOString(), circuit_count: 17 },
+    cells: [{ leader_slot: 1, circuit: 15, attempts: [attempt] }],
+    reports: Array.from({ length: 14 }, (_, i) => ({ id: `r${i}`, revision: 1, attempt_id: `x${i}`, member_slug: "rei", leader_slot: 1, circuit: i + 1, purpose: "attack", tickets: 3, event_day: 1, team: [], status: "completed", cleared: true, hp: { center: 0, left: 0, right: 0 } })),
+  },
+});
+const falkner = { isResultScreen: true, leaderName: "Falkner", tickets: 3, baseScore: 450000, score: 138953, cleared: false,
+  units: [{ hpPercent: 41, damagePercent: 27 }, { hpPercent: 23, damagePercent: 37 }, { hpPercent: 33, damagePercent: 30 }] };
+
+test("a screenshot run finds the open circuit and the player's planned attempt", () => {
+  const ctx = context();
+  const draft = draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i1", extraction: falkner, source: "screenshot", screenshotPath: "c1/x.png" });
+  assert.equal(draft.run.circuit, 15);
+  assert.equal(draft.attemptId, "a-planned");
+  assert.equal(draft.day, 3);
+  const saved = finalizeRun(draft, ctx);
+  assert.equal(saved.report.attemptId, "a-planned");
+  assert.equal(saved.report.tickets, 3);
+  assert.deepEqual(saved.report.hp, { center: 410000, left: 115000, right: 165000 });
+  assert.equal(saved.evidence.score, 138953);
+  assert.equal(saved.evidence.screenshotFile, "c1/x.png");
+});
+
+test("non-officers can't report someone else's screenshot", () => {
+  const ctx = context();
+  assert.throws(() => draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, forUserId: "444444444444444444", interactionId: "i2", extraction: falkner, source: "screenshot" }), /officers/);
+});
+
+function fakeInteraction(extra) {
+  return {
+    id: "999999999999999999", guildId: config.guildId, channelId: config.channelIds[0], user: { id: USER },
+    member: { roles: [] }, memberPermissions: { bitfield: 0n }, deferred: false, replied: false, responses: [],
+    isChatInputCommand: () => false, isAutocomplete: () => false, isButton: () => false, isStringSelectMenu: () => false, isMessageContextMenuCommand: () => false,
+    async deferReply(p) { this.deferred = true; this.responses.push({ defer: p }); },
+    async deferUpdate() { this.deferred = true; },
+    async editReply(p) { this.responses.push(p); },
+    async reply(p) { this.replied = true; this.responses.push(p); },
+    async update(p) { this.responses.push(p); },
+    ...extra,
+  };
+}
+
+test("screenshot → confirm card → nothing saved until Confirm → report + evidence", async () => {
+  const saved = [];
+  const evidence = [];
+  const backend = {
+    context: async () => context(),
+    receipt: async () => null,
+    readScreenshot: async (url, challengeId) => { assert.equal(url, "https://cdn.discordapp.com/a.png"); assert.equal(challengeId, "c1"); return { extraction: falkner, file: "c1/2026-12-01/a.png" }; },
+    report: async (...args) => { saved.push(args); return 1; },
+    evidence: async (...args) => { evidence.push(args); },
+  };
+  const drafts = createDraftStore();
+  const handler = createHandler(config, backend, drafts);
+  const cmd = fakeInteraction({
+    commandName: "gvg", isChatInputCommand: () => true,
+    options: { getSubcommand: () => "run", data: [{ options: [{ name: "screenshot", attachment: { url: "https://cdn.discordapp.com/a.png", contentType: "image/png", size: 1000 } }] }] },
+  });
+  await handler(cmd);
+  const card = cmd.responses.at(-1);
+  assert.match(card.content, /not saved yet/);
+  assert.match(card.content, /Falkner · C15 · 3t · HP left 41% \/ 23% \/ 33%/);
+  assert.match(card.content, /Completes: Falkner C15 Planned #1/);
+  assert.equal(saved.length, 0);
+  const confirmId = card.components.at(-1).components[0].data.custom_id;
+  const click = fakeInteraction({ customId: confirmId, isButton: () => true });
+  await handler(click);
+  assert.equal(saved.length, 1);
+  const [, interactionId, challengeId, , revision, report] = saved[0];
+  assert.equal(interactionId, cmd.id);
+  assert.equal(challengeId, "c1");
+  assert.equal(revision, 0);
+  assert.equal(report.attemptId, "a-planned");
+  assert.equal(evidence[0][3].screenshotFile, "c1/2026-12-01/a.png");
+  assert.match(click.responses.at(-1).content, /✅ Saved for \*\*Pab\*\*/);
+  // A second click finds no draft and saves nothing.
+  const again = fakeInteraction({ customId: confirmId, isButton: () => true });
+  await handler(again);
+  assert.equal(saved.length, 1);
+  assert.match(again.responses.at(-1).content, /expired/);
+});
+
+test("quick text run uses the in-progress attempt and typed HP %", async () => {
+  const ctx = context();
+  ctx.workspace.reports.push({ id: "rp", revision: 2, attempt_id: "a-planned", member_slug: "pab", leader_slot: 1, circuit: 15, purpose: "attack", tickets: 3, event_day: 3, team: ["p1"], status: "in_progress", cleared: false, hp: { center: null, left: null, right: null } });
+  const saved = [];
+  const handler = createHandler(config, { context: async () => ctx, receipt: async () => null, report: async (...a) => { saved.push(a); return 3; }, evidence: async () => {} }, createDraftStore());
+  const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true,
+    options: { getSubcommand: () => "run", data: [{ options: [{ name: "hp", value: "50/0/10" }, { name: "score", value: 100000 }] }] } });
+  await handler(cmd);
+  const card = cmd.responses.at(-1);
+  assert.match(card.content, /In progress/);
+  await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
+  const [, , , id, revision, report] = saved[0];
+  assert.equal(id, "rp");
+  assert.equal(revision, 2);
+  assert.deepEqual(report.hp, { center: 500000, left: 0, right: 50000 });
+});
+
+test("someone else can't confirm your card; Cancel saves nothing", async () => {
+  const saved = [];
+  const backend = { context: async () => context(), receipt: async () => null, readScreenshot: async () => ({ extraction: falkner }), report: async (...a) => { saved.push(a); return 1; }, evidence: async () => {} };
+  const handler = createHandler(config, backend, createDraftStore());
+  const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true,
+    options: { getSubcommand: () => "run", data: [{ options: [{ name: "screenshot", attachment: { url: "https://cdn.discordapp.com/a.png", contentType: "image/png" } }] }] } });
+  await handler(cmd);
+  const [confirm, cancel] = cmd.responses.at(-1).components.at(-1).components.map((b) => b.data.custom_id);
+  const intruder = fakeInteraction({ customId: confirm, isButton: () => true, user: { id: "444444444444444444" } });
+  await handler(intruder);
+  assert.match(intruder.responses.at(-1).content, /Only the person/);
+  const c = fakeInteraction({ customId: cancel, isButton: () => true });
+  await handler(c);
+  assert.match(c.responses.at(-1).content, /Nothing was saved/);
+  assert.equal(saved.length, 0);
+});
+
+test("right-click on a non-screenshot or a bot message is refused before reading", async () => {
+  let reads = 0;
+  const handler = createHandler(config, { context: async () => context(), readScreenshot: async () => { reads++; } }, createDraftStore());
+  const i = fakeInteraction({ commandName: "Report GVG run", isMessageContextMenuCommand: () => true,
+    targetMessage: { author: { id: USER }, attachments: new Map([["1", { url: "https://cdn.discordapp.com/a.txt", contentType: "text/plain" }]]) } });
+  await handler(i);
+  assert.match(i.responses.at(-1).content, /no screenshot/);
+  assert.equal(reads, 0);
+});
+
+test("a foreign-language header falls back to the player's plan; cheers are matched to the roster", () => {
+  const ctx = context();
+  ctx.members.push({ id: "mek", name: "Mekanixx" });
+  const draft = draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i9", source: "screenshot",
+    extraction: { ...falkner, leaderName: "Debora", cheer: "Mekanixe" } });
+  assert.equal(draft.run.leaderSlot, 1);
+  assert.equal(draft.run.circuit, 15);
+  assert.ok(draft.run.warnings.some((w) => /isn't a leader name I know; using Falkner from your plan/.test(w)));
+  assert.equal(draft.cheer, "Mekanixx");
+  assert.match(finalizeRun(draft, ctx).report.notes, /Cheer: Mekanixx/);
+  assert.equal(matchMemberName("zzzz", ctx.members), null);
+});

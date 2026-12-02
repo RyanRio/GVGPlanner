@@ -1,0 +1,200 @@
+// Quick run submissions: a results screenshot (read by the Supabase Edge Function) or typed
+// HP % becomes a report draft, shown on a confirm card before anything is saved.
+import { randomBytes } from "node:crypto";
+import { dayFor, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
+import { interpretRun, parseHpPercentText, unitMaxHp, damageFraction, hpFromPercent } from "../../shared/run-result.mjs";
+
+
+/** Lowest candidate circuit that this leader hasn't cleared yet (for the shared last score tier). */
+export function openCircuit(workspace, slot, candidates) {
+  const cleared = new Set(workspace.reports.filter((r) => r.leader_slot === slot && r.status === "completed" && r.cleared).map((r) => r.circuit));
+  return candidates.find((c) => !cleared.has(c)) ?? null;
+}
+
+/** HP after the latest completed report on this battle, or full HP if nothing was reported. */
+export function previousHp(workspace, roundStats, slot, circuit) {
+  const last = workspace.reports
+    .filter((r) => r.leader_slot === slot && r.circuit === circuit && r.status === "completed")
+    .sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))[0];
+  if (last) return last.hp;
+  return unitMaxHp(roundStats, circuit);
+}
+
+/** Turn typed options (hp "41/23/33", score) into the same shape as a screenshot reading. */
+export function quickExtraction(options, context, leaderSlot, circuit) {
+  const percent = options.hp ? parseHpPercentText(options.hp) : null;
+  if (options.hp && !percent) throw new Error("HP must be three percentages: center/left/right, e.g. 41/23/33.");
+  const leader = context.challenge.leaders.find((l) => l.slot === leaderSlot);
+  const stats = (context.challenge.roundStats ?? []).filter((r) => r.roundNumber <= circuit).at(-1);
+  return {
+    leaderName: leader?.name ?? null,
+    tickets: options.tickets ?? null,
+    baseScore: stats?.points ?? null,
+    score: options.score ?? null,
+    cleared: Boolean(options.cleared),
+    units: percent ? [{ hpPercent: percent.center }, { hpPercent: percent.left }, { hpPercent: percent.right }] : [],
+  };
+}
+
+const squash = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j += 1) d[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1)
+    for (let j = 1; j <= b.length; j += 1)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+/** Roster member whose name is closest to an OCR'd cheer name (≤2 edits, or ≤25% of the name). */
+export function matchMemberName(name, members) {
+  const wanted = squash(name);
+  if (wanted.length < 3) return null;
+  let best = null;
+  for (const m of members ?? []) {
+    for (const candidate of [m.name, m.id]) {
+      const dist = editDistance(wanted, squash(candidate));
+      if (dist <= Math.max(2, Math.floor(0.25 * wanted.length)) && (!best || dist < best.dist)) best = { member: m, dist };
+    }
+  }
+  return best?.member ?? null;
+}
+
+/**
+ * When the header can't be matched (e.g. another client language: "VS. Débora" is Clair),
+ * use the player's plan: their one attack in progress, or the one leader where they have a
+ * pending attempt on that leader's open circuit for this score tier.
+ */
+export function leaderFromPlan(workspace, memberId, candidates) {
+  const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
+  if (running.length === 1) return { slot: running[0].leader_slot, circuit: running[0].circuit };
+  const options = new Map();
+  for (const { cell } of pendingAttempts(workspace, memberId)) {
+    if (candidates.length && !candidates.includes(cell.circuit)) continue;
+    const open = openCircuit(workspace, cell.leader_slot, candidates.length ? candidates : [cell.circuit]);
+    if (open === cell.circuit) options.set(cell.leader_slot, cell.circuit);
+  }
+  return options.size === 1 ? { slot: [...options.keys()][0], circuit: [...options.values()][0] } : null;
+}
+
+/** Planned attempts this run could be: the player's pending/in-progress work on this battle. */
+export function attemptChoices(workspace, memberId, slot, circuit) {
+  const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress" && r.leader_slot === slot && r.circuit === circuit);
+  const pending = pendingAttempts(workspace, memberId).filter(({ cell }) => cell.leader_slot === slot && cell.circuit === circuit);
+  const list = [];
+  for (const r of running) {
+    const cell = workspace.cells.find((c) => c.leader_slot === slot && c.circuit === circuit);
+    const attempt = cell?.attempts.find((a) => a.id === r.attemptId);
+    list.push({ id: r.attemptId, attempt: attempt ?? { id: r.attemptId, purpose: r.purpose, tickets: r.tickets, team: r.team }, report: r, label: `In progress · ${r.purpose} ${r.tickets}t` });
+  }
+  for (const { attempt, index } of pending)
+    if (!list.some((x) => x.id === attempt.id)) list.push({ id: attempt.id, attempt, report: null, label: `Planned #${index + 1} · ${attempt.purpose} ${attempt.tickets}t` });
+  return list;
+}
+
+/**
+ * Build the draft: the interpreted run, who it's for, and which attempt it completes.
+ * Throws a friendly error when the run can't be placed (unknown leader/circuit).
+ */
+export function draftRun({ context, workspace, actorUserId, forUserId, interactionId, extraction, options = {}, source, screenshotPath = null, now }) {
+  const memberId = resolveMember(context, actorUserId, forUserId);
+  if (!context.actor.officer && memberId !== context.actor.memberId)
+    throw new Error("Only officers may report runs for another player.");
+  const roundStats = context.challenge.roundStats ?? [];
+  const run = interpretRun(extraction, {
+    leaders: context.challenge.leaders ?? [],
+    roundStats,
+    circuitCount: context.challenge.circuitCount ?? workspace.plan.circuit_count ?? 15,
+    openCircuit: (slot, c) => openCircuit(workspace, slot, c),
+    previousHp: (slot, circuit) => previousHp(workspace, roundStats, slot, circuit),
+  });
+  if (!run.leaderSlot && !options.leader) {
+    const guess = leaderFromPlan(workspace, memberId, run.circuitCandidates);
+    if (guess) {
+      run.leaderSlot = guess.slot;
+      run.circuit = run.circuit ?? guess.circuit;
+      const name = context.challenge.leaders.find((l) => l.slot === guess.slot)?.name ?? `Leader ${guess.slot}`;
+      run.warnings = run.warnings.filter((w) => !/match leader/.test(w));
+      run.warnings.push(`Header "${extraction.leaderName ?? "?"}" isn't a leader name I know; using ${name} from your plan.`);
+      if (run.hpPercent && !run.cleared) run.hp = hpFromPercent(run.hpPercent, unitMaxHp(roundStats, run.circuit));
+    }
+  }
+  if (options.leader) run.leaderSlot = options.leader;
+  if (options.circuit) run.circuit = options.circuit;
+  if (options.tickets) run.tickets = options.tickets;
+  if (options.cleared) { run.cleared = true; run.hp = { center: 0, left: 0, right: 0 }; }
+  if ((options.leader || options.circuit) && run.hpPercent && !run.cleared)
+    run.hp = hpFromPercent(run.hpPercent, unitMaxHp(roundStats, run.circuit));
+  if (!run.leaderSlot) throw new Error(`${run.warnings[0] ?? "Couldn't tell the leader."} Re-run with /gvg run leader:<slot>.`);
+  if (!run.circuit) throw new Error("Couldn't tell the circuit from the base score. Re-run with /gvg run circuit:<n>.");
+
+  const cheer = extraction.cheer ? matchMemberName(extraction.cheer, context.members) : null;
+  if (extraction.cheer && !cheer) run.warnings.push(`Cheered by "${extraction.cheer}" (not matched to a roster name).`);
+  const choices = attemptChoices(workspace, memberId, run.leaderSlot, run.circuit);
+  const chosen = choices[0] ?? null;
+  const day = dayFor(workspace, options.day, now);
+  return {
+    token: randomBytes(9).toString("base64url"),
+    interactionId,
+    actorUserId,
+    memberId,
+    run,
+    choices,
+    attemptId: chosen?.id ?? null,
+    day,
+    source,
+    screenshotPath,
+    notes: [options.notes, cheer ? `Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
+    cheer: cheer?.name ?? extraction.cheer ?? null,
+    extraction,
+  };
+}
+
+/** The report + evidence to save for a confirmed draft. */
+export function finalizeRun(draft, context) {
+  const choice = draft.choices.find((c) => c.id === draft.attemptId) ?? null;
+  const tickets = draft.run.tickets ?? choice?.attempt.tickets;
+  if (![1, 2, 3].includes(tickets)) throw new Error("Ticket count unknown. Re-run with tickets:1–3.");
+  const report = {
+    attemptId: choice?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:attempt`),
+    leaderSlot: draft.run.leaderSlot,
+    circuit: draft.run.circuit,
+    memberId: draft.memberId,
+    purpose: choice?.attempt.purpose ?? "attack",
+    tickets,
+    day: draft.day,
+    team: choice?.attempt.team ?? [],
+    status: "completed",
+    cleared: draft.run.cleared,
+    hp: draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
+    notes: draft.notes || (draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"),
+  };
+  const fraction = draft.run.damageFraction ?? damageFraction(draft.run.score, draft.run.baseScore);
+  return {
+    id: choice?.report?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:report`),
+    revision: choice?.report?.revision ?? 0,
+    report,
+    evidence: {
+      source: draft.source,
+      screenshotFile: draft.screenshotPath,
+      messageUrl: draft.messageUrl ?? null,
+      baseScore: draft.run.baseScore,
+      score: draft.run.score,
+      damage: draft.run.damage,
+      damageFraction: fraction,
+      hpPercent: draft.run.hpPercent,
+      extraction: draft.extraction,
+    },
+  };
+}
+
+/** In-memory drafts awaiting Confirm (the bot is one process; drafts expire after 15 min). */
+export function createDraftStore(ttlMs = 15 * 60 * 1000, clock = Date.now) {
+  const drafts = new Map();
+  const sweep = () => { for (const [k, v] of drafts) if (v.expires < clock()) drafts.delete(k); };
+  return {
+    put(draft) { sweep(); drafts.set(draft.token, { draft, expires: clock() + ttlMs }); return draft.token; },
+    get(token) { sweep(); return drafts.get(token)?.draft ?? null; },
+    take(token) { const d = this.get(token); drafts.delete(token); return d; },
+  };
+}

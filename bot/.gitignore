@@ -2,3 +2,5 @@ node_modules/
 state/
 .env
 config.local.json
+test/fixtures/screenshots/*.png
+__pycache__/

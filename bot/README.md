@@ -14,6 +14,26 @@ Implemented commands:
 - `/gvg correct report:<UUID> revision:<reviewed revision> ...`: correct or void an existing result. Revision checking prevents stale overwrites.
 - `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. Display names are never treated as verified roster identities.
 - `/gvg status`: connectivity, current challenge and your roster link.
+- `/gvg run [screenshot] [hp] [score] [leader] [circuit] [tickets] [cleared] [player] [notes]`: the fast way to report a finished run. Attach the in-game results screen, or type `hp:41/23/33` (center/left/right % left). Shows a private **confirm card** first; nothing is saved until **Confirm & save**.
+- **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
+
+### Run screenshots
+
+The results screen gives the leader (header), circuit (base score = the circuit's clear points; the shared last tier resolves to that leader's lowest uncleared circuit), tickets, exact damage (score ÷ base × the circuit's combined HP) and HP % per unit (top card = center). The player comes from their Discord link and the day from the event start. The run is matched to the player's in-progress or next planned attempt on that battle (changeable on the card), otherwise saved as unplanned. Warnings appear on the card when the HP bars, score or last reported HP disagree.
+
+The bot downloads the attachment (Discord hosts only, PNG/JPEG/WebP, ≤10 MB), saves a copy under `bot/state/screenshots/<challenge>/<date>/` (ignored by Git; override with `RAMPARDOS_SCREENSHOT_DIR`), and reads it with `bot/screenshot_reader.py`. No AI is involved: the reader finds the yellow header, teal score rows, orange score box and HP bars by colour, reads numbers with Tesseract OCR, and measures HP bars from their pixels to check the printed %. It handles cleared runs ("Complete"), cheers (the cheering player's name), other client languages (numbers and bars; leader names are then taken from the player's plan) and screens scrolled so a card is cut off.
+
+Setup on the bot machine (Windows):
+
+```powershell
+winget install UB-Mannheim.TesseractOCR
+python -m pip install pillow numpy
+python bot/screenshot_reader.py bot/test/fixtures/screenshots/falkner.png
+```
+
+The reader finds `C:\Program Files\Tesseract-OCR\tesseract.exe` automatically; otherwise set `RAMPARDOS_TESSERACT`. Set `RAMPARDOS_PYTHON` if Python isn't `python` on PATH. Without Python/Tesseract, screenshots are refused with a hint to type `hp:` instead. Reader regression tests: `python -m unittest discover -s bot/test -p "test_*.py"` (fixture screenshots in `bot/test/fixtures/screenshots/`, git-ignored because they can show players' in-game names).
+
+Each confirmed run also stores its score, damage, HP %, the screenshot's file name and (for right-click) the Discord message link in `gym_battle_run_evidence` (migration `20261201081209_run_submissions.sql`). Conversion logic lives in `shared/run-result.mjs` (tests: `npm run test:run-result`).
 
 If no event reset timestamp is saved in the planner, supply `day:1` through `day:7` explicitly. In a rotation with repeated attacks, select the exact attempt ID/autocomplete result rather than assuming which repeated attack was meant. `/gvg next` also lists in-progress attempt IDs so `/gvg report` can complete them.
 
@@ -26,7 +46,7 @@ If no event reset timestamp is saved in the planner, supply `day:1` through `day
 5. Provide a Supabase URL and service-role key **only in the server process**. Local development can explicitly set `RAMPARDOS_USE_LOCAL_SUPABASE=true` to read the repo's existing ignored `.env.seed.local`; this is not enabled automatically. For remote hosting, use the remote backend URL and its server-side secret store.
 6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
 7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
-8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert only the guild-scoped `/gvg` command. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
+8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg` command and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
 9. Start with `npm --prefix bot start`. Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
 10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
 

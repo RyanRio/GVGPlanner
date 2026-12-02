@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createScreenshotReader } from "./screenshot.mjs";
 
 export function createBackend(config) {
   const client = createClient(config.supabaseUrl, config.serviceKey, {
@@ -42,6 +43,15 @@ export function createBackend(config) {
         p_expected_revision: revision,
         p_report: report,
       }),
+    evidence: (actor, interactionId, reportId, evidence) =>
+      rpc("record_discord_run_evidence", {
+        ...actor,
+        p_interaction_id: interactionId,
+        p_report_id: reportId,
+        p_evidence: evidence,
+      }),
+    /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
+    readScreenshot: createScreenshotReader(config),
     async integration(guildId) {
       const { data, error } = await client
         .from("gym_discord_integrations")

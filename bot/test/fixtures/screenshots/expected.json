@@ -1,0 +1,68 @@
+{
+  "falkner": {
+    "leaderName": "Falkner",
+    "tickets": 3,
+    "baseScore": 450000,
+    "damageDealtPercent": 30,
+    "score": 138953,
+    "hp": [
+      41,
+      23,
+      33
+    ],
+    "cleared": false,
+    "cheer": null
+  },
+  "chuck": {
+    "leaderName": "Chuck",
+    "tickets": 1,
+    "baseScore": 450000,
+    "damageDealtPercent": 1,
+    "score": 7841,
+    "hp": [
+      99,
+      98,
+      98
+    ],
+    "cleared": false,
+    "cheer": null
+  },
+  "debora_es": {
+    "leaderName": "Debora",
+    "tickets": 1,
+    "baseScore": 410000,
+    "damageDealtPercent": 2,
+    "score": 11659,
+    "hp": [
+      35,
+      0,
+      0
+    ],
+    "cleared": false,
+    "cheer": null
+  },
+  "clair_cleared": {
+    "leaderName": "Clair",
+    "tickets": 2,
+    "baseScore": 100000,
+    "damageDealtPercent": 100,
+    "score": 100000,
+    "hp": [],
+    "cleared": true,
+    "cheer": null
+  },
+  "whitney_cheer": {
+    "leaderName": "Whitney",
+    "tickets": 3,
+    "baseScore": 410000,
+    "damageDealtPercent": 19,
+    "score": 80834,
+    "hp": [
+      27,
+      0,
+      0
+    ],
+    "cleared": false,
+    "cheer": "Mekanixe"
+  }
+}

@@ -1,5 +1,5 @@
 import { REST, Routes } from "discord.js";
-import { command } from "./commands.mjs";
+import { allCommands } from "./commands.mjs";
 import { loadConfig, configProblems, safeConfigSummary } from "./config.mjs";
 import { createBackend } from "./backend.mjs";
 
@@ -71,25 +71,26 @@ try {
     if (problems.length) throw new Error(problems.join("\n"));
     console.log(
       JSON.stringify(
-        { guildId: config.guildId, command: command.toJSON() },
+        { guildId: config.guildId, commands: allCommands.map((c) => c.toJSON()) },
         null,
         2,
       ),
     );
     if (!process.argv.includes("--apply"))
       console.log(
-        "Preview only. Add --apply to upsert the guild-only /gvg command. Other commands are preserved.",
+        "Preview only. Add --apply to upsert the guild-only /gvg command and the Report GVG run message menu. Other commands are preserved.",
       );
     else {
       const rest = new REST({ version: "10" }).setToken(config.token);
       const app = await rest.get("/oauth2/applications/@me");
       if (config.applicationId && config.applicationId !== app.id)
         throw new Error("Configured application ID does not match the token.");
-      await rest.post(Routes.applicationGuildCommands(app.id, config.guildId), {
-        body: command.toJSON(),
-      });
+      for (const c of allCommands)
+        await rest.post(Routes.applicationGuildCommands(app.id, config.guildId), {
+          body: c.toJSON(),
+        });
       console.log(
-        `Registered /gvg in guild ${config.guildId}. No messages sent.`,
+        `Registered /gvg and the Report GVG run menu in guild ${config.guildId}. No messages sent.`,
       );
     }
   } else
