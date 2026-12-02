@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
+import { emptyBattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import {
-  applyCascade, buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam, ruleDamageMultiplier,
-  ruleTags, runCascade, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
+  buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam, ruleDamageMultiplier,
+  ruleTags, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
 } from "../../src/lib/team-planning";
 import { summarizeChallenge } from "../../src/lib/damage-log";
 import type { TypePairEntry } from "../../src/lib/type-pair-catalog";
@@ -38,8 +38,6 @@ const team = (patch: Partial<TeamTemplate>): TeamTemplate => ({
   id: crypto.randomUUID(), name: "T", types: ["Fighting"], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: [{ pairId: "phys", alternates: [] }, { pairId: "sup", alternates: [] }], estimates: {}, notes: "", ...patch,
 });
-const run = (templates: TeamTemplate[], members: ImportedMember[], extra: Partial<Parameters<typeof runCascade>[0]["options"]> = {}, reports: BattleReport[] = [], plan = emptyBattlePlan()) =>
-  runCascade({ challenge, plan, reports, members, templates, typeCatalog, catalog, options: { startDay: 1, maxCircuit: 15, ...extra } });
 
 test("fit is derived from the pairs: damage kind, and super-effective-only needs the leader's weakness type", () => {
   const physical = team({});
@@ -98,64 +96,6 @@ test("measured center/side damage overrides estimates; boosted runs normalise to
 });
 
 const roster = [member("ryan", [pair("phys"), pair("sup"), pair("spec")]), member("pab", [pair("phys"), pair("sup")]), member("rei", [pair("off")])];
-
-test("cascade tracks center and sides separately; a circuit clears only when all three are down", () => {
-  // Single-target heavy team: lots of center damage, little on the sides.
-  const st = team({ name: "single target", estimates: { 3: { center: 20e6, side: 0.4e6 } } });
-  const result = run([st], roster, { leaderSlots: [1], maxCircuit: 3 });
-  // C1 sides have 1M each: three 3-ticket runs (0.4M + 0.4M + 0.4M) are needed even though the center dies at once.
-  assert.equal(result.attempts.filter((a) => a.circuit === 1).length, 3);
-  assert.equal(result.clears[0].circuit, 1);
-  for (const a of result.attempts) assert.ok(a.tickets >= 1 && a.tickets <= 3);
-});
-
-test("cascade clears in order, respects 30 tickets and daily releases, and earns points on clear", () => {
-  const aoe = team({ name: "aoe", estimates: { 3: { center: 6e6, side: 3e6 } } });
-  const result = run([aoe], roster);
-  const brock = result.attempts.filter((a) => a.leaderSlot === 1);
-  assert.equal(brock[0].circuit, 1);
-  for (const a of brock) assert.ok(a.circuit === 1 || result.clears.some((c) => c.leaderSlot === 1 && c.circuit === a.circuit - 1));
-  assert.equal(result.points, result.clears.reduce((s, c) => s + c.points, 0));
-  for (const p of result.players) assert.ok(p.planned + p.spentBefore <= 30);
-  for (const id of ["ryan", "pab"])
-    for (let d = 1; d <= 7; d++) assert.ok(result.attempts.filter((a) => a.memberId === id && a.day <= d).reduce((s, a) => s + a.tickets, 0) <= 12 + 3 * (d - 1));
-  assert.ok(result.issues.some((i) => /Misty C1: no teams/.test(i)));
-});
-
-test("off-type teams carry a leader until the super-effective-only circuits", () => {
-  const off = team({ types: [], name: "off", slots: [{ pairId: "off", alternates: [] }], estimates: { 3: { center: 100e6, side: 50e6 } } });
-  const result = run([off], roster, { leaderSlots: [2] });
-  const misty = result.leaders[0];
-  assert.equal(misty.circuit, 7);
-  assert.match(misty.stall, /No team fits/);
-});
-
-test("cascade resumes from reported per-unit HP", () => {
-  const aoe = team({ estimates: { 1: { center: 1e6, side: 0.5e6 } } });
-  const reports = [report({ circuit: 1, cleared: true }), report({ circuit: 2, memberId: "pab", hp: { center: 500_000, left: 0, right: 200_000 } })];
-  const result = run([aoe], roster, { leaderSlots: [1], startDay: 2 }, reports);
-  assert.equal(result.attempts[0].circuit, 2);
-  assert.equal(result.attempts[0].tickets, 1);
-  assert.equal(result.attempts[0].expectedDamage, 700_000);
-  assert.equal(result.players.find((p) => p.memberId === "ryan")!.spentBefore, 3);
-});
-
-test("applying keeps reported attempts in place, replaces the rest, and skips manual overrides", () => {
-  const plan: BattlePlan = { ...emptyBattlePlan(), cells: [
-    { leaderSlot: 1, circuit: 2, overridden: false, notes: "", attempts: [
-      { id: "done", memberId: "pab", purpose: "attack", tickets: 3, day: 1, team: [], notes: "" },
-      { id: "stale", memberId: "rei", purpose: "attack", tickets: 3, day: 2, team: [], notes: "" },
-    ] },
-    { leaderSlot: 1, circuit: 3, overridden: true, notes: "hand plan", attempts: [] },
-  ] };
-  const attempt = (circuit: number) => ({ leaderSlot: 1, circuit, day: 2, memberId: "ryan", teamId: "t", teamName: "Fighting phys", purpose: "attack" as const, tickets: 2, pairIds: ["phys"], expected: { center: 4e6, side: 2e6 }, expectedDamage: 8e6, damageSource: "estimate" as const });
-  let id = 0;
-  const applied = applyCascade(plan, [report({ attemptId: "done", circuit: 2 })], { attempts: [attempt(2), attempt(3)] }, { newId: () => `g${++id}` });
-  const cell = applied.plan.cells.find((c) => c.circuit === 2)!;
-  assert.deepEqual(cell.attempts.map((a) => a.id), ["done", "g1"]);
-  assert.match(cell.attempts[1].notes, /est 4\.0M center \/ 2\.0M sides \[cascade\]/);
-  assert.deepEqual(applied.skippedOverridden, ["1:3"]);
-});
 
 test("teams list the weakness types they're for; empty = every leader", () => {
   const fighting = team({ name: "fighting" });

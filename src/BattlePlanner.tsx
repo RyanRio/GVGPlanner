@@ -36,6 +36,7 @@ import {
 } from "./lib/battle-plan-data";
 import { BattleDiscussion } from "./BattleDiscussion";
 import { DayGates } from "./DayGates";
+import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
 import { TeamsWorkbench } from "./TeamsWorkbench";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
@@ -380,7 +381,7 @@ export default function BattlePlanner({
                 : view === "damage-log"
                   ? "Damage Log"
                   : view === "teams"
-                    ? "Teams & Cascade"
+                    ? "Teams"
                   : "Battle Progress"}
           </h2>
           <p className="helper">
@@ -661,12 +662,6 @@ export default function BattlePlanner({
           members={members}
           catalog={catalog}
           isAdmin={isAdmin}
-          currentDay={Math.max(1, day)}
-          onSelectBattle={selectBattle}
-          onApply={(next, summary) => {
-            change(next);
-            setMessage(summary);
-          }}
         />
       ) : view === "damage-log" ? (
         <DamageLog
@@ -1225,6 +1220,8 @@ export default function BattlePlanner({
             </button>
           </div>
         )}
+        <OpeningLineupEditor challenge={challenge} plan={plan} members={members} templates={teamLibrary.teams} readOnly={!isAdmin || busy}
+          onChange={(next, summary) => { change(next); setMessage(summary); }} />
         {isAdmin && (
           <FillForwardPanel
             key={`${selected.leaderSlot}:${selected.circuit}`}

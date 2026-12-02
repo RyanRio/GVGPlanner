@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
-import { battleRule, battleRuleKey } from "./lib/battle-plan";
+import { battleRuleKey } from "./lib/battle-plan";
 import { formatDamage, summarizeChallenge } from "./lib/damage-log";
 import {
-  applyCascade,
   buildLabel,
   damageProfile,
   fieldTeam,
@@ -11,7 +10,6 @@ import {
   forAllTypes,
   linearEstimates,
   ruleDamageMultiplier,
-  runCascade,
   teamDamage,
   teamFitsBattle,
   teamsForLeader,
@@ -25,18 +23,16 @@ import { damageLabels } from "./lib/important-pairs";
 import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
-import { OpeningLineupEditor } from "./OpeningLineupEditor";
 
-type Step = "pairs" | "teams" | "fielding" | "cascade";
+type Step = "pairs" | "teams" | "fielding";
 const steps: [Step, string, string][] = [
   ["pairs", "1", "Relevant pairs"],
   ["teams", "2", "Teams"],
   ["fielding", "3", "Who can field"],
-  ["cascade", "4", "Cascade"],
 ];
 
 export function TeamsWorkbench({
-  challenge, plan, reports, members, catalog, isAdmin, currentDay, onApply, onSelectBattle,
+  challenge, plan, reports, members, catalog, isAdmin,
 }: {
   challenge: GymChallenge;
   plan: BattlePlan;
@@ -44,9 +40,6 @@ export function TeamsWorkbench({
   members: ImportedMember[];
   catalog: PairCatalog;
   isAdmin: boolean;
-  currentDay: number;
-  onApply: (plan: BattlePlan, summary: string) => void;
-  onSelectBattle: (slot: number, circuit: number) => void;
 }) {
   const [step, setStep] = useState<Step>("teams");
   const [slot, setSlot] = useState(challenge.leaders[0]?.slotNumber ?? 1);
@@ -60,8 +53,6 @@ export function TeamsWorkbench({
     const own = typeCatalog.filter((e) => e.usefulType === leader?.weaknessType).sort((a, b) => rank(a.damageCategory) - rank(b.damageCategory));
     return [...own, ...typeCatalog.filter((e) => isGeneralistSection(e.usefulType))];
   }, [typeCatalog, leader?.weaknessType]);
-  const name = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
-  const leaderName = (s: number) => challenge.leaders.find((l) => l.slotNumber === s)?.leaderName ?? `Leader ${s}`;
 
   async function reload() {
     try {
@@ -103,10 +94,10 @@ export function TeamsWorkbench({
     <section className="panel teams-workbench">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">Teams & cascade</p>
-          <h2>From pairs to a ticket plan</h2>
+          <p className="section-kicker">Teams</p>
+          <h2>Team library</h2>
           <p className="helper">
-            Save the teams your gym can run (just their three pairs), see who owns them, then let the cascade spread tickets across the event and write it into Battle Plan.
+            Save the teams your gym can run (attack, setup and cheer), with the weakness types they're for, and see who owns them. Rotations are built in Battle Plan.
           </p>
         </div>
         <label className="field">
@@ -210,13 +201,6 @@ export function TeamsWorkbench({
 
       {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} />}
 
-      {step === "cascade" && (
-        <CascadePanel
-          challenge={challenge} plan={plan} reports={reports} members={members} templates={templates}
-          typeCatalog={typeCatalog} catalog={catalog} isAdmin={isAdmin} currentDay={currentDay}
-          name={name} leaderName={leaderName} onApply={onApply} onSelectBattle={onSelectBattle}
-        />
-      )}
     </section>
   );
 }
@@ -332,138 +316,6 @@ function FieldingMatrix({ teams, members, catalog }: { teams: TeamTemplate[]; me
         </table>
       </div>
       <p className="helper">✓ owns all three pairs (builds shown, e.g. 5EXR) · ½ missing one pair · highlighted teams have two or fewer owners.</p>
-    </div>
-  );
-}
-
-function CascadePanel({
-  challenge, plan, reports, members, templates, typeCatalog, catalog, isAdmin, currentDay, name, leaderName, onApply, onSelectBattle,
-}: {
-  challenge: GymChallenge;
-  plan: BattlePlan;
-  reports: BattleReport[];
-  members: ImportedMember[];
-  templates: TeamTemplate[];
-  typeCatalog: TypePairEntry[];
-  catalog: PairCatalog;
-  isAdmin: boolean;
-  currentDay: number;
-  name: (id: string) => string;
-  leaderName: (slot: number) => string;
-  onApply: (plan: BattlePlan, summary: string) => void;
-  onSelectBattle: (slot: number, circuit: number) => void;
-}) {
-  const [startDay, setStartDay] = useState(Math.max(1, currentDay));
-  const [maxCircuit, setMaxCircuit] = useState(plan.circuitCount);
-  const [excluded, setExcluded] = useState<string[]>([]);
-  const [includeOverridden, setIncludeOverridden] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
-  const result = useMemo(
-    () => runCascade({ challenge, plan, reports, members, templates, typeCatalog, catalog: catalog.byId, options: { startDay, maxCircuit, excludedMemberIds: excluded } }),
-    [challenge, plan, reports, members, templates, typeCatalog, catalog, startDay, maxCircuit, excluded],
-  );
-  const days = [1, 2, 3, 4, 5, 6, 7];
-  const planned = result.attempts.reduce((s, a) => s + a.tickets, 0);
-  return (
-    <div className="step-body">
-      <OpeningLineupEditor challenge={challenge} plan={plan} members={members} templates={templates} readOnly={!isAdmin} onChange={onApply} />
-      <div className="battle-controls">
-        <label className="field"><span>Schedule from day</span>
-          <select value={startDay} onChange={(e) => setStartDay(Number(e.target.value))}>{days.map((d) => <option key={d} value={d}>Day {d}</option>)}</select>
-        </label>
-        <label className="field"><span>Up to circuit</span>
-          <select value={maxCircuit} onChange={(e) => setMaxCircuit(Number(e.target.value))}>{Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        </label>
-        <details className="exclude-picker">
-          <summary>{excluded.length ? `${excluded.length} member${excluded.length > 1 ? "s" : ""} unavailable` : "Everyone available"}</summary>
-          {members.map((m) => (
-            <label key={m.id} className="inline-check">
-              <input type="checkbox" checked={excluded.includes(m.id)} onChange={(e) => setExcluded(e.target.checked ? [...excluded, m.id] : excluded.filter((x) => x !== m.id))} />
-              {m.displayName}
-            </label>
-          ))}
-        </details>
-      </div>
-      <div className="budget-summary">
-        <span><strong>{(result.points / 1000).toLocaleString()}k</strong>projected points</span>
-        <span><strong>{result.clears.length}</strong>circuit clears</span>
-        <span><strong>{planned}</strong>tickets planned</span>
-        <span><strong>{result.players.reduce((s, p) => s + Math.max(0, p.left), 0)}</strong>tickets left over</span>
-      </div>
-      <p className="helper">
-        Opening-lineup battles go to their crews first. After that, each step picks the attempt worth the most points per ticket from members who own a team that can be used on that circuit. Center and sides take their own damage; a circuit clears when all three are down. It starts from reported progress and remaining HP, and uses Damage Log results over estimates. Nothing changes until you apply it.
-      </p>
-      {result.issues.length > 0 && <ul className="issue-list">{result.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
-      <div className="catalog-table-wrap">
-        <table className="catalog-table data-table cascade-table">
-          <thead><tr><th>Leader</th>{days.map((d) => <th key={d} className={d < startDay ? "past" : ""}>Day {d}</th>)}<th>Ends at</th></tr></thead>
-          <tbody>
-            {result.leaders.map((l) => (
-              <tr key={l.leaderSlot}>
-                <td>
-                  <button type="button" className="link-button inline" onClick={() => setOpen(open === l.leaderSlot ? null : l.leaderSlot)}>{leaderName(l.leaderSlot)}</button>
-                  <small>from C{l.startCircuit ?? "—"}</small>
-                </td>
-                {days.map((d) => {
-                  const cl = result.clears.filter((c) => c.leaderSlot === l.leaderSlot && c.day === d);
-                  const tickets = result.attempts.filter((a) => a.leaderSlot === l.leaderSlot && a.day === d).reduce((s, a) => s + a.tickets, 0);
-                  return (
-                    <td key={d} className={cl.length ? "has-clears" : ""}>
-                      {cl.length ? <b>C{cl[0].circuit}{cl.length > 1 ? `–${cl[cl.length - 1].circuit}` : ""}</b> : tickets ? "…" : ""}
-                      {tickets > 0 && <small>{tickets}t</small>}
-                    </td>
-                  );
-                })}
-                <td>
-                  {l.circuit === null ? <b>Done</b> : <>C{l.circuit} · {formatDamage(l.remainingUnits.center)} center, {formatDamage(Math.max(l.remainingUnits.left, l.remainingUnits.right))} sides</>}
-                  {l.stall && <small className={l.stall === "Out of tickets" ? "" : "warning"}>{l.stall}</small>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {open !== null && (
-        <div className="subpanel cascade-detail">
-          <h3>{leaderName(open)}: simulated attempts</h3>
-          <ol className="cascade-attempts">
-            {result.attempts.filter((a) => a.leaderSlot === open).map((a, i) => (
-              <li key={i}>
-                <button type="button" className="link-button inline" onClick={() => onSelectBattle(a.leaderSlot, a.circuit)}>C{a.circuit}</button>
-                <span>Day {a.day} · {name(a.memberId)} · {a.tickets}t · {a.teamName}{a.lineup ? ` · lineup: ${a.lineup}` : ""}</span>
-                <small>{formatDamage(a.expected.center)} center / {formatDamage(a.expected.side)} sides ({a.damageSource}) · {battleRule(challenge, a.circuit, a.leaderSlot)}</small>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      <h3>Ticket use by member</h3>
-      <div className="catalog-table-wrap">
-        <table className="catalog-table data-table">
-          <thead><tr><th>Member</th><th className="num">Already spent</th><th className="num">Planned</th><th className="num">Left of 30</th><th>Assignments</th></tr></thead>
-          <tbody>
-            {result.players.filter((p) => p.planned || p.spentBefore).map((p) => {
-              const mine = result.attempts.filter((a) => a.memberId === p.memberId);
-              const byLeader = [...new Set(mine.map((a) => a.leaderSlot))].map((s) => `${leaderName(s)} ×${mine.filter((a) => a.leaderSlot === s).length}`);
-              return (
-                <tr key={p.memberId}>
-                  <td>{name(p.memberId)}</td><td className="num">{p.spentBefore}</td><td className="num strong">{p.planned}</td><td className="num">{p.left}</td><td>{byLeader.join(" · ")}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {isAdmin && result.attempts.length > 0 && (
-        <div className="apply-bar">
-          <label className="inline-check"><input type="checkbox" checked={includeOverridden} onChange={(e) => setIncludeOverridden(e.target.checked)} />Also replace hand-edited battles</label>
-          <button className="primary-button" type="button" onClick={() => {
-            const applied = applyCascade(plan, reports, result, { includeOverridden, formatDamage: (n) => formatDamage(n) });
-            onApply(applied.plan, `Cascade wrote ${applied.changed.length} battles${applied.skippedOverridden.length ? `, skipped ${applied.skippedOverridden.length} hand-edited` : ""}. Review on Battle Plan, then Save plan.`);
-          }}>Apply to plan draft</button>
-          <small>Reported attempts stay as they are; unreported ones in these battles are replaced. Nothing is saved until you press Save plan.</small>
-        </div>
-      )}
     </div>
   );
 }

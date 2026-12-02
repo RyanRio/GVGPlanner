@@ -609,7 +609,7 @@ function App() {
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
           <div className="tab-row planning-navigation">
-            {([ ["battle-plan", "Battle Plan"], ["teams", "Teams & Cascade"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"], ["damage-log", "Damage Log"] ] as const).map(([view, label]) => (
+            {([ ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"], ["damage-log", "Damage Log"] ] as const).map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
             ))}
           </div>

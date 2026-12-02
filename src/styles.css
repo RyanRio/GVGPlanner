@@ -552,7 +552,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .projection-figures b { color: var(--ink); font-weight: 600; }
 .projection-line { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--ink); font-size: 0.9rem; }
 
-/* ---------- Teams & cascade ---------- */
+/* ---------- Teams ---------- */
 .teams-workbench .panel-header { align-items: flex-end; }
 .teams-workbench .panel-header .field { min-width: 240px; }
 .stepper { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 18px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -607,18 +607,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .fit.full { background: var(--ok-soft); color: var(--ok); }
 .fit.partial { background: var(--warn-soft); color: var(--warn); }
 
-.issue-list { margin: 0; padding: 10px 14px 10px 30px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 0.88rem; }
-.cascade-table th.past { color: var(--line-strong); }
-.cascade-table td { vertical-align: top; }
-.cascade-table td.has-clears { background: var(--accent-soft); }
-.cascade-table td.has-clears b { color: var(--accent); }
-.cascade-table td small { display: block; color: var(--muted); }
-.cascade-detail { display: block; }
-.cascade-attempts { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 0.86rem; }
-.cascade-attempts li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cascade-attempts small { color: var(--muted); }
-.apply-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
-.apply-bar small { flex-basis: 100%; color: var(--ink-2); }
 .exclude-picker { align-self: end; padding: 8px 0; }
 .exclude-picker[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; }
 .exclude-picker summary { grid-column: 1 / -1; }
@@ -667,7 +655,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .extra-roles legend { padding: 0; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
 .extra-roles .inline-check { margin: 4px 0 0; white-space: nowrap; }
 
-/* Opening lineup (Teams & Cascade → Cascade) */
+/* Opening lineup (Battle Plan) */
 .opening-lineup { display: grid; gap: 10px; align-items: stretch; }
 .opening-lineup > summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
 .opening-lineup > summary .helper { margin: 0; }

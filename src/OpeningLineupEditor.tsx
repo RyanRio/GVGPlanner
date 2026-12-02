@@ -11,9 +11,9 @@ const newStep = (): OpeningStep => ({
 const toggle = (list: number[], n: number) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n].sort((a, b) => a - b));
 
 /**
- * Opening lineup: early circuits played as group efforts by fixed crews. The cascade plays these
- * battles with the crew first (in step order) and keeps everyone else off them unless "others
- * may help" is on. Edits go into the plan draft; Save plan stores them.
+ * Opening lineup: early circuits played as group efforts by fixed crews. The bot counts a crew
+ * member's run on any battle in their step as lineup work. Edits go into the plan draft; Save plan
+ * stores them.
  */
 export function OpeningLineupEditor({ challenge, plan, members, templates, readOnly, onChange }: {
   challenge: GymChallenge;
@@ -44,8 +44,8 @@ export function OpeningLineupEditor({ challenge, plan, members, templates, readO
     <details className="subpanel opening-lineup" open={steps.length > 0 || undefined}>
       <summary><strong>Opening lineup</strong> <span className="helper">{steps.length ? `${steps.length} step${steps.length > 1 ? "s" : ""}` : "Early circuits as group efforts"}</span></summary>
       <p className="helper">
-        Battles in a step are played by its crew only, top step first: when a battle is in two steps, the second crew takes over once the first can't continue.
-        Crew members only play their steps until those battles are done. "Tickets per clear" is used when a team has no damage data yet.
+        Battles in a step are group efforts by its crew, top step first: when a battle is in two steps, the second crew takes over once the first can't continue.
+        A crew member's run on any battle in their step counts as lineup work when reported.
       </p>
       {steps.map((st, index) => (
         <article className="opening-step" key={st.id}>

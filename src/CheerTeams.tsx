@@ -9,7 +9,7 @@ import { TeamPreview } from "./TeamPreview";
 /**
  * Setup & cheer teams: the support runs in the team library (types they're for, or all types),
  * with who in the gym can run each one from their imported roster. Attack teams are edited in
- * Teams & cascade; this view only lists setup and cheer teams.
+ * the Teams tab; this view only lists setup and cheer teams.
  */
 export function CheerTeams({ members, catalog, typeCatalog, isAdmin, challenge }: {
   members: ImportedMember[];
