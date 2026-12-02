@@ -1,0 +1,395 @@
+// Agent/admin CLI for the current challenge's Battle Plan and team library (local Supabase).
+// Reads are free; every write previews a diff and only saves with --apply.
+// Usage: npm.cmd run agent -- <command> [options]    (npm.cmd run agent -- help)
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { PlanOp } from "./lib/agent-ops";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+const HELP = `GVGPlanner agent CLI — current challenge. Local Supabase by default; --remote for the hosted
+project (.env.remote.local). Writes need --apply.
+
+READ
+  status                                 leaders, next circuit, plan version, ticket use
+  show --leader L [--circuit C | --from C --to C]   planned attempts per battle
+  rules --leader L                       battle rule (parameter) for every circuit
+  members [--search text]                gym members (id = what attempts use)
+  pairs <search>                         find canonical pair ids (label/trainer/pokemon/type)
+  owners <pairId,pairId,...>             who owns each pair, and who owns all of them
+  teams [--leader L] [--type T]          team library + who can field each team
+  coverage --leader L [--from C]         per rule: attack teams that fit and members who field them
+
+PLAN WRITES  (preview; add --apply to save)
+  set --leader L --circuit C --attempt SPEC [--attempt SPEC ...] [--notes text]
+                                         replace the battle's unreported attempts
+  add --leader L --circuit C --attempt SPEC [--position N] [--forward]
+                                         append (or insert at N); --forward also fills later same-rule circuits
+  remove --leader L --circuit C --position N
+  clear --leader L --circuit C           delete an unreported battle
+  protect|unprotect --leader L --circuit C
+  notes --leader L --circuit C --text "..."
+  fill --leader L --circuit C [--through T] [--rules same|all|"rule;rule"] [--overwrite]
+                                         copy C forward (default: same rule, to last circuit,
+                                         skipping protected battles and battles with reports)
+  batch <ops.json>                       many ops, one save; JSON array of
+                                         {"op":"set|add|remove|clear|protect|notes|fill", "leader":..., "circuit":..., ...}
+
+TEAM WRITES  (preview; add --apply to save)
+  team-save --name N --type T --pairs id,id,id [--alt 2=id,id] [--leader L | --this-challenge]
+            [--purpose attack|setup|cheer] [--est 3=12.5/6] [--notes text] [--id existingId]
+            type = a Pokémon type or "off-type". Same name/--id updates that team.
+            --est tickets=centerM/sideM (millions). --alt slot=alternate ids (slot 1–3).
+
+ATTEMPT SPEC   member:purpose:tickets[:day][:team]
+  purpose attack|setup, tickets 1–3, day 1–7 or "-",
+  team = pairId,pairId,pairId   or   @Team name   (uses the pairs that member fields)
+  e.g.  alice:attack:2:3:@Water hitters     bob:setup:1:-:001|0025,012|0130
+
+L = leader slot number, leader name, or weakness type.  Add --json to read commands for JSON.`;
+
+/* ---------- args ---------- */
+const argv = process.argv.slice(2);
+const command = argv[0] ?? "help";
+const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help"]);
+const positional: string[] = [];
+const flags = new Map<string, string[]>();
+for (let i = 1; i < argv.length; i++) {
+  const a = argv[i];
+  if (a.startsWith("--")) {
+    const key = a.slice(2);
+    const val = !BOOLEAN_FLAGS.has(key) && argv[i + 1] !== undefined && !argv[i + 1].startsWith("--") ? argv[++i] : "true";
+    flags.set(key, [...(flags.get(key) ?? []), val]);
+  } else positional.push(a);
+}
+const flag = (k: string) => flags.get(k)?.at(-1);
+const has = (k: string) => flags.has(k);
+const need = (k: string) => {
+  const v = flag(k);
+  if (v === undefined || v === "true") throw new Error(`--${k} is required. See: help`);
+  return v;
+};
+const num = (k: string) => {
+  const v = Number(need(k));
+  if (!Number.isFinite(v)) throw new Error(`--${k} must be a number`);
+  return v;
+};
+
+if (command === "help" || has("help")) {
+  console.log(HELP);
+  process.exit(0);
+}
+
+/* ---------- env + client (values are never printed) ---------- */
+// Local (default): .env.local + the seeded local admin.
+// --remote: the hosted project the Rampardos bot uses. Reads bot/.env (never printed) and signs in
+// as RAMPARDOS_REPORTING_PROFILE_ID via a one-time token minted with the service-role key; that key
+// is used for nothing else, so plan reads/writes go through the normal admin RPCs and checks.
+// Optional .env.remote.local overrides: REMOTE_SUPABASE_URL, REMOTE_SUPABASE_ANON_KEY,
+// REMOTE_AGENT_EMAIL + REMOTE_AGENT_PASSWORD (sign in as a different, password-based admin).
+async function readEnv(file: string, optional = false) {
+  const out: Record<string, string> = {};
+  let text: string;
+  try {
+    text = await readFile(path.join(root, file), "utf8");
+  } catch {
+    if (optional) return out;
+    throw new Error(`Missing ${file}.`);
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^([^#=]+)=(.*)$/);
+    if (m) out[m[1].trim()] = m[2].trim().replace(/^"(.*)"$/, "$1");
+  }
+  return out;
+}
+const remote = has("remote");
+type SignIn = (client: NonNullable<typeof import("../src/lib/supabase").supabase>) => Promise<void>;
+let signIn: SignIn;
+if (remote) {
+  const [bot, over] = await Promise.all([readEnv("bot/.env", true), readEnv(".env.remote.local", true)]);
+  const url = over.REMOTE_SUPABASE_URL || bot.RAMPARDOS_SUPABASE_URL;
+  if (!url) throw new Error("No hosted URL: set RAMPARDOS_SUPABASE_URL in bot/.env or REMOTE_SUPABASE_URL in .env.remote.local.");
+  if (/127\.0\.0\.1|localhost/.test(url)) throw new Error("--remote resolved to a local URL; check bot/.env.");
+  let anon = over.REMOTE_SUPABASE_ANON_KEY || process.env.REMOTE_SUPABASE_ANON_KEY;
+  if (!anon) {
+    // Publishable key is public; fetch it with the Management API token if one is set.
+    const ref = new URL(url).host.split(".")[0];
+    const token = process.env.SUPABASE_ACCESS_TOKEN;
+    if (!token) throw new Error("Set REMOTE_SUPABASE_ANON_KEY (the hosted publishable/anon key) in .env.remote.local, or SUPABASE_ACCESS_TOKEN.");
+    const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/api-keys`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`Couldn't fetch the hosted publishable key (Management API ${res.status}). Set REMOTE_SUPABASE_ANON_KEY instead.`);
+    const keys = (await res.json()) as { api_key?: string; name?: string; type?: string }[];
+    anon = keys.find((k) => k.type === "publishable")?.api_key ?? keys.find((k) => k.name === "anon")?.api_key;
+    if (!anon) throw new Error("No publishable/anon key found for the hosted project. Set REMOTE_SUPABASE_ANON_KEY.");
+  }
+  process.env.VITE_SUPABASE_URL = url;
+  process.env.VITE_SUPABASE_ANON_KEY = anon;
+  if (over.REMOTE_AGENT_EMAIL && over.REMOTE_AGENT_PASSWORD) {
+    signIn = async (client) => {
+      const r = await client.auth.signInWithPassword({ email: over.REMOTE_AGENT_EMAIL, password: over.REMOTE_AGENT_PASSWORD });
+      if (r.error) throw new Error(`Hosted sign-in failed (${r.error.message}).`);
+    };
+  } else {
+    const serviceKey = bot.RAMPARDOS_SUPABASE_SERVICE_ROLE_KEY;
+    const profileId = bot.RAMPARDOS_REPORTING_PROFILE_ID;
+    if (!serviceKey || !profileId) throw new Error("bot/.env needs RAMPARDOS_SUPABASE_SERVICE_ROLE_KEY and RAMPARDOS_REPORTING_PROFILE_ID (or set REMOTE_AGENT_EMAIL/PASSWORD).");
+    signIn = async (client) => {
+      const { createClient } = await import("@supabase/supabase-js");
+      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const user = await admin.auth.admin.getUserById(profileId);
+      const email = user.data.user?.email;
+      if (user.error || !email) throw new Error(`Reporting profile ${profileId} has no email login (${user.error?.message ?? "no email"}).`);
+      const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      if (link.error) throw new Error(`Couldn't create a sign-in token (${link.error.message}).`);
+      const r = await client.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: "magiclink" });
+      if (r.error) throw new Error(`Hosted sign-in failed (${r.error.message}).`);
+    };
+  }
+} else {
+  const env = await readEnv(".env.local");
+  for (const [k, v] of Object.entries(env)) if (process.env[k] === undefined) process.env[k] = v;
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(process.env.VITE_SUPABASE_URL ?? ""))
+    throw new Error("VITE_SUPABASE_URL in .env.local is not local. Use --remote for the hosted project.");
+  signIn = async (client) => {
+    const r = await client.auth
+      .signInWithPassword({ email: process.env.LOCAL_ADMIN_EMAIL ?? "admin@gvgplanner.local", password: process.env.LOCAL_ADMIN_PASSWORD ?? "GauntletAdmin123!" })
+      .catch((e: Error) => {
+        throw new Error(`Can't reach local Supabase (${e.message}). Start it (npx supabase start) and run this on the same machine.`);
+      });
+    if (r.error) throw new Error(`Local admin sign-in failed (${r.error.message}). Is Supabase running? npx supabase status`);
+  };
+}
+const target = remote ? `HOSTED ${new URL(process.env.VITE_SUPABASE_URL!).host}` : "local";
+
+const { supabase } = await import("../src/lib/supabase");
+const data = await import("../src/lib/gvg-data");
+const planData = await import("../src/lib/battle-plan-data");
+const teamData = await import("../src/lib/team-templates-data");
+const ops = await import("./lib/agent-ops");
+const bp = await import("../src/lib/battle-plan");
+const tp = await import("../src/lib/team-planning");
+if (!supabase) throw new Error("Supabase is not configured.");
+
+await signIn(supabase);
+if (!json()) console.error(`[target: ${target}]`);
+function json() {
+  return has("json");
+}
+
+try {
+  const current = await data.fetchCurrentChallenge();
+  if (!current) throw new Error("No current challenge.");
+  const challenge = current;
+  const [members, catalogFull, templates, workspace] = await Promise.all([
+    data.fetchImportedMembers(),
+    data.fetchCatalog(),
+    teamData.fetchTeamTemplates(),
+    planData.fetchBattleWorkspace(challenge.id),
+  ]);
+  const catalog = catalogFull.byId;
+  const ctx = { challenge, members, templates, catalog };
+  const { plan, reports } = workspace;
+  const json = has("json");
+  const out = (value: unknown, text: () => string) => console.log(json ? JSON.stringify(value, null, 2) : text());
+  const leaderArg = () => ops.resolveLeader(challenge, need("leader"));
+  const leaderName = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
+  const pairLabel = (id: string) => catalog.get(id)?.label ?? id;
+
+  async function commitPlan(next: BattlePlan, notes: string[]) {
+    for (const n of notes) console.log(n);
+    const diff = ops.diffPlans(ctx, plan, next, reports);
+    if (!diff.length) return console.log("No changes.");
+    console.log(diff.join("\n\n"));
+    if (!has("apply")) return console.log(`\nPREVIEW ONLY (${target}, plan v${plan.version}). Re-run with --apply to save.`);
+    await planData.saveBattlePlan(challenge.id, next);
+    console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
+  }
+  type BattlePlan = typeof plan;
+
+  switch (command) {
+    case "status": {
+      const rows = challenge.leaders.map((l) => {
+        const next = bp.nextCircuit(plan, reports, l.slotNumber);
+        const planned = plan.cells.filter((c) => c.leaderSlot === l.slotNumber && c.attempts.length).map((c) => c.circuit).sort((a, b) => a - b);
+        return { slot: l.slotNumber, leader: l.leaderName, weakness: l.weaknessType, nextCircuit: next, plannedCircuits: planned };
+      });
+      const tickets = members.map((m) => {
+        const spent = reports.filter((r) => r.memberId === m.id && (r.status === "completed" || r.status === "in_progress")).reduce((s, r) => s + r.tickets, 0);
+        const reported = new Set(reports.filter((r) => r.status !== "void").map((r) => r.attemptId));
+        const planned = plan.cells.flatMap((c) => c.attempts).filter((a) => a.memberId === m.id && !reported.has(a.id)).reduce((s, a) => s + a.tickets, 0);
+        return { member: m.displayName, id: m.id, spent, planned, left: 30 - spent - planned };
+      });
+      out({ challenge: challenge.name, planVersion: plan.version, circuitCount: plan.circuitCount, leaders: rows, tickets }, () =>
+        [
+          `${challenge.name} · plan v${plan.version} · ${plan.circuitCount} circuits`,
+          ...rows.map((r) => `  ${r.slot}. ${r.leader} (${r.weakness}) · next C${r.nextCircuit ?? "done"} · planned ${r.plannedCircuits.length ? `C${r.plannedCircuits.join(",")}` : "none"}`),
+          "",
+          "Tickets (of 30): spent + planned → left",
+          ...tickets.filter((t) => t.spent || t.planned).map((t) => `  ${t.member}: ${t.spent} + ${t.planned} → ${t.left}${t.left < 0 ? "  ⚠ OVER" : ""}`),
+          `  (${tickets.filter((t) => !t.spent && !t.planned).length} members with nothing planned)`,
+        ].join("\n"),
+      );
+      break;
+    }
+    case "show": {
+      const slot = leaderArg();
+      const from = has("circuit") ? num("circuit") : has("from") ? num("from") : 1;
+      const to = has("circuit") ? num("circuit") : has("to") ? num("to") : plan.circuitCount;
+      const cells = Array.from({ length: to - from + 1 }, (_, i) => bp.getCell(plan, slot, from + i));
+      out(cells, () => [`${leaderName(slot)} (slot ${slot})`, ...cells.map((c) => ops.describeCell(ctx, c, reports))].join("\n"));
+      break;
+    }
+    case "rules": {
+      const slot = leaderArg();
+      const rows = Array.from({ length: plan.circuitCount }, (_, i) => ({ circuit: i + 1, key: bp.battleRuleKey(challenge, i + 1, slot), label: bp.battleRule(challenge, i + 1, slot) }));
+      out(rows, () => rows.map((r) => `C${r.circuit}: ${r.label}${r.key ? `   [key: ${r.key}]` : ""}`).join("\n"));
+      break;
+    }
+    case "members": {
+      const q = flag("search")?.toLowerCase();
+      const rows = members.filter((m) => !q || m.displayName.toLowerCase().includes(q) || m.id.includes(q)).map((m) => ({ id: m.id, name: m.displayName, pairs: m.pairs.length }));
+      out(rows, () => rows.map((r) => `${r.id}  ${r.name}  (${r.pairs} pairs)`).join("\n"));
+      break;
+    }
+    case "pairs": {
+      const q = positional.join(" ").toLowerCase();
+      if (!q) throw new Error("pairs <search>");
+      const rows = [...catalog.values()]
+        .filter((p) => [p.label, p.trainerName, p.pokemonName, p.type, p.roleLabel, p.exRoleLabel].some((s) => s?.toLowerCase().includes(q)))
+        .slice(0, 40)
+        .map((p) => ({ id: p.pairId, label: p.label, type: p.type, role: p.roleLabel, ex: p.exRoleLabel, owners: members.filter((m) => m.pairs.some((x) => x.pairId === p.pairId)).length }));
+      out(rows, () => rows.map((r) => `${r.id}  ${r.label} · ${r.type} · ${r.role}${r.ex ? ` / EX ${r.ex}` : ""} · ${r.owners} owners`).join("\n") || "No match.");
+      break;
+    }
+    case "owners": {
+      const ids = ops.checkPairs(ctx, positional.join(",").split(",").map((s) => s.trim()).filter(Boolean));
+      const per = ids.map((id) => ({ id, label: pairLabel(id), owners: members.filter((m) => m.pairs.some((p) => p.pairId === id)).map((m) => {
+        const p = m.pairs.find((x) => x.pairId === id)!;
+        return `${m.displayName} ${tp.buildLabel(p)}`;
+      }) }));
+      const all = members.filter((m) => ids.every((id) => m.pairs.some((p) => p.pairId === id))).map((m) => m.displayName);
+      out({ pairs: per, ownAll: all }, () => [...per.map((p) => `${p.label} (${p.id}): ${p.owners.join(", ") || "nobody"}`), `Own all: ${all.join(", ") || "nobody"}`].join("\n"));
+      break;
+    }
+    case "teams": {
+      const list = has("leader") ? tp.teamsForLeader(templates, challenge, leaderArg()) : templates;
+      const type = flag("type")?.toLowerCase();
+      const rows = list.filter((t) => !type || t.type.toLowerCase() === type).map((t) => ({
+        id: t.id, name: t.name, type: t.type, purpose: t.purpose, leaderSlot: t.leaderSlot, thisChallengeOnly: Boolean(t.challengeId),
+        pairs: t.slots.map((s) => `${pairLabel(s.pairId)}${s.alternates.length ? ` (alt: ${s.alternates.map(pairLabel).join(", ")})` : ""}`),
+        estimates: t.estimates, ...ops.fielders(t, members),
+      }));
+      out(rows, () =>
+        rows.map((r) => [
+          `${r.name} · ${r.type} · ${r.purpose}${r.leaderSlot ? ` · ${leaderName(r.leaderSlot)} only` : ""}  [${r.id}]`,
+          `   ${r.pairs.join(" / ")}`,
+          `   est: ${Object.entries(r.estimates).map(([k, v]) => `${k}t ${(v!.center / 1e6).toFixed(1)}M/${(v!.side / 1e6).toFixed(1)}M`).join(", ") || "none"}`,
+          `   fielded by (${r.full.length}): ${r.full.join(", ") || "nobody"}${r.partial.length ? ` · one short: ${r.partial.join(", ")}` : ""}`,
+        ].join("\n")).join("\n") || "No teams.",
+      );
+      break;
+    }
+    case "coverage": {
+      const slot = leaderArg();
+      const from = has("from") ? num("from") : 1;
+      const { fetchTypePairCatalog } = await import("../src/lib/type-pair-data");
+      const typeCatalog = await fetchTypePairCatalog();
+      const weakness = challenge.leaders.find((l) => l.slotNumber === slot)!.weaknessType;
+      const byRule = new Map<string, number[]>();
+      for (let c = from; c <= plan.circuitCount; c++) {
+        const k = bp.battleRuleKey(challenge, c, slot);
+        byRule.set(k, [...(byRule.get(k) ?? []), c]);
+      }
+      const attackTeams = tp.teamsForLeader(templates, challenge, slot).filter((t) => t.purpose === "attack");
+      const rows = [...byRule.entries()].map(([rule, circuits]) => {
+        const fitting = attackTeams
+          .filter((t) => tp.teamFitsBattle(t, tp.damageProfile(t, typeCatalog, catalog), rule, weakness))
+          .map((t) => ({ name: t.name, estimate: Object.keys(t.estimates).length > 0, fielders: ops.fielders(t, members).full }));
+        return { rule: bp.battleRule(challenge, circuits[0], slot), circuits, teams: fitting, gap: !fitting.some((t) => t.fielders.length) };
+      });
+      out(rows, () =>
+        [`${leaderName(slot)} (${weakness}) — attack teams per battle rule`, ...rows.map((r) => [
+          `C${r.circuits.join(",")}: ${r.rule}${r.gap ? "   ⚠ NO FIELDED TEAM" : ""}`,
+          ...(r.teams.length ? r.teams.map((t) => `   ${t.name}${t.estimate ? "" : " (no estimate)"}: ${t.fielders.join(", ") || "nobody can field"}`) : ["   (no team in the library fits)"]),
+        ].join("\n"))].join("\n"),
+      );
+      break;
+    }
+    case "set":
+    case "add":
+    case "remove":
+    case "clear":
+    case "protect":
+    case "unprotect":
+    case "notes":
+    case "fill": {
+      const base = { leader: need("leader"), circuit: num("circuit") };
+      const rulesFlag = flag("rules");
+      const op: PlanOp =
+        command === "set" ? { op: "set", ...base, attempts: flags.get("attempt") ?? [], notes: flag("notes") }
+        : command === "add" ? { op: "add", ...base, attempt: need("attempt"), position: has("position") ? num("position") : undefined, forward: has("forward") }
+        : command === "remove" ? { op: "remove", ...base, position: num("position") }
+        : command === "clear" ? { op: "clear", ...base }
+        : command === "notes" ? { op: "notes", ...base, notes: need("text") }
+        : command === "fill" ? { op: "fill", ...base, through: has("through") ? num("through") : undefined, overwrite: has("overwrite"),
+            rules: !rulesFlag || rulesFlag === "same" ? "same" : rulesFlag === "all" ? "all" : rulesFlag.split(";").map((s) => s.trim()) }
+        : { op: "protect", ...base, value: command === "protect" };
+      if (op.op === "set" && !op.attempts.length) throw new Error("set needs at least one --attempt (use clear to empty a battle).");
+      const r = ops.applyOp(ctx, plan, reports, op);
+      await commitPlan(r.plan, r.notes);
+      break;
+    }
+    case "batch": {
+      const file = positional[0];
+      if (!file) throw new Error("batch <ops.json>");
+      const list = JSON.parse(await readFile(path.resolve(process.cwd(), file), "utf8")) as PlanOp[];
+      if (!Array.isArray(list)) throw new Error("Batch file must be a JSON array of ops.");
+      let next = plan;
+      const notes: string[] = [];
+      list.forEach((op, i) => {
+        try {
+          const r = ops.applyOp(ctx, next, reports, op);
+          next = r.plan;
+          notes.push(...r.notes);
+        } catch (e) {
+          throw new Error(`op #${i + 1} (${op.op}): ${(e as Error).message}`);
+        }
+      });
+      await commitPlan(next, notes);
+      break;
+    }
+    case "team-save": {
+      const alternates: Record<number, string[]> = {};
+      for (const a of flags.get("alt") ?? []) {
+        const m = a.match(/^([123])=(.+)$/);
+        if (!m) throw new Error(`--alt must look like 2=id,id (got "${a}")`);
+        alternates[Number(m[1])] = m[2].split(",").map((s) => s.trim());
+      }
+      const team = ops.buildTeam(ctx, {
+        id: flag("id"), name: need("name"), type: need("type"),
+        pairs: need("pairs").split(",").map((s) => s.trim()).filter(Boolean), alternates,
+        purpose: flag("purpose") as "attack" | "setup" | "cheer" | undefined,
+        leaderSlot: has("leader") ? leaderArg() : null, thisChallenge: has("this-challenge"),
+        estimates: flags.get("est"), notes: flag("notes"),
+      });
+      const existing = templates.find((t) => t.id === team.id);
+      const f = ops.fielders(team, members);
+      console.log(`${existing ? "UPDATE" : "NEW"} team "${team.name}" · ${team.type} · ${team.purpose}${team.leaderSlot ? ` · ${leaderName(team.leaderSlot)} only` : team.challengeId ? " · this challenge" : ""}`);
+      console.log(`   ${team.slots.map((s) => `${pairLabel(s.pairId)}${s.alternates.length ? ` (alt: ${s.alternates.map(pairLabel).join(", ")})` : ""}`).join(" / ")}`);
+      console.log(`   est: ${Object.entries(team.estimates).map(([k, v]) => `${k}t ${(v!.center / 1e6).toFixed(1)}M/${(v!.side / 1e6).toFixed(1)}M`).join(", ") || "none"}`);
+      console.log(`   fielded by (${f.full.length}): ${f.full.join(", ") || "nobody"}${f.partial.length ? ` · one short: ${f.partial.join(", ")}` : ""}`);
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      await teamData.saveTeamTemplate(team);
+      console.log(`\nSaved team ${team.id} to ${target}.`);
+      break;
+    }
+    default:
+      throw new Error(`Unknown command "${command}". See: help`);
+  }
+} finally {
+  await supabase.auth.signOut();
+}

@@ -14,7 +14,10 @@
 - Integration SQL tests must roll back. Bulk/planner writes stay preview-first (`--apply` is explicit).
 - Pair identity = SyncPairsTracker canonical id, never display names.
 
+## Agent CLI
+- `npm.cmd run agent -- help`: read/write the current challenge's Battle Plan and team library on local Supabase (signs in as the local admin). Writes print a diff and save only with `--apply`. Add `--remote` to target the hosted project (signs in as `RAMPARDOS_REPORTING_PROFILE_ID` using `bot/.env`; never print those values). Pure logic lives in `scripts/lib/agent-ops.ts`.
+
 ## Verification
-- `npm.cmd run test:battle-plan`, `test:type-catalog`, `test:challenge-form`, `test:gvg-datamine`; `npm --prefix bot test`.
+- `npm.cmd run test:battle-plan`, `test:type-catalog`, `test:challenge-form`, `test:gvg-datamine`, `test:agent`; `npm --prefix bot test`.
 - UI changes: build (`npm.cmd run build`) and check desktop + mobile widths.
 - Debug scripts/screens go in `exports/` (gitignored); don't add new ones to the repo root.
