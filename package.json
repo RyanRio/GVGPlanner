@@ -11,7 +11,7 @@
     "seed:auth-local": "node scripts/seed-local-auth.mjs",
     "sync:catalog-local": "node scripts/sync-catalog-local.mjs",
     "sync:catalog-remote": "node scripts/sync-catalog-remote.mjs",
-    "import:rosters-local": "node scripts/import-rosters-local.mjs",
+    "import:rosters": "node scripts/import-rosters.mjs",
     "apply:gvg-meta-local": "tsx scripts/apply-current-gvg-metadata.ts",
     "export:challenge-local": "tsx scripts/export-challenge-local.ts",
     "export:challenge-move-levels-local": "tsx scripts/export-challenge-move-levels-local.ts",
@@ -30,7 +30,8 @@
     "test:damage-log": "tsx --test scripts/lib/damage-log.test.ts",
     "test:discord-post": "node --test shared/discord-plan-post.test.mjs",
     "test:teams": "tsx --test scripts/lib/team-planning.test.ts scripts/lib/cheer-teams.test.ts",
-    "test:run-result": "node --test shared/run-result.test.mjs"
+    "test:run-result": "node --test shared/run-result.test.mjs",
+    "test:roster-import": "node --test scripts/lib/roster-import.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

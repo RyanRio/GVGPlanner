@@ -63,7 +63,9 @@ Excel exporters read `member_current_roster` in Supabase. The static roster brow
 
 ```sh
 npm run sync:catalog-local
-npm run import:rosters-local
+npm run sync:catalog-remote -- <project-ref>
+npm run import:rosters -- --project-ref <project-ref>          # preview
+npm run import:rosters -- --project-ref <project-ref> --apply  # write local + hosted
 npm run export:challenge-move-levels-local
 npm run browser:data
 ```
@@ -76,7 +78,7 @@ To update a hosted catalog, set `SUPABASE_ACCESS_TOKEN` in your shell to a [Supa
 npm run sync:catalog-remote -- <project-ref>
 ```
 
-This regenerates the SQL from the checked-out SyncPairsTracker data and upserts `sync_pairs` in the specified project. The local sync command targets the Docker database.
+This regenerates the SQL from the checked-out SyncPairsTracker data and upserts `sync_pairs` in the specified project. If you omit `<project-ref>`, it uses `SUPABASE_PROJECT_REF`; `import:rosters` reads the same variable. The local sync command targets the Docker database.
 
 In Challenge Admin, each leader has separate **Physical damage**, **Special damage**, and **Sub DPS** important-pair inputs. Sub DPS is for pairs providing important effects such as EX zones without being the main damage dealer. Adding a pair to Sub DPS moves it out of the primary damage lists; adding it back to a damage list reclassifies it. Add a mixed attacker to both damage lists; ownership and recommendation scoring still count it once. Existing selections appear as **Unclassified** with buttons to classify them. Categories are saved per leader, displayed in the planner and standard challenge workbook, and preserved by datamine reimports. Setup-pair inputs are unchanged. Recommendations remain overall leader coverage; categories do not automatically filter recommendations by the selected round.
 
@@ -167,11 +169,12 @@ The production build offers **Sign in with Discord**. A gym officer uses the exi
 
 Run the local [Discord web access integration test](scripts/lib/discord-web-access.integration.sql) with a seeded gym and a challenge. Its fixtures roll back.
 
-## Bulk local roster import
-- Run `npm run import:rosters-local -- "<directory>"` to recursively import every `.json` roster file in a folder.
-- The member name is taken from the filename stem.
-- Example: `Ryan.json` imports as member `Ryan`.
-- If you omit the directory, it defaults to `../GauntletPlanner`.
+## Bulk roster import
+- `npm run import:rosters -- --project-ref <project-ref> [--apply] ["<directory>"]` recursively imports every SyncPairsTracker `.json` export in a folder (default `mastersofdiscord`) into local Supabase **and** the hosted project.
+- Without `--apply` it only previews matched/unmatched counts per target; nothing is written. Each target matches pairs against its own `sync_pairs` catalog, so sync the hosted catalog first.
+- `--local-only` / `--remote-only` limit the targets. The project ref can also come from `SUPABASE_PROJECT_REF`.
+- Local import signs in as the provisioned local member. Hosted import uses the Management API with `SUPABASE_ACCESS_TOKEN` (Database → Read and write) and records the gym's admin profile (a non-Discord provisioned profile first) as the importer, because the public `import_member_roster` RPC only lets Discord members import their own linked roster.
+- The member name is taken from the filename stem. Example: `Ryan.json` imports as member `Ryan`.
 
 ## Current architecture
 - `sync_pairs` is the database-owned catalog and is seeded from SyncPairsTracker data.

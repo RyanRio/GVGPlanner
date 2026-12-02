@@ -2,9 +2,10 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const [projectRef, ...extraArgs] = process.argv.slice(2);
+const [argRef, ...extraArgs] = process.argv.slice(2);
+const projectRef = argRef ?? process.env.SUPABASE_PROJECT_REF?.trim();
 if (!/^[a-z0-9]{20}$/.test(projectRef ?? "") || extraArgs.length) {
-  throw new Error("Usage: npm run sync:catalog-remote -- <project-ref>");
+  throw new Error("Usage: npm run sync:catalog-remote -- <project-ref> (or set SUPABASE_PROJECT_REF)");
 }
 
 const { SUPABASE_ACCESS_TOKEN: accessToken, ...generatorEnv } = process.env;
