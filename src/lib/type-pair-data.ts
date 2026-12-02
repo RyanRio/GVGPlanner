@@ -8,7 +8,7 @@ export async function fetchTypePairCatalog(): Promise<TypePairEntry[]> {
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase
       .from("gym_type_pair_catalog")
-      .select("useful_type,pair_id,damage_category,notes")
+      .select("useful_type,pair_id,damage_category,notes,extra_roles")
       .order("useful_type")
       .order("pair_id")
       .range(offset, offset + 999);
@@ -20,6 +20,9 @@ export async function fetchTypePairCatalog(): Promise<TypePairEntry[]> {
         damageCategory:
           entry.damage_category as TypePairEntry["damageCategory"],
         notes: entry.notes,
+        extraRoles: ((entry.extra_roles ?? []) as string[]).filter(
+          (r): r is "sub_dps" | "rebuff" => r === "sub_dps" || r === "rebuff",
+        ),
       })),
     );
     if (data.length < 1000) return entries;
@@ -33,6 +36,7 @@ export async function saveTypePairCatalog(entries: TypePairEntry[]) {
       pair_id: entry.pairId,
       damage_category: entry.damageCategory,
       notes: entry.notes,
+      ...(entry.extraRoles ? { extra_roles: entry.extraRoles.filter((r) => r !== entry.damageCategory) } : {}),
     })),
   });
   if (error) throw new Error(error.message);

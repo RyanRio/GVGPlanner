@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cheerTeamKey, cheerTeamOverview, cheerTeamsAsTemplates, copiesFor, copyTargets, type CheerTeam } from "../../src/lib/cheer-teams";
+import { cheerPairGroups, cheerTeamKey, cheerTeamOverview, cheerTeamsAsTemplates, copiesFor, copyTargets, type CheerTeam } from "../../src/lib/cheer-teams";
 import type { ImportedMember } from "../../src/types";
 
 const pair = (pairId: string) => ({
@@ -64,4 +64,28 @@ test("cheerTeamsAsTemplates returns only that member's teams", () => {
   assert.equal(t.length, 1);
   assert.equal(t[0].purpose, "cheer");
   assert.match(t[0].name, /^Cheer: /);
+});
+
+test("cheerPairGroups: only owned cheer-capable pairs, catalog sections first", () => {
+  const m = {
+    ...member("zed", ["brk", "deb", "reb", "atkReb", "typesup", "atkSup", "supRole", "exSup", "striker", "unowned-never"]),
+  } as ImportedMember;
+  m.pairs = m.pairs.map((p) => ({ ...p, roleLabel: p.pairId === "supRole" ? "Support" : "Strike (Physical)", exRoleLabel: p.pairId === "exSup" ? "Support" : "" }));
+  const typeCatalog = [
+    { usefulType: "Physical break", pairId: "brk", damageCategory: "sub_dps", notes: "" },
+    { usefulType: "Support & debuff", pairId: "deb", damageCategory: "sub_dps", notes: "" },
+    { usefulType: "Water", pairId: "reb", damageCategory: "rebuff", notes: "" },
+    { usefulType: "Fire", pairId: "typesup", damageCategory: "sub_dps", notes: "" },
+    { usefulType: "Fire", pairId: "striker", damageCategory: "physical", notes: "" },
+    { usefulType: "Grass", pairId: "atkReb", damageCategory: "special", notes: "", extraRoles: ["rebuff"] },
+    { usefulType: "Ice", pairId: "atkSup", damageCategory: "physical", notes: "", extraRoles: ["sub_dps"] },
+    { usefulType: "Support & debuff", pairId: "notOwned", damageCategory: "sub_dps", notes: "" },
+  ] as never;
+  const groups = cheerPairGroups(m, typeCatalog);
+  assert.deepEqual(groups.map((g) => [g.label, g.pairIds]), [
+    ["Breaks", ["brk"]], ["Support & debuff", ["deb"]], ["Rebuff", ["reb", "atkReb"]],
+    ["Type support (Pair Catalog)", ["typesup", "atkSup"]], ["Other Support-role pairs", ["supRole", "exSup"]],
+  ]);
+  const all = cheerPairGroups(m, typeCatalog, true);
+  assert.deepEqual(all.at(-1), { label: "Rest of roster", pairIds: ["striker", "unowned-never"] });
 });

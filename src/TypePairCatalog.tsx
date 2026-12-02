@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { GymChallenge, PairCatalog } from "./types";
 import { damageLabels } from "./lib/important-pairs";
-import { generalistSections, isGeneralistSection, pokemonTypes, sectionCategories } from "./lib/type-pair-catalog";
+import { extraRoleLabels, extraRolesOf, generalistSections, isGeneralistSection, pokemonTypes, sectionCategories, type ExtraRole } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 
 const sectionHelp: Record<string, string> = {
@@ -37,6 +37,7 @@ export function TypePairCatalog({
   const allowed = sectionCategories(section);
   const [category, setCategory] = useState<TypePairEntry["damageCategory"]>(allowed[0]);
   const [notes, setNotes] = useState("");
+  const [extras, setExtras] = useState<ExtraRole[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const count = (name: string) => entries.filter((e) => e.usefulType === name).length;
@@ -48,6 +49,7 @@ export function TypePairCatalog({
     setPairInput("");
     setNotes("");
     setCategory(sectionCategories(next)[0]);
+    setExtras([]);
     setMessage("");
   }
   async function run(action: () => Promise<void>, success: string) {
@@ -95,8 +97,8 @@ export function TypePairCatalog({
 
       <p className="helper">
         {generalist ? sectionHelp[section]
-          : usedBy.length ? `${section} attackers, support and rebuff pairs for ${usedBy.join(", ")}.`
-          : `${section} attackers, support and rebuff pairs.`}
+          : usedBy.length ? `${section} attackers, support and rebuff pairs for ${usedBy.join(", ")}. A pair can have one main role plus support and/or rebuff.`
+          : `${section} attackers, support and rebuff pairs. A pair can have one main role plus support and/or rebuff.`}
       </p>
 
       <form
@@ -109,9 +111,10 @@ export function TypePairCatalog({
             return;
           }
           void run(async () => {
-            await onSave([{ usefulType: section, pairId: pair.pairId, damageCategory: category, notes }]);
+            await onSave([{ usefulType: section, pairId: pair.pairId, damageCategory: category, notes, ...(generalist ? {} : { extraRoles: extras.filter((r) => r !== category) }) }]);
             setPairInput("");
             setNotes("");
+            setExtras([]);
           }, `${pair.label} saved to ${section}.`);
         }}
       >
@@ -130,6 +133,18 @@ export function TypePairCatalog({
             </select>
           </label>
         ) : <span />}
+        {generalist ? <span /> : (
+          <fieldset className="extra-roles">
+            <legend>Also</legend>
+            {(["sub_dps", "rebuff"] as const).filter((r) => r !== category).map((r) => (
+              <label className="inline-check" key={r}>
+                <input type="checkbox" checked={extras.includes(r)}
+                  onChange={(event) => setExtras((current) => event.target.checked ? [...current, r] : current.filter((x) => x !== r))} />
+                {r === "sub_dps" ? "Support" : "Applies rebuff"}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <label className="field">
           <span>Notes</span>
           <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Why this pair is useful" />
@@ -154,7 +169,7 @@ export function TypePairCatalog({
                 <tr key={entry.pairId}>
                   <td>{pair?.label ?? entry.pairId}</td>
                   <td>{pair?.type}</td>
-                  {!generalist || section === "Off-type" ? <td>{damageLabels[entry.damageCategory]}{fixable && <small> · reclassify</small>}</td> : null}
+                  {!generalist || section === "Off-type" ? <td>{damageLabels[entry.damageCategory]}{extraRolesOf(entry).map((r) => ` + ${extraRoleLabels[r]}`).join("")}{fixable && <small> · reclassify</small>}</td> : null}
                   <td>{entry.notes}</td>
                   <td>
                     <div className="button-row">
@@ -162,6 +177,7 @@ export function TypePairCatalog({
                         setPairInput(pair?.label ?? entry.pairId);
                         setCategory(allowed.includes(entry.damageCategory) ? entry.damageCategory : allowed[0]);
                         setNotes(entry.notes);
+                        setExtras(extraRolesOf(entry));
                       }}>Edit</button>
                       <button className="ghost-button" type="button" disabled={busy}
                         onClick={() => void run(() => onDelete(entry), `Removed from ${section}. Challenges updated.`)}>Remove</button>

@@ -36,12 +36,24 @@ export function sectionCategories(section: string): DamageCategory[] {
   if (isGeneralistSection(section)) return ["sub_dps"];
   return ["physical", "special", "both", "sub_dps", "rebuff"];
 }
+export type ExtraRole = "sub_dps" | "rebuff";
+export const extraRoleLabels: Record<ExtraRole, string> = { sub_dps: "support", rebuff: "rebuff" };
 export interface TypePairEntry {
   usefulType: string;
   pairId: string;
+  /** Main role. */
   damageCategory: DamageCategory;
   notes: string;
+  /** Roles on top of the main one (type sections): e.g. a physical attacker that also applies rebuff. */
+  extraRoles?: ExtraRole[];
 }
+/** Does this entry support (main or extra role)? */
+export const entrySupports = (e: TypePairEntry) => e.damageCategory === "sub_dps" || Boolean(e.extraRoles?.includes("sub_dps"));
+/** Does this entry apply rebuff (main or extra role)? */
+export const entryRebuffs = (e: TypePairEntry) => e.damageCategory === "rebuff" || Boolean(e.extraRoles?.includes("rebuff"));
+/** Extra roles that add something to the main role, in display order. */
+export const extraRolesOf = (e: TypePairEntry): ExtraRole[] =>
+  (["sub_dps", "rebuff"] as const).filter((r) => r !== e.damageCategory && e.extraRoles?.includes(r));
 export interface CatalogSelection {
   types: string[];
   damage: "physical" | "special" | "both";

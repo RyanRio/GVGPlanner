@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ImportedMember, PairCatalog } from "./types";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildLabel, fieldTeam } from "./lib/team-planning";
-import { cheerTeamOverview, copiesFor, copyTargets, type CheerTeam } from "./lib/cheer-teams";
+import { cheerPairGroups, cheerTeamOverview, copiesFor, copyTargets, type CheerTeam } from "./lib/cheer-teams";
 import { deleteCheerTeam, fetchCheerTeams, saveCheerTeams } from "./lib/cheer-teams-data";
 import { TeamPreview } from "./TeamPreview";
 import { shortLabel } from "./TeamEditor";
@@ -193,20 +193,16 @@ function CheerTeamEditor({ initial, member, catalog, typeCatalog, busy, onSave, 
   const chosen = team.slots.filter((s) => s.pairId);
   const autoName = chosen.map((s) => shortLabel(catalog.byId.get(s.pairId), s.pairId)).join(" + ");
 
-  // Only pairs this member owns: Pair Catalog cheer/support/break pairs first, then the rest.
+  // Only cheer-capable pairs this member owns: breaks, support/debuff, rebuff, Support roles.
+  const [showAll, setShowAll] = useState(false);
   const groups = useMemo(() => {
     const owned = new Map(member.pairs.map((p) => [p.pairId, p]));
-    const seen = new Set<string>();
-    const opt = (id: string) => ({ id, label: `${catalog.byId.get(id)?.label ?? owned.get(id)?.label ?? id} · ${buildLabel(owned.get(id)!)}` });
-    const take = (ids: string[]) => ids.filter((id) => owned.has(id) && !seen.has(id) && seen.add(id)).map(opt).sort((a, b) => a.label.localeCompare(b.label));
-    const section = (name: string) => typeCatalog.filter((e) => e.usefulType === name).map((e) => e.pairId);
-    return [
-      { label: "Cheer (Pair Catalog)", options: take(section("Cheer")) },
-      { label: "Support & debuff", options: take(section("Support & debuff")) },
-      { label: "Breaks", options: take([...section("Physical break"), ...section("Special break")]) },
-      { label: "Other owned pairs", options: take(member.pairs.map((p) => p.pairId)) },
-    ].filter((g) => g.options.length);
-  }, [member, catalog, typeCatalog]);
+    const label = (id: string) => `${catalog.byId.get(id)?.label ?? owned.get(id)?.label ?? id} · ${buildLabel(owned.get(id)!)}`;
+    return cheerPairGroups(member, typeCatalog, showAll).map((g) => ({
+      label: g.label,
+      options: g.pairIds.map((id) => ({ id, label: label(id) })).sort((a, b) => a.label.localeCompare(b.label)),
+    }));
+  }, [member, catalog, typeCatalog, showAll]);
   const listed = new Set(groups.flatMap((g) => g.options.map((o) => o.id)));
 
   return (
@@ -218,7 +214,7 @@ function CheerTeamEditor({ initial, member, catalog, typeCatalog, busy, onSave, 
             <span>Pair {i + 1}</span>
             <select value={s.pairId} onChange={(e) => setTeam((t) => ({ ...t, slots: t.slots.map((x, j) => (j === i ? { pairId: e.target.value, alternates: [] } : x)) }))}>
               <option value="">— none —</option>
-              {s.pairId && !listed.has(s.pairId) && <option value={s.pairId}>{catalog.byId.get(s.pairId)?.label ?? s.pairId} (not owned)</option>}
+              {s.pairId && !listed.has(s.pairId) && <option value={s.pairId}>{catalog.byId.get(s.pairId)?.label ?? s.pairId} (not in this list)</option>}
               {groups.map((g) => (
                 <optgroup key={g.label} label={g.label}>
                   {g.options.filter((o) => o.id === s.pairId || !team.slots.some((x) => x.pairId === o.id)).map((o) => (
@@ -240,6 +236,7 @@ function CheerTeamEditor({ initial, member, catalog, typeCatalog, busy, onSave, 
           <input value={team.notes} placeholder="What it leaves behind, sync timing…" onChange={(e) => setTeam((t) => ({ ...t, notes: e.target.value }))} />
         </label>
       </div>
+      <label className="inline-check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Show the rest of {member.displayName}'s roster</label>
       {!member.pairs.length && <p className="warning">{member.displayName} has no imported roster yet.</p>}
       <div className="button-row">
         <button className="primary-button" type="button" disabled={!chosen.length || busy}

@@ -19,7 +19,7 @@ import {
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
-import { isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
+import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
 import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
 import { TeamPreview } from "./TeamPreview";
@@ -137,7 +137,7 @@ export function TeamsWorkbench({
                     return (
                       <tr key={`${p.usefulType}-${p.pairId}`}>
                         <td><span className="pair-cell"><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</span></td>
-                        <td>{p.usefulType === leader.weaknessType ? damageLabels[p.damageCategory] : p.usefulType}<small>{catalog.byId.get(p.pairId)?.roleLabel}</small></td>
+                        <td>{p.usefulType === leader.weaknessType ? damageLabels[p.damageCategory] + extraRolesOf(p).map((r) => ` + ${extraRoleLabels[r]}`).join("") : p.usefulType}<small>{catalog.byId.get(p.pairId)?.roleLabel}</small></td>
                         <td className="num">{owners.length}</td>
                         <td className="builds">{owners.slice(0, 6).map(({ m, owned }) => `${m.displayName} ${buildLabel(owned!)}`).join(" · ") || "—"}</td>
                       </tr>

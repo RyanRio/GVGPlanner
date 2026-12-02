@@ -3,7 +3,8 @@
 // Cheer runs leave buffs/debuffs for the next attacker and aren't tied to a leader's weakness
 // type, so each member keeps their own list of cheer teams they can field. A team can be copied
 // to other members who own its pairs (primary pair or an alternate in every slot).
-import type { ImportedMember } from "../types";
+import type { ImportedMember, ImportedPair } from "../types";
+import { entryRebuffs, entrySupports, type TypePairEntry } from "./type-pair-catalog";
 import { fieldTeam, type Fielding, type TeamSlot, type TeamTemplate } from "./team-planning";
 
 export interface CheerTeam {
@@ -92,4 +93,32 @@ export function cheerTeamsAsTemplates(teams: CheerTeam[], memberId: string): Tea
       estimates: {},
       notes: t.notes,
     }));
+}
+
+export type CheerPairGroup = { label: string; pairIds: string[] };
+
+const isSupportRole = (p: Pick<ImportedPair, "roleLabel" | "exRoleLabel">) => /support/i.test(p.roleLabel) || /support/i.test(p.exRoleLabel ?? "");
+
+/**
+ * Pairs a member can use in a cheer team: anything that supports/debuffs, applies rebuff or
+ * breaks. Pair Catalog sections first (Cheer, breaks, Support & debuff, rebuff and support
+ * entries in type sections), then owned pairs whose role or EX role is Support. Only pairs the
+ * member owns. `showAll` adds the rest of their roster as a last group.
+ */
+export function cheerPairGroups(member: ImportedMember, typeCatalog: TypePairEntry[], showAll = false): CheerPairGroup[] {
+  const owned = new Map(member.pairs.map((p) => [p.pairId, p]));
+  const seen = new Set<string>();
+  const take = (ids: string[]) => ids.filter((id) => owned.has(id) && !seen.has(id) && (seen.add(id), true));
+  const section = (...names: string[]) => typeCatalog.filter((e) => names.includes(e.usefulType)).map((e) => e.pairId);
+  const generalist = new Set(["Cheer", "Physical break", "Special break", "Support & debuff", "Off-type"]);
+  const groups: CheerPairGroup[] = [
+    { label: "Cheer (Pair Catalog)", pairIds: take(section("Cheer")) },
+    { label: "Breaks", pairIds: take(section("Physical break", "Special break")) },
+    { label: "Support & debuff", pairIds: take(section("Support & debuff")) },
+    { label: "Rebuff", pairIds: take(typeCatalog.filter(entryRebuffs).map((e) => e.pairId)) },
+    { label: "Type support (Pair Catalog)", pairIds: take(typeCatalog.filter((e) => entrySupports(e) && !generalist.has(e.usefulType)).map((e) => e.pairId)) },
+    { label: "Other Support-role pairs", pairIds: take(member.pairs.filter(isSupportRole).map((p) => p.pairId)) },
+  ];
+  if (showAll) groups.push({ label: "Rest of roster", pairIds: take(member.pairs.map((p) => p.pairId)) });
+  return groups.filter((g) => g.pairIds.length);
 }

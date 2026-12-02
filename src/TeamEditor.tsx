@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { CatalogPair, GymChallenge, PairCatalog } from "./types";
-import { isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
+import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageProfile, OFF_TYPE, type TeamTemplate } from "./lib/team-planning";
 
 const categoryLabel: Record<string, string> = { physical: "physical", special: "special", both: "phys + spec", sub_dps: "support", rebuff: "rebuff", unclassified: "" };
@@ -47,7 +47,7 @@ function useGroups(team: TeamTemplate, catalog: PairCatalog, typeCatalog: TypePa
     const sorted = (entries: TypePairEntry[]) =>
       [...entries].sort((a, b) => rank(a.damageCategory) - rank(b.damageCategory) || label(a.pairId).localeCompare(label(b.pairId)));
     const typed = (entries: TypePairEntry[], showSection = false) =>
-      sorted(entries).map((e) => ({ id: e.pairId, label: label(e.pairId, [categoryLabel[e.damageCategory], showSection ? e.usefulType : ""].filter(Boolean).join(", ")) }));
+      sorted(entries).map((e) => ({ id: e.pairId, label: label(e.pairId, [categoryLabel[e.damageCategory], ...extraRolesOf(e).map((r) => `+${extraRoleLabels[r]}`), showSection ? e.usefulType : ""].filter(Boolean).join(", ")) }));
     const section = (name: string) => typeCatalog.filter((e) => e.usefulType === name);
     const generalists = (["Physical break", "Special break", "Support & debuff", "Cheer"] as const)
       .map((name) => group(name, section(name).map((e) => ({ id: e.pairId, label: label(e.pairId, e.notes.slice(0, 40)) }))));

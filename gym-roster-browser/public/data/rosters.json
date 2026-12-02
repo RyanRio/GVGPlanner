@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-02T02:01:48.136Z",
+  "generatedAt": "2026-12-02T02:34:49.875Z",
   "gymName": "mastersofdiscord",
   "memberCount": 20,
-  "pairCount": 9106,
+  "pairCount": 9148,
   "currentChallenge": {
     "id": "95782e51-e6f7-4088-921a-6e4e45cb0a96",
     "name": "Pasio Gym Battle No. 5",
@@ -173343,7 +173343,7 @@
     {
       "id": "ryan",
       "displayName": "Ryan",
-      "pairCount": 414,
+      "pairCount": 456,
       "unmatchedKeys": [],
       "pairs": [
         {
@@ -173648,6 +173648,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "128|1001",
+          "label": "Archie (Fall 2026) & Wo-Chien Terastallization",
+          "trainerName": "Archie",
+          "trainerAlt": "Fall 2026",
+          "pokemonName": "Wo-Chien",
+          "pokemonForm": "Terastallization",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Archie_1001_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Archie_1001_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Grass",
+          "region": "Hoenn",
+          "acquisition": "Seasonal Scout",
+          "acquisitionCategory": "seasonal",
+          "imagePaths": [
+            "icons/Archie_1001_5.png",
+            "icons/Archie_1001_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "128|0382",
           "label": "Archie & Kyogre",
           "trainerName": "Archie",
@@ -173698,6 +173723,31 @@
           "rawValue": "1|1|0|000|0|0"
         },
         {
+          "pairId": "182|0227",
+          "label": "Argenta & Skarmory Dynamax",
+          "trainerName": "Argenta",
+          "trainerAlt": "",
+          "pokemonName": "Skarmory",
+          "pokemonForm": "Dynamax",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Argenta_0227_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Argenta_0227_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "tech",
+          "exRoleLabel": "Tech",
+          "type": "Steel",
+          "region": "Sinnoh",
+          "acquisition": "Poké Fair Scout",
+          "acquisitionCategory": "poke_fair",
+          "imagePaths": [
+            "icons/Argenta_0227_5.png",
+            "icons/Argenta_0227_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "178|0024",
           "label": "Ariana & Arbok",
           "trainerName": "Ariana",
@@ -173718,9 +173768,9 @@
             "icons/Ariana_0024_5.png",
             "icons/Ariana_0024_EX.png"
           ],
-          "syncLevel": 1,
+          "syncLevel": 2,
           "isEx": false,
-          "rawValue": "0|0|0|000|0|0"
+          "rawValue": "1|0|0|000|0|0"
         },
         {
           "pairId": "210|0943",
@@ -173817,6 +173867,31 @@
           "imagePaths": [
             "icons/Ball Guy_0101_5.png",
             "icons/Ball Guy_0101_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "029|0214",
+          "label": "Barry (Special Costume) & Heracross Mega Evolution",
+          "trainerName": "Barry",
+          "trainerAlt": "Special Costume",
+          "pokemonName": "Heracross",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Barry_0214_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Barry_0214_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Physical)",
+          "exRoleCategory": "tech",
+          "exRoleLabel": "Tech",
+          "type": "Bug",
+          "region": "Sinnoh",
+          "acquisition": "Special Costume Scout",
+          "acquisitionCategory": "special_costume",
+          "imagePaths": [
+            "icons/Barry_0214_5.png",
+            "icons/Barry_0214_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -173920,6 +173995,31 @@
             "icons/Barry_0407_4.png",
             "icons/Barry_0407_5.png",
             "icons/Barry_0407_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "126|0068",
+          "label": "Bea (Alt.) & Machamp Dynamax Gigantamax",
+          "trainerName": "Bea",
+          "trainerAlt": "Alt.",
+          "pokemonName": "Machamp",
+          "pokemonForm": "Dynamax Gigantamax",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Bea_0068_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Bea_0068_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Fighting",
+          "region": "Galar",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Bea_0068_5.png",
+            "icons/Bea_0068_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -174179,6 +174279,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "065|0149",
+          "label": "Blue (Anniversary 2026) & Dragonite Mega Evolution",
+          "trainerName": "Blue",
+          "trainerAlt": "Anniversary 2026",
+          "pokemonName": "Dragonite",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Blue_0149_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Blue_0149_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Physical)",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Flying",
+          "region": "Kanto",
+          "acquisition": "EX Master Fair Scout",
+          "acquisitionCategory": "ex_master_fair",
+          "imagePaths": [
+            "icons/Blue_0149_5.png",
+            "icons/Blue_0149_EX.png"
+          ],
+          "syncLevel": 5,
+          "isEx": true,
+          "rawValue": "4|1|0|000|1|0"
+        },
+        {
           "pairId": "065|0018|2",
           "label": "Blue (Arc Suit) & Pidgeot Mega Evolution",
           "trainerName": "Blue",
@@ -174355,6 +174480,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "250|0144",
+          "label": "Brandon & Articuno",
+          "trainerName": "Brandon",
+          "trainerAlt": "",
+          "pokemonName": "Articuno",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Brandon_0144_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Brandon_0144_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "",
+          "exRoleLabel": "",
+          "type": "Flying",
+          "region": "Hoenn",
+          "acquisition": "Battle Points Exchange",
+          "acquisitionCategory": "battle_points",
+          "imagePaths": [
+            "icons/Brandon_0144_5.png",
+            "icons/Brandon_0144_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "243|0185",
           "label": "Brassius & Sudowoodo Terastallization",
           "trainerName": "Brassius",
@@ -174480,6 +174630,31 @@
           "syncLevel": 1,
           "isEx": false,
           "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "018|0373",
+          "label": "Brendan & Salamence Mega Evolution",
+          "trainerName": "Brendan",
+          "trainerAlt": "",
+          "pokemonName": "Salamence",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Brendan_0373_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Brendan_0373_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Flying",
+          "region": "Hoenn",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Brendan_0373_5.png",
+            "icons/Brendan_0373_EX.png"
+          ],
+          "syncLevel": 3,
+          "isEx": true,
+          "rawValue": "2|1|0|000|1|0"
         },
         {
           "pairId": "018|0254",
@@ -174843,6 +175018,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "071|0655",
+          "label": "Calem (Sygna Suit) & Delphox Mega Evolution",
+          "trainerName": "Calem",
+          "trainerAlt": "Sygna Suit",
+          "pokemonName": "Delphox",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Calem_0655_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Calem_0655_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Special)",
+          "exRoleCategory": "tech",
+          "exRoleLabel": "Tech",
+          "type": "Psychic",
+          "region": "Kalos",
+          "acquisition": "EX Master Fair Scout",
+          "acquisitionCategory": "ex_master_fair",
+          "imagePaths": [
+            "icons/Calem_0655_5.png",
+            "icons/Calem_0655_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "071|0678",
           "label": "Calem & Meowstic Espurr",
           "trainerName": "Calem",
@@ -174919,6 +175119,31 @@
           "syncLevel": 1,
           "isEx": false,
           "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "233|0262",
+          "label": "Carmine (Alt.) & Mightyena",
+          "trainerName": "Carmine",
+          "trainerAlt": "Alt.",
+          "pokemonName": "Mightyena",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Carmine_0262_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Carmine_0262_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Dark",
+          "region": "Paldea",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Carmine_0262_5.png",
+            "icons/Carmine_0262_EX.png"
+          ],
+          "syncLevel": 3,
+          "isEx": true,
+          "rawValue": "2|1|0|000|1|0"
         },
         {
           "pairId": "233|1025",
@@ -175381,6 +175606,31 @@
           "rawValue": "3|1|0|000|0|0"
         },
         {
+          "pairId": "078|0350",
+          "label": "Cynthia (Summer 2025) & Milotic",
+          "trainerName": "Cynthia",
+          "trainerAlt": "Summer 2025",
+          "pokemonName": "Milotic",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cynthia_0350_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cynthia_0350_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Water",
+          "region": "Sinnoh",
+          "acquisition": "Seasonal Scout",
+          "acquisitionCategory": "seasonal",
+          "imagePaths": [
+            "icons/Cynthia_0350_5.png",
+            "icons/Cynthia_0350_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "078|0448",
           "label": "Cynthia (Sygna Suit (Aura)) & Lucario Mega Evolution",
           "trainerName": "Cynthia",
@@ -175481,6 +175731,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "078|0471",
+          "label": "Cynthia & Glaceon",
+          "trainerName": "Cynthia",
+          "trainerAlt": "",
+          "pokemonName": "Glaceon",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cynthia_0471_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cynthia_0471_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Ice",
+          "region": "Sinnoh",
+          "acquisition": "Event Reward",
+          "acquisitionCategory": "event_reward",
+          "imagePaths": [
+            "icons/Cynthia_0471_5.png",
+            "icons/Cynthia_0471_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "100|0491",
           "label": "Cyrus (Sygna Suit) & Darkrai",
           "trainerName": "Cyrus",
@@ -175525,6 +175800,31 @@
           "imagePaths": [
             "icons/Cyrus_0484_5.png",
             "icons/Cyrus_0484_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "100|0461",
+          "label": "Cyrus & Weavile",
+          "trainerName": "Cyrus",
+          "trainerAlt": "",
+          "pokemonName": "Weavile",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cyrus_0461_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Cyrus_0461_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Ice",
+          "region": "Sinnoh",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Cyrus_0461_5.png",
+            "icons/Cyrus_0461_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -175606,6 +175906,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "094|0484",
+          "label": "Dawn (Champion) & Palkia Other Form",
+          "trainerName": "Dawn",
+          "trainerAlt": "Champion",
+          "pokemonName": "Palkia",
+          "pokemonForm": "Other Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Dawn_0484_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Dawn_0484_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Special)",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Dragon",
+          "region": "Sinnoh",
+          "acquisition": "EX Master Fair Scout",
+          "acquisitionCategory": "ex_master_fair",
+          "imagePaths": [
+            "icons/Dawn_0484_5.png",
+            "icons/Dawn_0484_EX.png"
+          ],
+          "syncLevel": 5,
+          "isEx": true,
+          "rawValue": "4|1|0|000|1|0"
+        },
+        {
           "pairId": "094|0488",
           "label": "Dawn (Sygna Suit) & Cresselia",
           "trainerName": "Dawn",
@@ -175654,6 +175979,31 @@
           "syncLevel": 1,
           "isEx": false,
           "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "257|0308",
+          "label": "Dendra & Medicham Terastallization",
+          "trainerName": "Dendra",
+          "trainerAlt": "",
+          "pokemonName": "Medicham",
+          "pokemonForm": "Terastallization",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Dendra_0308_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Dendra_0308_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Special)",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Fighting",
+          "region": "Paldea",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Dendra_0308_5.png",
+            "icons/Dendra_0308_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": true,
+          "rawValue": "0|1|0|000|0|0"
         },
         {
           "pairId": "120|0282|2",
@@ -176284,6 +176634,56 @@
           "rawValue": "1|1|0|000|0|0"
         },
         {
+          "pairId": "075|0130",
+          "label": "Ethan & Gyarados Mega Evolution",
+          "trainerName": "Ethan",
+          "trainerAlt": "",
+          "pokemonName": "Gyarados",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ethan_0130_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ethan_0130_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Water",
+          "region": "Johto",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Ethan_0130_5.png",
+            "icons/Ethan_0130_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "075|0250",
+          "label": "Ethan & Ho-Oh",
+          "trainerName": "Ethan",
+          "trainerAlt": "",
+          "pokemonName": "Ho-Oh",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ethan_0250_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ethan_0250_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Fire",
+          "region": "Johto",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Ethan_0250_5.png",
+            "icons/Ethan_0250_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "075|0157",
           "label": "Ethan & Typhlosion Cyndaquil Quilava",
           "trainerName": "Ethan",
@@ -176583,9 +176983,9 @@
             "icons/Florian_0469_5.png",
             "icons/Florian_0469_EX.png"
           ],
-          "syncLevel": 1,
-          "isEx": false,
-          "rawValue": "0|0|0|000|0|0"
+          "syncLevel": 3,
+          "isEx": true,
+          "rawValue": "2|1|0|000|1|0"
         },
         {
           "pairId": "225|1017",
@@ -176739,6 +177139,31 @@
           "rawValue": "2|1|0|010|0|0"
         },
         {
+          "pairId": "124|1002",
+          "label": "Ghetsis (Sygna Suit) & Chien-Pao Terastallization",
+          "trainerName": "Ghetsis",
+          "trainerAlt": "Sygna Suit",
+          "pokemonName": "Chien-Pao",
+          "pokemonForm": "Terastallization",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ghetsis_1002_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ghetsis_1002_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Physical)",
+          "exRoleCategory": "tech",
+          "exRoleLabel": "Tech",
+          "type": "Ice",
+          "region": "Unova",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Ghetsis_1002_5.png",
+            "icons/Ghetsis_1002_EX.png"
+          ],
+          "syncLevel": 2,
+          "isEx": true,
+          "rawValue": "1|1|0|000|1|0"
+        },
+        {
           "pairId": "124|0646",
           "label": "Ghetsis & Kyurem",
           "trainerName": "Ghetsis",
@@ -176783,6 +177208,31 @@
           "imagePaths": [
             "icons/Giacomo_0983_5.png",
             "icons/Giacomo_0983_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "074|0799",
+          "label": "Giovanni (Sygna Suit (Alt.)) & Guzzlord",
+          "trainerName": "Giovanni",
+          "trainerAlt": "Sygna Suit (Alt.)",
+          "pokemonName": "Guzzlord",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Giovanni_0799_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Giovanni_0799_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Dark",
+          "region": "Johto",
+          "acquisition": "Master Fair Scout",
+          "acquisitionCategory": "master_fair",
+          "imagePaths": [
+            "icons/Giovanni_0799_5.png",
+            "icons/Giovanni_0799_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -176839,6 +177289,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "074|0112",
+          "label": "Giovanni & Rhydon",
+          "trainerName": "Giovanni",
+          "trainerAlt": "",
+          "pokemonName": "Rhydon",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Giovanni_0112_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Giovanni_0112_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "strike",
+          "exRoleLabel": "Strike (Physical)",
+          "type": "Ground",
+          "region": "Kanto",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Giovanni_0112_5.png",
+            "icons/Giovanni_0112_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "072|0362",
           "label": "Glacia & Glalie Mega Evolution",
           "trainerName": "Glacia",
@@ -176862,6 +177337,31 @@
           "syncLevel": 1,
           "isEx": false,
           "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "102|0773|2",
+          "label": "Gladion (Arc Suit) & Silvally",
+          "trainerName": "Gladion",
+          "trainerAlt": "Arc Suit",
+          "pokemonName": "Silvally",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Gladion_0773_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Gladion_0773_2_EX.png",
+          "roleCategory": "multi",
+          "roleLabel": "Multi",
+          "exRoleCategory": "strike",
+          "exRoleLabel": "Strike (Physical)",
+          "type": "Normal",
+          "region": "Alola",
+          "acquisition": "Arc Suit Fair Scout",
+          "acquisitionCategory": "arc_suit_fair",
+          "imagePaths": [
+            "icons/Gladion_0773_2_5.png",
+            "icons/Gladion_0773_2_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": true,
+          "rawValue": "0|1|0|000|1|0"
         },
         {
           "pairId": "102|0773",
@@ -177367,6 +177867,31 @@
           "rawValue": "9|0|0|002|1|0"
         },
         {
+          "pairId": "054|0026|2",
+          "label": "Hau (Arc Suit) & Raichu Regional Form",
+          "trainerName": "Hau",
+          "trainerAlt": "Arc Suit",
+          "pokemonName": "Raichu",
+          "pokemonForm": "Regional Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Hau_0026_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Hau_0026_2_EX.png",
+          "roleCategory": "multi",
+          "roleLabel": "Multi",
+          "exRoleCategory": "strike",
+          "exRoleLabel": "Strike (Physical)",
+          "type": "Electric",
+          "region": "Alola",
+          "acquisition": "Arc Suit Fair Scout",
+          "acquisitionCategory": "arc_suit_fair",
+          "imagePaths": [
+            "icons/Hau_0026_2_5.png",
+            "icons/Hau_0026_2_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": true,
+          "rawValue": "0|1|0|000|1|0"
+        },
+        {
           "pairId": "054|0727",
           "label": "Hau & Incineroar",
           "trainerName": "Hau",
@@ -177713,6 +178238,31 @@
           "imagePaths": [
             "icons/Ilima_0735_5.png",
             "icons/Ilima_0735_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "133|0617",
+          "label": "Ingo (Special Costume) & Accelgor",
+          "trainerName": "Ingo",
+          "trainerAlt": "Special Costume",
+          "pokemonName": "Accelgor",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ingo_0617_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Ingo_0617_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "",
+          "exRoleLabel": "",
+          "type": "Bug",
+          "region": "Unova",
+          "acquisition": "Special Costume Scout",
+          "acquisitionCategory": "special_costume",
+          "imagePaths": [
+            "icons/Ingo_0617_5.png",
+            "icons/Ingo_0617_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -178831,6 +179381,31 @@
           "rawValue": "4|1|0|002|1|0"
         },
         {
+          "pairId": "077|0142",
+          "label": "Lance & Aerodactyl",
+          "trainerName": "Lance",
+          "trainerAlt": "",
+          "pokemonName": "Aerodactyl",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lance_0142_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lance_0142_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Rock",
+          "region": "Kanto",
+          "acquisition": "Mix Scout",
+          "acquisitionCategory": "general_pool",
+          "imagePaths": [
+            "icons/Lance_0142_5.png",
+            "icons/Lance_0142_EX.png"
+          ],
+          "syncLevel": 2,
+          "isEx": false,
+          "rawValue": "1|0|0|000|0|0"
+        },
+        {
           "pairId": "077|0006",
           "label": "Lance & Charizard Mega Evolution",
           "trainerName": "Lance",
@@ -178979,6 +179554,31 @@
           "syncLevel": 4,
           "isEx": true,
           "rawValue": "3|1|0|000|0|0"
+        },
+        {
+          "pairId": "076|0015",
+          "label": "Leaf & Beedrill Mega Evolution",
+          "trainerName": "Leaf",
+          "trainerAlt": "",
+          "pokemonName": "Beedrill",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Leaf_0015_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Leaf_0015_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Bug",
+          "region": "Kanto",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Leaf_0015_5.png",
+            "icons/Leaf_0015_EX.png"
+          ],
+          "syncLevel": 3,
+          "isEx": true,
+          "rawValue": "2|1|0|000|1|0"
         },
         {
           "pairId": "076|0133",
@@ -179414,6 +180014,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "145|0483|2",
+          "label": "Lucas (Champion) & Dialga Other Form",
+          "trainerName": "Lucas",
+          "trainerAlt": "Champion",
+          "pokemonName": "Dialga",
+          "pokemonForm": "Other Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lucas_0483_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lucas_0483_2_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Dragon",
+          "region": "Sinnoh",
+          "acquisition": "EX Master Fair Scout",
+          "acquisitionCategory": "ex_master_fair",
+          "imagePaths": [
+            "icons/Lucas_0483_2_5.png",
+            "icons/Lucas_0483_2_EX.png"
+          ],
+          "syncLevel": 5,
+          "isEx": true,
+          "rawValue": "4|1|0|000|1|0"
+        },
+        {
           "pairId": "145|0483",
           "label": "Lucas & Dialga",
           "trainerName": "Lucas",
@@ -179591,6 +180216,56 @@
           "rawValue": "2|1|0|000|1|0"
         },
         {
+          "pairId": "066|0183",
+          "label": "Lyra (Special Costume) & Marill",
+          "trainerName": "Lyra",
+          "trainerAlt": "Special Costume",
+          "pokemonName": "Marill",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lyra_0183_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lyra_0183_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Water",
+          "region": "Johto",
+          "acquisition": "Battle Points Exchange",
+          "acquisitionCategory": "battle_points",
+          "imagePaths": [
+            "icons/Lyra_0183_5.png",
+            "icons/Lyra_0183_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "066|0251",
+          "label": "Lyra (Sygna Suit) & Celebi",
+          "trainerName": "Lyra",
+          "trainerAlt": "Sygna Suit",
+          "pokemonName": "Celebi",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lyra_0251_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lyra_0251_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Grass",
+          "region": "Johto",
+          "acquisition": "Master Fair Scout",
+          "acquisitionCategory": "master_fair",
+          "imagePaths": [
+            "icons/Lyra_0251_5.png",
+            "icons/Lyra_0251_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "066|0154",
           "label": "Lyra & Meganium Chikorita Bayleef",
           "trainerName": "Lyra",
@@ -179639,6 +180314,31 @@
           "syncLevel": 1,
           "isEx": false,
           "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "115|1004",
+          "label": "Lysandre (Sygna Suit (Alt.)) & Chi-Yu Terastallization",
+          "trainerName": "Lysandre",
+          "trainerAlt": "Sygna Suit (Alt.)",
+          "pokemonName": "Chi-Yu",
+          "pokemonForm": "Terastallization",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lysandre_1004_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Lysandre_1004_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Fire",
+          "region": "Kalos",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Lysandre_1004_5.png",
+            "icons/Lysandre_1004_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": true,
+          "rawValue": "0|1|0|000|1|0"
         },
         {
           "pairId": "115|0717",
@@ -179995,6 +180695,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "251|0432",
+          "label": "Mars & Purugly",
+          "trainerName": "Mars",
+          "trainerAlt": "",
+          "pokemonName": "Purugly",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Mars_0432_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Mars_0432_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "tech",
+          "exRoleLabel": "Tech",
+          "type": "Normal",
+          "region": "Sinnoh",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Mars_0432_5.png",
+            "icons/Mars_0432_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "047|0534",
           "label": "Marshal & Conkeldurr",
           "trainerName": "Marshal",
@@ -180015,6 +180740,31 @@
             "icons/Marshal_0534_4.png",
             "icons/Marshal_0534_5.png",
             "icons/Marshal_0534_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "127|1003",
+          "label": "Maxie (Fall 2026) & Ting-Lu Terastallization",
+          "trainerName": "Maxie",
+          "trainerAlt": "Fall 2026",
+          "pokemonName": "Ting-Lu",
+          "pokemonForm": "Terastallization",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Maxie_1003_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Maxie_1003_EX.png",
+          "roleCategory": "support",
+          "roleLabel": "Support",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Ground",
+          "region": "Hoenn",
+          "acquisition": "Seasonal Scout",
+          "acquisitionCategory": "seasonal",
+          "imagePaths": [
+            "icons/Maxie_1003_5.png",
+            "icons/Maxie_1003_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -180529,6 +181279,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "112|0645",
+          "label": "N & Landorus Other Form",
+          "trainerName": "N",
+          "trainerAlt": "",
+          "pokemonName": "Landorus",
+          "pokemonForm": "Other Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/N_0645_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/N_0645_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Ground",
+          "region": "Unova",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/N_0645_5.png",
+            "icons/N_0645_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "112|0561",
           "label": "N & Sigilyph",
           "trainerName": "N",
@@ -180960,6 +181735,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "258|0500",
+          "label": "Paxton & Emboar Mega Evolution",
+          "trainerName": "Paxton",
+          "trainerAlt": "",
+          "pokemonName": "Emboar",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Paxton_0500_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Paxton_0500_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Fire",
+          "region": "Kalos",
+          "acquisition": "EX Fair Scout",
+          "acquisitionCategory": "ex_fair",
+          "imagePaths": [
+            "icons/Paxton_0500_5.png",
+            "icons/Paxton_0500_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "187|0700",
           "label": "Penny & Sylveon",
           "trainerName": "Penny",
@@ -181032,7 +181832,7 @@
           ],
           "syncLevel": 1,
           "isEx": true,
-          "rawValue": "0|1|0|000|0|0"
+          "rawValue": "0|1|0|000|1|0"
         },
         {
           "pairId": "026|0477",
@@ -181317,6 +182117,56 @@
           "imagePaths": [
             "icons/Plumeria_0758_5.png",
             "icons/Plumeria_0758_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "204|0208",
+          "label": "Poppy (New Year's 2025) & Steelix Mega Evolution",
+          "trainerName": "Poppy",
+          "trainerAlt": "New Year's 2025",
+          "pokemonName": "Steelix",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Poppy_0208_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Poppy_0208_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Steel",
+          "region": "Paldea",
+          "acquisition": "Seasonal Scout",
+          "acquisitionCategory": "seasonal",
+          "imagePaths": [
+            "icons/Poppy_0208_5.png",
+            "icons/Poppy_0208_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "204|0990",
+          "label": "Poppy & Iron Treads",
+          "trainerName": "Poppy",
+          "trainerAlt": "",
+          "pokemonName": "Iron Treads",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Poppy_0990_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Poppy_0990_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Steel",
+          "region": "Paldea",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Poppy_0990_5.png",
+            "icons/Poppy_0990_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -181680,6 +182530,31 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
+          "pairId": "084|0025",
+          "label": "Red (Sygna Suit (Thunderbolt)) & Pikachu Dynamax Gigantamax",
+          "trainerName": "Red",
+          "trainerAlt": "Sygna Suit (Thunderbolt)",
+          "pokemonName": "Pikachu",
+          "pokemonForm": "Dynamax Gigantamax",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Red_0025_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Red_0025_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Electric",
+          "region": "Kanto",
+          "acquisition": "Master Fair Scout",
+          "acquisitionCategory": "master_fair",
+          "imagePaths": [
+            "icons/Red_0025_5.png",
+            "icons/Red_0025_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "084|0006",
           "label": "Red (Sygna Suit) & Charizard Mega Evolution",
           "trainerName": "Red",
@@ -181907,31 +182782,6 @@
           "rawValue": "0|0|0|000|0|0"
         },
         {
-          "pairId": "039|0585|2",
-          "label": "Rosa (Academy) & Deerling Other Form",
-          "trainerName": "Rosa",
-          "trainerAlt": "Academy",
-          "pokemonName": "Deerling",
-          "pokemonForm": "Other Form",
-          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rosa_0585_2_5.png",
-          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rosa_0585_2_EX.png",
-          "roleCategory": "field",
-          "roleLabel": "Field",
-          "exRoleCategory": "sprint",
-          "exRoleLabel": "Sprint",
-          "type": "Grass",
-          "region": "Unova",
-          "acquisition": "Event Reward",
-          "acquisitionCategory": "event_reward",
-          "imagePaths": [
-            "icons/Rosa_0585_2_5.png",
-            "icons/Rosa_0585_2_EX.png"
-          ],
-          "syncLevel": 1,
-          "isEx": false,
-          "rawValue": "0|0|0|000|0|0"
-        },
-        {
           "pairId": "039|0585",
           "label": "Rosa (Academy) & Deerling Other Form",
           "trainerName": "Rosa",
@@ -181951,6 +182801,31 @@
           "imagePaths": [
             "icons/Rosa_0585_5.png",
             "icons/Rosa_0585_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "039|0585|2",
+          "label": "Rosa (Academy) & Deerling Other Form",
+          "trainerName": "Rosa",
+          "trainerAlt": "Academy",
+          "pokemonName": "Deerling",
+          "pokemonForm": "Other Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rosa_0585_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rosa_0585_2_EX.png",
+          "roleCategory": "field",
+          "roleLabel": "Field",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Grass",
+          "region": "Unova",
+          "acquisition": "Event Reward",
+          "acquisitionCategory": "event_reward",
+          "imagePaths": [
+            "icons/Rosa_0585_2_5.png",
+            "icons/Rosa_0585_2_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -182026,6 +182901,32 @@
           "imagePaths": [
             "icons/Rose_0879_5.png",
             "icons/Rose_0879_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "169|0863",
+          "label": "Rose & Perrserker",
+          "trainerName": "Rose",
+          "trainerAlt": "",
+          "pokemonName": "Perrserker",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rose_0863_4.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Rose_0863_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "",
+          "exRoleLabel": "",
+          "type": "Steel",
+          "region": "Galar",
+          "acquisition": "Battle Points Exchange",
+          "acquisitionCategory": "battle_points",
+          "imagePaths": [
+            "icons/Rose_0863_4.png",
+            "icons/Rose_0863_5.png",
+            "icons/Rose_0863_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -182436,6 +183337,56 @@
           "rawValue": "1|0|0|000|0|0"
         },
         {
+          "pairId": "121|0197",
+          "label": "Selene & Umbreon",
+          "trainerName": "Selene",
+          "trainerAlt": "",
+          "pokemonName": "Umbreon",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Selene_0197_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Selene_0197_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Dark",
+          "region": "Alola",
+          "acquisition": "Variety Scout",
+          "acquisitionCategory": "variety",
+          "imagePaths": [
+            "icons/Selene_0197_5.png",
+            "icons/Selene_0197_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "096|0658|2",
+          "label": "Serena (Anniversary 2026) & Greninja Mega Evolution",
+          "trainerName": "Serena",
+          "trainerAlt": "Anniversary 2026",
+          "pokemonName": "Greninja",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Serena_0658_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Serena_0658_2_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Physical)",
+          "exRoleCategory": "field",
+          "exRoleLabel": "Field",
+          "type": "Dark",
+          "region": "Kalos",
+          "acquisition": "EX Master Fair Scout",
+          "acquisitionCategory": "ex_master_fair",
+          "imagePaths": [
+            "icons/Serena_0658_2_5.png",
+            "icons/Serena_0658_2_EX.png"
+          ],
+          "syncLevel": 3,
+          "isEx": true,
+          "rawValue": "2|1|0|000|1|0"
+        },
+        {
           "pairId": "096|0655",
           "label": "Serena & Delphox Fennekin Braixen",
           "trainerName": "Serena",
@@ -182638,6 +183589,31 @@
           "rawValue": "1|1|0|000|0|0"
         },
         {
+          "pairId": "091|0215",
+          "label": "Silver (Sygna Suit) & Sneasel",
+          "trainerName": "Silver",
+          "trainerAlt": "Sygna Suit",
+          "pokemonName": "Sneasel",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Silver_0215_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Silver_0215_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Ice",
+          "region": "Johto",
+          "acquisition": "Poké Fair Scout",
+          "acquisitionCategory": "poke_fair",
+          "imagePaths": [
+            "icons/Silver_0215_5.png",
+            "icons/Silver_0215_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "091|0169",
           "label": "Silver & Crobat",
           "trainerName": "Silver",
@@ -182708,6 +183684,31 @@
           "imagePaths": [
             "icons/Silver_0250_5.png",
             "icons/Silver_0250_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "218|0471",
+          "label": "Sina & Glaceon",
+          "trainerName": "Sina",
+          "trainerAlt": "",
+          "pokemonName": "Glaceon",
+          "pokemonForm": "",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Sina_0471_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Sina_0471_EX.png",
+          "roleCategory": "sprint",
+          "roleLabel": "Sprint",
+          "exRoleCategory": "strike",
+          "exRoleLabel": "Strike (Special)",
+          "type": "Ice",
+          "region": "Kalos",
+          "acquisition": "Poké Fair Scout",
+          "acquisitionCategory": "poke_fair",
+          "imagePaths": [
+            "icons/Sina_0471_5.png",
+            "icons/Sina_0471_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,
@@ -183352,6 +184353,31 @@
           "rawValue": "4|2|0|000|0|0"
         },
         {
+          "pairId": "157|0892|2",
+          "label": "Victor (Academy) & Urshifu Other Form",
+          "trainerName": "Victor",
+          "trainerAlt": "Academy",
+          "pokemonName": "Urshifu",
+          "pokemonForm": "Other Form",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Victor_0892_2_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Victor_0892_2_EX.png",
+          "roleCategory": "strike",
+          "roleLabel": "Strike (Physical)",
+          "exRoleCategory": "support",
+          "exRoleLabel": "Support",
+          "type": "Water",
+          "region": "Galar",
+          "acquisition": "Event Reward",
+          "acquisitionCategory": "event_reward",
+          "imagePaths": [
+            "icons/Victor_0892_2_5.png",
+            "icons/Victor_0892_2_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
           "pairId": "157|0820",
           "label": "Victor (Palentine's 2024) & Greedent",
           "trainerName": "Victor",
@@ -183522,6 +184548,31 @@
           "imagePaths": [
             "icons/Wallace_0350_5.png",
             "icons/Wallace_0350_EX.png"
+          ],
+          "syncLevel": 1,
+          "isEx": false,
+          "rawValue": "0|0|0|000|0|0"
+        },
+        {
+          "pairId": "092|0282",
+          "label": "Wally (Sygna Suit) & Gardevoir Mega Evolution",
+          "trainerName": "Wally",
+          "trainerAlt": "Sygna Suit",
+          "pokemonName": "Gardevoir",
+          "pokemonForm": "Mega Evolution",
+          "primaryImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Wally_0282_5.png",
+          "exImagePath": "https://pomasters.github.io/SyncPairsTracker/icons/Wally_0282_EX.png",
+          "roleCategory": "tech",
+          "roleLabel": "Tech",
+          "exRoleCategory": "sprint",
+          "exRoleLabel": "Sprint",
+          "type": "Fairy",
+          "region": "Hoenn",
+          "acquisition": "Poké Fair Scout",
+          "acquisitionCategory": "poke_fair",
+          "imagePaths": [
+            "icons/Wally_0282_5.png",
+            "icons/Wally_0282_EX.png"
           ],
           "syncLevel": 1,
           "isEx": false,

@@ -4,6 +4,7 @@ import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
+import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
@@ -939,7 +940,7 @@ function LeaderCatalogSummary({ type, entries }: { type: string; entries: TypePa
   return (
     <p className="helper leader-catalog-summary">
       {own.length
-        ? `${type} catalog: ${attackers} attacker${attackers === 1 ? "" : "s"}, ${n((c) => c === "sub_dps")} support, ${n((c) => c === "rebuff")} rebuff`
+        ? `${type} catalog: ${attackers} attacker${attackers === 1 ? "" : "s"}, ${own.filter(entrySupports).length} support, ${own.filter(entryRebuffs).length} rebuff`
         : `No ${type} pairs in the Pair Catalog yet.`}
     </p>
   );
