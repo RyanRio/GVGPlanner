@@ -1,7 +1,8 @@
 // Quick run submissions: a results screenshot (read by the Supabase Edge Function) or typed
 // HP % becomes a report draft, shown on a confirm card before anything is saved.
 import { randomBytes } from "node:crypto";
-import { dayFor, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
+import { dayFor, openingSteps, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
+import { inCrew, stepLabel, stepsForCell } from "../../shared/opening-lineup.mjs";
 import { interpretRun, parseHpPercentText, unitMaxHp, damageFraction, hpFromPercent } from "../../shared/run-result.mjs";
 
 
@@ -132,6 +133,16 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
   if (extraction.cheer && !cheer) run.warnings.push(`Cheered by "${extraction.cheer}" (not matched to a roster name).`);
   const choices = attemptChoices(workspace, memberId, run.leaderSlot, run.circuit);
   const chosen = choices[0] ?? null;
+  // Opening lineup (group effort): a crew member's run on any battle of their step is expected
+  // even when the plan put them on another leader; it counts toward their lineup runs.
+  const leaderName = (slot) => context.challenge.leaders.find((l) => l.slot === slot)?.name ?? `Leader ${slot}`;
+  const cellSteps = stepsForCell(openingSteps(workspace), run.leaderSlot, run.circuit);
+  const ownStep = cellSteps.find((s) => inCrew(s, memberId));
+  const lineup = !chosen && ownStep ? stepLabel(ownStep, leaderName) : null;
+  if (!ownStep && cellSteps.length && !cellSteps.some((s) => s.othersHelp)) {
+    const crew = [...new Set(cellSteps.flatMap((s) => s.crew.map((c) => context.members.find((m) => m.id === c.memberId)?.name ?? c.memberId)))];
+    run.warnings.push(`${leaderName(run.leaderSlot)} C${run.circuit} is in the opening lineup for ${crew.join(", ")}.`);
+  }
   const day = dayFor(workspace, options.day, now);
   return {
     token: randomBytes(9).toString("base64url"),
@@ -146,6 +157,7 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     screenshotPath,
     notes: [options.notes, cheer ? `Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
     cheer: cheer?.name ?? extraction.cheer ?? null,
+    lineup,
     extraction,
   };
 }
@@ -167,7 +179,7 @@ export function finalizeRun(draft, context) {
     status: "completed",
     cleared: draft.run.cleared,
     hp: draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
-    notes: draft.notes || (draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"),
+    notes: [draft.notes || (draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
   };
   const fraction = draft.run.damageFraction ?? damageFraction(draft.run.score, draft.run.baseScore);
   return {

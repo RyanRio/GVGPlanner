@@ -663,3 +663,34 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .extra-roles { display: flex; gap: 2px 14px; flex-wrap: wrap; margin: 0; padding: 0 0 6px; border: 0; }
 .extra-roles legend { padding: 0; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
 .extra-roles .inline-check { margin: 4px 0 0; white-space: nowrap; }
+
+/* Opening lineup (Teams & Cascade → Cascade) */
+.opening-lineup { display: grid; gap: 10px; align-items: stretch; }
+.opening-lineup > summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+.opening-lineup > summary .helper { margin: 0; }
+.opening-step { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.opening-step header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.opening-step header input { flex: 1 1 200px; min-width: 0; }
+.opening-step header small { color: var(--muted); }
+.opening-step header .button-row { margin: 0; }
+.chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chip-label { min-width: 64px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
+.chip { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 0.8rem; cursor: pointer; }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.chip:disabled { cursor: default; }
+.crew-list { display: grid; gap: 6px; }
+.crew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crew-row > select { min-width: 150px; }
+.crew-teams { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.crew-teams select { max-width: 100%; min-width: 0; font-size: 0.82rem; }
+.crew-teams .badge .inline-link { margin-left: 4px; }
+.warn-badge { background: var(--warn-soft); color: var(--warn); }
+.opening-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.opening-options .span-2 { grid-column: span 2; }
+.opening-options .inline-check { margin: 0 0 8px; }
+.crew-summary { margin: 0; }
+@media (max-width: 720px) {
+  .opening-options { grid-template-columns: 1fr 1fr; }
+  .opening-options .span-2, .opening-options .inline-check { grid-column: 1 / -1; }
+  .chip-label { flex-basis: 100%; }
+}

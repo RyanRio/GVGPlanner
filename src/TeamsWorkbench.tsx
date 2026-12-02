@@ -24,6 +24,7 @@ import { damageLabels } from "./lib/important-pairs";
 import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
+import { OpeningLineupEditor } from "./OpeningLineupEditor";
 
 type Step = "pairs" | "teams" | "fielding" | "cascade";
 const steps: [Step, string, string][] = [
@@ -358,6 +359,7 @@ function CascadePanel({
   const planned = result.attempts.reduce((s, a) => s + a.tickets, 0);
   return (
     <div className="step-body">
+      <OpeningLineupEditor challenge={challenge} plan={plan} members={members} templates={templates} readOnly={!isAdmin} onChange={onApply} />
       <div className="battle-controls">
         <label className="field"><span>Schedule from day</span>
           <select value={startDay} onChange={(e) => setStartDay(Number(e.target.value))}>{days.map((d) => <option key={d} value={d}>Day {d}</option>)}</select>
@@ -382,7 +384,7 @@ function CascadePanel({
         <span><strong>{result.players.reduce((s, p) => s + Math.max(0, p.left), 0)}</strong>tickets left over</span>
       </div>
       <p className="helper">
-        Each step picks the attempt worth the most points per ticket from members who own a team that can be used on that circuit. Center and sides take their own damage; a circuit clears when all three are down. It starts from reported progress and remaining HP, and uses Damage Log results over estimates. Nothing changes until you apply it.
+        Opening-lineup battles go to their crews first. After that, each step picks the attempt worth the most points per ticket from members who own a team that can be used on that circuit. Center and sides take their own damage; a circuit clears when all three are down. It starts from reported progress and remaining HP, and uses Damage Log results over estimates. Nothing changes until you apply it.
       </p>
       {result.issues.length > 0 && <ul className="issue-list">{result.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
       <div className="catalog-table-wrap">
@@ -421,7 +423,7 @@ function CascadePanel({
             {result.attempts.filter((a) => a.leaderSlot === open).map((a, i) => (
               <li key={i}>
                 <button type="button" className="link-button inline" onClick={() => onSelectBattle(a.leaderSlot, a.circuit)}>C{a.circuit}</button>
-                <span>Day {a.day} · {name(a.memberId)} · {a.tickets}t · {a.teamName}</span>
+                <span>Day {a.day} · {name(a.memberId)} · {a.tickets}t · {a.teamName}{a.lineup ? ` · lineup: ${a.lineup}` : ""}</span>
                 <small>{formatDamage(a.expected.center)} center / {formatDamage(a.expected.side)} sides ({a.damageSource}) · {battleRule(challenge, a.circuit, a.leaderSlot)}</small>
               </li>
             ))}

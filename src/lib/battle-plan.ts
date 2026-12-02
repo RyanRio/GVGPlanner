@@ -4,6 +4,8 @@ import type {
   ImportedMember,
 } from "../types";
 import { parameterLabel, roundParameter } from "./ticket-parameters";
+import type { OpeningStep } from "../../shared/opening-lineup.mjs";
+export type { OpeningStep, OpeningCrewMember } from "../../shared/opening-lineup.mjs";
 
 export interface BattleAttempt {
   id: string;
@@ -50,6 +52,8 @@ export interface ChallengeStrategy {
   allocations: PlayerAllocation[];
   dayOneMemberIds: string[];
   notes: string;
+  /** Early circuits handled as group efforts by fixed crews (see shared/opening-lineup.mjs). */
+  opening?: OpeningStep[];
 }
 export const emptyStrategy = (): ChallengeStrategy => ({
   allocations: [],

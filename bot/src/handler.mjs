@@ -49,7 +49,11 @@ export function runCard(draft, context) {
     "**Check this run — not saved yet**",
     `${playerName(context, draft.memberId)} · day ${draft.day}`,
     describeRun(draft.run, leader?.name) + (draft.cheer ? ` · cheered by ${draft.cheer}` : ""),
-    choice ? `Completes: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}` : "No matching planned attempt: saves as an unplanned attack.",
+    choice
+      ? `Completes: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}`
+      : draft.lineup
+        ? `Opening lineup (${draft.lineup}): saves as group work and counts toward your planned lineup runs.`
+        : "No matching planned attempt: saves as an unplanned attack.",
     ...draft.run.warnings.map((w) => `⚠ ${w}`),
   ];
   if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");

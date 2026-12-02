@@ -14,6 +14,7 @@ import { battleRuleKey, getCell, nextCircuit, replaceCell, ticketsReleased } fro
 import type { CatalogPair, GymChallenge, ImportedMember, ImportedPair } from "../types";
 import { isGeneralistSection, type TypePairEntry } from "./type-pair-catalog";
 import { summarizeCell, summarizeChallenge, type CellSummary } from "./damage-log";
+import { stepsForCell, type OpeningStep } from "../../shared/opening-lineup.mjs";
 
 export const OFF_TYPE = "Off-type";
 export type TeamPurpose = "attack" | "setup" | "cheer";
@@ -245,7 +246,9 @@ export interface CascadeAttempt {
   pairIds: string[];
   expected: UnitDamage;
   expectedDamage: number; // total dealt this attempt (capped by remaining HP)
-  damageSource: DamageValue["source"] | "none";
+  damageSource: DamageValue["source"] | "none" | "lineup";
+  /** Name of the opening-lineup step this attempt belongs to. */
+  lineup?: string;
 }
 export interface CascadeClear { leaderSlot: number; circuit: number; day: number; points: number }
 export interface LeaderOutcome {
@@ -343,43 +346,130 @@ export function runCascade(input: {
   let points = 0;
   const available = (memberId: string, day: number) => ticketsReleased(day) - (spentBefore.get(memberId) ?? 0) - (planned.get(memberId) ?? 0);
 
+  // Opening lineup: fixed crews own their steps' battles (see shared/opening-lineup.mjs).
+  const opening: OpeningStep[] = (plan.strategy?.opening ?? []).filter((st) => st.circuits.length && st.crew.length);
+  const teamById = new Map(templates.map((t) => [t.id, t]));
+  const leaderBySlot = new Map(leaders.map((l) => [l.slot, l]));
+  const stepOpen = (st: OpeningStep) =>
+    (st.leaderSlots.length ? st.leaderSlots : slots).some((slot) => {
+      const l = leaderBySlot.get(slot);
+      return Boolean(l && l.circuit !== null && l.circuit <= Math.max(...st.circuits));
+    });
+  /** Crew of a step that still has battles ahead only plays inside their steps. */
+  const committed = () => {
+    const out = new Map<string, OpeningStep[]>();
+    for (const st of opening) if (stepOpen(st)) for (const c of st.crew) out.set(c.memberId, [...(out.get(c.memberId) ?? []), st]);
+    return out;
+  };
+  const trustedWarned = new Set<string>();
+  const stepTickets = new Map<string, number>();
+
+  type Candidate = { score: number; leader: LeaderState; team: TeamTemplate; memberId: string; tickets: TicketCount; value: DamageValue | (UnitDamage & { source: "lineup"; samples: 0 }); dealt: Hp; pairIds: string[]; lineup?: OpeningStep };
+
+  /** Best run for one member with one team on a leader's current battle (or null). */
+  function evaluate(leader: LeaderState, team: TeamTemplate, memberId: string, day: number, ticketsPerClear: number | null): Omit<Candidate, "score" | "pairIds" | "lineup"> & { base: number } | null {
+    const circuit = leader.circuit!;
+    const rule = battleRuleKey(challenge, circuit, leader.slot);
+    if (team.purpose !== "attack" || !teamFitsBattle(team, profiles.get(team.id)!, rule, weakness(leader.slot))) return null;
+    const fullTotal = total(unitHp(challenge, circuit)) || 1;
+    const pts = stats(challenge, circuit)?.points ?? 0;
+    const own = available(memberId, day);
+    const base = damage.get(team.id) ?? {};
+    if (!base[1] && !base[2] && !base[3]) {
+      // No damage data: an opening step may say one run of N tickets clears.
+      if (!ticketsPerClear || ticketsPerClear > own) return null;
+      const tickets = ticketsPerClear as TicketCount;
+      const dealt = { ...leader.hp };
+      return { leader, team, memberId, tickets, value: { center: leader.hp.center, side: Math.max(leader.hp.left, leader.hp.right), source: "lineup", samples: 0 }, dealt, base: ((total(dealt) / fullTotal) * pts) / tickets * (1 + CLEAR_BONUS) };
+    }
+    const m = ruleDamageMultiplier(team, rule, weakness(leader.slot));
+    const counts = ([1, 2, 3] as TicketCount[]).filter((t) => t <= own && base[t]);
+    if (!counts.length) return null;
+    const scaled = (t: TicketCount) => ({ center: base[t]!.center * m, side: base[t]!.side * m });
+    const tickets = counts.find((t) => clears(leader.hp, scaled(t))) ?? counts[counts.length - 1];
+    const dmg = scaled(tickets);
+    const dealt = dealtTo(leader.hp, dmg);
+    let score = ((total(dealt) / fullTotal) * pts) / tickets;
+    if (clears(leader.hp, dmg)) score *= 1 + CLEAR_BONUS;
+    return { leader, team, memberId, tickets, value: { ...base[tickets]!, ...dmg }, dealt, base: score };
+  }
+
+  /** Crew candidates for the first step on this battle whose crew can still play it. */
+  function lineupCandidates(leader: LeaderState, cellSteps: OpeningStep[], day: number): Candidate[] {
+    for (const st of cellSteps) {
+      const index = opening.indexOf(st);
+      if (st.day && st.day > day) {
+        // Crew plays later: the battle waits for them unless others may help.
+        return [];
+      }
+      const found: Candidate[] = [];
+      st.crew.forEach((crew, crewIndex) => {
+        const member = roster.find((m) => m.id === crew.memberId);
+        if (!member) return;
+        const listed = crew.teamIds.map((id) => teamById.get(id)).filter((t): t is TeamTemplate => Boolean(t));
+        const teams = listed.length
+          ? listed
+          : teamsForLeader(templates, challenge, leader.slot).filter((t) => fielding.get(key(t.id, member.id))?.status === "full");
+        let best: Candidate | null = null;
+        for (const team of teams) {
+          const run = evaluate(leader, team, member.id, day, st.ticketsPerClear);
+          if (!run) continue;
+          const fit = fielding.get(key(team.id, member.id)) ?? fieldTeam(team, member);
+          const pairIds = fit.status === "full" ? fit.pairIds : team.slots.map((x) => x.pairId);
+          // Earlier steps first; within a step, spread runs across the crew, then crew order.
+          const score = 1e9 * (opening.length - index) - 1e4 * (stepTickets.get(`${st.id}:${member.id}`) ?? 0) - 10 * crewIndex + run.base / 1e6;
+          if (!best || score > best.score) best = { ...run, score, pairIds, lineup: st };
+        }
+        if (best) found.push(best);
+      });
+      if (found.length) return found;
+    }
+    return [];
+  }
+
   for (let day = Math.max(1, options.startDay); day <= 7; day++) {
     for (let guard = 0; guard < 2000; guard++) {
-      let best: { score: number; leader: LeaderState; team: TeamTemplate; memberId: string; tickets: TicketCount; value: DamageValue; dealt: Hp } | null = null;
+      let best: Candidate | null = null;
+      const busy = committed();
       for (const leader of leaders) {
         if (leader.circuit === null) continue;
-        const rule = battleRuleKey(challenge, leader.circuit, leader.slot);
-        const fullTotal = total(unitHp(challenge, leader.circuit)) || 1;
-        const pts = stats(challenge, leader.circuit)?.points ?? 0;
+        const cellSteps = stepsForCell(opening, leader.slot, leader.circuit);
+        if (cellSteps.length) {
+          const crew = lineupCandidates(leader, cellSteps, day);
+          for (const c of crew) if (c.score > (best?.score ?? 0)) best = c;
+          // The crew owns this battle; others only help once no crew member can continue.
+          if (crew.length || !cellSteps.some((st) => st.othersHelp)) continue;
+        }
         for (const team of teamsForLeader(templates, challenge, leader.slot)) {
-          if (team.purpose !== "attack" || !teamFitsBattle(team, profiles.get(team.id)!, rule, weakness(leader.slot))) continue;
-          const base = damage.get(team.id) ?? {};
-          if (!base[1] && !base[2] && !base[3]) continue;
-          const m = ruleDamageMultiplier(team, rule, weakness(leader.slot));
           for (const member of roster) {
+            if (busy.has(member.id)) continue;
             if (fielding.get(key(team.id, member.id))!.status !== "full") continue;
-            const own = available(member.id, day);
-            const counts = ([1, 2, 3] as TicketCount[]).filter((t) => t <= own && base[t]);
-            if (!counts.length) continue;
-            const scaled = (t: TicketCount) => ({ center: base[t]!.center * m, side: base[t]!.side * m });
-            const tickets = counts.find((t) => clears(leader.hp, scaled(t))) ?? counts[counts.length - 1];
-            const dmg = scaled(tickets);
-            const dealt = dealtTo(leader.hp, dmg);
-            let score = ((total(dealt) / fullTotal) * pts) / tickets;
-            if (clears(leader.hp, dmg)) score *= 1 + CLEAR_BONUS;
+            const run = evaluate(leader, team, member.id, day, null);
+            if (!run) continue;
+            let score = run.base;
             if (allocated.has(`${leader.slot}:${member.id}`)) score *= 1 + bonus;
-            if (score > (best?.score ?? 0)) best = { score, leader, team, memberId: member.id, tickets, value: { ...base[tickets]!, ...dmg }, dealt };
+            if (score > (best?.score ?? 0))
+              best = { ...run, score, pairIds: fielding.get(key(team.id, member.id))!.pairIds };
           }
         }
       }
       if (!best) break;
-      const { leader, team, memberId, tickets, value, dealt } = best;
+      const { leader, team, memberId, tickets, value, dealt, pairIds, lineup } = best;
       const circuit = leader.circuit!;
       planned.set(memberId, (planned.get(memberId) ?? 0) + tickets);
+      if (lineup) {
+        stepTickets.set(`${lineup.id}:${memberId}`, (stepTickets.get(`${lineup.id}:${memberId}`) ?? 0) + tickets);
+        const member = roster.find((m) => m.id === memberId);
+        const warnKey = `${team.id}:${memberId}`;
+        if (member && fieldTeam(team, member).status !== "full" && !trustedWarned.has(warnKey)) {
+          trustedWarned.add(warnKey);
+          issues.push(`${member.displayName} is lined up with "${team.name}" but their imported roster is missing some of its pairs; planned anyway.`);
+        }
+      }
       attempts.push({
         leaderSlot: leader.slot, circuit, day, memberId, teamId: team.id, teamName: team.name, purpose: "attack", tickets,
-        pairIds: fielding.get(key(team.id, memberId))!.pairIds, expected: { center: value.center, side: value.side },
-        expectedDamage: total(dealt), damageSource: value.source,
+        pairIds, expected: { center: value.center, side: value.side },
+        expectedDamage: total(dealt), damageSource: value.source, lineup: lineup?.name || undefined,
       });
       leader.hp = { center: leader.hp.center - dealt.center, left: leader.hp.left - dealt.left, right: leader.hp.right - dealt.right };
       if (total(leader.hp) <= 1.5) {
@@ -398,7 +488,13 @@ export function runCascade(input: {
 
   const outcomes: LeaderOutcome[] = leaders.map((leader) => {
     let stall = "";
-    if (leader.circuit !== null) {
+    const lineupSteps = leader.circuit !== null ? stepsForCell(opening, leader.slot, leader.circuit) : [];
+    if (leader.circuit !== null && lineupSteps.length && !lineupSteps.some((st) => st.othersHelp)) {
+      const name = challenge.leaders.find((l) => l.slotNumber === leader.slot)?.leaderName ?? `Leader ${leader.slot}`;
+      const crew = [...new Set(lineupSteps.flatMap((st) => st.crew.map((c) => members.find((m) => m.id === c.memberId)?.displayName ?? c.memberId)))];
+      stall = `Lineup crew (${crew.join(", ")}) can't continue`;
+      issues.push(`${name} C${leader.circuit}: lineup crew ${crew.join(", ")} is out of tickets or has no usable team (set tickets per clear or add damage estimates).`);
+    } else if (leader.circuit !== null) {
       const rule = battleRuleKey(challenge, leader.circuit, leader.slot);
       const teams = teamsForLeader(templates, challenge, leader.slot).filter((t) => t.purpose === "attack");
       const fitting = teams.filter((t) => teamFitsBattle(t, profiles.get(t.id)!, rule, weakness(leader.slot)));
@@ -481,7 +577,7 @@ export function applyCascade(
       tickets: a.tickets,
       day: a.day,
       team: a.pairIds,
-      notes: `${a.purpose === "cheer" ? "Cheer: " : ""}${a.teamName}${a.expected ? ` · est ${fmt(a.expected.center)} center / ${fmt(a.expected.side)} sides` : ""} [cascade]`,
+      notes: `${a.purpose === "cheer" ? "Cheer: " : ""}${a.teamName}${a.lineup ? ` · lineup: ${a.lineup}` : a.expected ? ` · est ${fmt(a.expected.center)} center / ${fmt(a.expected.side)} sides` : ""} [cascade]`,
     }));
     next = replaceCell(next, { ...cell, overridden: false, attempts: [...kept, ...generated].slice(0, 30) });
     changed.push(k);

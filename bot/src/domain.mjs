@@ -1,4 +1,17 @@
 import { createHash } from "node:crypto";
+import { consumedLineupAttempts } from "../../shared/opening-lineup.mjs";
+
+/** Opening lineup steps saved with the plan (early circuits played as group efforts). */
+export const openingSteps = (workspace) => workspace.plan?.strategy?.opening ?? [];
+
+/** Planned lineup attempts already used up by the crew's runs on other battles of the same step. */
+export function lineupConsumed(workspace) {
+  return consumedLineupAttempts(
+    openingSteps(workspace),
+    workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attempts: c.attempts ?? [] })),
+    workspace.reports.map((r) => ({ attemptId: r.attemptId, memberId: r.memberId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status })),
+  );
+}
 
 export function stableUuid(value) {
   const bytes = createHash("sha256")
@@ -52,6 +65,7 @@ export function pendingAttempts(workspace, memberId) {
       .filter((r) => r.status === "completed" && r.cleared)
       .map((r) => `${r.leader_slot}:${r.circuit}`),
   );
+  const consumed = lineupConsumed(workspace);
   return workspace.cells
     .filter((c) => !closed.has(`${c.leader_slot}:${c.circuit}`))
     .flatMap((cell) =>
@@ -60,7 +74,8 @@ export function pendingAttempts(workspace, memberId) {
     .filter(
       ({ attempt }) =>
         (!memberId || attempt.memberId === memberId) &&
-        !currentReport(workspace, attempt.id),
+        !currentReport(workspace, attempt.id) &&
+        !consumed.has(attempt.id),
     );
 }
 export function ticketBudget(workspace, memberId, day) {
