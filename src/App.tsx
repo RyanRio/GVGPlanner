@@ -718,7 +718,7 @@ function App() {
                 )}
               </div>
             </section>
-            {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} />}
+            {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}

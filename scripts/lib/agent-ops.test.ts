@@ -22,7 +22,7 @@ const members = [
 ] as unknown as ImportedMember[];
 const catalog = new Map(["p1", "p2", "p3", "p4"].map((id) => [id, { pairId: id, label: id.toUpperCase() } as CatalogPair]));
 const team: TeamTemplate = {
-  id: "t1", name: "Water hitters", type: "Water", challengeId: null, leaderSlot: null, purpose: "attack",
+  id: "t1", name: "Water hitters", types: ["Water"], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: [{ pairId: "p1", alternates: [] }, { pairId: "p2", alternates: [] }, { pairId: "p3", alternates: [] }],
   estimates: {}, notes: "",
 };
@@ -82,12 +82,18 @@ test("set protects the battle and keeps reported attempts; fill copies forward u
 test("team-save builds templates with estimates, alternates and leader pinning", () => {
   assert.deepEqual(parseEstimate("3=12.5/6"), [3, { center: 12.5e6, side: 6e6 }]);
   const t = buildTeam(ctx, { name: "Bolt", type: "electric", pairs: ["p1", "p4"], alternates: { 2: ["p2"] }, leaderSlot: 2, estimates: ["2=8/4"] });
-  assert.equal(t.type, "Electric");
+  assert.deepEqual(t.types, ["Electric"]);
   assert.equal(t.challengeId, "ch1");
   assert.deepEqual(t.slots[1], { pairId: "p4", alternates: ["p2"] });
   assert.deepEqual(t.estimates[2], { center: 8e6, side: 4e6 });
   const updated = buildTeam(ctx, { name: "water hitters", type: "off-type", pairs: ["p1", "p2", "p3"] });
   assert.equal(updated.id, "t1");
-  assert.equal(updated.type, "Off-type");
+  assert.deepEqual(updated.types, []);
+  // Updating without --type keeps the types; comma lists and "all" are accepted.
+  assert.deepEqual(buildTeam(ctx, { name: "Water hitters", pairs: ["p1", "p2", "p3"] }).types, ["Water"]);
+  assert.deepEqual(buildTeam(ctx, { name: "Setup", type: "rock, ground", pairs: ["p1"], purpose: "setup" }).types, ["Rock", "Ground"]);
+  assert.deepEqual(buildTeam(ctx, { name: "Cheer", type: "all", pairs: ["p1"], purpose: "cheer" }).types, []);
+  assert.throws(() => buildTeam(ctx, { name: "New one", pairs: ["p1"] }), /--type is required/);
+  assert.throws(() => buildTeam(ctx, { name: "x", type: "Wter", pairs: ["p1"] }), /Unknown type/);
   assert.throws(() => buildTeam(ctx, { name: "x", type: "Water", pairs: ["p1", "p1"] }), /same pair/);
 });

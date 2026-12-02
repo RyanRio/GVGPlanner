@@ -16,6 +16,7 @@ import { isGeneralistSection, type TypePairEntry } from "./type-pair-catalog";
 import { summarizeCell, summarizeChallenge, type CellSummary } from "./damage-log";
 import { stepsForCell, type OpeningStep } from "../../shared/opening-lineup.mjs";
 
+/** Legacy single-type label for teams that apply to every leader (stored in the old `type` column). */
 export const OFF_TYPE = "Off-type";
 export type TeamPurpose = "attack" | "setup" | "cheer";
 export type TicketCount = 1 | 2 | 3;
@@ -29,7 +30,12 @@ export interface TeamSlot {
 export interface TeamTemplate {
   id: string;
   name: string;
-  type: string; // a Pokémon type, or OFF_TYPE for teams usable against any leader without a SE-only rule
+  /**
+   * Weakness types the team is for; empty = every leader. An attack team for every leader is an
+   * off-type team (no super-effective-only circuits); setup/cheer teams for one type usually carry
+   * that type's Arc Suit rebuff.
+   */
+  types: string[];
   challengeId: string | null;
   leaderSlot: number | null;
   purpose: TeamPurpose;
@@ -37,6 +43,29 @@ export interface TeamTemplate {
   estimates: Partial<Record<TicketCount, UnitDamage>>;
   notes: string;
   updatedAt?: string;
+}
+
+/* ---------------- Types ---------------- */
+
+export const forAllTypes = (team: Pick<TeamTemplate, "types">) => team.types.length === 0;
+/** Does the team list this weakness type (not counting "all types")? */
+export const hitsType = (team: Pick<TeamTemplate, "types">, weaknessType: string) =>
+  team.types.some((t) => t.toLowerCase() === weaknessType.toLowerCase());
+/** Usable against a leader with this weakness: listed, or for all types. */
+export const coversType = (team: Pick<TeamTemplate, "types">, weaknessType: string) => forAllTypes(team) || hitsType(team, weaknessType);
+export const typesLabel = (team: Pick<TeamTemplate, "types">) => (forAllTypes(team) ? "All types" : team.types.join(" / "));
+/** Value for the legacy `type` column: the one type, else OFF_TYPE. */
+export const legacyType = (types: string[]) => (types.length === 1 ? types[0] : OFF_TYPE);
+/** Normalise user input ("fire", "all", "off-type") to catalog type names; [] = all types. */
+export function normaliseTypes(input: string[], known: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const raw of input.map((s) => s.trim()).filter(Boolean)) {
+    if (/^(all|any|off-?type|off)$/i.test(raw)) return [];
+    const match = known.find((k) => k.toLowerCase() === raw.toLowerCase());
+    if (!match) throw new Error(`Unknown type "${raw}". Use a Pokémon type, a comma list, or "all".`);
+    if (!out.includes(match)) out.push(match);
+  }
+  return out;
 }
 
 /* ---------------- Rules ---------------- */
@@ -69,11 +98,11 @@ export type DamageProfile = { physical: boolean; special: boolean; unknown?: boo
  * Which damage kinds a team deals, from its pairs: the Pair Catalog category for the team's
  * type wins (it knows e.g. that a Sprint pair attacks physically); otherwise the pair's role.
  */
-export function damageProfile(team: Pick<TeamTemplate, "slots" | "type">, typeCatalog: TypePairEntry[], catalog: Map<string, CatalogPair>): DamageProfile {
+export function damageProfile(team: Pick<TeamTemplate, "slots" | "types">, typeCatalog: TypePairEntry[], catalog: Map<string, CatalogPair>): DamageProfile {
   const profile = { physical: false, special: false };
   for (const slot of team.slots) {
     for (const id of [slot.pairId, ...slot.alternates]) {
-      const entries = typeCatalog.filter((e) => e.pairId === id && (team.type === OFF_TYPE || e.usefulType === team.type || isGeneralistSection(e.usefulType)));
+      const entries = typeCatalog.filter((e) => e.pairId === id && (forAllTypes(team) || team.types.includes(e.usefulType) || isGeneralistSection(e.usefulType)));
       const categories = entries.map((e) => e.damageCategory);
       const role = catalog.get(id)?.roleLabel ?? "";
       if (categories.some((c) => c === "physical" || c === "both") || (!categories.length && /strike \(physical\)|^multi/i.test(role))) profile.physical = true;
@@ -88,10 +117,10 @@ export function damageProfile(team: Pick<TeamTemplate, "slots" | "type">, typeCa
  * Status-required and move-gauge circuits are assumed fine: the setup run applies status
  * and the gauge penalty slows a team down rather than blocking it.
  */
-export function teamFitsBattle(team: Pick<TeamTemplate, "type" | "purpose">, profile: DamageProfile, rule: string, weaknessType: string) {
+export function teamFitsBattle(team: Pick<TeamTemplate, "types" | "purpose">, profile: DamageProfile, rule: string, weaknessType: string) {
   if (team.purpose !== "attack") return true;
   const tags = ruleTags(rule);
-  if (tags.includes("supereffective_only") && team.type.toLowerCase() !== weaknessType.toLowerCase()) return false;
+  if (tags.includes("supereffective_only") && !hitsType(team, weaknessType)) return false;
   if (profile.unknown) return true;
   if (tags.includes("physical_only") && !profile.physical) return false;
   if (tags.includes("special_only") && !profile.special) return false;
@@ -99,10 +128,10 @@ export function teamFitsBattle(team: Pick<TeamTemplate, "type" | "purpose">, pro
 }
 
 /** Why a team can't be used on a rule, for the UI. */
-export function fitReason(team: Pick<TeamTemplate, "type" | "purpose">, profile: DamageProfile, rule: string, weaknessType: string) {
+export function fitReason(team: Pick<TeamTemplate, "types" | "purpose">, profile: DamageProfile, rule: string, weaknessType: string) {
   const tags = ruleTags(rule);
   if (team.purpose !== "attack") return "";
-  if (tags.includes("supereffective_only") && team.type.toLowerCase() !== weaknessType.toLowerCase()) return "off-type: not super effective";
+  if (tags.includes("supereffective_only") && !hitsType(team, weaknessType)) return "off-type: not super effective";
   if (profile.unknown) return "";
   if (tags.includes("physical_only") && !profile.physical) return "no physical damage dealer";
   if (tags.includes("special_only") && !profile.special) return "no special damage dealer";
@@ -115,18 +144,18 @@ export function fitReason(team: Pick<TeamTemplate, "type" | "purpose">, profile:
  * Estimates and measured averages are kept as no-boost baselines.
  */
 export const SUPEREFFECTIVE_BOOST = 1.5;
-export function ruleDamageMultiplier(team: Pick<TeamTemplate, "type">, rule: string, weaknessType: string) {
-  return /supereffective power/i.test(rule) && team.type.toLowerCase() === weaknessType.toLowerCase() ? SUPEREFFECTIVE_BOOST : 1;
+export function ruleDamageMultiplier(team: Pick<TeamTemplate, "types">, rule: string, weaknessType: string) {
+  return /supereffective power/i.test(rule) && hitsType(team, weaknessType) ? SUPEREFFECTIVE_BOOST : 1;
 }
 
-/** Teams usable against one leader: its weakness type, off-type teams, and teams pinned to it. */
+/** Teams usable against one leader: teams for its weakness type or all types, and teams pinned to it. */
 export function teamsForLeader(templates: TeamTemplate[], challenge: GymChallenge, slot: number) {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   if (!leader) return [];
   return templates.filter((t) =>
     t.challengeId
       ? t.challengeId === challenge.id && t.leaderSlot === slot
-      : t.type === OFF_TYPE || t.type.toLowerCase() === leader.weaknessType.toLowerCase(),
+      : coversType(t, leader.weaknessType),
   );
 }
 

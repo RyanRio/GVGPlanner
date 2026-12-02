@@ -1,10 +1,11 @@
 import { supabase } from "./supabase";
-import type { TeamTemplate, TicketCount, UnitDamage } from "./team-planning";
+import { legacyType, OFF_TYPE, type TeamTemplate, type TicketCount, type UnitDamage } from "./team-planning";
 
 type Row = {
   id: string;
   name: string;
   type: string;
+  types: string[] | null;
   challenge_id: string | null;
   leader_slot: number | null;
   purpose: TeamTemplate["purpose"];
@@ -31,7 +32,8 @@ export function mapTemplate(row: Row): TeamTemplate {
   return {
     id: row.id,
     name: row.name,
-    type: row.type,
+    // Rows from before the types column: one type, or Off-type = all.
+    types: row.types ?? (row.type === OFF_TYPE ? [] : [row.type]),
     challengeId: row.challenge_id,
     leaderSlot: row.leader_slot,
     purpose: row.purpose,
@@ -59,7 +61,8 @@ export async function saveTeamTemplate(team: TeamTemplate) {
   const row = {
     id: team.id,
     name: team.name.trim(),
-    type: team.type,
+    types: team.types,
+    type: legacyType(team.types),
     challenge_id: team.challengeId,
     leader_slot: team.leaderSlot,
     purpose: team.purpose,

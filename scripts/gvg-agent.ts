@@ -18,8 +18,11 @@ READ
   members [--search text]                gym members (id = what attempts use)
   pairs <search>                         find canonical pair ids (label/trainer/pokemon/type)
   owners <pairId,pairId,...>             who owns each pair, and who owns all of them
-  teams [--leader L] [--type T]          team library + who can field each team
-  coverage --leader L [--from C]         per rule: attack teams that fit and members who field them
+  teams [--leader L] [--type T] [--purpose P] [--member M]
+                                         team library + who can field each team (--type T: teams for T
+                                         or all types; --member: only teams M can field)
+  coverage --leader L [--from C]         per rule: attack teams that fit and members who field them,
+                                         then the setup/cheer teams for that leader
 
 PLAN WRITES  (preview; add --apply to save)
   set --leader L --circuit C --attempt SPEC [--attempt SPEC ...] [--notes text]
@@ -39,7 +42,9 @@ PLAN WRITES  (preview; add --apply to save)
 TEAM WRITES  (preview; add --apply to save)
   team-save --name N --type T --pairs id,id,id [--alt 2=id,id] [--leader L | --this-challenge]
             [--purpose attack|setup|cheer] [--est 3=12.5/6] [--notes text] [--id existingId]
-            type = a Pokémon type or "off-type". Same name/--id updates that team.
+            type = weakness types the team is for: one ("Rock"), a comma list ("Rock,Ground") or
+            "all" (every leader; an attack team for all types is off-type). Same name/--id updates
+            that team; --type may then be left out to keep its types.
             --est tickets=centerM/sideM (millions). --alt slot=alternate ids (slot 1–3).
 
 ATTEMPT SPEC   member:purpose:tickets[:day][:team]
@@ -274,15 +279,21 @@ try {
     }
     case "teams": {
       const list = has("leader") ? tp.teamsForLeader(templates, challenge, leaderArg()) : templates;
-      const type = flag("type")?.toLowerCase();
-      const rows = list.filter((t) => !type || t.type.toLowerCase() === type).map((t) => ({
-        id: t.id, name: t.name, type: t.type, purpose: t.purpose, leaderSlot: t.leaderSlot, thisChallengeOnly: Boolean(t.challengeId),
+      const type = flag("type");
+      const purpose = flag("purpose")?.toLowerCase();
+      const member = has("member") ? ops.resolveMember(ctx, need("member")) : null;
+      const rows = list
+        .filter((t) => !type || tp.coversType(t, type))
+        .filter((t) => !purpose || t.purpose === purpose)
+        .filter((t) => !member || tp.fieldTeam(t, member).status === "full")
+        .map((t) => ({
+        id: t.id, name: t.name, types: tp.typesLabel(t), purpose: t.purpose, leaderSlot: t.leaderSlot, thisChallengeOnly: Boolean(t.challengeId),
         pairs: t.slots.map((s) => `${pairLabel(s.pairId)}${s.alternates.length ? ` (alt: ${s.alternates.map(pairLabel).join(", ")})` : ""}`),
         estimates: t.estimates, ...ops.fielders(t, members),
       }));
       out(rows, () =>
         rows.map((r) => [
-          `${r.name} · ${r.type} · ${r.purpose}${r.leaderSlot ? ` · ${leaderName(r.leaderSlot)} only` : ""}  [${r.id}]`,
+          `${r.name} · ${r.types} · ${r.purpose}${r.leaderSlot ? ` · ${leaderName(r.leaderSlot)} only` : ""}  [${r.id}]`,
           `   ${r.pairs.join(" / ")}`,
           `   est: ${Object.entries(r.estimates).map(([k, v]) => `${k}t ${(v!.center / 1e6).toFixed(1)}M/${(v!.side / 1e6).toFixed(1)}M`).join(", ") || "none"}`,
           `   fielded by (${r.full.length}): ${r.full.join(", ") || "nobody"}${r.partial.length ? ` · one short: ${r.partial.join(", ")}` : ""}`,
@@ -308,11 +319,15 @@ try {
           .map((t) => ({ name: t.name, estimate: Object.keys(t.estimates).length > 0, fielders: ops.fielders(t, members).full }));
         return { rule: bp.battleRule(challenge, circuits[0], slot), circuits, teams: fitting, gap: !fitting.some((t) => t.fielders.length) };
       });
-      out(rows, () =>
+      const support = tp.teamsForLeader(templates, challenge, slot).filter((t) => t.purpose !== "attack")
+        .map((t) => ({ name: t.name, purpose: t.purpose, types: tp.typesLabel(t), fielders: ops.fielders(t, members).full }));
+      out({ rules: rows, support }, () =>
         [`${leaderName(slot)} (${weakness}) — attack teams per battle rule`, ...rows.map((r) => [
           `C${r.circuits.join(",")}: ${r.rule}${r.gap ? "   ⚠ NO FIELDED TEAM" : ""}`,
           ...(r.teams.length ? r.teams.map((t) => `   ${t.name}${t.estimate ? "" : " (no estimate)"}: ${t.fielders.join(", ") || "nobody can field"}`) : ["   (no team in the library fits)"]),
-        ].join("\n"))].join("\n"),
+        ].join("\n")),
+        `Setup/cheer teams${support.length ? "" : ": none for this leader"}`,
+        ...support.map((t) => `   ${t.name} (${t.purpose}, ${t.types}): ${t.fielders.join(", ") || "nobody can field"}`)].join("\n"),
       );
       break;
     }
@@ -367,7 +382,7 @@ try {
         alternates[Number(m[1])] = m[2].split(",").map((s) => s.trim());
       }
       const team = ops.buildTeam(ctx, {
-        id: flag("id"), name: need("name"), type: need("type"),
+        id: flag("id"), name: need("name"), type: flag("type"),
         pairs: need("pairs").split(",").map((s) => s.trim()).filter(Boolean), alternates,
         purpose: flag("purpose") as "attack" | "setup" | "cheer" | undefined,
         leaderSlot: has("leader") ? leaderArg() : null, thisChallenge: has("this-challenge"),
@@ -375,7 +390,7 @@ try {
       });
       const existing = templates.find((t) => t.id === team.id);
       const f = ops.fielders(team, members);
-      console.log(`${existing ? "UPDATE" : "NEW"} team "${team.name}" · ${team.type} · ${team.purpose}${team.leaderSlot ? ` · ${leaderName(team.leaderSlot)} only` : team.challengeId ? " · this challenge" : ""}`);
+      console.log(`${existing ? "UPDATE" : "NEW"} team "${team.name}" · ${tp.typesLabel(team)} · ${team.purpose}${team.leaderSlot ? ` · ${leaderName(team.leaderSlot)} only` : team.challengeId ? " · this challenge" : ""}`);
       console.log(`   ${team.slots.map((s) => `${pairLabel(s.pairId)}${s.alternates.length ? ` (alt: ${s.alternates.map(pairLabel).join(", ")})` : ""}`).join(" / ")}`);
       console.log(`   est: ${Object.entries(team.estimates).map(([k, v]) => `${k}t ${(v!.center / 1e6).toFixed(1)}M/${(v!.side / 1e6).toFixed(1)}M`).join(", ") || "none"}`);
       console.log(`   fielded by (${f.full.length}): ${f.full.join(", ") || "nobody"}${f.partial.length ? ` · one short: ${f.partial.join(", ")}` : ""}`);

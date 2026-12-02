@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import {
-  applyCascade, buildLabel, damageProfile, fieldTeam, linearEstimates, OFF_TYPE, reportMatchesTeam, ruleDamageMultiplier,
-  ruleTags, runCascade, teamDamage, teamFitsBattle, type TeamTemplate,
+  applyCascade, buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam, ruleDamageMultiplier,
+  ruleTags, runCascade, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
 } from "../../src/lib/team-planning";
 import { summarizeChallenge } from "../../src/lib/damage-log";
 import type { TypePairEntry } from "../../src/lib/type-pair-catalog";
@@ -35,7 +35,7 @@ const pair = (pairId: string, level = 5, ex = true, exRole = true) => ({
 const member = (id: string, pairs: ReturnType<typeof pair>[]): ImportedMember =>
   ({ id, displayName: id, pairs, unmatchedKeys: [], premiumCounts: {} }) as unknown as ImportedMember;
 const team = (patch: Partial<TeamTemplate>): TeamTemplate => ({
-  id: crypto.randomUUID(), name: "T", type: "Fighting", challengeId: null, leaderSlot: null, purpose: "attack",
+  id: crypto.randomUUID(), name: "T", types: ["Fighting"], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: [{ pairId: "phys", alternates: [] }, { pairId: "sup", alternates: [] }], estimates: {}, notes: "", ...patch,
 });
 const run = (templates: TeamTemplate[], members: ImportedMember[], extra: Partial<Parameters<typeof runCascade>[0]["options"]> = {}, reports: BattleReport[] = [], plan = emptyBattlePlan()) =>
@@ -44,7 +44,7 @@ const run = (templates: TeamTemplate[], members: ImportedMember[], extra: Partia
 test("fit is derived from the pairs: damage kind, and super-effective-only needs the leader's weakness type", () => {
   const physical = team({});
   const sprintTeam = team({ slots: [{ pairId: "sprinter", alternates: [] }] });
-  const offType = team({ type: OFF_TYPE, slots: [{ pairId: "off", alternates: [] }] });
+  const offType = team({ types: [], slots: [{ pairId: "off", alternates: [] }] });
   const p = damageProfile(physical, typeCatalog, catalog);
   assert.deepEqual(p, { physical: true, special: false });
   // The Type Pair Catalog knows a Sprint pair attacks physically for Fighting.
@@ -63,7 +63,7 @@ test("fit is derived from the pairs: damage kind, and super-effective-only needs
   const up = damageProfile(unknown, typeCatalog, catalog);
   assert.equal(up.unknown, true);
   assert.ok(teamFitsBattle(unknown, up, "Zero special damage", "Fighting"));
-  assert.ok(!teamFitsBattle({ ...unknown, type: OFF_TYPE }, up, rulesFor(7, 1), "Fighting"));
+  assert.ok(!teamFitsBattle({ ...unknown, types: [] }, up, rulesFor(7, 1), "Fighting"));
   assert.equal(ruleDamageMultiplier(physical, rulesFor(7, 1), "Fighting"), 1.5);
   assert.equal(ruleDamageMultiplier(offType, rulesFor(7, 1), "Fighting"), 1);
 });
@@ -123,7 +123,7 @@ test("cascade clears in order, respects 30 tickets and daily releases, and earns
 });
 
 test("off-type teams carry a leader until the super-effective-only circuits", () => {
-  const off = team({ type: OFF_TYPE, name: "off", slots: [{ pairId: "off", alternates: [] }], estimates: { 3: { center: 100e6, side: 50e6 } } });
+  const off = team({ types: [], name: "off", slots: [{ pairId: "off", alternates: [] }], estimates: { 3: { center: 100e6, side: 50e6 } } });
   const result = run([off], roster, { leaderSlots: [2] });
   const misty = result.leaders[0];
   assert.equal(misty.circuit, 7);
@@ -155,4 +155,20 @@ test("applying keeps reported attempts in place, replaces the rest, and skips ma
   assert.deepEqual(cell.attempts.map((a) => a.id), ["done", "g1"]);
   assert.match(cell.attempts[1].notes, /est 4\.0M center \/ 2\.0M sides \[cascade\]/);
   assert.deepEqual(applied.skippedOverridden, ["1:3"]);
+});
+
+test("teams list the weakness types they're for; empty = every leader", () => {
+  const fighting = team({ name: "fighting" });
+  const both = team({ name: "both", types: ["Fighting", "Electric"], purpose: "setup" });
+  const all = team({ name: "all", types: [], purpose: "cheer" });
+  const water = team({ name: "water", types: ["Water"] });
+  const names = (slot: number) => teamsForLeader([fighting, both, all, water], challenge, slot).map((t) => t.name);
+  assert.deepEqual(names(1), ["fighting", "both", "all"]);
+  assert.deepEqual(names(2), ["both", "all"]);
+  // An attack team for every type is off-type: not on super-effective-only circuits, no SE boost.
+  const offAttack = team({ types: [], slots: [{ pairId: "phys", alternates: [] }] });
+  const profile = damageProfile(offAttack, typeCatalog, catalog);
+  assert.ok(!teamFitsBattle(offAttack, profile, rulesFor(7, 1), "Fighting"));
+  assert.equal(ruleDamageMultiplier(offAttack, "ally supereffective power ↑5", "Fighting"), 1);
+  assert.equal(ruleDamageMultiplier(team({ types: ["Electric", "Fighting"] }), "ally supereffective power ↑5", "fighting"), 1.5);
 });

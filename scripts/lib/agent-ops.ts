@@ -1,7 +1,8 @@
 // Pure plan/team operations for scripts/gvg-agent.ts (no Supabase), so they can be unit tested.
 import type { BattleAttempt, BattleCell, BattlePlan, BattleReport } from "../../src/lib/battle-plan";
 import { applyBulk, battleRule, battleRuleKey, getCell, newAttempt, replaceCell } from "../../src/lib/battle-plan";
-import { fieldTeam, OFF_TYPE, type TeamTemplate, type TicketCount, type UnitDamage } from "../../src/lib/team-planning";
+import { fieldTeam, normaliseTypes, type TeamTemplate, type TicketCount, type UnitDamage } from "../../src/lib/team-planning";
+import { pokemonTypes } from "../../src/lib/type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
 
 export interface Ctx {
@@ -148,14 +149,16 @@ export function parseEstimate(spec: string): [TicketCount, UnitDamage] {
 export function buildTeam(
   ctx: Ctx,
   input: {
-    id?: string; name: string; type: string; pairs: string[]; alternates?: Record<number, string[]>;
+    /** Comma list of types, or "all"/"off-type". Optional when updating (keeps the team's types). */
+    id?: string; name: string; type?: string; pairs: string[]; alternates?: Record<number, string[]>;
     purpose?: TeamTemplate["purpose"]; leaderSlot?: number | null; thisChallenge?: boolean; estimates?: string[]; notes?: string;
   },
 ): TeamTemplate {
   const existing = input.id ? resolveTeam(ctx, input.id) : ctx.templates.find((t) => t.name.toLowerCase() === input.name.trim().toLowerCase());
   checkPairs(ctx, input.pairs);
   for (const alts of Object.values(input.alternates ?? {})) for (const a of alts) checkPairs(ctx, [a]);
-  const type = input.type.toLowerCase() === "off-type" || input.type.toLowerCase() === "off" ? OFF_TYPE : input.type[0].toUpperCase() + input.type.slice(1).toLowerCase();
+  if (input.type === undefined && !existing) throw new Error('--type is required for a new team: a Pokémon type, a comma list ("Rock,Ground") or "all".');
+  const types = input.type === undefined ? existing!.types : normaliseTypes(input.type.split(","), pokemonTypes);
   if (input.leaderSlot != null && !ctx.challenge.leaders.some((l) => l.slotNumber === input.leaderSlot)) throw new Error(`No leader slot ${input.leaderSlot}.`);
   const estimates = { ...(existing?.estimates ?? {}) };
   for (const e of input.estimates ?? []) {
@@ -166,7 +169,7 @@ export function buildTeam(
   return {
     id: existing?.id ?? crypto.randomUUID(),
     name: input.name.trim(),
-    type,
+    types,
     challengeId: pinned ? ctx.challenge.id : null,
     leaderSlot: input.leaderSlot ?? null,
     purpose: input.purpose ?? existing?.purpose ?? "attack",

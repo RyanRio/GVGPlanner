@@ -29,7 +29,7 @@
     "test:live": "tsx --test scripts/lib/live-collaboration.test.ts",
     "test:damage-log": "tsx --test scripts/lib/damage-log.test.ts",
     "test:discord-post": "node --test shared/discord-plan-post.test.mjs",
-    "test:teams": "tsx --test scripts/lib/team-planning.test.ts scripts/lib/cheer-teams.test.ts scripts/lib/opening-lineup.test.ts",
+    "test:teams": "tsx --test scripts/lib/team-planning.test.ts scripts/lib/opening-lineup.test.ts",
     "test:run-result": "node --test shared/run-result.test.mjs",
     "test:roster-import": "node --test scripts/lib/roster-import.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",

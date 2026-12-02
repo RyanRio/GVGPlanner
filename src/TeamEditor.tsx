@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
 import type { CatalogPair, GymChallenge, PairCatalog } from "./types";
-import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
-import { damageProfile, OFF_TYPE, type TeamTemplate } from "./lib/team-planning";
+import { entryRebuffs, entrySupports, extraRoleLabels, extraRolesOf, isGeneralistSection, pokemonTypes, type TypePairEntry } from "./lib/type-pair-catalog";
+import { damageProfile, forAllTypes, typesLabel, type TeamPurpose, type TeamTemplate } from "./lib/team-planning";
 
 const categoryLabel: Record<string, string> = { physical: "physical", special: "special", both: "phys + spec", sub_dps: "support", rebuff: "rebuff", unclassified: "" };
 
-export function newTeam(type: string): TeamTemplate {
+/** types: [] = every leader (off-type for attack teams). */
+export function newTeam(types: string[], purpose: TeamPurpose = "attack"): TeamTemplate {
   return {
     id: crypto.randomUUID(),
     name: "",
-    type,
+    types,
     challengeId: null,
     leaderSlot: null,
-    purpose: "attack",
+    purpose,
     slots: [0, 1, 2].map(() => ({ pairId: "", alternates: [] })),
     estimates: {},
     notes: "",
@@ -31,9 +32,10 @@ type Option = { id: string; label: string };
 type Group = { label: string; options: Option[] };
 
 /**
- * Only relevant pairs, all from the Pair Catalog: the team type's section (attackers, support,
- * rebuff) plus the generalist sections. Off-type teams draw on the Off-type section and any
- * catalogued damage dealer instead of one type.
+ * Only relevant pairs, all from the Pair Catalog: the sections of the team's types (attackers,
+ * support, rebuff) plus the generalist sections. Attack teams for all types (off-type) draw on the
+ * Off-type section and any catalogued damage dealer; setup/cheer teams for all types on every
+ * rebuff and support entry.
  */
 function useGroups(team: TeamTemplate, catalog: PairCatalog, typeCatalog: TypePairEntry[]): Group[] {
   return useMemo(() => {
@@ -51,27 +53,37 @@ function useGroups(team: TeamTemplate, catalog: PairCatalog, typeCatalog: TypePa
     const section = (name: string) => typeCatalog.filter((e) => e.usefulType === name);
     const generalists = (["Physical break", "Special break", "Support & debuff", "Cheer"] as const)
       .map((name) => group(name, section(name).map((e) => ({ id: e.pairId, label: label(e.pairId, e.notes.slice(0, 40)) }))));
-    const groups =
-      team.type === OFF_TYPE
+    const typeGroups = team.types.map((t) => group(`${t} pairs`, typed(section(t))));
+    const groups = !forAllTypes(team)
+      ? team.purpose === "attack" ? [...typeGroups, ...generalists] : [...generalists, ...typeGroups]
+      : team.purpose === "attack"
         ? [
             group("Off-type attackers", typed(section("Off-type"))),
             ...generalists,
             group("Other catalogued damage dealers", typed(typeCatalog.filter((e) => !isGeneralistSection(e.usefulType) && ["physical", "special", "both"].includes(e.damageCategory)), true)),
           ]
-        : [group(`${team.type} pairs`, typed(section(team.type))), ...generalists];
+        : [
+            ...generalists,
+            group("Rebuff (any type)", typed(typeCatalog.filter((e) => !isGeneralistSection(e.usefulType) && entryRebuffs(e)), true)),
+            group("Type support (any type)", typed(typeCatalog.filter((e) => !isGeneralistSection(e.usefulType) && entrySupports(e)), true)),
+          ];
     return groups.filter((g) => g.options.length);
-  }, [team.type, catalog, typeCatalog]);
+  }, [team.types, team.purpose, catalog, typeCatalog]);
 }
+
+const purposeLabels: Record<TeamPurpose, string> = { attack: "Attack", setup: "Setup", cheer: "Cheer" };
+const toggleType = (list: string[], t: string) => (list.includes(t) ? list.filter((x) => x !== t) : [...list, t]);
 
 export function TeamEditor({
   initial,
+  challenge,
   catalog,
   typeCatalog,
   onSave,
   onCancel,
 }: {
   initial: TeamTemplate;
-  /** Kept for callers; pair options come from the Pair Catalog. */
+  /** Its leaders' weakness types are listed first in the type picker. */
   challenge?: GymChallenge;
   catalog: PairCatalog;
   typeCatalog: TypePairEntry[];
@@ -90,6 +102,8 @@ export function TeamEditor({
   const autoName = chosen.map((s) => shortLabel(catalog.byId.get(s.pairId), s.pairId)).join(" + ");
   const profile = damageProfile(team, typeCatalog, catalog.byId);
   const isNew = !initial.name;
+  const leaderTypes = [...new Set(challenge?.leaders.map((l) => l.weaknessType) ?? [])];
+  const typeChoices = [...leaderTypes, ...pokemonTypes.filter((t) => !leaderTypes.includes(t))];
 
   async function save(asCopy: boolean) {
     if (!chosen.length) return;
@@ -106,7 +120,26 @@ export function TeamEditor({
 
   return (
     <section className="team-editor" aria-label="Team editor">
-      <p className="section-kicker">{team.type === OFF_TYPE ? "Off-type team · any leader without a super-effective-only rule" : `${team.type} team`}</p>
+      <p className="section-kicker">
+        {purposeLabels[team.purpose]} team · {forAllTypes(team) ? (team.purpose === "attack" ? "off-type: any leader without a super-effective-only rule" : "every leader") : typesLabel(team)}
+      </p>
+      <div className="chip-row" role="group" aria-label="Purpose">
+        <span className="chip-label">Purpose</span>
+        {(["attack", "setup", "cheer"] as const).map((p) => (
+          <button type="button" key={p} className={`chip ${team.purpose === p ? "on" : ""}`} aria-pressed={team.purpose === p}
+            onClick={() => setTeam((t) => ({ ...t, purpose: p }))}>{purposeLabels[p]}</button>
+        ))}
+      </div>
+      <div className="chip-row" role="group" aria-label="Types">
+        <span className="chip-label">For</span>
+        <button type="button" className={`chip ${forAllTypes(team) ? "on" : ""}`} aria-pressed={forAllTypes(team)}
+          onClick={() => setTeam((t) => ({ ...t, types: [] }))}>All types</button>
+        {typeChoices.map((ty) => (
+          <button type="button" key={ty} className={`chip ${team.types.includes(ty) ? "on" : ""}`} aria-pressed={team.types.includes(ty)}
+            title={leaderTypes.includes(ty) ? "A weakness type in this challenge" : undefined}
+            onClick={() => setTeam((t) => ({ ...t, types: toggleType(t.types, ty) }))}>{leaderTypes.includes(ty) ? <strong>{ty}</strong> : ty}</button>
+        ))}
+      </div>
       <div className="slot-editor">
         {team.slots.map((s, i) => (
           <label className="field" key={i}>
@@ -129,11 +162,11 @@ export function TeamEditor({
           </label>
         ))}
       </div>
-      {chosen.length > 0 && (
+      {chosen.length > 0 && team.purpose === "attack" && (
         <p className="helper fit-line">
           Deals {profile.unknown ? "an unknown kind of" : profile.physical && profile.special ? "physical and special" : profile.physical ? "physical" : "special"} damage ·
-          {" "}usable on {[profile.physical && "physical-only", profile.special && "special-only", team.type !== OFF_TYPE && "super-effective-only"].filter(Boolean).join(", ") || "no-rule"} circuits
-          {team.type === OFF_TYPE ? " (not super-effective-only)" : ""}, plus status-required and move-gauge circuits.
+          {" "}usable on {[profile.physical && "physical-only", profile.special && "special-only", !forAllTypes(team) && "super-effective-only"].filter(Boolean).join(", ") || "no-rule"} circuits
+          {forAllTypes(team) ? " (not super-effective-only)" : ""}, plus status-required and move-gauge circuits.
         </p>
       )}
       <div className="team-editor-grid">
@@ -143,13 +176,13 @@ export function TeamEditor({
         </label>
         <label className="field span-2">
           <span>Notes</span>
-          <input value={team.notes} placeholder="Order, sync timing, who sets up…" onChange={(e) => setTeam((t) => ({ ...t, notes: e.target.value }))} />
+          <input value={team.notes} placeholder={team.purpose === "attack" ? "Order, sync timing, who sets up…" : "What it leaves behind: rebuff, breaks, stat drops, status…"} onChange={(e) => setTeam((t) => ({ ...t, notes: e.target.value }))} />
         </label>
       </div>
       {!typeCatalog.some((e) => isGeneralistSection(e.usefulType)) && (
         <p className="helper">No break, support or cheer pairs are in the Pair Catalog yet. Add them there and they'll be offered here.</p>
       )}
-      {groups.length === 0 && <p className="warning">No relevant pairs yet: add {team.type} pairs in the Pair Catalog.</p>}
+      {groups.length === 0 && <p className="warning">No relevant pairs yet: add {typesLabel(team)} pairs in the Pair Catalog.</p>}
       {error && <p className="warning">{error}</p>}
       <div className="button-row">
         <button className="primary-button" type="button" disabled={!chosen.length || busy} onClick={() => void save(false)}>{busy ? "Saving…" : "Save team"}</button>

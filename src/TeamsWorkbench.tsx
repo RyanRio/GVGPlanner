@@ -8,13 +8,14 @@ import {
   damageProfile,
   fieldTeam,
   fitReason,
+  forAllTypes,
   linearEstimates,
-  OFF_TYPE,
   ruleDamageMultiplier,
   runCascade,
   teamDamage,
   teamFitsBattle,
   teamsForLeader,
+  typesLabel,
   type TeamTemplate,
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
@@ -82,7 +83,11 @@ export function TeamsWorkbench({
 
   const cells = useMemo(() => summarizeChallenge(challenge, plan, reports), [challenge, plan, reports]);
   const leaderTeams = useMemo(
-    () => teamsForLeader(templates, challenge, slot).sort((a, b) => Number(a.type === OFF_TYPE) - Number(b.type === OFF_TYPE) || a.name.localeCompare(b.name)),
+    () => {
+      // Attack teams first (typed, then off-type), then setup and cheer teams.
+      const rank = (t: TeamTemplate) => (t.purpose === "attack" ? Number(forAllTypes(t)) : t.purpose === "setup" ? 2 : 3);
+      return teamsForLeader(templates, challenge, slot).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    },
     [templates, challenge, slot],
   );
   const leaderRules = useMemo(() => {
@@ -169,8 +174,9 @@ export function TeamsWorkbench({
             <>
               {isAdmin && (
                 <div className="button-row">
-                  <button className="primary-button" type="button" onClick={() => setEditing(newTeam(leader.weaknessType))}>New {leader.weaknessType} team</button>
-                  <button className="ghost-button" type="button" onClick={() => setEditing(newTeam(OFF_TYPE))}>New off-type team</button>
+                  <button className="primary-button" type="button" onClick={() => setEditing(newTeam([leader.weaknessType]))}>New {leader.weaknessType} team</button>
+                  <button className="ghost-button" type="button" onClick={() => setEditing(newTeam([]))}>New off-type team</button>
+                  <button className="ghost-button" type="button" onClick={() => setEditing(newTeam([leader.weaknessType], "setup"))}>New {leader.weaknessType} setup team</button>
                 </div>
               )}
               {leaderTeams.length ? (
@@ -195,7 +201,7 @@ export function TeamsWorkbench({
                   ))}
                 </div>
               ) : (
-                <p className="empty-state">No teams for {leader.leaderName} yet. {leader.weaknessType} teams and off-type teams are reused across GVGs.</p>
+                <p className="empty-state">No teams for {leader.leaderName} yet. Teams for {leader.weaknessType} or all types are reused across GVGs.</p>
               )}
             </>
           )}
@@ -245,7 +251,8 @@ function TeamCard({
   return (
     <article className="team-card">
       <header>
-        {team.type === OFF_TYPE && <span className="badge muted-badge">Off-type</span>}
+        {forAllTypes(team) ? <span className="badge muted-badge">{team.purpose === "attack" ? "Off-type" : "All types"}</span>
+          : team.types.length > 1 && <span className="badge muted-badge">{typesLabel(team)}</span>}
         {team.purpose !== "attack" && <span className="purpose-chip setup">{team.purpose}</span>}
         <strong>{team.name}</strong>
       </header>
@@ -261,7 +268,7 @@ function TeamCard({
         <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={v3 ? `${v3.source}${v3.samples ? ` (${v3.samples} runs)` : ""}` : "no estimate"}>
           {v3 ? `${formatDamage(v3.center)} center · ${formatDamage(v3.side)} sides` : "no estimate"}</dd></div>
         <div><dt>Owned by</dt><dd>{fielders}</dd></div>
-        <div><dt>Usable on</dt><dd>{usable.length}/{leaderRules.flatMap(([, c]) => c).length} circuits</dd></div>
+        {team.purpose === "attack" && <div><dt>Usable on</dt><dd>{usable.length}/{leaderRules.flatMap(([, c]) => c).length} circuits</dd></div>}
       </dl>
       {profile.unknown && team.purpose === "attack" && <p className="warning team-notes">Damage kind unknown: mark its attacker physical or special in the Pair Catalog so physical-/special-only circuits are checked.</p>}
       {blocked.length > 0 && <p className="helper team-notes">Not on {blocked.map((b) => `C${b.circuits.join(",")} (${b.reason})`).join("; ")}</p>}

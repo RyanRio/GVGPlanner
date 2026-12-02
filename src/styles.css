@@ -648,18 +648,21 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .leader-catalog-summary { margin: 4px 0 0; }
 .inline-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 
-/* Cheer teams (Roster) */
-.cheer-teams h3 { margin: 18px 0 8px; font-family: var(--font-serif); font-weight: 500; }
+/* Setup & cheer teams (Roster) */
 .cheer-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 14px; }
 .cheer-toolbar .field { min-width: 220px; }
 .ok-text { color: var(--ok); }
-.copy-panel { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); }
-.copy-panel .button-row { margin: 0; }
-.copy-targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
-.copy-targets .inline-check { margin: 4px 0; flex-wrap: wrap; }
-.copy-targets small { color: var(--muted); font-size: 0.76rem; }
-.copy-targets li.muted { opacity: 0.6; }
 .cheer-overview td { vertical-align: middle; }
+.cheer-overview td small { display: block; color: var(--muted); font-size: 0.76rem; }
+.cheer-overview .button-row { margin: 0; flex-wrap: nowrap; }
+@media (max-width: 720px) {
+  /* Rows become cards: team, then type · count, members, actions. */
+  .cheer-overview thead { display: none; }
+  .cheer-overview tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cheer-overview td { display: block; padding: 0; border: 0; text-align: left; }
+  .cheer-overview td:first-child, .cheer-overview td.builds, .cheer-overview td:last-child { grid-column: 1 / -1; }
+  .cheer-overview td.num::before { content: "can run: "; font-weight: 400; color: var(--muted); }
+}
 .extra-roles { display: flex; gap: 2px 14px; flex-wrap: wrap; margin: 0; padding: 0 0 6px; border: 0; }
 .extra-roles legend { padding: 0; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
 .extra-roles .inline-check { margin: 4px 0 0; white-space: nowrap; }

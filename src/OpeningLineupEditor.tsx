@@ -2,7 +2,7 @@ import type { BattlePlan, OpeningStep } from "./lib/battle-plan";
 import { emptyStrategy } from "./lib/battle-plan";
 import type { TeamTemplate } from "./lib/team-planning";
 import type { GymChallenge, ImportedMember } from "./types";
-import { fieldTeam } from "./lib/team-planning";
+import { fieldTeam, typesLabel } from "./lib/team-planning";
 import { stepLabel } from "../shared/opening-lineup.mjs";
 
 const newStep = (): OpeningStep => ({
@@ -26,7 +26,7 @@ export function OpeningLineupEditor({ challenge, plan, members, templates, readO
   const steps = plan.strategy?.opening ?? [];
   const leaderName = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
   const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
-  const attackTeams = templates.filter((t) => t.purpose === "attack").sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+  const attackTeams = templates.filter((t) => t.purpose === "attack").sort((a, b) => typesLabel(a).localeCompare(typesLabel(b)) || a.name.localeCompare(b.name));
   const circuits = Array.from({ length: Math.min(plan.circuitCount, 15) }, (_, i) => i + 1);
 
   function save(next: OpeningStep[], summary = "Opening lineup updated. Save plan to keep it.") {
@@ -103,7 +103,7 @@ export function OpeningLineupEditor({ challenge, plan, members, templates, readO
                       <select aria-label="Add team" value="" onChange={(e) => e.target.value && update(st.id, { crew: st.crew.map((x, j) => (j === ci ? { ...x, teamIds: [...x.teamIds, e.target.value] } : x)) })}>
                         <option value="">{c.teamIds.length ? "+ team" : "Any owned team · add…"}</option>
                         {attackTeams.filter((t) => !c.teamIds.includes(t.id)).map((t) => (
-                          <option key={t.id} value={t.id}>{t.type} · {t.name}{member && fieldTeam(t, member).status === "full" ? " ✓" : ""}</option>
+                          <option key={t.id} value={t.id}>{typesLabel(t)} · {t.name}{member && fieldTeam(t, member).status === "full" ? " ✓" : ""}</option>
                         ))}
                       </select>
                     )}

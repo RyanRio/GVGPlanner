@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
-import { applyCascade, OFF_TYPE, runCascade, type TeamTemplate } from "../../src/lib/team-planning";
+import { applyCascade, runCascade, type TeamTemplate } from "../../src/lib/team-planning";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
 import { consumedLineupAttempts, stepLabel, stepsForCell, type OpeningStep } from "../../shared/opening-lineup.mjs";
 
@@ -28,14 +28,14 @@ const catalog = new Map<string, CatalogPair>(
 const pair = (pairId: string) => ({ pairId, label: pairId, syncLevel: 5, isEx: true, rawValue: "4|1|0|000|1|0", roleCategory: "", roleLabel: "", exRoleCategory: "", exRoleLabel: "", type: "", premiumCategory: "general" });
 const member = (id: string, pairs: string[]): ImportedMember => ({ id, displayName: id, pairs: pairs.map(pair), unmatchedKeys: [], premiumCounts: {} }) as unknown as ImportedMember;
 const team = (id: string, pairId: string, patch: Partial<TeamTemplate> = {}): TeamTemplate => ({
-  id, name: `${id} team`, type: OFF_TYPE, challengeId: null, leaderSlot: null, purpose: "attack",
+  id, name: `${id} team`, types: [], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: [{ pairId, alternates: [] }], estimates: {}, notes: "", ...patch,
 });
 const templates = [
   team("electric", "elec"), team("flying", "fly"), team("dragon", "drag"), team("fairy", "fairy"), team("normal", "norm"),
   // A strong off-type team other players own: it must not take lineup battles.
   team("bigoff", "big1", { estimates: { 3: { center: 30e6, side: 15e6 } } }),
-  ...weak.map((w) => team(`typed-${w}`, "big2", { type: w, estimates: { 3: { center: 30e6, side: 15e6 } } })),
+  ...weak.map((w) => team(`typed-${w}`, "big2", { types: [w], estimates: { 3: { center: 30e6, side: 15e6 } } })),
 ];
 const members = [
   member("wally", ["fly"]), // electric team is listed for Wally but not in his roster: trusted
