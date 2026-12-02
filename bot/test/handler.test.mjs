@@ -251,3 +251,24 @@ test("officer post pings only linked assignees and reports unlinked ones", async
   assert.match(i.responses.at(-1).content, /pinging 1 linked player/);
   assert.match(i.responses.at(-1).content, /Not linked, so not pinged: Rei/);
 });
+test("plan for a circuit range needs no day and shows every day", async () => {
+  const handler = createHandler(config, { context: async () => planContext(false) });
+  const i = planInteraction([{ name: "from", value: 1 }, { name: "to", value: 4 }]);
+  await handler(i);
+  assert.match(i.responses[1].content, /No\. 5 — C1–C4 plan/);
+  assert.match(i.responses[1].content, /Attack · Pab · 2t · day 2/);
+  const none = planInteraction([{ name: "from", value: 5 }, { name: "to", value: 6 }]);
+  await handler(none);
+  assert.match(none.responses[1].content, /No open attempts are scheduled in C5–C6/);
+  const bad = planInteraction([{ name: "from", value: 3 }, { name: "to", value: 1 }]);
+  await handler(bad);
+  assert.match(bad.responses.at(-1).content, /`to` must be at least `from`/);
+});
+test("officer can post a circuit range for one day", async () => {
+  const handler = createHandler(config, { context: async () => planContext(true) });
+  const i = planInteraction([{ name: "day", value: 2 }, { name: "from", value: 4 }, { name: "post", value: true }]);
+  await handler(i);
+  const posts = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
+  assert.match(posts[0].content, /— Day 2 · C4 plan/);
+  assert.match(i.responses.at(-1).content, /Posted the day 2 C4 plan/);
+});

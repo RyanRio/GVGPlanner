@@ -286,3 +286,20 @@ test("battle start comes from the datamine schedule (day/month/year, 06:00 UTC r
   assert.equal(eventDay(datamineBattleStart(challenge), Date.parse("2026-12-04T06:00:00Z")), 2);
   assert.equal(datamineBattleStart({ datamine: null } as unknown as GymChallenge), null);
 });
+
+test("fill forward: applyBulk rules filter only touches circuits with a listed battle rule", () => {
+  const plan = replaceCell(emptyBattlePlan(), {
+    ...getCell(emptyBattlePlan(), 1, 7),
+    attempts: [attempt(), attempt()],
+  });
+  const source = getCell(plan, 1, 7);
+  const ruleAt = (c: number) => battleRuleKey(challenge, c, 1);
+  const none = applyBulk(plan, [], challenge, 1, { from: 8, to: 10, overwrite: false, source, rules: ["no-such-rule"] });
+  assert.deepEqual(none.changed, []);
+  const same = applyBulk(plan, [], challenge, 1, { from: 8, to: 10, overwrite: false, source, rules: [ruleAt(8)] });
+  assert.deepEqual(same.changed, [8, 9, 10].filter((c) => ruleAt(c) === ruleAt(8)));
+  assert.equal(getCell(same.plan, 1, 8).attempts.length, 2);
+  assert.equal(getCell(same.plan, 1, 8).overridden, false);
+  const all = applyBulk(plan, [], challenge, 1, { from: 8, to: 10, overwrite: false, source, rules: [] });
+  assert.deepEqual(all.changed, [8, 9, 10]);
+});

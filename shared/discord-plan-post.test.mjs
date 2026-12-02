@@ -45,3 +45,28 @@ test("empty days say so, and long posts split under the Discord limit", () => {
   assert.ok(parts.every((p) => p.length <= 1900));
   assert.equal(parts.join("\n"), lines.join("\n"));
 });
+
+test("a circuit range limits the post; without a day it shows every day", () => {
+  const at = (id, memberId, day) => ({ id, memberId, purpose: "attack", tickets: 1, day, notes: "" });
+  const cells = [
+    { leaderSlot: 1, circuit: 1, attempts: [at("a", "wally", 1)] },
+    { leaderSlot: 2, circuit: 3, attempts: [at("b", "sid", 1), at("c", "penguin", 2)] },
+    { leaderSlot: 1, circuit: 4, attempts: [at("d", "pab", 1)] },
+  ];
+  const base = { challengeName: "No. 5", leaders: [{ slot: 1, name: "Brock" }, { slot: 2, name: "Misty" }], cells, reports: [], memberLabel: (id) => id };
+  const early = buildPlanPost({ ...base, day: null, circuits: { from: 1, to: 3 } });
+  const text = early.chunks.join("\n");
+  assert.match(text, /^\*\*No\. 5 — C1–C3 plan\*\*/);
+  assert.match(text, /Attack · wally · 1t · day 1/);
+  assert.match(text, /Attack · penguin · 1t · day 2/);
+  assert.doesNotMatch(text, /pab/);
+  assert.equal(early.attemptCount, 3);
+  const day1 = buildPlanPost({ ...base, day: 1, circuits: { from: 3, to: 3 } });
+  assert.match(day1.chunks[0], /— Day 1 · C3 plan/);
+  assert.equal(day1.attemptCount, 1);
+  const open = buildPlanPost({ ...base, day: 1, circuits: { from: 4 } });
+  assert.match(open.chunks[0], /— Day 1 · C4\+ plan/);
+  assert.deepEqual(open.memberIds, ["pab"]);
+  const none = buildPlanPost({ ...base, day: null, circuits: { from: 10, to: 12 } });
+  assert.match(none.chunks.join("\n"), /No open attempts are scheduled in C10–C12/);
+});

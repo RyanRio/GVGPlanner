@@ -294,6 +294,8 @@ export interface BulkOptions {
   preset?: RotationPreset;
   source?: BattleCell;
   rule?: string;
+  /** Only these battle rules (parameters); empty/undefined = all. */
+  rules?: string[];
 }
 export function applyBulk(
   plan: BattlePlan,
@@ -314,6 +316,11 @@ export function applyBulk(
     if (
       options.rule &&
       battleRuleKey(challenge, circuit, slot) !== options.rule
+    )
+      continue;
+    if (
+      options.rules?.length &&
+      !options.rules.includes(battleRuleKey(challenge, circuit, slot))
     )
       continue;
     const old = getCell(plan, slot, circuit);

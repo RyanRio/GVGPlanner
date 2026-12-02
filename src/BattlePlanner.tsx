@@ -58,6 +58,7 @@ import {
   type LiveChange,
 } from "./lib/live";
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
+import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { TeamPreview } from "./TeamPreview";
 
@@ -112,6 +113,9 @@ export default function BattlePlanner({
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
   const [autoDay, setAutoDay] = useState(true);
+  // Circuit range for the Discord post (0 = no limit).
+  const [postFrom, setPostFrom] = useState(0);
+  const [postTo, setPostTo] = useState(0);
   const [comments, setComments] = useState<BattleComment[]>([]);
   const [authorName, setAuthorName] = useState(() =>
     readDisplayName(viewer.displayName),
@@ -414,6 +418,18 @@ export default function BattlePlanner({
           {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
+          <span className="post-range" title="Only these circuits in the Discord post">
+            <select aria-label="Post from circuit" value={postFrom} onChange={(e) => { const v = Number(e.target.value); setPostFrom(v); if (v && postTo && postTo < v) setPostTo(v); }}>
+              <option value={0}>All circuits</option>
+              {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>From C{c}</option>)}
+            </select>
+            {postFrom > 0 && (
+              <select aria-label="Post to circuit" value={postTo} onChange={(e) => setPostTo(Number(e.target.value))}>
+                <option value={0}>onward</option>
+                {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).filter((c) => c >= postFrom).map((c) => <option key={c} value={c}>to C{c}</option>)}
+              </select>
+            )}
+          </span>
           <button
             className="ghost-button"
             type="button"
@@ -422,6 +438,7 @@ export default function BattlePlanner({
               const post = buildPlanPost({
                 challengeName: challenge.name,
                 day,
+                circuits: postFrom ? { from: postFrom, to: postTo || undefined } : undefined,
                 leaders: challenge.leaders.map((l) => ({ slot: l.slotNumber, name: l.leaderName, weakness: l.weaknessType })),
                 cells: plan.cells,
                 reports,
@@ -435,7 +452,7 @@ export default function BattlePlanner({
                 .writeText(post.chunks.join("\n\n"))
                 .then(() =>
                   setMessage(
-                    `Copied day ${day} plan: ${post.attemptCount} attempts${post.chunks.length > 1 ? ` in ${post.chunks.length} Discord-sized parts` : ""}.`,
+                    `Copied day ${day}${postFrom ? ` C${postFrom}${postTo === postFrom ? "" : postTo ? `–C${postTo}` : "+"}` : ""} plan: ${post.attemptCount} attempts${post.chunks.length > 1 ? ` in ${post.chunks.length} Discord-sized parts` : ""}.`,
                   ),
                 )
                 .catch(() => setError("Clipboard unavailable in this browser."));
@@ -1203,6 +1220,21 @@ export default function BattlePlanner({
               Record unplanned attempt
             </button>
           </div>
+        )}
+        {isAdmin && (
+          <FillForwardPanel
+            key={`${selected.leaderSlot}:${selected.circuit}`}
+            challenge={challenge}
+            plan={plan}
+            reports={reports}
+            cell={selected}
+            busy={busy}
+            memberName={memberName}
+            onApply={(next, summary) => {
+              change(next);
+              setMessage(summary);
+            }}
+          />
         )}
         {isAdmin && (
           <div className="inline-check">

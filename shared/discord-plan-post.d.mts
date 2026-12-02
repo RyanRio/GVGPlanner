@@ -21,7 +21,10 @@ export interface PlanPostReport {
 }
 export interface PlanPostInput {
   challengeName: string;
-  day: number;
+  /** One event day, or null for every day. */
+  day: number | null;
+  /** Only these circuits (inclusive). Omit for all. */
+  circuits?: { from?: number; to?: number };
   leaders: { slot: number; name: string; weakness?: string }[];
   cells: PlanPostCell[];
   reports: PlanPostReport[];

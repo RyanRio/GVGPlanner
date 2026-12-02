@@ -8,7 +8,12 @@ const LIMIT = 1900; // Discord's hard limit is 2000 characters per message.
  * @returns {import('./discord-plan-post.d.mts').PlanPost}
  */
 export function buildPlanPost(input) {
-  const { challengeName, day, leaders, cells, reports, memberLabel } = input;
+  const { challengeName, leaders, cells, reports, memberLabel } = input;
+  // day: one event day, or null for every day. circuits: optional { from, to } range (inclusive).
+  const day = input.day ?? null;
+  const from = input.circuits?.from ?? 1;
+  const to = input.circuits?.to ?? Infinity;
+  const ranged = Boolean(input.circuits);
   const ruleFor = input.ruleFor ?? (() => "");
   const reported = new Set(
     reports.filter((r) => r.status !== "void").map((r) => r.attemptId),
@@ -22,15 +27,18 @@ export function buildPlanPost(input) {
   const groups = [];
   for (const cell of [...cells].sort((a, b) => a.circuit - b.circuit || a.leaderSlot - b.leaderSlot)) {
     if (cleared.has(`${cell.leaderSlot}:${cell.circuit}`)) continue;
+    if (cell.circuit < from || cell.circuit > to) continue;
     const todays = cell.attempts
       .map((attempt, index) => ({ attempt, index }))
-      .filter(({ attempt }) => attempt.day === day && !reported.has(attempt.id));
+      .filter(({ attempt }) => (day === null || attempt.day === day) && !reported.has(attempt.id));
     if (todays.length) groups.push({ cell, todays });
   }
 
   const memberIds = new Set();
   let tickets = 0;
-  const lines = [`**${challengeName} — Day ${day} plan**`];
+  const range = !ranged ? "" : to === Infinity ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`;
+  const scope = [day !== null ? `Day ${day}` : "", range].filter(Boolean).join(" · ");
+  const lines = [`**${challengeName} — ${scope || "Full"} plan**`];
   let circuit = null;
   for (const { cell, todays } of groups) {
     if (cell.circuit !== circuit) {
@@ -49,12 +57,12 @@ export function buildPlanPost(input) {
       const who = attempt.memberId ? memberLabel(attempt.memberId) : "_unassigned_";
       const note = attempt.notes?.trim() ? ` — ${oneLine(attempt.notes)}` : "";
       lines.push(
-        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${note}`,
+        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${attempt.day ? `day ${attempt.day}` : "unscheduled"}` : ""}${note}`,
       );
     }
   }
   const attemptCount = groups.reduce((s, g) => s + g.todays.length, 0);
-  if (!attemptCount) lines.push("", "_No open attempts are scheduled for this day._");
+  if (!attemptCount) lines.push("", `_No open attempts are scheduled${day !== null ? " for this day" : ""}${range ? ` in ${range}` : ""}._`);
   else
     lines.push(
       "",

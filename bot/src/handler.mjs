@@ -357,7 +357,12 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
                 .join("\n") || "No pending attempts.");
           }
         } else if (sub === "plan") {
-          const day = dayFor(workspace, options.day);
+          // A circuit range without a day shows every day (e.g. the C1–C3 opening lineup).
+          const ranged = options.from != null || options.to != null;
+          const from = options.from ?? 1;
+          const to = options.to ?? (options.from != null ? options.from : undefined);
+          if (to !== undefined && to < from) throw new Error("`to` must be at least `from`.");
+          const day = ranged && options.day == null ? null : dayFor(workspace, options.day);
           const post = Boolean(options.post);
           const ping = Boolean(options.ping);
           if ((post || ping) && !context.actor.officer)
@@ -367,6 +372,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const plan = buildPlanPost({
             challengeName: context.challenge.name,
             day,
+            circuits: ranged ? { from, to } : undefined,
             leaders: (context.challenge.leaders ?? []).map((l) => ({ slot: l.slot, name: l.name, weakness: l.weakness })),
             cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
             reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
@@ -382,7 +388,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             for (const content of plan.chunks)
               await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
             const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
-            reply = `Posted the day ${day} plan (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
+            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
             if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
         } else {

@@ -225,8 +225,22 @@ export const command = new SlashCommandBuilder()
     day(
       s
         .setName("plan")
-        .setDescription("A day's rotation; officers can post it publicly and ping assignees"),
+        .setDescription("The rotation for a day and/or circuits; officers can post it and ping assignees"),
     )
+      .addIntegerOption((o) =>
+        o
+          .setName("from")
+          .setDescription("First circuit to include, e.g. 1 (with to:3 for C1–C3)")
+          .setMinValue(1)
+          .setMaxValue(60),
+      )
+      .addIntegerOption((o) =>
+        o
+          .setName("to")
+          .setDescription("Last circuit to include; without day, every day is shown")
+          .setMinValue(1)
+          .setMaxValue(60),
+      )
       .addBooleanOption((o) =>
         o
           .setName("post")

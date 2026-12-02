@@ -694,3 +694,5 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
   .opening-options .span-2, .opening-options .inline-check { grid-column: 1 / -1; }
   .chip-label { flex-basis: 100%; }
 }
+.post-range { display: inline-flex; gap: 4px; align-items: center; }
+.post-range select { font-size: 0.85rem; }
