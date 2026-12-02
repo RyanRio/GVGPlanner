@@ -1,4 +1,4 @@
-import { MessageFlags } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder } from "discord.js";
 import {
   buildReport,
   correctReport,
@@ -9,7 +9,9 @@ import {
   ticketBudget,
   truncate,
 } from "./domain.mjs";
-import { interactionOptions } from "./commands.mjs";
+import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
+import { createDraftStore, draftRun, finalizeRun, openCircuit, quickExtraction } from "./run.mjs";
+import { describeRun } from "../../shared/run-result.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 
 export function actorArguments(interaction) {
@@ -37,8 +39,157 @@ function requireGuildChannel(interaction, config) {
   )
     throw new Error("Use /gvg in an approved gym reporting channel.");
 }
-export function createHandler(config, backend) {
+const RUN_PREFIX = "gvgrun:";
+
+/** Confirm card for a run draft: summary, which attempt it completes, warnings, buttons. */
+export function runCard(draft, context) {
+  const leader = context.challenge.leaders.find((l) => l.slot === draft.run.leaderSlot);
+  const choice = draft.choices.find((c) => c.id === draft.attemptId);
+  const lines = [
+    "**Check this run — not saved yet**",
+    `${playerName(context, draft.memberId)} · day ${draft.day}`,
+    describeRun(draft.run, leader?.name) + (draft.cheer ? ` · cheered by ${draft.cheer}` : ""),
+    choice ? `Completes: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}` : "No matching planned attempt: saves as an unplanned attack.",
+    ...draft.run.warnings.map((w) => `⚠ ${w}`),
+  ];
+  if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");
+  const rows = [];
+  if (draft.choices.length) {
+    const select = new StringSelectMenuBuilder()
+      .setCustomId(`${RUN_PREFIX}attempt:${draft.token}`)
+      .setPlaceholder("Which attempt was this?")
+      .addOptions([
+        ...draft.choices.slice(0, 24).map((c) => ({ label: c.label.slice(0, 100), value: c.id, default: c.id === draft.attemptId })),
+        { label: "Unplanned run", value: "unplanned", default: !draft.attemptId },
+      ]);
+    rows.push(new ActionRowBuilder().addComponents(select));
+  }
+  rows.push(
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`${RUN_PREFIX}confirm:${draft.token}`).setLabel("Confirm & save").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId(`${RUN_PREFIX}cancel:${draft.token}`).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
+    ),
+  );
+  return { content: truncate(lines.join("\n")), components: rows, allowedMentions: { parse: [] } };
+}
+
+export function createHandler(config, backend, drafts = createDraftStore()) {
+  async function startRun(interaction, context, { imageUrl, options, forUserId, messageUrl = null }) {
+    if (!context.challenge || !context.workspace)
+      throw new Error("Choose a current challenge in the planner first.");
+    const workspace = mapWorkspace(context.workspace);
+    let extraction;
+    let screenshotPath = null;
+    if (imageUrl) {
+      await interaction.editReply({ content: "Reading the screenshot…", allowedMentions: { parse: [] } });
+      const read = await backend.readScreenshot(imageUrl, context.challenge.id);
+      screenshotPath = read.file ?? null;
+      extraction = read.extraction;
+      if (!extraction?.isResultScreen)
+        throw new Error("That doesn't look like a Gym Battle results screen (the one with Score Details and the carried-over HP bars).");
+    } else {
+      if (!options.hp && options.score === undefined && !options.cleared)
+        throw new Error("Attach a screenshot, or give hp:41/23/33 (center/left/right %) or cleared:true.");
+      const memberId = resolveMember(context, interaction.user.id, forUserId);
+      const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
+      const slot = options.leader ?? (running.length === 1 ? running[0].leader_slot : null);
+      if (!slot) throw new Error("Which leader? Add leader:<slot> (or /gvg start the attempt first).");
+      const circuits = Array.from({ length: context.challenge.circuitCount ?? workspace.plan.circuit_count ?? 15 }, (_, i) => i + 1);
+      const circuit = options.circuit ?? (running.length === 1 && running[0].leader_slot === slot ? running[0].circuit : openCircuit(workspace, slot, circuits));
+      if (!circuit) throw new Error("Which circuit? Add circuit:<n>.");
+      options = { ...options, leader: slot, circuit };
+      extraction = quickExtraction(options, context, slot, circuit);
+    }
+    const draft = draftRun({
+      context, workspace, actorUserId: interaction.user.id, forUserId, interactionId: interaction.id,
+      extraction, options, source: imageUrl ? "screenshot" : "quick", screenshotPath,
+    });
+    draft.messageUrl = messageUrl;
+    drafts.put(draft);
+    await interaction.editReply(runCard(draft, context));
+  }
+
+  async function runComponent(interaction) {
+    const [, action, token] = interaction.customId.split(":");
+    const draft = drafts.get(token);
+    if (!draft) {
+      await interaction.update({ content: "This run card expired. Submit the run again.", components: [] });
+      return;
+    }
+    if (draft.actorUserId !== interaction.user.id) {
+      await interaction.reply({ content: "Only the person who submitted this run can confirm it.", flags: MessageFlags.Ephemeral });
+      return;
+    }
+    requireGuildChannel(interaction, config);
+    const actor = actorArguments(interaction);
+    if (action === "cancel") {
+      drafts.take(token);
+      await interaction.update({ content: "Cancelled. Nothing was saved.", components: [] });
+      return;
+    }
+    const context = await backend.context(actor);
+    if (action === "attempt") {
+      const value = interaction.values?.[0];
+      draft.attemptId = value === "unplanned" ? null : value;
+      await interaction.update(runCard(draft, context));
+      return;
+    }
+    if (action !== "confirm") return;
+    await interaction.deferUpdate();
+    drafts.take(token);
+    try {
+      const saved = finalizeRun(draft, context);
+      const revision = await backend.report(actor, draft.interactionId, context.challenge.id, saved.id, saved.revision, saved.report);
+      let evidenceNote = "";
+      try {
+        await backend.evidence(actor, draft.interactionId, saved.id, saved.evidence);
+      } catch {
+        evidenceNote = "\n(Report saved; the screenshot details couldn't be attached.)";
+      }
+      const leader = context.challenge.leaders.find((l) => l.slot === saved.report.leaderSlot);
+      await interaction.editReply({
+        content: truncate(`✅ Saved for **${playerName(context, saved.report.memberId)}**: ${describeRun({ ...draft.run, tickets: saved.report.tickets }, leader?.name)}\nReport \`${saved.id}\` · revision **${revision}**. Use /gvg correct to fix it.${evidenceNote}`),
+        components: [],
+        allowedMentions: { parse: [] },
+      });
+    } catch (error) {
+      drafts.put(draft);
+      throw error;
+    }
+  }
+
   return async (interaction) => {
+    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && interaction.customId?.startsWith(RUN_PREFIX)) {
+      try {
+        await runComponent(interaction);
+      } catch (error) {
+        const content = truncate(error.code === "PT409" ? "The plan/report changed. Submit the run again." : error.message || "Saving the run failed.");
+        try {
+          if (interaction.deferred || interaction.replied) await interaction.editReply({ content, allowedMentions: { parse: [] } });
+          else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        } catch {}
+      }
+      return;
+    }
+    if (interaction.isMessageContextMenuCommand?.() && interaction.commandName === RUN_MENU_NAME) {
+      try {
+        requireGuildChannel(interaction, config);
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        const message = interaction.targetMessage;
+        const image = [...(message?.attachments?.values?.() ?? [])].find((a) => String(a.contentType ?? "").startsWith("image/"));
+        if (!image) throw new Error("That message has no screenshot attached.");
+        if (message.author?.bot) throw new Error("Use this on a player's screenshot, not a bot message.");
+        const context = await backend.context(actorArguments(interaction));
+        await startRun(interaction, context, { imageUrl: image.url, options: {}, forUserId: message.author?.id, messageUrl: message.url ?? null });
+      } catch (error) {
+        const content = truncate(error.message || "Reading the screenshot failed.");
+        try {
+          if (interaction.deferred || interaction.replied) await interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
+          else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        } catch {}
+      }
+      return;
+    }
     if (
       interaction.commandName !== "gvg" ||
       (!interaction.isChatInputCommand() && !interaction.isAutocomplete())
@@ -99,6 +250,13 @@ export function createHandler(config, backend) {
       const context = await backend.context(actor);
       const options = interactionOptions(interaction);
       const sub = interaction.options.getSubcommand();
+      if (sub === "run") {
+        const shot = options.screenshot;
+        if (shot && !String(shot.contentType ?? "").startsWith("image/"))
+          throw new Error("The screenshot must be an image.");
+        await startRun(interaction, context, { imageUrl: shot?.url ?? null, options, forUserId: options.player });
+        return;
+      }
       if (sub === "ping") {
         const userId = options.user;
         if (typeof userId !== "string" || !/^[0-9]{17,20}$/.test(userId))

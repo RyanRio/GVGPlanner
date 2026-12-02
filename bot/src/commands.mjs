@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder } from "discord.js";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -242,12 +242,49 @@ export const command = new SlashCommandBuilder()
     s
       .setName("status")
       .setDescription("Check the current challenge and your roster link"),
-  );
+  )
+  .addSubcommand((s) => {
+    s.setName("run")
+      .setDescription("Report a run from its results screenshot, or quickly by HP %")
+      .addAttachmentOption((o) =>
+        o.setName("screenshot").setDescription("Results screen (Score Details + carried-over HP)"),
+      )
+      .addStringOption((o) =>
+        o.setName("hp").setDescription("HP % left, center/left/right, e.g. 41/23/33").setMaxLength(40),
+      )
+      .addIntegerOption((o) =>
+        o.setName("score").setDescription("Score obtained (gives exact damage)").setMinValue(0),
+      )
+      .addIntegerOption((o) =>
+        o.setName("leader").setDescription("Leader slot 1–8 if it can't be read").setMinValue(1).setMaxValue(8),
+      )
+      .addIntegerOption((o) =>
+        o.setName("circuit").setDescription("Circuit if it can't be read").setMinValue(1).setMaxValue(60),
+      )
+      .addIntegerOption((o) =>
+        o.setName("tickets").setDescription("Tickets used if it can't be read").setMinValue(1).setMaxValue(3),
+      )
+      .addBooleanOption((o) => o.setName("cleared").setDescription("This run cleared all three units"));
+    player(s);
+    return s.addStringOption((o) =>
+      o.setName("notes").setDescription("Handoff notes").setMaxLength(1000),
+    );
+  });
+
+/** Right-click a message with a results screenshot → Apps → Report GVG run. */
+export const RUN_MENU_NAME = "Report GVG run";
+export const runMenu = new ContextMenuCommandBuilder()
+  .setName(RUN_MENU_NAME)
+  .setType(ApplicationCommandType.Message)
+  .setDMPermission(false);
+export const allCommands = [command, runMenu];
 
 export function interactionOptions(interaction) {
   const result = {};
   for (const option of interaction.options.data[0]?.options ?? [])
     result[option.name === "attempt" ? "attemptId" : option.name] =
-      option.value;
+      option.attachment
+        ? { url: option.attachment.url, contentType: option.attachment.contentType, size: option.attachment.size }
+        : option.value;
   return result;
 }

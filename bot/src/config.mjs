@@ -81,6 +81,11 @@ export async function loadConfig(
       values.RAMPARDOS_SUPABASE_SERVICE_ROLE_KEY ||
       seed.SUPABASE_SERVICE_ROLE_KEY ||
       "",
+    // Screenshot run reports: Python (Pillow + numpy) and Tesseract on the bot host.
+    // Without them, /gvg run still accepts typed HP %.
+    python: values.RAMPARDOS_PYTHON?.trim() || "",
+    tesseract: values.RAMPARDOS_TESSERACT?.trim() || "",
+    screenshotDir: values.RAMPARDOS_SCREENSHOT_DIR?.trim() || "",
   };
 }
 const snowflake = /^[0-9]{17,20}$/;
