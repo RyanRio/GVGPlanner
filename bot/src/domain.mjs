@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { consumedLineupAttempts } from "../../shared/opening-lineup.mjs";
+import { scheduleAttempts } from "../../shared/attempt-schedule.mjs";
 
 /** Opening lineup steps saved with the plan (early circuits played as group efforts). */
 export const openingSteps = (workspace) => workspace.plan?.strategy?.opening ?? [];
@@ -78,7 +79,31 @@ export function pendingAttempts(workspace, memberId) {
         !consumed.has(attempt.id),
     );
 }
-export function ticketBudget(workspace, memberId, day) {
+/**
+ * Event days for the plan's attempts: reported day, the day set by hand (a floor), or the earliest
+ * day the player's tickets allow in circuit order. Open attempts never land before today.
+ */
+export function workspaceSchedule(workspace, now = Date.now()) {
+  let today = 1;
+  try {
+    today = Math.max(1, dayFor(workspace, undefined, now));
+  } catch {
+    // No event start yet: schedule from day 1.
+  }
+  return scheduleAttempts({
+    cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attempts: c.attempts ?? [] })),
+    reports: workspace.reports.map((r) => ({
+      attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, memberId: r.memberId,
+      tickets: r.tickets, day: r.day, status: r.status, cleared: r.cleared,
+    })),
+    circuitCount: workspace.plan?.circuit_count ?? undefined,
+    fromDay: today,
+  });
+}
+/** Day an attempt is played: its scheduled day, else the day set by hand. */
+export const scheduledDay = (schedule, attempt) => (schedule?.days.has(attempt.id) ? schedule.days.get(attempt.id).day : attempt.day ?? null);
+
+export function ticketBudget(workspace, memberId, day, schedule = workspaceSchedule(workspace)) {
   const actual = workspace.reports.filter(
     (r) =>
       r.memberId === memberId &&
@@ -88,11 +113,12 @@ export function ticketBudget(workspace, memberId, day) {
   const spent = actual
     .filter((r) => r.day <= day)
     .reduce((s, r) => s + r.tickets, 0);
+  const dayOf = (a) => scheduledDay(schedule, a);
   const scheduled = pending
-    .filter(({ attempt: a }) => a.day !== null && a.day <= day)
+    .filter(({ attempt: a }) => dayOf(a) !== null && dayOf(a) <= day)
     .reduce((s, { attempt: a }) => s + a.tickets, 0);
   const unscheduled = pending
-    .filter(({ attempt: a }) => a.day === null)
+    .filter(({ attempt: a }) => dayOf(a) === null)
     .reduce((s, { attempt: a }) => s + a.tickets, 0);
   return {
     received: releasedTickets(day),

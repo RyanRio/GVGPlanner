@@ -21,6 +21,8 @@ import {
   getCell,
   newAttempt,
   nextCircuit,
+  attemptDay,
+  planSchedule,
   playerBudget,
   pendingBattleAttempts,
   replaceCell,
@@ -33,6 +35,7 @@ import {
   saveBattlePlan,
 } from "./lib/battle-plan-data";
 import { BattleDiscussion } from "./BattleDiscussion";
+import { DayGates } from "./DayGates";
 import { DamageLog } from "./DamageLog";
 import { TeamsWorkbench } from "./TeamsWorkbench";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
@@ -303,13 +306,18 @@ export default function BattlePlanner({
         players.push({ id, displayName: `${id} (inactive roster)` });
     return players;
   }, [members, plan, reports]);
+  // Days for attempts without one, from ticket income and circuit order (never before today).
+  const schedule = useMemo(
+    () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1 }),
+    [plan, reports, challenge.leaders, currentDay],
+  );
   const playerRows = useMemo(
     () =>
       budgetPlayers.map((m) => ({
         member: m,
-        budget: playerBudget(plan, reports, m.id, day),
+        budget: playerBudget(plan, reports, m.id, day, schedule),
       })),
-    [budgetPlayers, plan, reports, day],
+    [budgetPlayers, plan, reports, day, schedule],
   );
   const unsavedReports = cellReports(reports, slot, circuit);
   const leaderTeams = teamsForLeader(teamLibrary.teams, challenge, slot);
@@ -435,6 +443,7 @@ export default function BattlePlanner({
                 leaders: challenge.leaders.map((l) => ({ slot: l.slotNumber, name: l.leaderName, weakness: l.weaknessType })),
                 cells: plan.cells,
                 reports,
+                dayOf: (a) => attemptDay(a, schedule),
                 memberLabel: (id) => members.find((m) => m.id === id)?.displayName ?? id,
                 ruleFor: (leaderSlot, c) => {
                   const rule = battleRule(challenge, c, leaderSlot);
@@ -758,9 +767,9 @@ export default function BattlePlanner({
           </div>
           <h3>Upcoming work</h3>
           <p className="helper">
-            Unscheduled attempts are not reserved against today. Availability
-            below considers actual spending through the selected day; other
-            pending work may compete for those tickets.
+            Attempts without a day count on the earliest day their player can
+            afford them (circuit order, 12 tickets on day 1, +3 a day). Availability
+            below considers actual spending through the selected day.
           </p>
           {pendingBattleAttempts(plan, reports)
             .filter(
@@ -768,7 +777,7 @@ export default function BattlePlanner({
                 !playerFilter || attempt.memberId === playerFilter,
             )
             .map(({ cell, attempt: a }) => {
-              const b = playerBudget(plan, reports, a.memberId, day);
+              const b = playerBudget(plan, reports, a.memberId, day, schedule);
               const earliest = earliestAffordableDay(b.spent + a.tickets);
               return (
                 <button
@@ -819,7 +828,7 @@ export default function BattlePlanner({
                   )
                 : undefined;
               const ready = nextAttempt?.memberId
-                ? playerBudget(plan, reports, nextAttempt.memberId, day)
+                ? playerBudget(plan, reports, nextAttempt.memberId, day, schedule)
                     .available >= nextAttempt.tickets
                 : false;
               return (
@@ -853,6 +862,8 @@ export default function BattlePlanner({
               );
             })}
           </div>
+          <DayGates challenge={challenge} schedule={schedule} currentDay={currentDay && currentDay > 0 ? currentDay : null}
+            memberName={memberName} onSelect={(s, c) => selectBattle(s, c)} />
         </section>
       ) : (
         <section className="panel board-panel">
@@ -1120,6 +1131,7 @@ export default function BattlePlanner({
           />
         </label>
         <AttemptEditor
+          schedule={schedule}
           teamOptions={battleTeams}
           attempts={selected.attempts}
           members={members}

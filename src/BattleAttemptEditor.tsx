@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { BattleAttempt, BattleReport } from "./lib/battle-plan";
+import type { BattleAttempt, BattleReport, Schedule } from "./lib/battle-plan";
 import {
   activeReport,
   cloneAttempts,
@@ -18,7 +18,10 @@ export function AttemptEditor({
   onChange,
   onReport,
   teamOptions = { attack: [], setup: [] },
+  schedule,
 }: {
+  /** Automatic days for attempts without one. */
+  schedule?: Schedule;
   /** Saved teams for this battle: attack = usable on its rule; setup = any team for this leader. */
   teamOptions?: { attack: TeamTemplate[]; setup: TeamTemplate[] };
   attempts: BattleAttempt[];
@@ -157,7 +160,7 @@ export function AttemptEditor({
                   })
                 }
               >
-                <option value="">Unscheduled</option>
+                <option value="">{autoDayLabel(schedule, attempt.id)}</option>
                 {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                   <option key={n} value={n}>
                     Day {n}
@@ -585,4 +588,10 @@ export function ReportEditor({
       </div>
     </section>
   );
+}
+
+function autoDayLabel(schedule: Schedule | undefined, attemptId: string) {
+  const s = schedule?.days.get(attemptId);
+  if (!s || s.source !== "auto") return "Auto";
+  return s.day === null ? "Auto · no tickets left" : `Auto · day ${s.day}`;
 }

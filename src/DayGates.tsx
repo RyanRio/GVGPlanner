@@ -1,0 +1,53 @@
+import { describeGate, type Schedule } from "./lib/battle-plan";
+import type { GymChallenge } from "./types";
+
+/**
+ * How far each leader gets per event day on the planned attempts and the tickets members have,
+ * and what stops it going further. Days are automatic (a day set on an attempt is a floor).
+ * The leader furthest behind each day is highlighted: it's what holds the gym back.
+ */
+export function DayGates({ challenge, schedule, currentDay, memberName, onSelect }: {
+  challenge: GymChallenge;
+  schedule: Schedule;
+  currentDay: number | null;
+  memberName: (id: string) => string;
+  onSelect: (slot: number, circuit: number) => void;
+}) {
+  const name = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
+  if (!schedule.timeline.length) return null;
+  return (
+    <section className="day-gates">
+      <h3>Day by day</h3>
+      <p className="helper">
+        Attempts without a day go on the earliest day their player has the tickets, in circuit order (12 on day 1, +3 a day). Each cell is the last circuit
+        whose planned attempts are done by the end of that day, and what stops the next one. The leader furthest behind each day is highlighted.
+      </p>
+      <div className="catalog-table-wrap">
+        <table className="data-table day-gates-table">
+          <thead>
+            <tr><th>Day</th>{schedule.timeline[0].leaders.map((l) => <th key={l.slot}>{name(l.slot)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {schedule.timeline.map((d) => {
+              const open = d.leaders.filter((l) => l.gate);
+              const behind = open.length ? Math.min(...open.map((l) => l.through ?? 0)) : null;
+              return (
+                <tr key={d.day} className={currentDay === d.day ? "today" : ""}>
+                  <th scope="row">Day {d.day}{currentDay === d.day ? <small>today</small> : null}</th>
+                  {d.leaders.map((l) => (
+                    <td key={l.slot} className={l.gate && (l.through ?? 0) === behind ? "gating" : l.gate ? "" : "done"}>
+                      <button type="button" className="link-button inline" onClick={() => onSelect(l.slot, l.gate?.circuit ?? l.through ?? 1)}>
+                        {l.through ? `C${l.through}` : "—"}
+                      </button>
+                      <small>{l.gate ? describeGate(l.gate, memberName).replace(/^C\d+: /, `C${l.gate.circuit} · `) : "plan done"}</small>
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

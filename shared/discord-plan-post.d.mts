@@ -31,6 +31,8 @@ export interface PlanPostInput {
   /** Name for the UI copy, or a Discord mention for the bot. */
   memberLabel: (memberId: string) => string;
   ruleFor?: (leaderSlot: number, circuit: number) => string;
+  /** Day each attempt is played (e.g. automatic days from attempt-schedule). Default: its set day. */
+  dayOf?: (attempt: PlanPostAttempt) => number | null;
 }
 export interface PlanPost {
   chunks: string[];

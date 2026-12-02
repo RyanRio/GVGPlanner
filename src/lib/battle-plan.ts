@@ -5,6 +5,9 @@ import type {
 } from "../types";
 import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
+import { scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
+export type { Schedule, ScheduledDay, DayStatus, Gate } from "../../shared/attempt-schedule.mjs";
+export { describeGate } from "../../shared/attempt-schedule.mjs";
 export type { OpeningStep, OpeningCrewMember } from "../../shared/opening-lineup.mjs";
 
 export interface BattleAttempt {
@@ -226,6 +229,23 @@ export function pendingBattleAttempts(
         .map((attempt) => ({ cell, attempt })),
     );
 }
+/**
+ * Event day for every attempt: reported day, the day set by hand (a floor), or the earliest day
+ * the member's tickets allow in circuit order (see shared/attempt-schedule.mjs). fromDay keeps
+ * open attempts off days already past.
+ */
+export function planSchedule(plan: BattlePlan, reports: BattleReport[], options: { leaderSlots?: number[]; fromDay?: number } = {}): Schedule {
+  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, leaderSlots: options.leaderSlots, fromDay: options.fromDay });
+}
+/** The day an attempt is played on: scheduled when known, else the day set by hand. */
+export const attemptDay = (attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) =>
+  schedule?.days.get(attempt.id)?.day ?? (schedule ? null : attempt.day);
+export function dayLabel(attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) {
+  const s: ScheduledDay | undefined = schedule?.days.get(attempt.id);
+  if (!s) return attempt.day ? `day ${attempt.day}` : "unscheduled";
+  if (s.day === null) return "doesn't fit in tickets";
+  return `day ${s.day}${s.source === "auto" ? " (auto)" : s.late ? ` (set ${attempt.day})` : ""}`;
+}
 export function earliestAffordableDay(tickets: number): number | null {
   for (let day = 1; day <= 7; day++)
     if (tickets <= ticketsReleased(day)) return day;
@@ -236,7 +256,10 @@ export function playerBudget(
   reports: BattleReport[],
   memberId: string,
   day: number,
+  /** Use scheduled days (auto days for attempts without one). Without it only hand-set days count. */
+  schedule?: Schedule,
 ) {
+  const dayOf = (a: BattleAttempt) => (schedule ? attemptDay(a, schedule) : a.day);
   const spentReports = reports.filter(
     (report) =>
       report.memberId === memberId &&
@@ -253,10 +276,10 @@ export function playerBudget(
     0,
   );
   const scheduled = pending
-    .filter((attempt) => attempt.day !== null && attempt.day <= day)
+    .filter((attempt) => dayOf(attempt) !== null && dayOf(attempt)! <= day)
     .reduce((sum, attempt) => sum + attempt.tickets, 0);
   const unscheduled = pending
-    .filter((attempt) => attempt.day === null)
+    .filter((attempt) => dayOf(attempt) === null)
     .reduce((sum, attempt) => sum + attempt.tickets, 0);
   const pendingTotal = pending.reduce(
     (sum, attempt) => sum + attempt.tickets,
@@ -268,7 +291,7 @@ export function playerBudget(
         .filter((r) => r.day <= d)
         .reduce((sum, r) => sum + r.tickets, 0) +
         pending
-          .filter((a) => a.day !== null && a.day <= d)
+          .filter((a) => dayOf(a) !== null && dayOf(a)! <= d)
           .reduce((sum, a) => sum + a.tickets, 0) >
       ticketsReleased(d),
   );

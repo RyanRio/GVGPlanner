@@ -1,0 +1,57 @@
+export interface ScheduleAttempt {
+  id: string;
+  memberId: string;
+  tickets: number;
+  /** Set by hand: played no earlier than this day. */
+  day: number | null;
+}
+export interface ScheduleCell {
+  leaderSlot: number;
+  circuit: number;
+  attempts: ScheduleAttempt[];
+}
+export interface ScheduleReport {
+  attemptId: string;
+  leaderSlot: number;
+  circuit: number;
+  memberId: string;
+  tickets: number;
+  day: number;
+  status: string;
+  cleared: boolean;
+}
+export interface ScheduleInput {
+  cells: ScheduleCell[];
+  reports: ScheduleReport[];
+  /** Leaders to schedule (default: every leader with a cell). */
+  leaderSlots?: number[];
+  /** Last circuit of the event (default: highest planned). */
+  circuitCount?: number;
+  /** First day open attempts may use, e.g. today's event day (default 1). */
+  fromDay?: number;
+}
+export interface ScheduledDay {
+  /** null = doesn't fit in the event's tickets. */
+  day: number | null;
+  source: "reported" | "planned" | "auto";
+  /** Set by hand for an earlier day than tickets/circuit order allow. */
+  late?: boolean;
+}
+export type Gate =
+  | { circuit: number; reason: "no-attempts" }
+  | { circuit: number; reason: "unassigned"; tickets: number }
+  | { circuit: number; reason: "planned-day"; memberId: string; tickets: number; day: number }
+  | { circuit: number; reason: "tickets"; memberId: string; tickets: number; available: number; readyDay: number | null };
+export interface DayStatus {
+  day: number;
+  /** through = last circuit done by the end of the day (null = none yet); gate = what stops the next one (null = plan done). */
+  leaders: { slot: number; through: number | null; gate: Gate | null }[];
+}
+export interface Schedule {
+  days: Map<string, ScheduledDay>;
+  timeline: DayStatus[];
+}
+export function ticketsReleased(day: number): number;
+export function dayAffording(total: number): number | null;
+export function scheduleAttempts(input: ScheduleInput): Schedule;
+export function describeGate(gate: Gate | null, memberLabel?: (memberId: string) => string): string;

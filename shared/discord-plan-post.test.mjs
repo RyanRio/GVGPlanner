@@ -70,3 +70,12 @@ test("a circuit range limits the post; without a day it shows every day", () => 
   const none = buildPlanPost({ ...base, day: null, circuits: { from: 10, to: 12 } });
   assert.match(none.chunks.join("\n"), /No open attempts are scheduled in C10–C12/);
 });
+
+test("dayOf: a day post includes attempts scheduled automatically for that day", async () => {
+  const { buildPlanPost } = await import("./discord-plan-post.mjs");
+  const cells = [{ leaderSlot: 1, circuit: 4, attempts: [{ id: "x", memberId: "ann", purpose: "attack", tickets: 2, day: null }] }];
+  const base = { challengeName: "GVG", leaders: [{ slot: 1, name: "Brock" }], cells, reports: [], memberLabel: (id) => id };
+  assert.equal(buildPlanPost({ ...base, day: 2 }).attemptCount, 0);
+  assert.equal(buildPlanPost({ ...base, day: 2, dayOf: () => 2 }).attemptCount, 1);
+  assert.match(buildPlanPost({ ...base, day: null, dayOf: () => 2 }).chunks[0], /2t · day 2/);
+});

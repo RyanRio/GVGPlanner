@@ -15,6 +15,8 @@ export function buildPlanPost(input) {
   const to = input.circuits?.to ?? Infinity;
   const ranged = Boolean(input.circuits);
   const ruleFor = input.ruleFor ?? (() => "");
+  // Day an attempt is played: the scheduled (automatic) day when given, else the day set by hand.
+  const dayOf = input.dayOf ?? ((attempt) => attempt.day ?? null);
   const reported = new Set(
     reports.filter((r) => r.status !== "void").map((r) => r.attemptId),
   );
@@ -30,7 +32,7 @@ export function buildPlanPost(input) {
     if (cell.circuit < from || cell.circuit > to) continue;
     const todays = cell.attempts
       .map((attempt, index) => ({ attempt, index }))
-      .filter(({ attempt }) => (day === null || attempt.day === day) && !reported.has(attempt.id));
+      .filter(({ attempt }) => (day === null || dayOf(attempt) === day) && !reported.has(attempt.id));
     if (todays.length) groups.push({ cell, todays });
   }
 
@@ -57,7 +59,7 @@ export function buildPlanPost(input) {
       const who = attempt.memberId ? memberLabel(attempt.memberId) : "_unassigned_";
       const note = attempt.notes?.trim() ? ` — ${oneLine(attempt.notes)}` : "";
       lines.push(
-        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${attempt.day ? `day ${attempt.day}` : "unscheduled"}` : ""}${note}`,
+        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${dayOf(attempt) ? `day ${dayOf(attempt)}` : "unscheduled"}` : ""}${note}`,
       );
     }
   }

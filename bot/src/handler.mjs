@@ -6,8 +6,10 @@ import {
   mapWorkspace,
   pendingAttempts,
   resolveMember,
+  scheduledDay,
   ticketBudget,
   truncate,
+  workspaceSchedule,
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
 import { createDraftStore, draftRun, finalizeRun, openCircuit, quickExtraction } from "./run.mjs";
@@ -313,6 +315,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         if (!context.challenge || !context.workspace)
           throw new Error("Choose a current challenge in the planner first.");
         const workspace = mapWorkspace(context.workspace);
+        const schedule = workspaceSchedule(workspace);
         if (sub === "tickets" || sub === "next") {
           const memberId = resolveMember(
             context,
@@ -320,7 +323,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             options.player,
           );
           const day = dayFor(workspace, options.day);
-          const budget = ticketBudget(workspace, memberId, day);
+          const budget = ticketBudget(workspace, memberId, day, schedule);
           reply = `**${playerName(context, memberId)} — day ${day}**\nReceived ${budget.received} · spent ${budget.spent} · available ${budget.available}\nPending by this day ${budget.scheduled} · unscheduled ${budget.unscheduled} · event committed ${budget.total}/30`;
           if (budget.available - budget.scheduled < 0)
             reply += "\n⚠ Scheduled work exceeds available tickets.";
@@ -352,7 +355,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
               (pending
                 .map(
                   ({ cell, attempt: a, index }) =>
-                    `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${a.day ? `day ${a.day}` : "unscheduled"}\n\`${a.id}\``,
+                    `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${scheduledDay(schedule, a) ? `day ${scheduledDay(schedule, a)}` : "doesn't fit in tickets"}\n\`${a.id}\``,
                 )
                 .join("\n") || "No pending attempts.");
           }
@@ -376,6 +379,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             leaders: (context.challenge.leaders ?? []).map((l) => ({ slot: l.slot, name: l.name, weakness: l.weakness })),
             cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
             reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
+            dayOf: (a) => scheduledDay(schedule, a),
             memberLabel: (id) => (ping && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)),
           });
           if (!post) {

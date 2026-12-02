@@ -9,7 +9,9 @@ import {
   mapWorkspace,
   pendingAttempts,
   stableUuid,
+  scheduledDay,
   ticketBudget,
+  workspaceSchedule,
 } from "../src/domain.mjs";
 
 const a = {
@@ -137,15 +139,18 @@ test("actual spend replaces pending commitments; clears release unused rotations
   w.reports[0] = { ...report("void"), cleared: false };
   assert.equal(pendingAttempts(w, "adam").length, 1);
 });
-test("unscheduled and future-day work stay separate from current income", () => {
+test("future-day work stays separate from current income; attempts without a day are scheduled automatically", () => {
   const w = workspace();
   w.cells[0].attempts = [
     { ...a, day: 3 },
     { ...a, id: "two", day: null },
   ];
+  // "two" has no day: it waits behind the day-3 attempt in the same battle, so it lands on day 3 too.
+  assert.equal(scheduledDay(workspaceSchedule(w), { id: "two", day: null }), 3);
   const b = ticketBudget(w, "adam", 1);
   assert.equal(b.scheduled, 0);
-  assert.equal(b.unscheduled, 3);
+  assert.equal(b.unscheduled, 0);
+  assert.equal(ticketBudget(w, "adam", 3).scheduled, 6);
   assert.equal(b.available, 12);
   assert.equal(b.total, 6);
   assert.throws(() => dayFor(w), /Choose an event day/);

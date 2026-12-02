@@ -15,6 +15,8 @@ READ
   status                                 leaders, next circuit, plan version, ticket use
   show --leader L [--circuit C | --from C --to C]   planned attempts per battle
   rules --leader L                       battle rule (parameter) for every circuit
+  schedule [--from-day D]                per event day: how far each leader gets on available tickets
+                                         and what stops it (days are automatic; a hand-set day is a floor)
   members [--search text]                gym members (id = what attempts use)
   pairs <search>                         find canonical pair ids (label/trainer/pokemon/type)
   owners <pairId,pairId,...>             who owns each pair, and who owns all of them
@@ -200,6 +202,9 @@ try {
   const leaderArg = () => ops.resolveLeader(challenge, need("leader"));
   const leaderName = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
   const pairLabel = (id: string) => catalog.get(id)?.label ?? id;
+  const today = bp.eventDay(plan.startAt);
+  const schedule = bp.planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: has("from-day") ? num("from-day") : Math.max(1, today ?? 1) });
+  const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
 
   async function commitPlan(next: BattlePlan, notes: string[]) {
     for (const n of notes) console.log(n);
@@ -242,7 +247,25 @@ try {
       const from = has("circuit") ? num("circuit") : has("from") ? num("from") : 1;
       const to = has("circuit") ? num("circuit") : has("to") ? num("to") : plan.circuitCount;
       const cells = Array.from({ length: to - from + 1 }, (_, i) => bp.getCell(plan, slot, from + i));
-      out(cells, () => [`${leaderName(slot)} (slot ${slot})`, ...cells.map((c) => ops.describeCell(ctx, c, reports))].join("\n"));
+      out(cells, () => [`${leaderName(slot)} (slot ${slot})`, ...cells.map((c) => ops.describeCell(ctx, c, reports, schedule))].join("\n"));
+      break;
+    }
+    case "schedule": {
+      const rows = schedule.timeline.map((d) => ({
+        day: d.day,
+        leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
+      }));
+      const unfit = plan.cells.flatMap((c) => c.attempts.filter((a) => schedule.days.get(a.id)?.day === null).map((a) => `${leaderName(c.leaderSlot)} C${c.circuit} ${memberName(a.memberId)} ${a.tickets}t`));
+      out({ fromDay: schedule.timeline[0]?.day, days: rows, unfit }, () =>
+        [
+          `Days from tickets${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
+          ...rows.map((d) => [
+            `Day ${d.day}`,
+            ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
+          ].join("\n")),
+          unfit.length ? `\nDon't fit in the event's tickets: ${unfit.join("; ")}` : "",
+        ].join("\n"),
+      );
       break;
     }
     case "rules": {

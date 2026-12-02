@@ -1,6 +1,6 @@
 // Pure plan/team operations for scripts/gvg-agent.ts (no Supabase), so they can be unit tested.
-import type { BattleAttempt, BattleCell, BattlePlan, BattleReport } from "../../src/lib/battle-plan";
-import { applyBulk, battleRule, battleRuleKey, getCell, newAttempt, replaceCell } from "../../src/lib/battle-plan";
+import type { BattleAttempt, BattleCell, BattlePlan, BattleReport, Schedule } from "../../src/lib/battle-plan";
+import { applyBulk, battleRule, battleRuleKey, dayLabel, getCell, newAttempt, replaceCell } from "../../src/lib/battle-plan";
 import { fieldTeam, normaliseTypes, type TeamTemplate, type TicketCount, type UnitDamage } from "../../src/lib/team-planning";
 import { pokemonTypes } from "../../src/lib/type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
@@ -191,19 +191,19 @@ export function fielders(team: TeamTemplate, members: ImportedMember[]) {
 
 /* ---------------- Printing ---------------- */
 
-export function describeAttempt(ctx: Pick<Ctx, "members" | "catalog">, a: BattleAttempt, reported = false) {
+export function describeAttempt(ctx: Pick<Ctx, "members" | "catalog">, a: BattleAttempt, reported = false, schedule?: Schedule) {
   const who = ctx.members.find((m) => m.id === a.memberId)?.displayName ?? (a.memberId || "(unassigned)");
   const team = a.team.map((id) => ctx.catalog.get(id)?.label ?? id).join(" / ") || "no team";
-  return `${who} · ${a.purpose} ${a.tickets}t · ${a.day ? `day ${a.day}` : "no day"} · ${team}${a.notes ? ` · "${a.notes}"` : ""}${reported ? " · REPORTED" : ""}`;
+  return `${who} · ${a.purpose} ${a.tickets}t · ${dayLabel(a, schedule)} · ${team}${a.notes ? ` · "${a.notes}"` : ""}${reported ? " · REPORTED" : ""}`;
 }
 
-export function describeCell(ctx: Ctx, cell: BattleCell, reports: BattleReport[]) {
+export function describeCell(ctx: Ctx, cell: BattleCell, reports: BattleReport[], schedule?: Schedule) {
   const reported = activeReportIds(reports);
   const lines = [
     `C${cell.circuit} · ${battleRule(ctx.challenge, cell.circuit, cell.leaderSlot)}${cell.overridden ? " · protected" : ""}${cell.notes ? ` · notes: ${cell.notes}` : ""}`,
   ];
   if (!cell.attempts.length) lines.push("   (no attempts)");
-  cell.attempts.forEach((a, i) => lines.push(`  ${i + 1}. ${describeAttempt(ctx, a, reported.has(a.id))}`));
+  cell.attempts.forEach((a, i) => lines.push(`  ${i + 1}. ${describeAttempt(ctx, a, reported.has(a.id), schedule)}`));
   const tickets = cell.attempts.reduce((s, a) => s + a.tickets, 0);
   if (tickets) lines.push(`   = ${cell.attempts.length} attempts, ${tickets} tickets`);
   return lines.join("\n");

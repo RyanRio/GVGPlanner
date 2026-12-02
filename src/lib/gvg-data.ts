@@ -54,6 +54,22 @@ export function normalizeMemberSlug(displayName: string) {
   return displayName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
+/**
+ * Some pairs share a display label (e.g. Victor (Academy) & Urshifu Other Form exists as a Dark
+ * and a Water pair), so pickers can't tell them apart. Append the type to every shared label, and
+ * the pair id if the type doesn't separate them either.
+ */
+export function disambiguateLabels(byId: Map<string, Pick<CatalogPair, "label" | "type" | "pairId">>) {
+  const groups = new Map<string, Pick<CatalogPair, "label" | "type" | "pairId">[]>();
+  for (const pair of byId.values()) groups.set(pair.label, [...(groups.get(pair.label) ?? []), pair]);
+  for (const [label, pairs] of groups) {
+    if (pairs.length < 2) continue;
+    const typeCounts = new Map<string, number>();
+    for (const p of pairs) typeCounts.set(p.type, (typeCounts.get(p.type) ?? 0) + 1);
+    for (const p of pairs) p.label = typeCounts.get(p.type) === 1 && p.type ? `${label} (${p.type})` : `${label} (${p.type ? `${p.type}, ` : ""}${p.pairId})`;
+  }
+}
+
 export async function fetchCatalog() {
   if (!supabase) throw new Error("Supabase is not configured.");
 
@@ -89,6 +105,8 @@ export async function fetchCatalog() {
         : []
     });
   });
+
+  disambiguateLabels(byId);
 
   const catalog: PairCatalog = {
     byId,

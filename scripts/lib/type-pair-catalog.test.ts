@@ -257,3 +257,19 @@ test("removing a generated pick records an exclusion that can be explicitly sele
     ["mixed"],
   );
 });
+
+test("pairs sharing a display label get their type (or id) appended", async () => {
+  const { disambiguateLabels } = await import("../../src/lib/gvg-data");
+  const byId = new Map([
+    ["157|0892", { pairId: "157|0892", label: "Victor (Academy) & Urshifu Other Form", type: "Dark" }],
+    ["157|0892|2", { pairId: "157|0892|2", label: "Victor (Academy) & Urshifu Other Form", type: "Water" }],
+    ["a", { pairId: "a", label: "Same", type: "Fire" }],
+    ["b", { pairId: "b", label: "Same", type: "Fire" }],
+    ["u", { pairId: "u", label: "Unique", type: "Fire" }],
+  ]);
+  disambiguateLabels(byId);
+  assert.equal(byId.get("157|0892|2")!.label, "Victor (Academy) & Urshifu Other Form (Water)");
+  assert.equal(byId.get("157|0892")!.label, "Victor (Academy) & Urshifu Other Form (Dark)");
+  assert.equal(byId.get("a")!.label, "Same (Fire, a)");
+  assert.equal(byId.get("u")!.label, "Unique");
+});
