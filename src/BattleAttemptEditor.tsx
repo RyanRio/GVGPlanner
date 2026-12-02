@@ -8,6 +8,7 @@ import {
 import type { ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
 import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
+import { cheerTeamsAsTemplates, type CheerTeam } from "./lib/cheer-teams";
 
 export function AttemptEditor({
   attempts,
@@ -18,7 +19,10 @@ export function AttemptEditor({
   onChange,
   onReport,
   teamOptions = { attack: [], setup: [] },
+  cheerTeams = [],
 }: {
+  /** Members' own cheer teams, offered on setup attempts for that player. */
+  cheerTeams?: CheerTeam[];
   /** Saved teams for this battle: attack = usable on its rule; setup = any team for this leader. */
   teamOptions?: { attack: TeamTemplate[]; setup: TeamTemplate[] };
   attempts: BattleAttempt[];
@@ -73,9 +77,14 @@ export function AttemptEditor({
         const status = report ? report.status.replaceAll("_", " ") : "planned";
         // Player first, then only the teams they own that suit this attempt.
         const ownedTeams = owner
-          ? (attempt.purpose === "setup" ? teamOptions.setup : teamOptions.attack)
-              .filter((t) => fieldTeam(t, owner).status === "full")
-              .sort((a, b) => a.name.localeCompare(b.name))
+          ? [
+              ...(attempt.purpose === "setup" ? teamOptions.setup : teamOptions.attack)
+                .filter((t) => fieldTeam(t, owner).status === "full")
+                .sort((a, b) => a.name.localeCompare(b.name)),
+              ...(attempt.purpose === "setup"
+                ? cheerTeamsAsTemplates(cheerTeams, owner.id).filter((t) => fieldTeam(t, owner).status === "full")
+                : []),
+            ]
           : [];
         return (
           <article

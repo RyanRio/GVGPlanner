@@ -3,6 +3,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
+import { CheerTeams } from "./CheerTeams";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
@@ -716,6 +717,7 @@ function App() {
                 )}
               </div>
             </section>
+            {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} />}
           </>
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
