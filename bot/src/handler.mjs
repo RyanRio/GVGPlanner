@@ -1,8 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder } from "discord.js";
 import {
-  buildReport,
   correctReport,
   dayFor,
+  viewDay,
   mapWorkspace,
   pendingAttempts,
   resolveMember,
@@ -12,7 +12,7 @@ import {
   workspaceSchedule,
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
-import { createDraftStore, draftRun, finalizeRun, openCircuit, quickExtraction } from "./run.mjs";
+import { createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot } from "./run.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 
@@ -50,12 +50,14 @@ export function runCard(draft, context) {
   const lines = [
     "**Check this run — not saved yet**",
     `${playerName(context, draft.memberId)} · day ${draft.day}`,
-    describeRun(draft.run, leader?.name) + (draft.cheer ? ` · cheered by ${draft.cheer}` : ""),
+    draft.skipped
+      ? `${leader?.name ?? "Leader"} · C${draft.run.circuit} · SKIPPED (0 tickets)`
+      : describeRun(draft.run, leader?.name) + (draft.cheer ? ` · cheered by ${draft.cheer}` : ""),
     choice
-      ? `Completes: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}`
+      ? `${draft.skipped ? "Skips" : "Completes"}: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}`
       : draft.lineup
         ? `Opening lineup (${draft.lineup}): saves as group work and counts toward your planned lineup runs.`
-        : "No matching planned attempt: saves as an unplanned attack.",
+        : `No matching planned attempt: saves as an unplanned ${draft.purpose ?? "attack"}.`,
     ...draft.run.warnings.map((w) => `⚠ ${w}`),
   ];
   if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");
@@ -66,7 +68,7 @@ export function runCard(draft, context) {
       .setPlaceholder("Which attempt was this?")
       .addOptions([
         ...draft.choices.slice(0, 24).map((c) => ({ label: c.label.slice(0, 100), value: c.id, default: c.id === draft.attemptId })),
-        { label: "Unplanned run", value: "unplanned", default: !draft.attemptId },
+        ...(draft.skipped ? [] : [{ label: `Unplanned ${draft.purpose ?? "attack"}`, value: "unplanned", default: !draft.attemptId }]),
       ]);
     rows.push(new ActionRowBuilder().addComponents(select));
   }
@@ -84,6 +86,8 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
     if (!context.challenge || !context.workspace)
       throw new Error("Choose a current challenge in the planner first.");
     const workspace = mapWorkspace(context.workspace);
+    // leader: is picked by name (autocomplete sends the slot); typed names and weakness types work too.
+    options = { ...options, leader: resolveLeaderSlot(context, options.leader) ?? undefined };
     let extraction;
     let screenshotPath = null;
     if (imageUrl) {
@@ -94,12 +98,19 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
       if (!extraction?.isResultScreen)
         throw new Error("That doesn't look like a Gym Battle results screen (the one with Score Details and the carried-over HP bars).");
     } else {
-      if (!options.hp && options.score === undefined && !options.cleared)
-        throw new Error("Attach a screenshot, or give hp:41/23/33 (center/left/right %) or cleared:true.");
+      if (!options.hp && options.score === undefined && !options.cleared && !options.skipped)
+        throw new Error("Attach a screenshot, or give hp:41/23/33 (center/left/right %), cleared:true or skipped:true.");
       const memberId = resolveMember(context, interaction.user.id, forUserId);
       const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
-      const slot = options.leader ?? (running.length === 1 ? running[0].leader_slot : null);
-      if (!slot) throw new Error("Which leader? Add leader:<slot> (or /gvg start the attempt first).");
+      // No leader given: the one attack in progress, else the one leader where your plan has a run on the open circuit.
+      const open = openLeadersFor(context, workspace, memberId);
+      const slot = options.leader ?? (running.length === 1 ? running[0].leader_slot : open.length === 1 ? open[0].slot : null);
+      if (!slot)
+        throw new Error(
+          open.length
+            ? `Which leader? You have runs open on ${open.map((o) => `${leaderName(context, o.slot)} C${o.circuit}`).join(", ")}. Add leader:<name>.`
+            : "Which leader? Add leader:<name>.",
+        );
       const circuits = Array.from({ length: context.challenge.circuitCount ?? workspace.plan.circuit_count ?? 15 }, (_, i) => i + 1);
       const circuit = options.circuit ?? (running.length === 1 && running[0].leader_slot === slot ? running[0].circuit : openCircuit(workspace, slot, circuits));
       if (!circuit) throw new Error("Which circuit? Add circuit:<n>.");
@@ -217,33 +228,9 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
                 m.active && `${m.name} ${m.id}`.toLowerCase().includes(query),
             )
             .map((m) => ({ name: m.name, value: m.id }));
-        if (focus.name === "attempt") {
-          const memberId = resolveMember(
-            context,
-            interaction.user.id,
-            options.player,
-          );
-          const workspace = mapWorkspace(context.workspace);
-          values = workspace.cells
-            .flatMap((cell) =>
-              cell.attempts.map((a, index) => ({ cell, a, index })),
-            )
-            .filter(
-              ({ a }) =>
-                a.memberId === memberId &&
-                !workspace.reports.some(
-                  (r) =>
-                    r.attemptId === a.id &&
-                    !["in_progress", "void"].includes(r.status),
-                ),
-            )
-            .map(({ cell, a, index }) => ({
-              name: `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} ${a.tickets}t`,
-              value: a.id,
-            }))
-            .filter((v) =>
-              `${v.name} ${v.value}`.toLowerCase().includes(query),
-            );
+        if (focus.name === "leader") {
+          const memberId = resolveMember(context, interaction.user.id, options.player);
+          values = leaderChoices(context, mapWorkspace(context.workspace), memberId, query);
         }
         await interaction.respond(
           values
@@ -284,7 +271,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         });
         return;
       }
-      if (["start", "report", "correct"].includes(sub)) {
+      if (sub === "correct") {
         const receipt = await backend.receipt(actor, interaction.id);
         if (receipt) {
           await interaction.editReply({
@@ -322,7 +309,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             interaction.user.id,
             options.player,
           );
-          const day = dayFor(workspace, options.day);
+          const day = viewDay(workspace, options.day);
           const budget = ticketBudget(workspace, memberId, day, schedule);
           reply = `**${playerName(context, memberId)} — day ${day}**\nReceived ${budget.received} · spent ${budget.spent} · available ${budget.available}\nPending by this day ${budget.scheduled} · unscheduled ${budget.unscheduled} · event committed ${budget.total}/30`;
           if (budget.available - budget.scheduled < 0)
@@ -365,7 +352,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const from = options.from ?? 1;
           const to = options.to ?? (options.from != null ? options.from : undefined);
           if (to !== undefined && to < from) throw new Error("`to` must be at least `from`.");
-          const day = ranged && options.day == null ? null : dayFor(workspace, options.day);
+          const day = ranged && options.day == null ? null : viewDay(workspace, options.day);
           const post = Boolean(options.post);
           const ping = Boolean(options.ping);
           if ((post || ping) && !context.actor.officer)
@@ -396,17 +383,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
         } else {
-          const submission =
-            sub === "correct"
-              ? correctReport(context, workspace, interaction.user.id, options)
-              : buildReport({
-                  context,
-                  workspace,
-                  actorUserId: interaction.user.id,
-                  interactionId: interaction.id,
-                  command: sub,
-                  options,
-                });
+          const submission = correctReport(context, workspace, interaction.user.id, options);
           const revision = await backend.report(
             actor,
             interaction.id,
@@ -426,7 +403,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
     } catch (error) {
       const message =
         error.code === "PT409"
-          ? "The plan/report changed. Refresh /gvg next or review the report revision before trying again."
+          ? "The plan/report changed. Check /gvg next or the report's latest revision, then try again."
           : error.message || "The planner request failed.";
       if (interaction.isAutocomplete()) {
         try {

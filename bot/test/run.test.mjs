@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
-import { createDraftStore, draftRun, finalizeRun, matchMemberName } from "../src/run.mjs";
+import { createDraftStore, draftRun, finalizeRun, leaderChoices, matchMemberName, resolveLeaderSlot } from "../src/run.mjs";
 import { mapWorkspace } from "../src/domain.mjs";
 
 const USER = "333333333333333333";
@@ -151,4 +151,85 @@ test("a foreign-language header falls back to the player's plan; cheers are matc
   assert.equal(draft.cheer, "Mekanixx");
   assert.match(finalizeRun(draft, ctx).report.notes, /Cheer: Mekanixx/);
   assert.equal(matchMemberName("zzzz", ctx.members), null);
+});
+
+test("leader: takes a name, weakness or slot; unknown names list the leaders", () => {
+  const ctx = context();
+  assert.equal(resolveLeaderSlot(ctx, "Bugsy"), 2);
+  assert.equal(resolveLeaderSlot(ctx, "falk"), 1);
+  assert.equal(resolveLeaderSlot(ctx, "fire"), 2);
+  assert.equal(resolveLeaderSlot(ctx, "1"), 1);
+  assert.equal(resolveLeaderSlot(ctx, undefined), null);
+  assert.throws(() => resolveLeaderSlot(ctx, "Brock"), /Pick one from the list: Falkner, Bugsy/);
+  // Autocomplete: your open run first, with its circuit and planned attempt.
+  assert.deepEqual(leaderChoices(ctx, mapWorkspace(ctx.workspace), "pab"), [
+    { name: "Falkner · C15 · your attack 3t", value: "1" },
+    { name: "Bugsy · C1", value: "2" },
+  ]);
+});
+
+async function quickRun(options) {
+  const ctx = context();
+  const saved = [];
+  const handler = createHandler(config, { context: async () => ctx, receipt: async () => null, report: async (...a) => { saved.push(a); return 1; }, evidence: async () => {} }, createDraftStore());
+  const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true,
+    options: { getSubcommand: () => "run", data: [{ options }] } });
+  await handler(cmd);
+  return { card: cmd.responses.at(-1), saved, handler };
+}
+
+test("/gvg run leader:<name> hp:… fills in the open circuit, your planned attempt and its tickets", async () => {
+  const { card, saved, handler } = await quickRun([{ name: "leader", value: "1" }, { name: "hp", value: "50/0/10" }]);
+  assert.match(card.content, /Planned #1/);
+  await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
+  const report = saved[0].at(-1);
+  assert.equal(report.attemptId, "a-planned");
+  assert.equal(report.circuit, 15);
+  assert.equal(report.tickets, 3);
+  assert.deepEqual(report.hp, { center: 500000, left: 0, right: 50000 });
+});
+
+test("/gvg run without leader uses your one open run; a typed name works too", async () => {
+  const none = await quickRun([{ name: "cleared", value: true }]);
+  assert.match(none.card.content, /Planned #1/);
+  const typed = await quickRun([{ name: "leader", value: "falkner" }, { name: "hp", value: "10/10/10" }]);
+  assert.match(typed.card.content, /Planned #1/);
+  const wrong = await quickRun([{ name: "leader", value: "Brock" }, { name: "hp", value: "10/10/10" }]);
+  assert.match(wrong.card.content, /No leader "Brock"/);
+});
+
+test("/gvg run skipped:true frees a planned run's tickets; nothing planned → error", async () => {
+  const { card, saved, handler } = await quickRun([{ name: "leader", value: "1" }, { name: "skipped", value: true }]);
+  assert.match(card.content, /SKIPPED \(0 tickets\)/);
+  assert.match(card.content, /Skips: Falkner C15 Planned #1/);
+  await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
+  const report = saved[0].at(-1);
+  assert.equal(report.status, "skipped");
+  assert.equal(report.tickets, 0);
+  assert.equal(report.cleared, false);
+  const none = await quickRun([{ name: "leader", value: "2" }, { name: "skipped", value: true }]);
+  assert.match(none.card.content, /nothing planned on Bugsy C1 to skip/);
+});
+
+test("/gvg run purpose:setup with nothing planned saves an unplanned setup run", async () => {
+  const { card, saved, handler } = await quickRun([{ name: "leader", value: "Bugsy" }, { name: "hp", value: "90/90/90" }, { name: "purpose", value: "setup" }, { name: "tickets", value: 1 }]);
+  assert.match(card.content, /unplanned setup/);
+  await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
+  const report = saved[0].at(-1);
+  assert.equal(report.purpose, "setup");
+  assert.equal(report.leaderSlot, 2);
+  assert.equal(report.tickets, 1);
+});
+
+test("/gvg run takes day: when the plan has no event start", async () => {
+  const ctx = context();
+  ctx.workspace.plan.start_at = null;
+  const handler = createHandler(config, { context: async () => ctx, receipt: async () => null, report: async () => 1, evidence: async () => {} }, createDraftStore());
+  const run = async (options) => {
+    const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true, options: { getSubcommand: () => "run", data: [{ options }] } });
+    await handler(cmd);
+    return cmd.responses.at(-1).content;
+  };
+  assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }]), /Choose an event day/);
+  assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }, { name: "day", value: 4 }]), /day 4/);
 });

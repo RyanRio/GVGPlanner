@@ -78,6 +78,58 @@ export function leaderFromPlan(workspace, memberId, candidates) {
   return options.size === 1 ? { slot: [...options.keys()][0], circuit: [...options.values()][0] } : null;
 }
 
+const circuitsOf = (context, workspace) =>
+  Array.from({ length: context.challenge.circuitCount ?? workspace.plan.circuit_count ?? 15 }, (_, i) => i + 1);
+
+/**
+ * Leaders where this player has a planned attempt on the leader's open (first uncleared) circuit,
+ * i.e. the runs they can do right now. Each: { slot, circuit, attempts }.
+ */
+export function openLeadersFor(context, workspace, memberId) {
+  const circuits = circuitsOf(context, workspace);
+  const out = [];
+  for (const leader of context.challenge.leaders ?? []) {
+    const circuit = openCircuit(workspace, leader.slot, circuits);
+    if (!circuit) continue;
+    const attempts = pendingAttempts(workspace, memberId).filter(({ cell }) => cell.leader_slot === leader.slot && cell.circuit === circuit);
+    if (attempts.length) out.push({ slot: leader.slot, circuit, attempts });
+  }
+  return out;
+}
+
+/** Leader slot from what was typed or picked: a slot number, the leader's name or its weakness type. */
+export function resolveLeaderSlot(context, value) {
+  if (value === undefined || value === null || value === "") return null;
+  const leaders = context.challenge.leaders ?? [];
+  const text = String(value).trim();
+  if (/^[1-8]$/.test(text) && leaders.some((l) => l.slot === Number(text))) return Number(text);
+  const wanted = squash(text);
+  const hit =
+    leaders.find((l) => squash(l.name) === wanted) ??
+    leaders.find((l) => squash(l.weakness) === wanted) ??
+    leaders.filter((l) => squash(l.name).startsWith(wanted)).at(0);
+  if (!hit) throw new Error(`No leader "${text}" in ${context.challenge.name ?? "this challenge"}. Pick one from the list: ${leaders.map((l) => l.name).join(", ")}.`);
+  return hit.slot;
+}
+
+/** Autocomplete entries for leader:, your open runs first ("Blaine · C7 · your attack 2t"). */
+export function leaderChoices(context, workspace, memberId, query = "") {
+  const mine = new Map(openLeadersFor(context, workspace, memberId).map((o) => [o.slot, o]));
+  const circuits = circuitsOf(context, workspace);
+  const q = squash(query);
+  return (context.challenge.leaders ?? [])
+    .filter((l) => !q || squash(`${l.name}${l.weakness ?? ""}${l.slot}`).includes(q))
+    .map((l) => {
+      const own = mine.get(l.slot);
+      const circuit = own?.circuit ?? openCircuit(workspace, l.slot, circuits);
+      const first = own?.attempts[0]?.attempt;
+      const detail = !circuit ? "all cleared" : first ? `C${circuit} · your ${first.purpose} ${first.tickets}t` : `C${circuit}`;
+      return { name: `${l.name} · ${detail}`, value: String(l.slot), own: Boolean(own) };
+    })
+    .sort((a, b) => Number(b.own) - Number(a.own))
+    .map(({ name, value }) => ({ name, value }));
+}
+
 /** Planned attempts this run could be: the player's pending/in-progress work on this battle. */
 export function attemptChoices(workspace, memberId, slot, circuit) {
   const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress" && r.leader_slot === slot && r.circuit === circuit);
@@ -132,7 +184,13 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
   const cheer = extraction.cheer ? matchMemberName(extraction.cheer, context.members) : null;
   if (extraction.cheer && !cheer) run.warnings.push(`Cheered by "${extraction.cheer}" (not matched to a roster name).`);
   const choices = attemptChoices(workspace, memberId, run.leaderSlot, run.circuit);
-  const chosen = choices[0] ?? null;
+  // purpose: picks the setup/attack attempt when both are planned here; otherwise it's the
+  // purpose of an unplanned run.
+  const chosen = (options.purpose ? choices.find((c) => c.attempt.purpose === options.purpose) : choices[0]) ?? null;
+  const skipped = Boolean(options.skipped);
+  if (skipped && !choices.length)
+    throw new Error(`You have nothing planned on ${context.challenge.leaders.find((l) => l.slot === run.leaderSlot)?.name ?? "that leader"} C${run.circuit} to skip.`);
+  if (skipped && options.cleared) throw new Error("A skipped run can't clear the leader.");
   // Opening lineup (group effort): a crew member's run on any battle of their step is expected
   // even when the plan put them on another leader; it counts toward their lineup runs.
   const leaderName = (slot) => context.challenge.leaders.find((l) => l.slot === slot)?.name ?? `Leader ${slot}`;
@@ -158,6 +216,8 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     notes: [options.notes, cheer ? `Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
     cheer: cheer?.name ?? extraction.cheer ?? null,
     lineup,
+    skipped,
+    purpose: options.purpose ?? null,
     extraction,
   };
 }
@@ -165,21 +225,22 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
 /** The report + evidence to save for a confirmed draft. */
 export function finalizeRun(draft, context) {
   const choice = draft.choices.find((c) => c.id === draft.attemptId) ?? null;
-  const tickets = draft.run.tickets ?? choice?.attempt.tickets;
-  if (![1, 2, 3].includes(tickets)) throw new Error("Ticket count unknown. Re-run with tickets:1–3.");
+  if (draft.skipped && !choice) throw new Error("Pick the planned attempt you're skipping.");
+  const tickets = draft.skipped ? 0 : draft.run.tickets ?? choice?.attempt.tickets;
+  if (!draft.skipped && ![1, 2, 3].includes(tickets)) throw new Error("Ticket count unknown. Re-run with tickets:1–3.");
   const report = {
     attemptId: choice?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:attempt`),
     leaderSlot: draft.run.leaderSlot,
     circuit: draft.run.circuit,
     memberId: draft.memberId,
-    purpose: choice?.attempt.purpose ?? "attack",
+    purpose: choice?.attempt.purpose ?? draft.purpose ?? "attack",
     tickets,
     day: draft.day,
     team: choice?.attempt.team ?? [],
-    status: "completed",
-    cleared: draft.run.cleared,
-    hp: draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
-    notes: [draft.notes || (draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
+    status: draft.skipped ? "skipped" : "completed",
+    cleared: !draft.skipped && draft.run.cleared,
+    hp: draft.skipped ? { center: null, left: null, right: null } : draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
+    notes: [draft.notes || (draft.skipped ? "Skipped" : draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
   };
   const fraction = draft.run.damageFraction ?? damageFraction(draft.run.score, draft.run.baseScore);
   return {

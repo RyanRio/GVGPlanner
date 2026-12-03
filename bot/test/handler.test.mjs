@@ -85,7 +85,7 @@ test("a redelivered interaction replays its durable receipt without rebuilding o
     },
   });
   const i = interaction();
-  i.options.getSubcommand = () => "report";
+  i.options.getSubcommand = () => "correct";
   await handler(i);
   assert.equal(writes, 0);
   assert.match(i.responses[1].content, /already saved/);

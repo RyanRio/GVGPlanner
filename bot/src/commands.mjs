@@ -14,82 +14,6 @@ const day = (sub) =>
       .setMinValue(1)
       .setMaxValue(7),
   );
-function reportOptions(sub, { start = false } = {}) {
-  sub.addStringOption((o) =>
-    o
-      .setName("attempt")
-      .setDescription("Exact planned attempt ID from /gvg next")
-      .setAutocomplete(true),
-  );
-  player(sub);
-  day(sub);
-  sub.addIntegerOption((o) =>
-    o
-      .setName("tickets")
-      .setDescription("Actual cost; defaults to the planned cost")
-      .setMinValue(1)
-      .setMaxValue(3),
-  );
-  sub.addBooleanOption((o) =>
-    o
-      .setName("unplanned")
-      .setDescription("Record unexpected work outside the saved rotation"),
-  );
-  sub.addIntegerOption((o) =>
-    o
-      .setName("leader")
-      .setDescription("Leader slot 1–8 for unplanned work")
-      .setMinValue(1)
-      .setMaxValue(8),
-  );
-  sub.addIntegerOption((o) =>
-    o
-      .setName("circuit")
-      .setDescription("Circuit for unplanned work")
-      .setMinValue(1)
-      .setMaxValue(60),
-  );
-  sub.addStringOption((o) =>
-    o
-      .setName("purpose")
-      .setDescription("Purpose of unplanned work")
-      .addChoices(
-        { name: "Setup", value: "setup" },
-        { name: "Attack", value: "attack" },
-      ),
-  );
-  if (!start)
-    sub.addStringOption((o) =>
-      o
-        .setName("status")
-        .setDescription("Result, defaults to completed")
-        .addChoices(
-          { name: "Completed", value: "completed" },
-          { name: "Skipped (zero tickets)", value: "skipped" },
-        ),
-    );
-  if (!start)
-    sub.addBooleanOption((o) =>
-      o
-        .setName("cleared")
-        .setDescription("This attempt cleared all three enemy units"),
-    );
-  for (const position of ["center", "left", "right"])
-    sub.addIntegerOption((o) =>
-      o
-        .setName(position)
-        .setDescription(`${position} HP remaining; omit when unknown`)
-        .setMinValue(0)
-        .setMaxValue(Number.MAX_SAFE_INTEGER),
-    );
-  sub.addStringOption((o) =>
-    o
-      .setName("notes")
-      .setDescription("Result/handoff notes")
-      .setMaxLength(1000),
-  );
-  return sub;
-}
 export const command = new SlashCommandBuilder()
   .setName("gvg")
   .setDescription("Gym battle assignments, tickets, and reports")
@@ -120,25 +44,10 @@ export const command = new SlashCommandBuilder()
       ),
     ),
   )
-  .addSubcommand((s) =>
-    reportOptions(
-      s
-        .setName("start")
-        .setDescription("Mark an attempt in progress and spend its tickets"),
-      { start: true },
-    ),
-  )
-  .addSubcommand((s) =>
-    reportOptions(
-      s
-        .setName("report")
-        .setDescription("Report actual tickets, remaining HP, or a clear"),
-    ),
-  )
   .addSubcommand((s) => {
     s.setName("correct")
       .setDescription(
-        "Correct or void a report with explicit revision checking",
+        "Correct or void a saved report (ID and revision from its confirmation)",
       )
       .addStringOption((o) =>
         o
@@ -259,30 +168,39 @@ export const command = new SlashCommandBuilder()
   )
   .addSubcommand((s) => {
     s.setName("run")
-      .setDescription("Report a run from its results screenshot, or quickly by HP %")
-      .addAttachmentOption((o) =>
-        o.setName("screenshot").setDescription("Results screen (Score Details + carried-over HP)"),
+      .setDescription("Report your run: leader + HP % left (or cleared), or a results screenshot")
+      .addStringOption((o) =>
+        o.setName("leader").setDescription("Gym leader (your open runs are listed first)").setAutocomplete(true),
       )
       .addStringOption((o) =>
         o.setName("hp").setDescription("HP % left, center/left/right, e.g. 41/23/33").setMaxLength(40),
       )
-      .addIntegerOption((o) =>
-        o.setName("score").setDescription("Score obtained (gives exact damage)").setMinValue(0),
+      .addBooleanOption((o) => o.setName("cleared").setDescription("This run cleared all three units"))
+      .addBooleanOption((o) =>
+        o.setName("skipped").setDescription("A planned run you won't do: frees its tickets (no HP needed)"),
+      )
+      .addStringOption((o) =>
+        o
+          .setName("purpose")
+          .setDescription("Setup or attack, if you have both planned here or it wasn't planned")
+          .addChoices({ name: "Attack", value: "attack" }, { name: "Setup", value: "setup" }),
+      )
+      .addAttachmentOption((o) =>
+        o.setName("screenshot").setDescription("Or: the results screen (Score Details + carried-over HP)"),
+      )
+      .addStringOption((o) =>
+        o.setName("notes").setDescription("Handoff notes").setMaxLength(1000),
       )
       .addIntegerOption((o) =>
-        o.setName("leader").setDescription("Leader slot 1–8 if it can't be read").setMinValue(1).setMaxValue(8),
+        o.setName("score").setDescription("Optional: score obtained (gives exact damage)").setMinValue(0),
       )
       .addIntegerOption((o) =>
-        o.setName("circuit").setDescription("Circuit if it can't be read").setMinValue(1).setMaxValue(60),
+        o.setName("tickets").setDescription("Only if different from your plan").setMinValue(1).setMaxValue(3),
       )
       .addIntegerOption((o) =>
-        o.setName("tickets").setDescription("Tickets used if it can't be read").setMinValue(1).setMaxValue(3),
-      )
-      .addBooleanOption((o) => o.setName("cleared").setDescription("This run cleared all three units"));
-    player(s);
-    return s.addStringOption((o) =>
-      o.setName("notes").setDescription("Handoff notes").setMaxLength(1000),
-    );
+        o.setName("circuit").setDescription("Only if not the leader's open circuit").setMinValue(1).setMaxValue(60),
+      );
+    return day(player(s));
   });
 
 /** Right-click a message with a results screenshot → Apps → Report GVG run. */

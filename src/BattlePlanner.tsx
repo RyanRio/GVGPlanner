@@ -950,6 +950,11 @@ export default function BattlePlanner({
                       const filtered = cell.attempts.filter(
                         (a) => !playerFilter || a.memberId === playerFilter,
                       );
+                      // Runs reported without a planned attempt here (e.g. an extra run): shown, not added to the plan.
+                      const planned = new Set(cell.attempts.map((a) => a.id));
+                      const extra = results.filter(
+                        (r) => !planned.has(r.attemptId) && r.status !== "void" && (!playerFilter || r.memberId === playerFilter),
+                      );
                       return (
                         <td key={c}>
                           <button
@@ -1001,7 +1006,14 @@ export default function BattlePlanner({
                                 <TeamPreview team={a.team} catalog={catalog} />
                               </span>
                             ))}
-                            {!filtered.length && (
+                            {extra.map((r) => (
+                              <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
+                                + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
+                                {r.status === "skipped" ? "skipped" : `${r.tickets}t`} (unplanned){" "}
+                                {r.status === "in_progress" ? "…" : "✓"}
+                              </span>
+                            ))}
+                            {!filtered.length && !extra.length && (
                               <span>
                                 {playerFilter
                                   ? "No matching planned attempts"

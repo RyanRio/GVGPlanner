@@ -68,7 +68,7 @@ export function buildPlanPost(input) {
   else
     lines.push(
       "",
-      `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets. Report results with /gvg report._`,
+      `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets. Report results with /gvg run._`,
     );
   return { chunks: chunk(lines), memberIds: [...memberIds], attemptCount, tickets };
 }

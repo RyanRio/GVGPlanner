@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createScreenshotReader } from "./screenshot.mjs";
+import { withEventStart } from "./domain.mjs";
 
 export function createBackend(config) {
   const client = createClient(config.supabaseUrl, config.serviceKey, {
@@ -21,8 +22,8 @@ export function createBackend(config) {
     return data;
   }
   return {
-    context: (actor, { timeoutMs = 15000 } = {}) =>
-      rpc("read_discord_battle_context", actor, timeoutMs),
+    context: async (actor, { timeoutMs = 15000 } = {}) =>
+      withEventStart(await rpc("read_discord_battle_context", actor, timeoutMs)),
     receipt: (actor, interactionId) =>
       rpc("read_discord_battle_receipt", {
         ...actor,

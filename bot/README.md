@@ -4,17 +4,15 @@ This is a separate server process for the GVG planner. It uses guild slash comma
 
 Implemented commands:
 
-- `/gvg ping user:<Discord member>`: post `@member bonk stop being lazy` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
+- `/gvg ping user:<Discord member>`: post `@member *head smash* stop slacking` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
 
 - `/gvg plan [day] [post] [ping]`: the day's open attempts grouped by circuit/leader. Private preview by default; officers can `post:true` publicly and add `ping:true` to mention only linked players with attempts that day. Unlinked players are listed back privately.
-- `/gvg next [player] [day]`: upcoming attempts and attacks in progress, including exact attempt IDs.
-- `/gvg tickets [player] [day]`: released/actual/pending/unscheduled tickets and event budget warnings.
-- `/gvg start [attempt] [day]`: mark an attempt in progress; actual tickets are already spent.
-- `/gvg report [attempt] [day] [tickets] [cleared] [center] [left] [right] [notes]`: record a result. `unplanned:true` additionally needs leader, circuit, and tickets. Team/purpose otherwise come from the saved assignment.
+- `/gvg run leader:<name> hp:41/23/33` (or `cleared:true`): report your run. `leader` is picked by name (your open runs are listed first) and can be left out when you have exactly one run open. The circuit (the leader's open one), your planned attempt, its tickets and the day are filled in; a private **confirm card** shows what was matched and nothing is saved until **Confirm & save**. Or attach the results `screenshot` instead of typing HP. Other options: `skipped:true` (a planned run you won't do: 0 tickets), `purpose` (setup/attack when both are planned there, or for an unplanned run), `tickets` (if different from the plan, e.g. an extra ticket), `circuit`, `score`, `notes`, `player` (officers reporting for someone) and `day` (only if the plan has no event start).
+- `/gvg next [player] [day]`: your upcoming attempts (with their automatic days) and attacks in progress.
+- `/gvg tickets [player] [day]`: released/actual/pending tickets and event budget warnings.
 - `/gvg correct report:<UUID> revision:<reviewed revision> ...`: correct or void an existing result. Revision checking prevents stale overwrites.
 - `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. Display names are never treated as verified roster identities.
 - `/gvg status`: connectivity, current challenge and your roster link.
-- `/gvg run [screenshot] [hp] [score] [leader] [circuit] [tickets] [cleared] [player] [notes]`: the fast way to report a finished run. Attach the in-game results screen, or type `hp:41/23/33` (center/left/right % left). Shows a private **confirm card** first; nothing is saved until **Confirm & save**.
 - **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
 
 ### Run screenshots
@@ -35,7 +33,7 @@ The reader finds `C:\Program Files\Tesseract-OCR\tesseract.exe` automatically; o
 
 Each confirmed run also stores its score, damage, HP %, the screenshot's file name and (for right-click) the Discord message link in `gym_battle_run_evidence` (migration `20261201081209_run_submissions.sql`). Conversion logic lives in `shared/run-result.mjs` (tests: `npm run test:run-result`).
 
-If no event reset timestamp is saved in the planner, supply `day:1` through `day:7` explicitly. In a rotation with repeated attacks, select the exact attempt ID/autocomplete result rather than assuming which repeated attack was meant. `/gvg next` also lists in-progress attempt IDs so `/gvg report` can complete them.
+If no event start is saved in the plan (Battle Plan → Event settings → *Use datamine start*), add `day:1`–`day:7` to `/gvg run`. When a player has several attempts on the same battle, the card's dropdown picks which one the run was.
 
 ## Local setup
 

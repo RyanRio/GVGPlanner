@@ -699,3 +699,4 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .day-gates-table td.gating small { color: var(--ink-2); }
 .day-gates-table td.done { opacity: 0.6; }
 .day-gates-table tr.today th, .day-gates-table tr.today td { border-top: 2px solid var(--accent); }
+.cell-attempt.unplanned { font-style: italic; color: var(--ink-2); }

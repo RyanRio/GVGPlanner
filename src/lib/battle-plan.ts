@@ -5,6 +5,7 @@ import type {
 } from "../types";
 import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
+import { battleStartFromSchedule } from "../../shared/event-start.mjs";
 import { scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
 export type { Schedule, ScheduledDay, DayStatus, Gate } from "../../shared/attempt-schedule.mjs";
 export { describeGate } from "../../shared/attempt-schedule.mjs";
@@ -198,13 +199,7 @@ export function eventDay(
  * Pokémon Masters resets at 06:00 UTC (15:00 JST), so datamine times are read as UTC.
  */
 export function datamineBattleStart(challenge: Pick<GymChallenge, "datamine">): string | null {
-  const schedule = (challenge.datamine as { schedule?: { phase: string; start: string }[] } | null | undefined)?.schedule;
-  const start = schedule?.find((s) => /^battle$/i.test(s.phase))?.start;
-  const m = start?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-  if (!m) return null;
-  const [, d, mo, y, h, mi, sec] = m.map(Number);
-  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, sec || 0));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return battleStartFromSchedule((challenge.datamine as { schedule?: unknown } | null | undefined)?.schedule);
 }
 export function ticketsReleased(day: number) {
   return day < 1 ? 0 : 12 + 3 * (Math.min(7, day) - 1);

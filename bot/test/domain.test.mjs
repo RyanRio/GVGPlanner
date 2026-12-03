@@ -3,7 +3,6 @@ import test from "node:test";
 import { command } from "../src/commands.mjs";
 import { parseEnv, safeConfigSummary, configProblems } from "../src/config.mjs";
 import {
-  buildReport,
   correctReport,
   dayFor,
   mapWorkspace,
@@ -58,7 +57,7 @@ test("slash command schema is valid, guild-only, and preserves required-option o
   const json = command.toJSON();
   assert.equal(json.name, "gvg");
   assert.equal(json.dm_permission, false);
-  assert.equal(json.options.length, 11);
+  assert.equal(json.options.length, 9);
   const plan = json.options.find((sub) => sub.name === "plan");
   assert.deepEqual(plan.options.map((o) => [o.name, Boolean(o.required)]), [["day", false], ["from", false], ["to", false], ["post", false], ["ping", false]]);
   const ping = json.options.find((sub) => sub.name === "ping");
@@ -157,85 +156,6 @@ test("future-day work stays separate from current income; attempts without a day
   assert.equal(dayFor(w, 7), 7);
   assert.throws(() => dayFor(w, 0), /1–7/);
 });
-test("planned reports preserve assignment identity and safely complete in-progress work", () => {
-  const w = workspace();
-  let submission = buildReport({
-    context,
-    workspace: w,
-    actorUserId: "111111111111111111",
-    interactionId: "interaction",
-    command: "start",
-    options: { attemptId: a.id, day: 1 },
-  });
-  assert.equal(submission.report.status, "in_progress");
-  assert.equal(submission.report.tickets, 3);
-  assert.deepEqual(submission.report.team, ["pair-id"]);
-  w.reports = [report("in_progress")];
-  submission = buildReport({
-    context,
-    workspace: w,
-    actorUserId: "111111111111111111",
-    interactionId: "next-interaction",
-    command: "report",
-    options: { attemptId: a.id, day: 1, tickets: 1, cleared: true },
-  });
-  assert.equal(submission.id, "report");
-  assert.equal(submission.revision, 1);
-  assert.equal(submission.report.tickets, 1);
-  assert.deepEqual(submission.report.hp, { center: 0, left: 0, right: 0 });
-});
-test("member impersonation and ambiguous assignments are rejected before any write", () => {
-  const w = workspace();
-  assert.throws(
-    () =>
-      buildReport({
-        context,
-        workspace: w,
-        actorUserId: "111111111111111111",
-        interactionId: "x",
-        command: "report",
-        options: { player: "222222222222222222", day: 1 },
-      }),
-    /Only officers/,
-  );
-  w.cells[0].attempts.push({ ...a, id: "second" });
-  assert.throws(
-    () =>
-      buildReport({
-        context,
-        workspace: w,
-        actorUserId: "111111111111111111",
-        interactionId: "x",
-        command: "report",
-        options: { day: 1 },
-      }),
-    /Several attempts/,
-  );
-});
-test("unplanned attempts require battle specificity and stable interaction IDs", () => {
-  assert.throws(
-    () =>
-      buildReport({
-        context,
-        workspace: workspace(),
-        actorUserId: "111111111111111111",
-        interactionId: "x",
-        command: "report",
-        options: { day: 1, unplanned: true, tickets: 2 },
-      }),
-    /both leader and circuit/,
-  );
-  const args = {
-    context,
-    workspace: workspace(),
-    actorUserId: "111111111111111111",
-    interactionId: "x",
-    command: "report",
-    options: { day: 1, unplanned: true, leader: 2, circuit: 4, tickets: 2 },
-  };
-  assert.deepEqual(buildReport(args), buildReport(args));
-  assert.equal(buildReport(args).report.leaderSlot, 2);
-});
 test("corrections require reviewed revisions and cannot impersonate another player", () => {
   const w = workspace();
   w.reports = [report()];
@@ -262,4 +182,29 @@ test("corrections require reviewed revisions and cannot impersonate another play
       }),
     /Only officers/,
   );
+});
+
+test("without a saved start, event days count from the datamine's Battle start (UTC)", async () => {
+  const { withEventStart } = await import("../src/domain.mjs");
+  const ctx = withEventStart({
+    challenge: { schedule: [{ phase: "Prep", start: "1/12/2026 06:00:00" }, { phase: "Battle", start: "3/12/2026 06:00:00" }] },
+    workspace: { plan: { start_at: null, circuit_count: 15 }, cells: [], reports: [] },
+  });
+  assert.equal(ctx.workspace.plan.start_at, "2026-12-03T06:00:00.000Z");
+  const w = mapWorkspace(ctx.workspace);
+  assert.equal(dayFor(w, undefined, Date.parse("2026-12-03T05:59:00Z") + 60000), 1);
+  assert.equal(dayFor(w, undefined, Date.parse("2026-12-05T07:00:00Z")), 3);
+  // A saved start wins; no schedule leaves it unset.
+  const saved = withEventStart({ challenge: { schedule: [{ phase: "Battle", start: "3/12/2026 06:00:00" }] }, workspace: { plan: { start_at: "2026-12-04T06:00:00Z" } } });
+  assert.equal(saved.workspace.plan.start_at, "2026-12-04T06:00:00Z");
+  assert.equal(withEventStart({ challenge: {}, workspace: { plan: { start_at: null } } }).workspace.plan.start_at, null);
+});
+
+test("before the event starts, read-only views use day 1; reporting still refuses", async () => {
+  const { viewDay } = await import("../src/domain.mjs");
+  const w = mapWorkspace({ plan: { start_at: "2026-12-03T06:00:00Z", circuit_count: 15 }, cells: [], reports: [] });
+  const before = Date.parse("2026-12-02T20:00:00Z");
+  assert.equal(viewDay(w, undefined, before), 1);
+  assert.equal(viewDay(w, 3, before), 3);
+  assert.throws(() => dayFor(w, undefined, before), /has not started/);
 });

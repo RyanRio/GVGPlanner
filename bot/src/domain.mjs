@@ -1,6 +1,20 @@
 import { createHash } from "node:crypto";
 import { consumedLineupAttempts } from "../../shared/opening-lineup.mjs";
 import { scheduleAttempts } from "../../shared/attempt-schedule.mjs";
+import { battleStartFromSchedule } from "../../shared/event-start.mjs";
+
+/**
+ * Event days count from the plan's saved start; without one, from the datamine's Battle start
+ * (same fallback as the planner). Fills workspace.plan.start_at in the bot's context.
+ */
+export function withEventStart(context) {
+  const plan = context?.workspace?.plan;
+  if (plan && !plan.start_at) {
+    const start = battleStartFromSchedule(context.challenge?.schedule);
+    if (start) context.workspace.plan = { ...plan, start_at: start, start_from: "datamine" };
+  }
+  return context;
+}
 
 /** Opening lineup steps saved with the plan (early circuits played as group efforts). */
 export const openingSteps = (workspace) => workspace.plan?.strategy?.opening ?? [];
@@ -36,6 +50,11 @@ export function mapWorkspace(raw) {
     })),
   };
 }
+/** Day for read-only views (next, tickets, plan): before the event starts, show day 1. */
+export function viewDay(workspace, explicit, now = Date.now()) {
+  if ((explicit === undefined || explicit === null) && workspace.plan.start_at && Date.parse(workspace.plan.start_at) > now) return 1;
+  return dayFor(workspace, explicit, now);
+}
 export function dayFor(workspace, explicit, now = Date.now()) {
   if (explicit !== undefined && explicit !== null) {
     if (!Number.isInteger(explicit) || explicit < 1 || explicit > 7)
@@ -45,7 +64,7 @@ export function dayFor(workspace, explicit, now = Date.now()) {
   const start = workspace.plan.start_at;
   if (!start)
     throw new Error(
-      "Choose an event day; the planner has no event reset configured.",
+      "Choose an event day: the plan has no event start and the challenge's datamine has no Battle start.",
     );
   const day = Math.floor((now - Date.parse(start)) / 86400000) + 1;
   if (day < 1)
@@ -141,108 +160,6 @@ export function resolveMember(context, actorUserId, targetUserId) {
       "This Discord user is not linked. Ask an officer to use /gvg link.",
     );
   return id;
-}
-export function selectedAttempt(
-  workspace,
-  memberId,
-  { attemptId, leader, circuit } = {},
-) {
-  const candidates = workspace.cells.flatMap((cell) =>
-    cell.attempts.map((attempt) => ({ cell, attempt })),
-  );
-  if (attemptId) {
-    const selected = candidates.find(({ attempt }) => attempt.id === attemptId);
-    if (!selected) throw new Error("Attempt not found in the current plan.");
-    return selected;
-  }
-  const matching = pendingAttempts(workspace, memberId).filter(
-    ({ cell }) =>
-      (!leader || cell.leader_slot === leader) &&
-      (!circuit || cell.circuit === circuit),
-  );
-  if (matching.length !== 1)
-    throw new Error(
-      matching.length
-        ? "Several attempts match. Use /gvg next and provide the exact attempt ID."
-        : "No matching pending attempt. Use unplanned=true with leader and circuit for unexpected work.",
-    );
-  return matching[0];
-}
-export function buildReport({
-  context,
-  workspace,
-  actorUserId,
-  interactionId,
-  command,
-  options,
-  now,
-}) {
-  const memberId = resolveMember(context, actorUserId, options.player);
-  if (!context.actor.officer && memberId !== context.actor.memberId)
-    throw new Error("Only officers may report for another player.");
-  const day = dayFor(workspace, options.day, now);
-  let selected;
-  if (!options.unplanned)
-    selected = selectedAttempt(workspace, memberId, options);
-  else if (!options.leader || !options.circuit)
-    throw new Error("Unplanned work needs both leader and circuit.");
-  if (selected && selected.attempt.memberId !== memberId)
-    throw new Error(
-      "The attempt belongs to another player. Choose the assigned player explicitly.",
-    );
-  const prior =
-    selected &&
-    workspace.reports.find((r) => r.attemptId === selected.attempt.id);
-  if (prior && prior.status !== "void" && prior.status !== "in_progress")
-    throw new Error(
-      "This attempt already has a result. Use /gvg correct with its report ID and revision.",
-    );
-  const status =
-    command === "start" ? "in_progress" : options.status || "completed";
-  const cleared = Boolean(options.cleared);
-  if (cleared && status !== "completed")
-    throw new Error("Only a completed report may clear the leader.");
-  const tickets = ["skipped", "void"].includes(status)
-    ? 0
-    : (options.tickets ?? selected?.attempt.tickets);
-  if (
-    !Number.isInteger(tickets) ||
-    tickets < 0 ||
-    tickets > 3 ||
-    (!["skipped", "void"].includes(status) && tickets === 0)
-  )
-    throw new Error(
-      "Actual ticket cost must be 1–3, or zero for skipped/void.",
-    );
-  const report = {
-    attemptId:
-      selected?.attempt.id ??
-      stableUuid(`${context.challenge.id}:${interactionId}:attempt`),
-    leaderSlot: selected?.cell.leader_slot ?? options.leader,
-    circuit: selected?.cell.circuit ?? options.circuit,
-    memberId,
-    purpose: selected?.attempt.purpose ?? options.purpose ?? "attack",
-    tickets,
-    day,
-    team: selected?.attempt.team ?? [],
-    status,
-    cleared,
-    hp: cleared
-      ? { center: 0, left: 0, right: 0 }
-      : {
-          center: options.center ?? null,
-          left: options.left ?? null,
-          right: options.right ?? null,
-        },
-    notes: options.notes ?? "",
-  };
-  return {
-    id:
-      prior?.id ??
-      stableUuid(`${context.challenge.id}:${interactionId}:report`),
-    revision: prior?.revision ?? 0,
-    report,
-  };
 }
 export function correctReport(context, workspace, actorUserId, options) {
   const existing = workspace.reports.find((r) => r.id === options.report);
