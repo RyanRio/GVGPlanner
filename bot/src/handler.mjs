@@ -16,6 +16,7 @@ import { createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, op
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
+import { roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
 import {
   buildEntry,
   describeEntry,
@@ -43,6 +44,15 @@ export function actorArguments(interaction) {
 }
 const playerName = (context, id) =>
   context.members.find((m) => m.id === id)?.name ?? id;
+/** Short rule for a battle ("Physical only"), or "" when unknown or there is no rule. */
+const battleRuleText = (challenge, circuit, slot) => {
+  if (String(challenge?.notes ?? "").startsWith("[Preparation draft]")) return "";
+  try {
+    return shortRuleLabel(roundParameter(challenge?.datamine ?? null, challenge?.modifiers ?? [], circuit, slot));
+  } catch {
+    return "";
+  }
+};
 const leaderName = (context, slot) =>
   context.challenge?.leaders?.find((l) => l.slot === slot)?.name ??
   `Leader ${slot}`;
@@ -449,6 +459,9 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
             reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
             dayOf: (a) => scheduledDay(schedule, a),
+            ruleFor: (slot, circuit) => battleRuleText(context.challenge, circuit, slot),
+            pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
+            teamNames: context.challenge.teamNames ?? [],
             memberIds: mine,
             memberLabel: (id) => (ping && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)),
           });

@@ -4,6 +4,8 @@ export interface PlanPostAttempt {
   purpose: "setup" | "attack";
   tickets: number;
   day: number | null;
+  /** Pair ids (SyncPairsTracker canonical ids). */
+  team?: string[];
   notes?: string;
 }
 export interface PlanPostCell {
@@ -30,7 +32,12 @@ export interface PlanPostInput {
   reports: PlanPostReport[];
   /** Name for the UI copy, or a Discord mention for the bot. */
   memberLabel: (memberId: string) => string;
+  /** Battle rule shown after the leader, e.g. "Physical only"; "" for none. */
   ruleFor?: (leaderSlot: number, circuit: number) => string;
+  /** Display name for a pair id. Default: the id. */
+  pairLabel?: (pairId: string) => string;
+  /** Team library names: an attempt note equal to one of these is dropped, since the pairs are shown. */
+  teamNames?: string[];
   /** Day each attempt is played (e.g. automatic days from attempt-schedule). Default: its set day. */
   dayOf?: (attempt: PlanPostAttempt) => number | null;
   /** Only these players' attempts (e.g. one player's own). */

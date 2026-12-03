@@ -231,6 +231,27 @@ test("plan previews privately by default without mentions", async () => {
   assert.match(i.responses[1].content, /Attack · Pab · 2t/);
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
 });
+test("plan shows the battle rule and team pairs instead of the team name", async () => {
+  const context = planContext(false);
+  context.challenge = {
+    ...context.challenge,
+    notes: "",
+    datamine: null,
+    modifiers: ["Zero special damage", "Zero physical damage", "Zero damage when not super effective"],
+    pairLabels: { "p1": "Lear & Hoopa", "p2": "Cynthia & Garchomp" },
+    teamNames: ["Hoopa nuke"],
+  };
+  context.workspace.cells[0].attempts[0] = { ...context.workspace.cells[0].attempts[0], team: ["p1", "p2"], notes: "Hoopa nuke" };
+  context.workspace.cells[0].attempts[1] = { ...context.workspace.cells[0].attempts[1], notes: "lead with sync" };
+  const handler = createHandler(config, { context: async () => context });
+  const i = planInteraction([{ name: "day", value: 2 }]);
+  await handler(i);
+  const text = i.responses[1].content;
+  assert.match(text, /\*\*Brock\*\* \(Fighting weak\) · Physical only/);
+  assert.match(text, /1\. Attack · Pab · 2t · Lear & Hoopa \/ Cynthia & Garchomp$/m);
+  assert.match(text, /2\. Setup · Rei · 1t — lead with sync/);
+  assert.doesNotMatch(text, /Hoopa nuke/);
+});
 test("only officers can post publicly", async () => {
   const handler = createHandler(config, { context: async () => planContext(false) });
   const i = planInteraction([{ name: "day", value: 2 }, { name: "post", value: true }]);

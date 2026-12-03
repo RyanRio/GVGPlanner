@@ -1,24 +1,4 @@
-type Datamine = {
-  tiers: Array<{ leaders: Array<{ slot_number: number; rules: Array<{ text: string }> }> }>;
-};
-
-export function roundParameter(datamine: unknown, modifiers: string[], round: number, slot: number): string {
-  if (datamine != null) {
-    const tiers = (datamine as Datamine).tiers;
-    if (!Array.isArray(tiers) || !tiers.length) throw new Error("Datamine is missing battle tiers");
-    const tierIndex = Math.min(round - 1, tiers.length - 1);
-    const leader = tiers[tierIndex]?.leaders?.find((entry) => entry.slot_number === slot);
-    const rules = leader?.rules;
-    if (!rules?.length) throw new Error(`Missing rules for round ${round}, leader ${slot}`);
-    const rule = rules[(round - 1 - tierIndex) % rules.length]?.text;
-    if (!rule) throw new Error(`Missing parameter for round ${round}, leader ${slot}`);
-    return rule;
-  }
-  if (round <= 3) return "No rules";
-  const rule = modifiers[(round - 4 + slot - 1) % 3]?.trim();
-  if (!rule) throw new Error("Configure all three challenge modifiers before exporting the ticket plan");
-  return rule;
-}
+export { roundParameter } from "../../shared/battle-rule.mjs";
 
 export function parameterLabel(rule: string) {
   return rule.replace(/Zero physical damage/gi, "Special damage only (zero physical damage)")

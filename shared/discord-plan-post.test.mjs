@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPlanPost, chunk } from "./discord-plan-post.mjs";
+import { roundParameter, shortRuleLabel } from "./battle-rule.mjs";
 
 const leaders = [{ slot: 1, name: "Brock", weakness: "Fighting" }, { slot: 2, name: "Misty", weakness: "Electric" }];
 const a = (id, memberId, purpose, tickets, day, notes = "") => ({ id, memberId, purpose, tickets, day, notes });
@@ -78,4 +79,30 @@ test("dayOf: a day post includes attempts scheduled automatically for that day",
   assert.equal(buildPlanPost({ ...base, day: 2 }).attemptCount, 0);
   assert.equal(buildPlanPost({ ...base, day: 2, dayOf: () => 2 }).attemptCount, 1);
   assert.match(buildPlanPost({ ...base, day: null, dayOf: () => 2 }).chunks[0], /2t · day 2/);
+});
+
+test("teams show as pairs; a note that only repeats a team name is dropped", () => {
+  const cells = [{ leaderSlot: 1, circuit: 5, attempts: [
+    { id: "x", memberId: "ann", purpose: "attack", tickets: 3, day: 1, team: ["a", "b", "c"], notes: "Water nuke" },
+    { id: "y", memberId: "bo", purpose: "attack", tickets: 3, day: 1, team: ["a"], notes: "Use Dawn lead" },
+    { id: "z", memberId: "cy", purpose: "setup", tickets: 1, day: 1, team: [], notes: "Water nuke" },
+  ] }];
+  const text = buildPlanPost({
+    challengeName: "GVG", day: 1, leaders: [{ slot: 1, name: "Brock", weakness: "Fighting" }], cells, reports: [], memberLabel: (id) => id,
+    pairLabel: (id) => id.toUpperCase(), teamNames: ["water nuke"],
+  }).chunks[0];
+  assert.match(text, /1\. Attack · ann · 3t · A \/ B \/ C$/m);
+  assert.match(text, /2\. Attack · bo · 3t · A — Use Dawn lead/);
+  assert.match(text, /3\. Setup · cy · 1t — Water nuke/, "kept when there are no pairs to show");
+});
+
+test("short rule labels", () => {
+  assert.equal(shortRuleLabel("Zero special damage"), "Physical only");
+  assert.equal(shortRuleLabel("Zero physical damage"), "Special only");
+  assert.equal(shortRuleLabel("No rules"), "");
+  assert.equal(shortRuleLabel("Zero damage when not super effective"), "Zero damage when not super effective");
+  const mods = ["Zero special damage", "Zero physical damage", "X"];
+  assert.equal(roundParameter(null, mods, 2, 1), "No rules");
+  assert.equal(roundParameter(null, mods, 4, 1), "Zero special damage");
+  assert.equal(roundParameter(null, mods, 4, 2), "Zero physical damage");
 });

@@ -44,6 +44,7 @@ import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
+import { shortRuleLabel } from "../shared/battle-rule.mjs";
 import { formatDamage, summarizeCell } from "./lib/damage-log";
 import {
   addBattleComment,
@@ -446,10 +447,9 @@ export default function BattlePlanner({
                 reports,
                 dayOf: (a) => attemptDay(a, schedule),
                 memberLabel: (id) => members.find((m) => m.id === id)?.displayName ?? id,
-                ruleFor: (leaderSlot, c) => {
-                  const rule = battleRule(challenge, c, leaderSlot);
-                  return /^no rules?$/i.test(rule) ? "" : rule;
-                },
+                ruleFor: (leaderSlot, c) => shortRuleLabel(battleRuleKey(challenge, c, leaderSlot)),
+                pairLabel: (id) => catalog.byId.get(id)?.label ?? id,
+                teamNames: teamLibrary.teams.map((t) => t.name),
               });
               void navigator.clipboard
                 .writeText(post.chunks.join("\n\n"))

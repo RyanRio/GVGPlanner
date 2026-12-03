@@ -15,6 +15,9 @@ export function buildPlanPost(input) {
   const to = input.circuits?.to ?? Infinity;
   const ranged = Boolean(input.circuits);
   const ruleFor = input.ruleFor ?? (() => "");
+  // Teams are listed by their pairs. Notes that only repeat a team's name are dropped.
+  const pairLabel = input.pairLabel ?? ((id) => id);
+  const teamNames = new Set((input.teamNames ?? []).map((n) => n.trim().toLowerCase()));
   // Day an attempt is played: the scheduled (automatic) day when given, else the day set by hand.
   const dayOf = input.dayOf ?? ((attempt) => attempt.day ?? null);
   // memberIds: only these players' attempts (e.g. "mine").
@@ -60,9 +63,11 @@ export function buildPlanPost(input) {
       if (attempt.memberId) memberIds.add(attempt.memberId);
       tickets += attempt.tickets;
       const who = attempt.memberId ? memberLabel(attempt.memberId) : "_unassigned_";
-      const note = attempt.notes?.trim() ? ` — ${oneLine(attempt.notes)}` : "";
+      const team = (attempt.team ?? []).map(pairLabel).join(" / ");
+      const notes = attempt.notes?.trim() ?? "";
+      const note = notes && !(team && teamNames.has(notes.toLowerCase())) ? ` — ${oneLine(notes)}` : "";
       lines.push(
-        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${dayOf(attempt) ? `day ${dayOf(attempt)}` : "unscheduled"}` : ""}${note}`,
+        `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${dayOf(attempt) ? `day ${dayOf(attempt)}` : "unscheduled"}` : ""}${team ? ` · ${team}` : ""}${note}`,
       );
     }
   }
