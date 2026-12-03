@@ -33,6 +33,8 @@ export interface PlanPostInput {
   ruleFor?: (leaderSlot: number, circuit: number) => string;
   /** Day each attempt is played (e.g. automatic days from attempt-schedule). Default: its set day. */
   dayOf?: (attempt: PlanPostAttempt) => number | null;
+  /** Only these players' attempts (e.g. one player's own). */
+  memberIds?: string[];
 }
 export interface PlanPost {
   chunks: string[];

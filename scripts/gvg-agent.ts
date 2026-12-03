@@ -35,6 +35,8 @@ PLAN WRITES  (preview; add --apply to save)
   clear --leader L --circuit C           delete an unreported battle
   protect|unprotect --leader L --circuit C
   notes --leader L --circuit C --text "..."
+  notes-replace --find TEXT [--replace TEXT] [--leader L]
+                                         find/replace in attempt notes (keeps attempts, ids and protection)
   fill --leader L --circuit C [--through T] [--rules same|all|"rule;rule"] [--overwrite]
                                          copy C forward (default: same rule, to last circuit,
                                          skipping protected battles and battles with reports)
@@ -266,6 +268,26 @@ try {
           unfit.length ? `\nDon't fit in the event's tickets: ${unfit.join("; ")}` : "",
         ].join("\n"),
       );
+      break;
+    }
+    case "notes-replace": {
+      const find = need("find");
+      const replacement = flag("replace") === "true" ? "" : flag("replace") ?? "";
+      const slot = has("leader") ? leaderArg() : null;
+      const reported = new Set(reports.filter((r) => r.status !== "void").map((r) => r.attemptId));
+      let count = 0;
+      const next = {
+        ...plan,
+        cells: plan.cells.map((cell) => (slot !== null && cell.leaderSlot !== slot ? cell : {
+          ...cell,
+          attempts: cell.attempts.map((a) => {
+            if (reported.has(a.id) || !a.notes.includes(find)) return a;
+            count += 1;
+            return { ...a, notes: a.notes.split(find).join(replacement).replace(/\s{2,}/g, " ").trim() };
+          }),
+        })),
+      };
+      await commitPlan(next, [`${count} attempt note${count === 1 ? "" : "s"} contain "${find}"${reported.size ? " (reported attempts are left alone)" : ""}.`]);
       break;
     }
     case "rules": {

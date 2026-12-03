@@ -108,7 +108,7 @@ test("ping sends the exact bonk publicly, mentioning only the selected user", as
   assert.equal(i.responses[1].content, "Sending bonk…");
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
   assert.deepEqual(i.responses[2].followUp, {
-    content: "<@444444444444444444> bonk stop being lazy",
+    content: "<@444444444444444444> *head smash* stop slacking",
     flags: 0,
     allowedMentions: { parse: [], users: ["444444444444444444"] },
   });
@@ -271,4 +271,19 @@ test("officer can post a circuit range for one day", async () => {
   const posts = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
   assert.match(posts[0].content, /— Day 2 · C4 plan/);
   assert.match(i.responses.at(-1).content, /Posted the day 2 C4 plan/);
+});
+
+test("plan mine:true shows only your attempts, privately", async () => {
+  const mineContext = (officer) => ({ ...planContext(officer), links: [{ userId: "333333333333333333", memberId: "rei" }] });
+  const i = planInteraction([{ name: "day", value: 2 }, { name: "mine", value: true }]);
+  await createHandler(config, { context: async () => mineContext(false) })(i);
+  const text = i.responses.at(-1).content;
+  assert.match(text, /Day 2 plan for Rei\*\*/);
+  assert.match(text, /Setup · Rei · 1t/);
+  assert.ok(!/Pab/.test(text));
+  assert.ok(!i.responses.some((r) => r.followUp));
+  const posted = planInteraction([{ name: "day", value: 2 }, { name: "mine", value: true }, { name: "post", value: true }]);
+  await createHandler(config, { context: async () => mineContext(true) })(posted);
+  assert.match(posted.responses.at(-1).content, /private view/);
+  assert.ok(!posted.responses.some((r) => r.followUp));
 });

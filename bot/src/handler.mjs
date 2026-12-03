@@ -14,6 +14,7 @@ import {
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
 import { createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot } from "./run.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
+import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 
 export function actorArguments(interaction) {
@@ -353,11 +354,15 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const to = options.to ?? (options.from != null ? options.from : undefined);
           if (to !== undefined && to < from) throw new Error("`to` must be at least `from`.");
           const day = ranged && options.day == null ? null : viewDay(workspace, options.day);
-          const post = Boolean(options.post);
+          // channel: post into a (new) channel under the challenge's gvg category instead of here.
+          const target = options.channel ? channelName(options.channel) : null;
+          const post = Boolean(options.post) || Boolean(target);
           const ping = Boolean(options.ping);
           if ((post || ping) && !context.actor.officer)
-            throw new Error("Only gym officers may post the plan publicly. Leave post/ping off for a private preview.");
-          if (ping && !post) throw new Error("Set post:true to ping players.");
+            throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel off for a private preview.");
+          if (ping && !post) throw new Error("Set post:true (or channel:) to ping players.");
+          if (options.mine && post) throw new Error("mine:true is a private view; leave post/channel/ping off.");
+          const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
           const plan = buildPlanPost({
             challengeName: context.challenge.name,
@@ -367,6 +372,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
             reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
             dayOf: (a) => scheduledDay(schedule, a),
+            memberIds: mine,
             memberLabel: (id) => (ping && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)),
           });
           if (!post) {
@@ -376,12 +382,28 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
               ? [...new Set(plan.memberIds.map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100)
               : [];
             await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
-            for (const content of plan.chunks)
-              await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
+            let where = "";
+            if (target) {
+              const category = categoryNameFor(context.challenge);
+              const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
+              for (const content of plan.chunks) await channel.send({ content, allowedMentions: { parse: [], users } });
+              where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
+            } else
+              for (const content of plan.chunks)
+                await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
             const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
-            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
+            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
             if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
+        } else if (sub === "channels") {
+          if (!context.actor.officer) throw new Error("Only gym officers may create or update planning channels.");
+          if (!interaction.guild) throw new Error("Run this inside the gym's server.");
+          const apply = Boolean(options.apply);
+          const result = await syncLeaderChannels({
+            guild: interaction.guild, botId: interaction.client.user.id, config, context, workspace,
+            categoryName: categoryNameFor(context.challenge, options.category), apply,
+          });
+          reply = describeSync(result, (id) => `<@${id}>`, apply);
         } else {
           const submission = correctReport(context, workspace, interaction.user.id, options);
           const revision = await backend.report(

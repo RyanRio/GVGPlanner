@@ -158,7 +158,25 @@ export const command = new SlashCommandBuilder()
       .addBooleanOption((o) =>
         o
           .setName("ping")
-          .setDescription("Officer: mention linked players with attempts (needs post)"),
+          .setDescription("Officer: mention linked players with attempts (needs post or channel)"),
+      )
+      .addBooleanOption((o) =>
+        o.setName("mine").setDescription("Only your own attempts (private)"),
+      )
+      .addStringOption((o) =>
+        o
+          .setName("channel")
+          .setDescription("Officer: post in this channel under the gvg category, created if new (e.g. circuits-1-to-3)")
+          .setMaxLength(90),
+      ),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName("channels")
+      .setDescription("Officer: create/update the gvg category with a private channel per leader for its players")
+      .addBooleanOption((o) => o.setName("apply").setDescription("Make the changes (default: preview only)"))
+      .addStringOption((o) =>
+        o.setName("category").setDescription("Category name (default from the challenge, e.g. gvg-5)").setMaxLength(90),
       ),
   )
   .addSubcommand((s) =>
