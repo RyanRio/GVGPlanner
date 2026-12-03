@@ -51,6 +51,22 @@ export function createBackend(config) {
         p_report_id: reportId,
         p_evidence: evidence,
       }),
+    setAvailability: (actor, memberId, timezone, note) =>
+      rpc("set_discord_member_availability", {
+        ...actor,
+        p_member_slug: memberId ?? null,
+        p_timezone: timezone ?? null,
+        p_note: note ?? null,
+      }),
+    addScheduleEntry: (actor, memberId, entry, replaceUsual = false) =>
+      rpc("add_discord_schedule_entry", {
+        ...actor,
+        p_member_slug: memberId ?? null,
+        p_entry: entry,
+        p_replace_usual: replaceUsual,
+      }),
+    removeScheduleEntry: (actor, entryId) =>
+      rpc("remove_discord_schedule_entry", { ...actor, p_entry_id: entryId }),
     /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
     readScreenshot: createScreenshotReader(config),
     async integration(guildId) {

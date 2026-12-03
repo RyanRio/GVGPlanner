@@ -283,3 +283,135 @@ function fillNotes(from: number, r: ReturnType<typeof applyBulk>) {
   if (r.overriddenCircuits.length) notes.push(`  skipped (protected; use overwrite): C${r.overriddenCircuits.join(", C")}`);
   return notes;
 }
+
+/* ---------- availability import (timezones, notes, schedule entries) ---------- */
+
+export type AvailabilityKind = "free" | "busy" | "tentative";
+export interface AvailabilityEntry {
+  kind: AvailabilityKind;
+  days: number[] | null;
+  startDate: string | null;
+  endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  startAt: string | null;
+  endAt: string | null;
+  note: string | null;
+}
+export interface AvailabilityImportFile {
+  members: { member: string; timezone?: string | null; note?: string | null; entries?: Partial<AvailabilityEntry>[] }[];
+}
+export interface CurrentAvailability {
+  profiles: { memberId: string; timezone: string | null; note: string | null }[];
+  entries: (AvailabilityEntry & { id: string; memberId: string; source: string })[];
+}
+export interface AvailabilityImportPlan {
+  lines: string[];
+  problems: string[];
+  profiles: { member_slug: string; timezone: string | null; note: string | null }[];
+  removeIds: string[];
+  inserts: { member_slug: string; entry: AvailabilityEntry }[];
+}
+
+function normalizeImportEntry(raw: Partial<AvailabilityEntry>): AvailabilityEntry {
+  const kind = raw.kind as AvailabilityKind;
+  if (!["free", "busy", "tentative"].includes(kind)) throw new Error(`kind must be free, busy or tentative (got ${raw.kind})`);
+  const time = (t: string | null | undefined) => {
+    if (t === null || t === undefined) return null;
+    if (!/^([01]\d|2[0-4]):[0-5]\d$/.test(t) || (t.startsWith("24") && t !== "24:00")) throw new Error(`bad time ${t} (HH:MM)`);
+    return t;
+  };
+  const date = (d: string | null | undefined) => {
+    if (d === null || d === undefined) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(`bad date ${d} (YYYY-MM-DD)`);
+    return d;
+  };
+  const entry: AvailabilityEntry = {
+    kind,
+    days: raw.days ? [...raw.days].sort((a, b) => a - b) : null,
+    startDate: date(raw.startDate),
+    endDate: date(raw.endDate),
+    startTime: time(raw.startTime),
+    endTime: time(raw.endTime),
+    startAt: raw.startAt ? new Date(raw.startAt).toISOString() : null,
+    endAt: raw.endAt ? new Date(raw.endAt).toISOString() : null,
+    note: raw.note ?? null,
+  };
+  if (entry.days?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("days are 0 (Sun) – 6 (Sat)");
+  const exact = Boolean(entry.startAt || entry.endAt);
+  if (exact && (!entry.startAt || !entry.endAt || entry.endAt <= entry.startAt || entry.days || entry.startDate || entry.endDate || entry.startTime || entry.endTime))
+    throw new Error("an exact entry has only startAt < endAt");
+  if (!exact && (!entry.startTime || !entry.endTime || entry.startTime === entry.endTime || entry.startTime === "24:00" || entry.endTime === "00:00"))
+    throw new Error("a rule entry needs startTime and endTime (different; end 24:00 for midnight)");
+  if (entry.startDate && entry.endDate && entry.endDate < entry.startDate) throw new Error("endDate is before startDate");
+  return entry;
+}
+const entryKey = (e: AvailabilityEntry) =>
+  JSON.stringify([e.kind, e.days, e.startDate, e.endDate, e.startTime, e.endTime, e.startAt && Date.parse(e.startAt), e.endAt && Date.parse(e.endAt), e.note ?? null]);
+
+/**
+ * Preview of an availability import. For each listed member: timezone/note are set when given
+ * (null timezone keeps the current one), and when `entries` is given it replaces that member's
+ * previously imported entries. Entries players added through Discord are never touched.
+ */
+export function planAvailabilityImport(
+  ctx: Pick<Ctx, "members">,
+  file: AvailabilityImportFile,
+  current: CurrentAvailability,
+  describe: (entry: AvailabilityEntry, timeZone: string | null) => string,
+  isValidTimeZone: (zone: string) => boolean,
+): AvailabilityImportPlan {
+  const plan: AvailabilityImportPlan = { lines: [], problems: [], profiles: [], removeIds: [], inserts: [] };
+  const seen = new Set<string>();
+  for (const item of file.members ?? []) {
+    let member: ImportedMember;
+    try {
+      member = resolveMember(ctx, item.member);
+    } catch (error) {
+      plan.problems.push(`${item.member}: ${(error as Error).message}`);
+      continue;
+    }
+    if (seen.has(member.id)) {
+      plan.problems.push(`${item.member}: listed twice`);
+      continue;
+    }
+    seen.add(member.id);
+    const before = current.profiles.find((p) => p.memberId === member.id);
+    if (item.timezone && !isValidTimeZone(item.timezone)) {
+      plan.problems.push(`${member.displayName}: unknown timezone ${item.timezone}`);
+      continue;
+    }
+    let entries: AvailabilityEntry[] | null = null;
+    try {
+      entries = item.entries ? item.entries.map(normalizeImportEntry) : null;
+    } catch (error) {
+      plan.problems.push(`${member.displayName}: ${(error as Error).message}`);
+      continue;
+    }
+    const timezone = item.timezone ?? before?.timezone ?? null;
+    const note = item.note !== undefined ? item.note || null : before?.note ?? null;
+    const memberLines: string[] = [];
+    if (timezone !== (before?.timezone ?? null)) memberLines.push(`  timezone: ${before?.timezone ?? "(none)"} → ${timezone ?? "(none)"}`);
+    if (note !== (before?.note ?? null)) memberLines.push(`  note: ${before?.note ?? "(none)"} → ${note ?? "(none)"}`);
+    if (memberLines.length || !before) plan.profiles.push({ member_slug: member.id, timezone, note });
+    const mine = current.entries.filter((e) => e.memberId === member.id);
+    if (entries) {
+      const previous = mine.filter((e) => e.source === "import");
+      const same =
+        previous.length === entries.length &&
+        previous.map(entryKey).sort().join("|") === entries.map(entryKey).sort().join("|");
+      if (!same) {
+        plan.removeIds.push(...previous.map((e) => e.id));
+        for (const e of previous) memberLines.push(`  - ${describe(e, timezone)}`);
+        for (const e of entries) {
+          plan.inserts.push({ member_slug: member.id, entry: e });
+          memberLines.push(`  + ${describe(e, timezone)}`);
+        }
+      }
+    }
+    const kept = mine.filter((e) => e.source !== "import").length;
+    if (memberLines.length)
+      plan.lines.push(`${member.displayName} (${member.id})${kept ? ` — keeps ${kept} entr${kept === 1 ? "y" : "ies"} added in Discord` : ""}`, ...memberLines);
+  }
+  return plan;
+}

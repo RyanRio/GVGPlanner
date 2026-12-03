@@ -51,6 +51,14 @@ TEAM WRITES  (preview; add --apply to save)
             that team; --type may then be left out to keep its types.
             --est tickets=centerM/sideM (millions). --alt slot=alternate ids (slot 1–3).
 
+AVAILABILITY  (timezones, notes, free/busy/tentative entries; same data as /gvg online)
+  availability [--member M]              everyone's timezone, status now and live entries
+  availability-import <file.json>        preview; --apply saves. File: {"members":[{"member":"ryan",
+            "timezone":"America/Los_Angeles","note":"...","entries":[{"kind":"free|busy|tentative",
+            "days":[1,2,3,4,5]|null,"startDate":"YYYY-MM-DD","endDate":...,"startTime":"18:00",
+            "endTime":"24:00"} | {"kind":...,"startAt":ISO,"endAt":ISO}]}]}
+            Replaces each listed member's previously imported entries; Discord-added ones are kept.
+
 ATTEMPT SPEC   member:purpose:tickets[:day][:team]
   purpose attack|setup, tickets 1–3, day 1–7 or "-",
   team = pairId,pairId,pairId   or   @Team name   (uses the pairs that member fields)
@@ -178,6 +186,7 @@ const teamData = await import("../src/lib/team-templates-data");
 const ops = await import("./lib/agent-ops");
 const bp = await import("../src/lib/battle-plan");
 const tp = await import("../src/lib/team-planning");
+const av = await import("../shared/availability.mjs");
 if (!supabase) throw new Error("Supabase is not configured.");
 
 await signIn(supabase);
@@ -218,6 +227,20 @@ try {
     console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
   }
   type BattlePlan = typeof plan;
+
+  async function readAvailability(): Promise<import("./lib/agent-ops").CurrentAvailability> {
+    const [p, e] = await Promise.all([
+      supabase!.from("gym_member_availability").select("member_slug,timezone,note"),
+      supabase!.from("gym_member_schedule_entries").select("*").order("created_at"),
+    ]);
+    const error = p.error ?? e.error;
+    if (error) throw new Error(`Availability tables unavailable (${error.message}). Apply migration 20261203020000_member_availability.sql first.`);
+    return {
+      profiles: (p.data ?? []).map((r: { member_slug: string; timezone: string | null; note: string | null }) => ({ memberId: r.member_slug, timezone: r.timezone, note: r.note })),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      entries: (e.data ?? []).map((r: any) => ({ ...av.normalizeEntry(r), id: r.id, memberId: r.member_slug, source: r.source })),
+    };
+  }
 
   switch (command) {
     case "status": {
@@ -445,6 +468,65 @@ try {
       }
       await teamData.saveTeamTemplate(team);
       console.log(`\nSaved team ${team.id} to ${target}.`);
+      break;
+    }
+    case "availability": {
+      const current = await readAvailability();
+      const now = Date.now();
+      const only = has("member") ? ops.resolveMember(ctx, need("member")).id : null;
+      const rows = av.gymAvailability({ members: members.map((m) => ({ id: m.id, name: m.displayName })), profiles: current.profiles, entries: current.entries }, now);
+      out(rows.filter((r) => !only || r.memberId === only), () =>
+        rows
+          .filter((r) => !only || r.memberId === only)
+          .map((r) => {
+            const mine = av.activeEntries(current.entries.filter((e) => e.memberId === r.memberId), r.timeZone, now);
+            const head = `${r.name} (${r.memberId}) · ${r.timeZone ?? "no timezone"}${r.localNow ? ` · ${av.formatClock(r.localNow.minutes)} there` : ""} · ${r.status}${r.night ? " (default night)" : ""}${r.until ? ` until ${av.formatLocal(r.until, r.timeZone!, now)}` : ""}`;
+            return [head, ...(r.note ? [`  note: ${r.note}`] : []), ...mine.map((e) => `  ${e.source === "import" ? "·" : "*"} ${av.describeEntry(e, r.timeZone, now)}`)].join("\n");
+          })
+          .join("\n") + "\n\n(· imported, * added in Discord)",
+      );
+      break;
+    }
+    case "availability-import": {
+      const file = positional[0];
+      if (!file) throw new Error("Usage: availability-import <file.json> [--apply]");
+      const parsed = JSON.parse(await readFile(path.resolve(file), "utf8"));
+      const current = await readAvailability();
+      const result = ops.planAvailabilityImport(ctx, parsed, current, (e, tz) => av.describeEntry(e, tz), av.isValidTimeZone);
+      for (const p of result.problems) console.log(`! ${p}`);
+      if (!result.lines.length) {
+        console.log("No changes.");
+        break;
+      }
+      console.log(result.lines.join("\n"));
+      console.log(`\n${result.profiles.length} profile(s), -${result.removeIds.length} / +${result.inserts.length} entries.`);
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      const gym = await supabase.rpc("current_gym_id");
+      if (gym.error || !gym.data) throw new Error(`Couldn't resolve the gym (${gym.error?.message ?? "none"}).`);
+      if (result.profiles.length) {
+        const r = await supabase.from("gym_member_availability").upsert(
+          result.profiles.map((p) => ({ gym_id: gym.data, ...p, updated_by: "agent-import", updated_at: new Date().toISOString() })),
+        );
+        if (r.error) throw new Error(`Saving timezones failed: ${r.error.message}`);
+      }
+      if (result.removeIds.length) {
+        const r = await supabase.from("gym_member_schedule_entries").delete().in("id", result.removeIds);
+        if (r.error) throw new Error(`Removing old imported entries failed: ${r.error.message}`);
+      }
+      if (result.inserts.length) {
+        const r = await supabase.from("gym_member_schedule_entries").insert(
+          result.inserts.map(({ member_slug, entry: e }) => ({
+            gym_id: gym.data, member_slug, kind: e.kind, days: e.days, start_date: e.startDate, end_date: e.endDate,
+            start_time: e.startTime, end_time: e.endTime, start_at: e.startAt, end_at: e.endAt, note: e.note,
+            source: "import", created_by: "agent-import",
+          })),
+        );
+        if (r.error) throw new Error(`Saving entries failed (re-run to retry; it is idempotent): ${r.error.message}`);
+      }
+      console.log(`\nSaved to ${target}.`);
       break;
     }
     default:

@@ -16,6 +16,19 @@ import { createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, op
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
+import {
+  buildEntry,
+  describeEntry,
+  formatClock,
+  formatLocal,
+  memberStatus,
+  normalizeTimeZone,
+  timeZoneChoices,
+  zonedParts,
+} from "../../shared/availability.mjs";
+import { entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
+
+export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
 export function actorArguments(interaction) {
   return {
@@ -83,6 +96,56 @@ export function runCard(draft, context) {
 }
 
 export function createHandler(config, backend, drafts = createDraftStore()) {
+  /** /gvg online | timezone | free | busy | tentative | schedule */
+  async function availabilityReply(sub, interaction, context, options, actor) {
+    const now = Date.now();
+    if (sub === "online")
+      return formatOnline(context, context.workspace ? mapWorkspace(context.workspace) : null, { now, hours: options.hours ?? 6 });
+    const memberId = resolveMember(context, interaction.user.id, options.player);
+    const name = playerName(context, memberId);
+    const forOther = Boolean(options.player) && options.player !== interaction.user.id;
+    const changes = sub !== "schedule" || Boolean(options.remove);
+    const isQuery = sub === "timezone" && !options.zone && options.note === undefined;
+    if (forOther && changes && !isQuery && !context.actor.officer)
+      throw new Error("Only gym officers can change another player's availability.");
+    if (sub === "schedule" || isQuery) {
+      if (!options.remove) return formatSchedule(context, memberId, name, now);
+      const entry = entriesOf(context, memberId).find((e) => e.id === options.remove);
+      if (!entry) throw new Error("Pick the entry to remove from the list as you type.");
+      await backend.removeScheduleEntry(actor, entry.id);
+      context.scheduleEntries = (context.scheduleEntries ?? []).filter((e) => e.id !== entry.id);
+      return `Removed: ${describeEntry(entry, timeZoneOf(context, memberId), now)}\n\n${formatSchedule(context, memberId, name, now)}`;
+    }
+    if (sub === "timezone") {
+      let zone = null;
+      if (options.zone) {
+        zone = normalizeTimeZone(options.zone);
+        if (!zone) throw new Error(`Unknown timezone "${options.zone}". Pick a city from the list, e.g. America/Chicago, Europe/Paris, Australia/Sydney.`);
+      }
+      const note = options.note === undefined ? null : options.note.trim() === "-" ? "" : options.note.trim();
+      const saved = await backend.setAvailability(actor, memberId, zone, note);
+      return `Saved **${name}**: timezone **${saved.timezone ?? "not set"}**${saved.timezone ? ` (${formatClock(zonedParts(now, saved.timezone).minutes)} there now)` : ""}${saved.note ? `\nNote: ${saved.note}` : ""}`;
+    }
+    const timeZone = timeZoneOf(context, memberId);
+    const entry = buildEntry(
+      { kind: sub, date: options.date, days: options.days, from: options.from, to: options.to, allDay: options.all_day, note: options.note },
+      { timeZone, now },
+    );
+    const id = await backend.addScheduleEntry(actor, memberId, entry, Boolean(options.replace));
+    const saved = { ...entry, id, memberId };
+    let entries = entriesOf(context, memberId);
+    if (options.replace) entries = entries.filter((e) => !(e.kind === sub && !e.startAt && !e.startDate && !e.endDate));
+    const s = memberStatus({ timezone: timeZone }, [...entries, saved], now);
+    const dated = sub === "free" && (entry.startAt || entry.startDate || entry.endDate);
+    return [
+      `Added for **${name}**: ${describeEntry(saved, timeZone, now)}`,
+      options.replace ? `Replaced the usual ${sub} windows.` : null,
+      dated ? "On the day(s) this covers, only dated free windows count — anything else that day reads as unavailable." : null,
+      `Now: ${{ free: "available", tentative: "maybe available", busy: "away", off: "outside usual hours", unknown: "no schedule set" }[s.status]}${s.until ? ` until ${formatLocal(s.until, timeZone, now)}` : ""}. See everything with /gvg schedule.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   async function startRun(interaction, context, { imageUrl, options, forUserId, messageUrl = null }) {
     if (!context.challenge || !context.workspace)
       throw new Error("Choose a current challenge in the planner first.");
@@ -233,6 +296,11 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const memberId = resolveMember(context, interaction.user.id, options.player);
           values = leaderChoices(context, mapWorkspace(context.workspace), memberId, query);
         }
+        if (focus.name === "zone") values = timeZoneChoices(focus.value);
+        if (focus.name === "remove") {
+          const memberId = resolveMember(context, interaction.user.id, options.player);
+          values = entryChoices(context, memberId, query);
+        }
         await interaction.respond(
           values
             .slice(0, 25)
@@ -299,6 +367,8 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           sub === "link"
             ? `Linked Discord user ${options.user} to **${playerName(context, options.member)}**.`
             : `Unlinked Discord user ${options.user}.`;
+      } else if (AVAILABILITY_COMMANDS.includes(sub)) {
+        reply = await availabilityReply(sub, interaction, context, options, actor);
       } else {
         if (!context.challenge || !context.workspace)
           throw new Error("Choose a current challenge in the planner first.");
@@ -318,6 +388,13 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           if (budget.total > 30)
             reply += "\n⚠ Event commitments exceed 30 tickets.";
           if (sub === "next") {
+            const timeZone = timeZoneOf(context, memberId);
+            if (timeZone) {
+              const now = Date.now();
+              const s = memberStatus({ timezone: timeZone }, entriesOf(context, memberId), now);
+              const label = { free: "available", tentative: "maybe available", busy: "away", off: "outside usual hours", unknown: "no schedule set" }[s.status];
+              reply += `\nNow ${formatClock(zonedParts(now, timeZone).minutes)} their time · ${label}${s.until ? ` until ${formatLocal(s.until, timeZone, now)}` : ""}`;
+            }
             const running = workspace.reports.filter(
               (r) => r.memberId === memberId && r.status === "in_progress",
             );

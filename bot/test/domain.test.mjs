@@ -57,7 +57,8 @@ test("slash command schema is valid, guild-only, and preserves required-option o
   const json = command.toJSON();
   assert.equal(json.name, "gvg");
   assert.equal(json.dm_permission, false);
-  assert.equal(json.options.length, 10);
+  assert.equal(json.options.length, 16);
+  assert.deepEqual(json.options.slice(10).map((s) => s.name), ["online", "timezone", "free", "busy", "tentative", "schedule"]);
   const plan = json.options.find((sub) => sub.name === "plan");
   assert.deepEqual(plan.options.map((o) => [o.name, Boolean(o.required)]), [["day", false], ["from", false], ["to", false], ["post", false], ["ping", false], ["mine", false], ["channel", false]]);
   const ping = json.options.find((sub) => sub.name === "ping");

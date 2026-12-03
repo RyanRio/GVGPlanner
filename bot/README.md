@@ -16,6 +16,30 @@ Implemented commands:
 - `/gvg status`: connectivity, current challenge and your roster link.
 - **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
 
+### Availability
+
+Each player has a timezone (an IANA place such as `America/New_York`, so daylight saving follows it), an optional note, and schedule entries in their own local time. Players change their own; officers can add `player:` to change anyone's. Anyone can view anyone's.
+
+- `/gvg online [hours]`: who's **available** now (with their local time, until when, and tickets left today once the event has started), who's **maybe** on, who's **coming on** within `hours` (default 6), who's **away** and who has **no timezone** yet.
+- `/gvg timezone [zone] [note] [player]`: set the timezone (type to search; `EST`, `AEST` and `UTC+8` also work) and/or the note (`-` clears it). With neither, shows the schedule.
+- `/gvg free`, `/gvg busy` and `/gvg tentative` add an entry, with these options:
+  - `date`: `today`, `tomorrow`, `12/4`, `Dec 4`, `12/4-12/6`, or `12/7+` for onward.
+  - `days`: every day, weekdays, weekends, or one weekday.
+  - `from` / `to`: `7am`, `13:30`, a range like `9am-5pm` in `from`, a duration like `2h` in `to`, or Discord timestamps (`<t:…:F>` for exact times, `<t:…:t>` for a time of day).
+  - `all_day`, `note`, and `replace` (free and tentative only; replaces the usual windows of that kind).
+
+  An entry needs a `date` or `days`. A start time without an end lasts 2 hours.
+- `/gvg schedule [player] [remove]`: timezone, status now and every live entry; `remove` (type to pick) deletes one.
+- `/gvg next` also shows the player's local time and current status.
+
+**How a moment is resolved**
+1. Undated free entries are the player's usual hours.
+2. Dated free entries replace the usual hours for their day. Outside them that day, the player is unavailable.
+3. Busy beats tentative, and tentative beats free.
+4. Below all of that sits a default night in the player's own time: 10 PM–midnight tentative, midnight–6 AM away, 6–8 AM tentative. Any recorded free window overrides it.
+
+Logic: `shared/availability.mjs` (`npm.cmd run test:availability`). Tables and Discord RPCs: migration `20261203020000_member_availability.sql`. Bulk import and a gym-wide view: `npm.cmd run agent -- availability` and `availability-import <file.json>` (preview; `--apply` saves; only previously imported entries are replaced).
+
 ### Run screenshots
 
 The results screen gives the leader (header), circuit (base score = the circuit's clear points; the shared last tier resolves to that leader's lowest uncleared circuit), tickets, exact damage (score ÷ base × the circuit's combined HP) and HP % per unit (top card = center). The player comes from their Discord link and the day from the event start. The run is matched to the player's in-progress or next planned attempt on that battle (changeable on the card), otherwise saved as unplanned. Warnings appear on the card when the HP bars, score or last reported HP disagree.
@@ -64,6 +88,7 @@ Every accepted write stores the Discord interaction ID, guild, channel, verified
 ```powershell
 npm --prefix bot test
 Get-Content -Raw bot/test/discord-bridge.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-Content -Raw bot/test/availability.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
 ```
 
 Integration fixtures roll back. Tests cover income/accounting parity, report IDs, correction revisions, ambiguous/repeated assignments, impersonation rejection, private acknowledgements, guild/channel authorization, identity links, interaction idempotency, officer overrides, and both audit histories.

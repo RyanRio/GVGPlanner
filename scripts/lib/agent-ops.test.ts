@@ -97,3 +97,57 @@ test("team-save builds templates with estimates, alternates and leader pinning",
   assert.throws(() => buildTeam(ctx, { name: "x", type: "Wter", pairs: ["p1"] }), /Unknown type/);
   assert.throws(() => buildTeam(ctx, { name: "x", type: "Water", pairs: ["p1", "p1"] }), /same pair/);
 });
+
+test("availability import: replaces imported entries only, validates shapes and zones", async () => {
+  const { planAvailabilityImport } = await import("./agent-ops");
+  const members = [
+    { id: "ryan", displayName: "Ryan" },
+    { id: "justwally", displayName: "JustWally" },
+  ] as unknown as ImportedMember[];
+  const describe = (e: { kind: string; startTime: string | null; endTime: string | null; startAt: string | null }) =>
+    `${e.kind} ${e.startAt ?? `${e.startTime}-${e.endTime}`}`;
+  const valid = (z: string) => ["America/Los_Angeles", "Australia/Perth"].includes(z);
+  const current = {
+    profiles: [{ memberId: "ryan", timezone: "America/Los_Angeles", note: null }],
+    entries: [
+      { id: "old", memberId: "ryan", source: "import", kind: "free" as const, days: null, startDate: null, endDate: null, startTime: "17:00", endTime: "24:00", startAt: null, endAt: null, note: null },
+      { id: "mine", memberId: "ryan", source: "discord", kind: "busy" as const, days: null, startDate: "2026-12-03", endDate: "2026-12-03", startTime: "13:00", endTime: "15:00", startAt: null, endAt: null, note: null },
+    ],
+  };
+  const plan = planAvailabilityImport(
+    { members },
+    {
+      members: [
+        { member: "Ryan", entries: [{ kind: "free", startTime: "18:00", endTime: "24:00" }] },
+        { member: "justwally", timezone: "Australia/Perth", note: "Military", entries: [{ kind: "free", startAt: "2026-12-04T03:00:00Z", endAt: "2026-12-04T15:00:00Z" }] },
+        { member: "nobody", timezone: "UTC" },
+        { member: "justwally" },
+      ],
+    },
+    current,
+    describe,
+    valid,
+  );
+  assert.deepEqual(plan.removeIds, ["old"]);
+  assert.deepEqual(plan.inserts.map((i) => [i.member_slug, i.entry.kind, i.entry.startTime ?? i.entry.startAt]), [
+    ["ryan", "free", "18:00"],
+    ["justwally", "free", "2026-12-04T03:00:00.000Z"],
+  ]);
+  assert.deepEqual(plan.profiles, [{ member_slug: "justwally", timezone: "Australia/Perth", note: "Military" }]);
+  assert.match(plan.lines.join("\n"), /Ryan \(ryan\) — keeps 1 entry added in Discord\n  - free 17:00-24:00\n  \+ free 18:00-24:00/);
+  assert.equal(plan.problems.length, 2);
+  // Re-importing the same entries is a no-op.
+  const again = planAvailabilityImport(
+    { members },
+    { members: [{ member: "ryan", entries: [{ kind: "free", startTime: "17:00", endTime: "24:00" }] }] },
+    current,
+    describe,
+    valid,
+  );
+  assert.deepEqual([again.removeIds, again.inserts, again.lines], [[], [], []]);
+  assert.throws(() =>
+    planAvailabilityImport({ members }, { members: [{ member: "ryan", entries: [{ kind: "free", startTime: "09:00", endTime: "09:00" }] }] }, current, describe, valid).problems.forEach((p) => {
+      throw new Error(p);
+    }),
+  /needs startTime and endTime/);
+});

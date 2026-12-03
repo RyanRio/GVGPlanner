@@ -1,4 +1,5 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder } from "discord.js";
+import { DAY_CHOICES } from "../../shared/availability.mjs";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -220,6 +221,68 @@ export const command = new SlashCommandBuilder()
       );
     return day(player(s));
   });
+
+// Availability: timezones, free windows, busy/tentative blocks (shared/availability.mjs).
+const scheduleTarget = (s) =>
+  s.addUserOption((o) => o.setName("player").setDescription("Officer: someone else's schedule (defaults to yours)"));
+const scheduleEntry = (s, kind, description) => {
+  s.setName(kind)
+    .setDescription(description)
+    .addStringOption((o) =>
+      o.setName("date").setDescription("today, tomorrow, 12/4, Dec 4, 12/4-12/6, or 12/7+ for onward (your time)").setMaxLength(60),
+    )
+    .addStringOption((o) =>
+      o.setName("days").setDescription("Repeat on these days (with date: only those days in the range)").addChoices(...DAY_CHOICES),
+    )
+    .addStringOption((o) =>
+      o.setName("from").setDescription("Start: 7am, 13:30, a range like 9am-5pm, or a Discord timestamp <t:…>").setMaxLength(60),
+    )
+    .addStringOption((o) =>
+      o.setName("to").setDescription("End: 11pm, a duration like 2h, or a Discord timestamp (default: 2h after start)").setMaxLength(60),
+    )
+    .addBooleanOption((o) => o.setName("all_day").setDescription("The whole day (leave from/to empty)"))
+    .addStringOption((o) => o.setName("note").setDescription("Why, e.g. work, exam, convention").setMaxLength(300));
+  if (kind !== "busy")
+    s.addBooleanOption((o) =>
+      o.setName("replace").setDescription(`Replace your usual (undated) ${kind} windows with this one`),
+    );
+  return scheduleTarget(s);
+};
+command
+  .addSubcommand((s) =>
+    s
+      .setName("online")
+      .setDescription("Who's available right now, maybe on, away, and coming on soon")
+      .addIntegerOption((o) =>
+        o.setName("hours").setDescription("Look ahead this many hours for who comes on next (default 6)").setMinValue(1).setMaxValue(48),
+      ),
+  )
+  .addSubcommand((s) =>
+    scheduleTarget(
+      s
+        .setName("timezone")
+        .setDescription("Set your timezone and/or availability note (empty: show it)")
+        .addStringOption((o) =>
+          o.setName("zone").setDescription("Your city's zone, e.g. America/New_York (type to search; EST/AEST/UTC+8 work)").setAutocomplete(true).setMaxLength(60),
+        )
+        .addStringOption((o) =>
+          o.setName("note").setDescription("e.g. happy to stay up late; \"-\" clears it").setMaxLength(500),
+        ),
+    ),
+  )
+  .addSubcommand((s) => scheduleEntry(s, "free", "Add when you CAN play: usual hours, or a day's only windows"))
+  .addSubcommand((s) => scheduleEntry(s, "busy", "Add when you CAN'T play: work, sleep, a trip, an appointment"))
+  .addSubcommand((s) => scheduleEntry(s, "tentative", "Add when you're online but only maybe available"))
+  .addSubcommand((s) =>
+    scheduleTarget(
+      s
+        .setName("schedule")
+        .setDescription("View a schedule (timezone, status now, entries) or remove an entry")
+        .addStringOption((o) =>
+          o.setName("remove").setDescription("Entry to remove (type to pick)").setAutocomplete(true),
+        ),
+    ),
+  );
 
 /** Right-click a message with a results screenshot → Apps → Report GVG run. */
 export const RUN_MENU_NAME = "Report GVG run";
