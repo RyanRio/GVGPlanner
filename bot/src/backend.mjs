@@ -113,7 +113,7 @@ export function createBackend(config) {
     async duePings(nowIso) {
       const { data, error } = await client
         .from("gym_discord_scheduled_pings")
-        .select("id,channel_id,discord_user_id,due_at,content,attempt_ids")
+        .select("id,member_slug,channel_id,discord_user_id,due_at,content,attempt_ids")
         .eq("status", "pending")
         .lte("due_at", nowIso)
         .order("due_at")
@@ -144,7 +144,7 @@ export function createBackend(config) {
         .select("attempt_id")
         .in("attempt_id", attemptIds)
         .neq("status", "void");
-      if (error) throw new Error("Reports unavailable.");
+      if (error) throw new Error(`Reports unavailable: ${error.message}`);
       return [...new Set(data.map((r) => r.attempt_id))];
     },
     async candidates() {

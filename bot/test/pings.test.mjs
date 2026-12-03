@@ -48,7 +48,17 @@ test("deliverDuePings sends due pings, skips reported ones and drops very late o
   assert.equal(store.state.get("future").status, "pending");
   assert.deepEqual(sent, [{ channelId: "chan", message: { content: "hi due", allowedMentions: { parse: [], users: ["u1"] } } }]);
   const failing = fakeStore([row("x", NOW, ["a1"])]);
-  assert.deepEqual(await deliverDuePings(failing, async () => { throw new Error("no access"); }, NOW), [{ id: "x", status: "failed" }]);
+  assert.deepEqual(await deliverDuePings(failing, async () => { throw new Error("no access"); }, NOW), [{ id: "x", member: undefined, status: "failed", error: "no access" }]);
+  // Reports can't be checked: the ping still goes out.
+  const blind = fakeStore([row("y", NOW, ["a2"])], ["a2"]);
+  blind.reportedAttempts = async () => { throw new Error("permission denied"); };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.deepEqual((await deliverDuePings(blind, async () => {}, NOW)).map((d) => d.status), ["sent"]);
+  } finally {
+    console.warn = warn;
+  }
 });
 
 test("plan ping_online mentions players who are on now and schedules the rest", async () => {

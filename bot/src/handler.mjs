@@ -548,6 +548,11 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         error.code === "PT409"
           ? "The plan/report changed. Check /gvg next or the report's latest revision, then try again."
           : error.message || "The planner request failed.";
+      let sub = "";
+      try {
+        sub = interaction.options?.getSubcommand?.(false) ?? "";
+      } catch {}
+      console.warn(`/${interaction.commandName ?? "?"}${sub ? ` ${sub}` : ""} by ${interaction.user?.id ?? "?"} failed: ${message}`);
       if (interaction.isAutocomplete()) {
         try {
           await interaction.respond([]);

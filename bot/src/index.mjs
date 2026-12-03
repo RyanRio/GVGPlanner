@@ -3,6 +3,10 @@ import { loadConfig, configProblems } from "./config.mjs";
 import { createBackend } from "./backend.mjs";
 import { createHandler } from "./handler.mjs";
 import { deliverDuePings } from "./pings.mjs";
+import { installFileLog, LOG_DIR } from "./log.mjs";
+
+installFileLog();
+console.log(`Rampardos starting; logging to ${LOG_DIR}.`);
 
 const config = await loadConfig();
 const problems = configProblems(config);
@@ -45,9 +49,10 @@ if (problems.length) {
           const channel = await client.channels.fetch(channelId);
           await channel.send(message);
         });
-        if (done.length) console.log(`Scheduled pings: ${done.map((d) => d.status).join(", ")}.`);
-      } catch {
-        console.error("Scheduled ping check failed; will retry.");
+        for (const d of done)
+          (d.status === "failed" ? console.error : console.log)(`Scheduled ping ${d.id} (${d.member}): ${d.status}${d.error ? ` — ${d.error}` : ""}`);
+      } catch (error) {
+        console.error(`Scheduled ping check failed; will retry. ${error?.message ?? ""}`);
       } finally {
         busy = false;
       }
@@ -55,8 +60,8 @@ if (problems.length) {
     pingTimer = setInterval(tick, 60_000);
   });
   client.on(Events.InteractionCreate, createHandler(config, backend));
-  client.on(Events.Error, () =>
-    console.error("Discord connection error; credentials omitted."),
+  client.on(Events.Error, (error) =>
+    console.error(`Discord connection error: ${error?.message ?? "unknown"} (credentials omitted).`),
   );
   client.on(Events.Warn, () =>
     console.warn("Discord client warning; inspect connectivity/configuration."),

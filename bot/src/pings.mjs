@@ -37,18 +37,26 @@ export function planPings(context, memberIds, { now = Date.now(), deadline = nul
 export async function deliverDuePings(backend, send, now = Date.now()) {
   const due = await backend.duePings(new Date(now).toISOString());
   const done = [];
+  // If reports can't be checked, send anyway: an extra ping beats a missing one.
+  const reportedOrNull = (ids) =>
+    backend.reportedAttempts(ids).catch((err) => {
+      console.warn(`Scheduled pings: couldn't check reports, sending anyway. ${err?.message ?? ""}`);
+      return null;
+    });
   for (const ping of due) {
     if (!(await backend.claimPing(ping.id))) continue;
     let status = "sent";
+    let error = null;
     try {
       if (now - Date.parse(ping.due_at) > PING_GRACE_MS) status = "expired";
-      else if (ping.attempt_ids?.length && (await backend.reportedAttempts(ping.attempt_ids)).length >= ping.attempt_ids.length) status = "skipped";
+      else if (ping.attempt_ids?.length && (await reportedOrNull(ping.attempt_ids))?.length >= ping.attempt_ids.length) status = "skipped";
       else await send(ping.channel_id, { content: ping.content, allowedMentions: { parse: [], users: [ping.discord_user_id] } });
-    } catch {
+    } catch (err) {
       status = "failed";
+      error = err?.message ?? String(err);
     }
     await backend.finishPing(ping.id, status);
-    done.push({ id: ping.id, status });
+    done.push({ id: ping.id, member: ping.member_slug, status, ...(error ? { error } : {}) });
   }
   return done;
 }
