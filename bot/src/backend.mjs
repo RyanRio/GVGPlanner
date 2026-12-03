@@ -95,6 +95,58 @@ export function createBackend(config) {
       });
       if (error) throw new Error(error.message);
     },
+    /** Queue pings (gym_discord_scheduled_pings), replacing pending ones for these players on this challenge. */
+    async schedulePings(rows, { guild_id, challenge_id, member_slugs }) {
+      if (!member_slugs.length) return;
+      const replaced = await client
+        .from("gym_discord_scheduled_pings")
+        .update({ status: "replaced", finished_at: new Date().toISOString() })
+        .eq("guild_id", guild_id)
+        .eq("challenge_id", challenge_id)
+        .eq("status", "pending")
+        .in("member_slug", member_slugs);
+      if (replaced.error) throw new Error("Couldn't update scheduled pings. Apply the scheduled-pings migration first.");
+      if (!rows.length) return;
+      const { error } = await client.from("gym_discord_scheduled_pings").insert(rows);
+      if (error) throw new Error("Couldn't schedule pings. Apply the scheduled-pings migration first.");
+    },
+    async duePings(nowIso) {
+      const { data, error } = await client
+        .from("gym_discord_scheduled_pings")
+        .select("id,channel_id,discord_user_id,due_at,content,attempt_ids")
+        .eq("status", "pending")
+        .lte("due_at", nowIso)
+        .order("due_at")
+        .limit(25);
+      if (error) throw new Error("Scheduled pings unavailable.");
+      return data;
+    },
+    /** Mark a ping as being sent; false if another run already took it. */
+    async claimPing(id) {
+      const { data, error } = await client
+        .from("gym_discord_scheduled_pings")
+        .update({ status: "sending" })
+        .eq("id", id)
+        .eq("status", "pending")
+        .select("id");
+      return !error && data.length === 1;
+    },
+    async finishPing(id, status) {
+      await client
+        .from("gym_discord_scheduled_pings")
+        .update({ status, finished_at: new Date().toISOString() })
+        .eq("id", id);
+    },
+    /** Attempt ids (of these) with a non-void report. */
+    async reportedAttempts(attemptIds) {
+      const { data, error } = await client
+        .from("gym_battle_reports")
+        .select("attempt_id")
+        .in("attempt_id", attemptIds)
+        .neq("status", "void");
+      if (error) throw new Error("Reports unavailable.");
+      return [...new Set(data.map((r) => r.attempt_id))];
+    },
     async candidates() {
       const [gyms, profiles] = await Promise.all([
         client.from("gyms").select("id,name"),

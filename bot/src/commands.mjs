@@ -162,6 +162,11 @@ export const command = new SlashCommandBuilder()
           .setDescription("Officer: mention linked players with attempts (needs post or channel)"),
       )
       .addBooleanOption((o) =>
+        o
+          .setName("ping_online")
+          .setDescription("Officer: ping each player when their online window starts instead of now (needs post or channel)"),
+      )
+      .addBooleanOption((o) =>
         o.setName("mine").setDescription("Only your own attempts (private)"),
       )
       .addStringOption((o) =>

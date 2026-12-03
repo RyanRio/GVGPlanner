@@ -46,6 +46,8 @@ export interface PlanPostInput {
 export interface PlanPost {
   chunks: string[];
   memberIds: string[];
+  /** Ids of the attempts listed. */
+  attemptIds: string[];
   attemptCount: number;
   tickets: number;
 }

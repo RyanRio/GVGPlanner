@@ -28,6 +28,7 @@ import {
   zonedParts,
 } from "../../shared/availability.mjs";
 import { entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
+import { eventDayEnd, planPings } from "./pings.mjs";
 
 export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
@@ -444,14 +445,17 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           // channel: post into a (new) channel under the challenge's gvg category instead of here.
           const target = options.channel ? channelName(options.channel) : null;
           const post = Boolean(options.post) || Boolean(target);
-          const ping = Boolean(options.ping);
+          // ping_online: mention only players who are on now; queue the rest for their next online window.
+          const pingOnline = Boolean(options.ping_online);
+          const ping = Boolean(options.ping) || pingOnline;
           if ((post || ping) && !context.actor.officer)
             throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel off for a private preview.");
           if (ping && !post) throw new Error("Set post:true (or channel:) to ping players.");
           if (options.mine && post) throw new Error("mine:true is a private view; leave post/channel/ping off.");
           const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
-          const plan = buildPlanPost({
+          const now = Date.now();
+          const postFor = (memberLabel, memberIds) => buildPlanPost({
             challengeName: context.challenge.name,
             day,
             circuits: ranged ? { from, to } : undefined,
@@ -462,27 +466,54 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             ruleFor: (slot, circuit) => battleRuleText(context.challenge, circuit, slot),
             pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
             teamNames: context.challenge.teamNames ?? [],
-            memberIds: mine,
-            memberLabel: (id) => (ping && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)),
+            memberIds,
+            memberLabel,
           });
+          const assignees = postFor((id) => playerName(context, id), mine).memberIds;
+          const timing = pingOnline
+            ? planPings(context, assignees.filter((id) => userFor.has(id)), { now, deadline: day === null ? null : eventDayEnd(workspace, day) })
+            : null;
+          const pingNow = new Set(timing ? timing.now.map((p) => p.memberId) : ping ? assignees : []);
+          const plan = postFor((id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)), mine);
           if (!post) {
             reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
           } else {
-            const users = ping
-              ? [...new Set(plan.memberIds.map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100)
-              : [];
+            const users = [...new Set([...pingNow].map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
             await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
             let where = "";
+            let postedIn = interaction.channelId;
             if (target) {
               const category = categoryNameFor(context.challenge);
               const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
               for (const content of plan.chunks) await channel.send({ content, allowedMentions: { parse: [], users } });
               where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
+              postedIn = channel.id;
             } else
               for (const content of plan.chunks)
                 await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
+            let queued = "";
+            if (timing) {
+              await backend.schedulePings(timing.later.map(({ memberId, at }) => {
+                const own = postFor((id) => playerName(context, id), [memberId]);
+                return {
+                  guild_id: interaction.guildId,
+                  channel_id: postedIn,
+                  challenge_id: context.challenge.id,
+                  member_slug: memberId,
+                  discord_user_id: userFor.get(memberId),
+                  due_at: new Date(at).toISOString(),
+                  content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now — your attempts:\n${own.chunks.join("\n")}`),
+                  attempt_ids: own.attemptIds,
+                  created_by: interaction.user.id,
+                };
+              }), { guild_id: interaction.guildId, challenge_id: context.challenge.id, member_slugs: [...timing.now, ...timing.later].map((p) => p.memberId) });
+              if (timing.later.length) queued = `\nScheduled pings: ${timing.later
+                .sort((a, b) => a.at - b.at)
+                .map((p) => `${playerName(context, p.memberId)} <t:${Math.floor(p.at / 1000)}:R>${p.tentative ? " (maybe on)" : ""}`)
+                .join(", ")}. They're skipped if those attempts are reported first.`;
+            }
             const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
-            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}` : ""}.`;
+            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}${pingOnline ? " now" : ""}` : ""}.${queued}`;
             if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
         } else if (sub === "channels") {

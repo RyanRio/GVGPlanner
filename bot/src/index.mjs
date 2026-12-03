@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits } from "discord.js";
 import { loadConfig, configProblems } from "./config.mjs";
 import { createBackend } from "./backend.mjs";
 import { createHandler } from "./handler.mjs";
+import { deliverDuePings } from "./pings.mjs";
 
 const config = await loadConfig();
 const problems = configProblems(config);
@@ -29,11 +30,30 @@ if (problems.length) {
     intents: [GatewayIntentBits.Guilds],
     allowedMentions: { parse: [] },
   });
-  client.once(Events.ClientReady, (ready) =>
+  let pingTimer = null;
+  client.once(Events.ClientReady, (ready) => {
     console.log(
       `Rampardos connected as ${ready.user.tag}; guild ${config.guildId}. No commands registered or messages sent at startup.`,
-    ),
-  );
+    );
+    // Scheduled pings (/gvg plan ping_online): check for due ones every minute.
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const done = await deliverDuePings(backend, async (channelId, message) => {
+          const channel = await client.channels.fetch(channelId);
+          await channel.send(message);
+        });
+        if (done.length) console.log(`Scheduled pings: ${done.map((d) => d.status).join(", ")}.`);
+      } catch {
+        console.error("Scheduled ping check failed; will retry.");
+      } finally {
+        busy = false;
+      }
+    };
+    pingTimer = setInterval(tick, 60_000);
+  });
   client.on(Events.InteractionCreate, createHandler(config, backend));
   client.on(Events.Error, () =>
     console.error("Discord connection error; credentials omitted."),
@@ -43,6 +63,7 @@ if (problems.length) {
   );
   for (const signal of ["SIGINT", "SIGTERM"])
     process.on(signal, () => {
+      if (pingTimer) clearInterval(pingTimer);
       client.destroy();
       process.exitCode = 0;
     });

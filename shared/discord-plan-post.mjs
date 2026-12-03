@@ -78,7 +78,8 @@ export function buildPlanPost(input) {
       "",
       `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets. Report results with /gvg run._`,
     );
-  return { chunks: chunk(lines), memberIds: [...memberIds], attemptCount, tickets };
+  const attemptIds = groups.flatMap((g) => g.todays.map(({ attempt }) => attempt.id));
+  return { chunks: chunk(lines), memberIds: [...memberIds], attemptIds, attemptCount, tickets };
 }
 
 function oneLine(text) {
