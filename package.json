@@ -34,6 +34,7 @@
     "test:schedule": "node --test shared/attempt-schedule.test.mjs",
     "test:roster-import": "node --test scripts/lib/roster-import.test.mjs",
     "test:availability": "node --test shared/availability.test.mjs",
+    "test:challenge-export": "node --test shared/challenge-export.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",
     "test:agent": "tsx --test scripts/lib/agent-ops.test.ts"
   },

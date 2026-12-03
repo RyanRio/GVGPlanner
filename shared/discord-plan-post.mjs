@@ -1,6 +1,8 @@
 // Builds the day's battle rotation as Discord-ready text. Shared by the planner UI
 // ("Copy Discord post") and the Rampardos bot ("/gvg plan"). Pure: no I/O.
 
+import { isStalled } from "./attempt-schedule.mjs";
+
 const LIMIT = 1900; // Discord's hard limit is 2000 characters per message.
 
 /**
@@ -38,7 +40,11 @@ export function buildPlanPost(input) {
     const todays = cell.attempts
       .map((attempt, index) => ({ attempt, index }))
       .filter(({ attempt }) => (day === null || dayOf(attempt) === day) && !reported.has(attempt.id) && (!only || only.has(attempt.memberId)));
-    if (todays.length) groups.push({ cell, todays });
+    // Stalled battles (runs reported, not cleared, nothing left planned) show on any day's post,
+    // so the missing attack gets planned. Not in one player's own view.
+    const runs = reports.filter((r) => r.leaderSlot === cell.leaderSlot && r.circuit === cell.circuit && r.status !== "void");
+    const stalled = !only && isStalled(cell.attempts, runs) ? runs.length : 0;
+    if (todays.length || stalled) groups.push({ cell, todays, stalled });
   }
 
   const memberIds = new Set();
@@ -48,7 +54,7 @@ export function buildPlanPost(input) {
   const forWhom = only && input.memberIds.length === 1 ? ` for ${memberLabel(input.memberIds[0])}` : "";
   const lines = [`**${challengeName} — ${scope || "Full"} plan${forWhom}**`];
   let circuit = null;
-  for (const { cell, todays } of groups) {
+  for (const { cell, todays, stalled } of groups) {
     if (cell.circuit !== circuit) {
       circuit = cell.circuit;
       lines.push("", `__Circuit ${circuit}__`);
@@ -59,6 +65,7 @@ export function buildPlanPost(input) {
       `**${leader?.name ?? `Leader ${cell.leaderSlot}`}**${leader?.weakness ? ` (${leader.weakness} weak)` : ""}${rule ? ` · ${rule}` : ""}`,
     );
     if (cell.notes?.trim()) lines.push(`> ${oneLine(cell.notes)}`);
+    if (stalled) lines.push(`⚠️ _Not cleared — ${stalled} run${stalled === 1 ? "" : "s"} reported, no attempts left planned. Needs another attack._`);
     for (const { attempt, index } of todays) {
       if (attempt.memberId) memberIds.add(attempt.memberId);
       tickets += attempt.tickets;
@@ -72,14 +79,16 @@ export function buildPlanPost(input) {
     }
   }
   const attemptCount = groups.reduce((s, g) => s + g.todays.length, 0);
-  if (!attemptCount) lines.push("", `_No open attempts are scheduled${day !== null ? " for this day" : ""}${range ? ` in ${range}` : ""}._`);
+  const stalledCount = groups.filter((g) => g.stalled).length;
+  const stalledNote = stalledCount ? ` ${stalledCount} battle${stalledCount === 1 ? " needs" : "s need"} another attack.` : "";
+  if (!attemptCount) lines.push("", `_No open attempts are scheduled${day !== null ? " for this day" : ""}${range ? ` in ${range}` : ""}.${stalledNote}_`);
   else
     lines.push(
       "",
-      `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets. Report results with /gvg run._`,
+      `_${attemptCount} attempt${attemptCount === 1 ? "" : "s"} · ${tickets} tickets.${stalledNote} Report results with /gvg run._`,
     );
   const attemptIds = groups.flatMap((g) => g.todays.map(({ attempt }) => attempt.id));
-  return { chunks: chunk(lines), memberIds: [...memberIds], attemptIds, attemptCount, tickets };
+  return { chunks: chunk(lines), memberIds: [...memberIds], attemptIds, attemptCount, stalledCount, tickets };
 }
 
 function oneLine(text) {

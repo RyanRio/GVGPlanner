@@ -48,3 +48,16 @@ test("fromDay keeps open attempts off past days; over-budget attempts get no day
   const got = cells[0].attempts.map((a) => days.get(a.id).day);
   assert.deepEqual(got, [4, 4, 4, 4, 4, 4, 4, 5, 6, 7, null]);
 });
+
+test("isStalled: reported, not cleared, every planned attempt used up", async () => {
+  const { isStalled } = await import("./attempt-schedule.mjs");
+  const r = (attemptId, status = "completed", cleared = false) => ({ attemptId, status, cleared });
+  const attempts = [{ id: "a" }, { id: "b" }];
+  assert.equal(isStalled(attempts, []), false, "no runs yet");
+  assert.equal(isStalled(attempts, [r("a")]), false, "b still open");
+  assert.equal(isStalled(attempts, [r("a"), r("b", "skipped")]), true);
+  assert.equal(isStalled(attempts, [r("a"), r("b", "completed", true)]), false, "cleared");
+  assert.equal(isStalled(attempts, [r("a"), r("b", "in_progress")]), false, "a run is in progress");
+  assert.equal(isStalled(attempts, [r("a"), r("b", "void")]), false, "a voided report reopens b");
+  assert.equal(isStalled([], [r("extra")]), true, "unplanned run, nothing planned");
+});

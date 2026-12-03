@@ -55,3 +55,8 @@ export function ticketsReleased(day: number): number;
 export function dayAffording(total: number): number | null;
 export function scheduleAttempts(input: ScheduleInput): Schedule;
 export function describeGate(gate: Gate | null, memberLabel?: (memberId: string) => string): string;
+/** Runs reported, not cleared, and no planned attempt left: needs another (unplanned) attack. */
+export function isStalled(
+  attempts: { id: string }[],
+  reports: { attemptId: string; status: string; cleared: boolean }[],
+): boolean;

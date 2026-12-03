@@ -8,7 +8,7 @@ import type { OpeningStep } from "../../shared/opening-lineup.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
 import { scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
 export type { Schedule, ScheduledDay, DayStatus, Gate } from "../../shared/attempt-schedule.mjs";
-export { describeGate } from "../../shared/attempt-schedule.mjs";
+export { describeGate, isStalled } from "../../shared/attempt-schedule.mjs";
 export type { OpeningStep, OpeningCrewMember } from "../../shared/opening-lineup.mjs";
 
 export interface BattleAttempt {

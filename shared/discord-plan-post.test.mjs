@@ -106,3 +106,23 @@ test("short rule labels", () => {
   assert.equal(roundParameter(null, mods, 4, 1), "Zero special damage");
   assert.equal(roundParameter(null, mods, 4, 2), "Zero physical damage");
 });
+
+test("stalled battles (runs reported, not cleared, nothing left planned) show on any post but not in one player's view", () => {
+  const at = (id, memberId, day) => ({ id, memberId, purpose: "attack", tickets: 1, day, team: [], notes: "" });
+  const cells = [
+    { leaderSlot: 5, circuit: 5, attempts: [at("k1", "vortex", 1)] },
+    { leaderSlot: 1, circuit: 5, attempts: [at("b1", "pab", 2)] },
+  ];
+  const reports = [{ attemptId: "k1", leaderSlot: 5, circuit: 5, status: "completed", cleared: false }];
+  const base = { challengeName: "No. 5", leaders: [{ slot: 1, name: "Brock" }, { slot: 5, name: "Koga", weakness: "Poison" }], cells, reports, memberLabel: (id) => id };
+  const post = buildPlanPost({ ...base, day: 2, circuits: { from: 5, to: 5 } });
+  const text = post.chunks.join("\n");
+  assert.match(text, /\*\*Koga\*\* \(Poison weak\)\n⚠️ _Not cleared — 1 run reported, no attempts left planned\. Needs another attack\._/);
+  assert.match(text, /1 attempt · 1 tickets\. 1 battle needs another attack\./);
+  assert.equal(post.stalledCount, 1);
+  assert.equal(post.attemptCount, 1);
+  const mine = buildPlanPost({ ...base, day: 2, memberIds: ["pab"] });
+  assert.doesNotMatch(mine.chunks.join("\n"), /Koga/);
+  const cleared = buildPlanPost({ ...base, day: 2, reports: [...reports, { attemptId: "x", leaderSlot: 5, circuit: 5, status: "completed", cleared: true }] });
+  assert.doesNotMatch(cleared.chunks.join("\n"), /Koga/);
+});

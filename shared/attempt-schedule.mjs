@@ -139,3 +139,18 @@ export function describeGate(gate, memberLabel = (id) => id) {
   return `${at}: ${memberLabel(gate.memberId)} needs ${gate.tickets}t, has ${Math.max(0, gate.available)}` +
     (gate.readyDay ? ` (enough on day ${gate.readyDay})` : " (over 30 for the event)");
 }
+
+/**
+ * A battle that has had runs but isn't cleared, with every planned attempt used up: it needs
+ * another attack that isn't planned yet. `reports` are this battle's reports (any status).
+ * @param {{ id: string }[]} attempts
+ * @param {{ attemptId: string, status: string, cleared: boolean }[]} reports
+ */
+export function isStalled(attempts, reports) {
+  const active = reports.filter((r) => r.status !== "void");
+  if (!active.length) return false;
+  if (active.some((r) => r.status === "completed" && r.cleared)) return false;
+  if (active.some((r) => r.status === "in_progress")) return false;
+  const used = new Set(active.map((r) => r.attemptId));
+  return attempts.every((a) => used.has(a.id));
+}

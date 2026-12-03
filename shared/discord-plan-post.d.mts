@@ -49,6 +49,8 @@ export interface PlanPost {
   /** Ids of the attempts listed. */
   attemptIds: string[];
   attemptCount: number;
+  /** Battles shown as needing another attack (runs reported, not cleared, nothing left planned). */
+  stalledCount: number;
   tickets: number;
 }
 export function buildPlanPost(input: PlanPostInput): PlanPost;

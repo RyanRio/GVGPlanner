@@ -25,6 +25,10 @@ READ
                                          or all types; --member: only teams M can field)
   coverage --leader L [--from C]         per rule: attack teams that fit and members who field them,
                                          then the setup/cheer teams for that leader
+  challenge-export [--out file]          write the current challenge (battles per circuit × leader with
+                                         enemy HP/stats/passives/rules, tickets, flagged pairs; no member
+                                         data) for BattlePlanner. Default file: exports/gvg-challenge.json
+                                         (--json prints it instead)
 
 PLAN WRITES  (preview; add --apply to save)
   set --leader L --circuit C --attempt SPEC [--attempt SPEC ...] [--notes text]
@@ -317,6 +321,31 @@ try {
       const slot = leaderArg();
       const rows = Array.from({ length: plan.circuitCount }, (_, i) => ({ circuit: i + 1, key: bp.battleRuleKey(challenge, i + 1, slot), label: bp.battleRule(challenge, i + 1, slot) }));
       out(rows, () => rows.map((r) => `C${r.circuit}: ${r.label}${r.key ? `   [key: ${r.key}]` : ""}`).join("\n"));
+      break;
+    }
+    case "challenge-export": {
+      // Raw setup rows keep every category (including cheer), which the mapped challenge drops.
+      const setup = await supabase!
+        .from("gym_challenge_setup_pairs")
+        .select("setup_category, sync_pairs(id, display_label)")
+        .eq("challenge_id", challenge.id);
+      if (setup.error) throw new Error(`Setup pairs unavailable (${setup.error.message}).`);
+      type SetupRow = { setup_category: string; sync_pairs: { id: string; display_label: string } | { id: string; display_label: string }[] | null };
+      const setupPairs = ((setup.data ?? []) as SetupRow[]).flatMap((r) => {
+        const p = Array.isArray(r.sync_pairs) ? r.sync_pairs[0] : r.sync_pairs;
+        return p ? [{ pairId: p.id, label: p.display_label, category: r.setup_category }] : [];
+      });
+      const { buildChallengeExport } = await import("../shared/challenge-export.mjs");
+      const doc = buildChallengeExport({ challenge, circuitCount: plan.circuitCount, setupPairs, exportedAt: new Date().toISOString(), source: remote ? "hosted" : "local" });
+      if (json) {
+        console.log(JSON.stringify(doc, null, 2));
+        break;
+      }
+      const { mkdir, writeFile } = await import("node:fs/promises");
+      const file = path.resolve(root, flag("out") ?? "exports/gvg-challenge.json");
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+      console.log(`Wrote ${file}: ${doc.challenge.name} · ${doc.leaders.length} leaders · ${doc.battles.length} battles · ${doc.setupPairs.length} setup pairs.`);
       break;
     }
     case "members": {

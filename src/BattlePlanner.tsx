@@ -19,6 +19,7 @@ import {
   emptyStrategy,
   eventDay,
   getCell,
+  isStalled,
   newAttempt,
   nextCircuit,
   attemptDay,
@@ -947,6 +948,8 @@ export default function BattlePlanner({
                       const inProgress = results.some(
                         (r) => r.status === "in_progress",
                       );
+                      // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
+                      const stalled = !cleared && isStalled(cell.attempts, results);
                       const filtered = cell.attempts.filter(
                         (a) => !playerFilter || a.memberId === playerFilter,
                       );
@@ -958,9 +961,10 @@ export default function BattlePlanner({
                       return (
                         <td key={c}>
                           <button
-                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""}`}
+                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""}`}
                             type="button"
-                            aria-label={`${l.leaderName} circuit ${c}`}
+                            aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}`}
+                            title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
                             onClick={() => {
                               selectBattle(l.slotNumber, c);
                             }}
@@ -988,7 +992,9 @@ export default function BattlePlanner({
                             <strong>
                               {cleared
                                 ? "Cleared"
-                                : inProgress
+                                : stalled
+                                  ? "Needs another attack"
+                                  : inProgress
                                   ? "In progress"
                                   : cell.attempts.length
                                     ? "Planned"
