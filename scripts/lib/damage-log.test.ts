@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
-import { formatDamage, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
+import { formatDamage, parseHpInput, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
 import type { GymChallenge } from "../../src/types";
 
 const challenge = {
@@ -87,4 +87,14 @@ test("player totals rank by measured damage per ticket", () => {
   assert.equal(formatDamage(81_000_000), "81.0M");
   assert.equal(formatDamage(950_000), "950K");
   assert.equal(formatDamage(null), "—");
+});
+
+test("HP fields accept HP or a % of full HP", () => {
+  assert.equal(parseHpInput("99%", 12_000_000), 11_880_000);
+  assert.equal(parseHpInput("27.5%", 1000), 275);
+  assert.equal(parseHpInput("1,234,567", 12_000_000), 1_234_567);
+  assert.equal(parseHpInput(" ", 1000), null);
+  assert.equal(parseHpInput("99%", null), undefined, "no full HP known");
+  assert.equal(parseHpInput("120%", 1000), undefined);
+  assert.equal(parseHpInput("abc", 1000), undefined);
 });

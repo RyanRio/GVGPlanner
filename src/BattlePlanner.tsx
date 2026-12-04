@@ -46,7 +46,7 @@ import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
-import { formatDamage, summarizeCell } from "./lib/damage-log";
+import { formatDamage, startingHp, summarizeCell } from "./lib/damage-log";
 import {
   addBattleComment,
   commentCounts,
@@ -1300,6 +1300,7 @@ export default function BattlePlanner({
             report={report}
             members={members}
             catalog={catalog}
+            maxHp={startingHp(challenge, report.circuit)}
             busy={busy}
             onChange={setReport}
             onClose={() => setReport(null)}

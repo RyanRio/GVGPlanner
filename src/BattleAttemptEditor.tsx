@@ -7,6 +7,7 @@ import {
 } from "./lib/battle-plan";
 import type { ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
+import { parseHpInput } from "./lib/damage-log";
 import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
 
 export function AttemptEditor({
@@ -357,6 +358,7 @@ export function ReportEditor({
   report,
   members,
   catalog,
+  maxHp,
   busy,
   onChange,
   onSave,
@@ -365,6 +367,8 @@ export function ReportEditor({
   report: BattleReport;
   members: ImportedMember[];
   catalog: PairCatalog;
+  /** Full HP per unit for the report's circuit, so HP can be typed as "99%". */
+  maxHp?: Record<HpPosition, number | null>;
   busy: boolean;
   onChange: (report: BattleReport) => void;
   onSave: () => void;
@@ -535,28 +539,16 @@ export function ReportEditor({
       </label>
       <div className="team-slots">
         {(["center", "left", "right"] as const).map((position) => (
-          <label className="field" key={position}>
-            <span>{position} HP remaining</span>
-            <input
-              aria-label={`${position} HP remaining`}
-              type="number"
-              min="0"
-              step="1"
-              disabled={busy || report.cleared}
-              value={report.hp[position] ?? ""}
-              placeholder="Unknown"
-              onChange={(e) =>
-                onChange({
-                  ...report,
-                  hp: {
-                    ...report.hp,
-                    [position]:
-                      e.target.value === "" ? null : Number(e.target.value),
-                  },
-                })
-              }
-            />
-          </label>
+          <HpField
+            key={`${report.id}-${position}`}
+            position={position}
+            value={report.hp[position]}
+            max={maxHp?.[position] ?? null}
+            disabled={busy || report.cleared}
+            onChange={(value) =>
+              onChange({ ...report, hp: { ...report.hp, [position]: value } })
+            }
+          />
         ))}
       </div>
       <label className="field">
@@ -594,4 +586,57 @@ function autoDayLabel(schedule: Schedule | undefined, attemptId: string) {
   const s = schedule?.days.get(attemptId);
   if (!s || s.source !== "auto") return "Auto";
   return s.day === null ? "Auto · no tickets left" : `Auto · day ${s.day}`;
+}
+
+type HpPosition = "center" | "left" | "right";
+
+function HpField({
+  position,
+  value,
+  max,
+  disabled,
+  onChange,
+}: {
+  position: HpPosition;
+  value: number | null;
+  max: number | null;
+  disabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  // Keep what was typed ("99%") while the saved value is the HP it stands for.
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? (value === null ? "" : String(value));
+  const parsed = parseHpInput(shown, max);
+  const percentOfMax = max && value !== null ? (100 * value) / max : null;
+  return (
+    <label className="field">
+      <span>{position} HP remaining</span>
+      <input
+        aria-label={`${position} HP remaining`}
+        type="text"
+        inputMode="decimal"
+        disabled={disabled}
+        value={shown}
+        placeholder={max ? "HP or %, e.g. 99%" : "Unknown"}
+        aria-invalid={parsed === undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          const next = parseHpInput(e.target.value, max);
+          if (next !== undefined) onChange(next);
+        }}
+        onBlur={() => {
+          if (parsed !== undefined) setText(null);
+        }}
+      />
+      <small className="helper">
+        {parsed === undefined
+          ? max
+            ? "Enter HP, or a % like 99%."
+            : "Enter HP (no circuit HP known for %)."
+          : percentOfMax !== null
+            ? `${value!.toLocaleString()} HP · ${percentOfMax.toFixed(1).replace(/\.0$/, "")}% of ${max!.toLocaleString()}`
+            : ""}
+      </small>
+    </label>
+  );
 }

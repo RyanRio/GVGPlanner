@@ -159,3 +159,15 @@ export function formatDamage(value: number | null) {
   if (value >= 1_000) return `${Math.round(value / 1_000)}K`;
   return String(Math.round(value));
 }
+
+/** "1,234,567" → HP; "99%" → that share of full HP; "" → unknown; otherwise undefined (invalid). */
+export function parseHpInput(text: string, max: number | null): number | null | undefined {
+  const t = text.trim().replace(/[,\s]/g, "");
+  if (!t) return null;
+  const percent = /^(\d+(?:\.\d+)?)%$/.exec(t);
+  if (percent) {
+    const p = Number(percent[1]);
+    return max && p <= 100 ? Math.round((p / 100) * max) : undefined;
+  }
+  return /^\d+$/.test(t) ? Number(t) : undefined;
+}
