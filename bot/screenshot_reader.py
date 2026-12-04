@@ -93,6 +93,8 @@ def _read_variant(img, allow_x, drop_suffix, narrow_ones):
         if x1 - x0 > 0.4 * upright.width:
             continue  # background bleeding in at a low threshold, not a digit
         ys = np.where(ink[:, x0:x1 + 1].any(1))[0]
+        if ys[0] <= 41 and ys[-1] >= upright.height - 42:
+            continue  # spans the whole crop: the row's rounded end (narrow screens), not a digit
         glyphs.append((x0, x1, ys[-1] - ys[0] + 1))
     if not glyphs:
         return None
@@ -143,8 +145,10 @@ def digits(text):
 def classify(arr):
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
     green = (g > 170) & (r < 215) & (b < 110) & (g > r)
-    # bar red (bright ~(222,80,60), dimmed on defeated units ~(120,60,45)); card oranges have g >= 115
-    red = (r > 100) & (g < 112) & (b < 90) & (r - g > 45) & (r - b > 50)
+    # bar red (bright ~(222,80,60) to ~(235,116,74) on some phones, dimmed on defeated units ~(120,60,45))
+    # card backgrounds are a similar red but bluer (b >= g); bar reds have b below g
+    # Lighter bar red (g up to ~120) only when bright: orange hair (~(183,124,68)) is not a bar.
+    red = (r > 100) & ((g < 112) | ((g < 125) & (r > 220) & (r - g > 100))) & (b < 90) & (r - g > 45) & (r - b > 50) & (g - b > 3)
     dark = (r < 90) & (g < 100) & (b < 100) & (abs(g - b) < 20)
     return green, red, dark
 
@@ -198,17 +202,37 @@ def find_bars(arr, top):
         width = int(known.sum()) or 1
         hp = 100.0 * (cls == 0).sum() / width
         dmg = 100.0 * (cls == 1).sum() / width
+        # Empty defeated bars are all dark but teal-tinted (~(31,49,51)); a neutral grey line with
+        # no green or red is the phone's home indicator (~(69,69,71)), not a bar.
+        if (cls == 0).sum() + (cls == 1).sum() < 0.05 * width:
+            px = arr[sl, x0:x1 + 1][dark[sl, x0:x1 + 1]]
+            if not len(px) or np.abs(px[:, 1] - px[:, 0]).mean() < 8:
+                continue
         units.append({"hpPercent": round(hp, 1), "damagePercent": round(dmg, 1),
                       "_box": [x0, g["y0"], x1, g["y1"]]})
     return units
 
 
+def trim_black_sides(rgb):
+    """Drop black columns at the sides (a phone screenshot cropped wider than the game, or
+    letterboxing): every region below is placed as a fraction of the game's width."""
+    a = np.asarray(rgb.convert("L"))
+    content = np.where((a > 25).mean(0) > 0.2)[0]
+    if not len(content):
+        return rgb
+    x0, x1 = int(content[0]), int(content[-1]) + 1
+    if x0 == 0 and x1 == rgb.width:
+        return rgb
+    return rgb.crop((x0, 0, x1, rgb.height))
+
+
 def read(path, debug_dir=None):
-    rgb = Image.open(path).convert("RGB")
+    rgb = trim_black_sides(Image.open(path).convert("RGB"))
     arr = np.asarray(rgb).astype(int)
     h, w, _ = arr.shape
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
-    yellow = (r > 235) & (g > 170) & (g < 215) & (b < 60)
+    # b up to ~70 on some phones (colour profile); g > 180 keeps the orange cheer box (g ~173) out
+    yellow = (r > 235) & (g > 180) & (g < 215) & (b < 90)
     teal = (abs(r - 141) < 20) & (abs(g - 210) < 18) & (abs(b - 214) < 18)
     notes = []
 
@@ -252,7 +276,7 @@ def read(path, debug_dir=None):
     units = find_bars(arr, (score_box[3] if score_box else damage_row[1]) + 10)
     units = units[:3]
     for u in units:
-        printed = bar_label(rgb, u["_box"])
+        printed = bar_label(rgb, u["_box"], u["hpPercent"])
         if printed is not None and abs(printed - u["hpPercent"]) <= 6:
             u["hpPercent"] = printed  # the printed whole % is what players see; pixels confirm it
         elif printed is not None:
@@ -274,17 +298,28 @@ def read(path, debug_dir=None):
     return out
 
 
-def bar_label(rgb, box):
-    """The "41%" printed over an HP bar (white; grey on defeated units)."""
+def bar_label(rgb, box, near=None):
+    """The "41%" printed over an HP bar (white; grey on defeated units).
+
+    Tesseract sometimes drops a digit ("27%" -> "7%") depending on threshold and padding, so
+    several reads are tried and the one closest to the measured bar (`near`) wins."""
     x0, y0, x1, y1 = box
     bw, bh = x1 - x0, y1 - y0
     region = (int(x0 + 0.36 * bw), int(y0 - 0.7 * bh), int(x0 + 0.64 * bw), int(y1 - 0.2 * bh))
+    reads = []
     for thr in (225, 170):
-        text = ocr(light_text(rgb, region, thr=thr, scale=3), psm=7, whitelist="0123456789%")
-        m = re.match(r"^(\d{1,3})%?$", text.strip())
-        if m and int(m.group(1)) <= 100:
-            return int(m.group(1))
-    return None
+        img = light_text(rgb, region, thr=thr, scale=3)
+        for pad in (0, 20):
+            text = ocr(ImageOps.expand(img, border=pad, fill=255), psm=7, whitelist="0123456789%")
+            m = re.match(r"^(\d{1,3})%?$", text.strip())
+            if m and int(m.group(1)) <= 100:
+                value = int(m.group(1))
+                if near is None or abs(value - near) <= 2:
+                    return value
+                reads.append(value)
+    if not reads:
+        return None
+    return min(reads, key=lambda v: abs(v - near)) if near is not None else reads[0]
 
 
 LEADER_NOISE = re.compile(r"^(challenge|vs\.?|desaf[ií]o|d[ée]fi|herausforderung|sfida)\s+", re.I)

@@ -8,7 +8,8 @@
 // - Score obtained = base score × fraction of the circuit's combined HP dealt this run
 //   (more precise than the rounded "Damage dealt %" line).
 // - Three bars, top to bottom = center (the leader), then the two sides: HP % left,
-//   with this run's damage shown as the red segment.
+//   with this run's damage shown as the red segment. A cheer pushes the list down, so the
+//   last bar can be cut off: it is then estimated (see interpretRun) and marked approximate.
 
 const POSITIONS = ["center", "left", "right"];
 
@@ -112,37 +113,59 @@ export function interpretRun(extraction, context) {
   if (!candidates.length) warnings.push("Base score doesn't match a circuit tier; check the circuit.");
 
   const units = extraction.units ?? [];
-  const hpPercent = units.length === 3
+  const fraction = damageFraction(extraction.score, baseScore);
+  const max = circuit ? unitMaxHp(context.roundStats, circuit) : null;
+  const damage = fraction !== null && max ? Math.round(fraction * sum(max)) : null;
+  const previous = leaderSlot && circuit && context.previousHp ? context.previousHp(leaderSlot, circuit) : null;
+
+  let hpPercent = units.length === 3
     ? Object.fromEntries(POSITIONS.map((p, i) => [p, Number(units[i]?.hpPercent)]))
     : null;
+  // Right side cut off (center + left read): from the score when the last HP is known, else
+  // the same as the other side.
+  const estimated = [];
+  let estimatedFromScore = false;
+  if (units.length === 2 && !extraction.cleared) {
+    hpPercent = { center: Number(units[0]?.hpPercent), left: Number(units[1]?.hpPercent), right: null };
+    const known = hpFromPercent(hpPercent, max);
+    const usable = damage !== null && max && previous && POSITIONS.every((p) => Number.isFinite(previous[p])) && Number.isFinite(known.center) && Number.isFinite(known.left);
+    // Unclamped estimate; if it's far outside 0..last HP, the last report doesn't fit this run.
+    const raw = usable ? previous.right - (damage - (previous.center - known.center + (previous.left - known.left))) : null;
+    const slack = max ? 0.05 * max.right : 0;
+    if (usable && raw >= -slack && raw <= previous.right + slack) {
+      hpPercent.right = Math.round((1000 * Math.min(previous.right, Math.max(0, raw))) / max.right) / 10;
+      estimatedFromScore = true;
+      warnings.push(`Right side cut off; estimated ${hpPercent.right}% from the score and the last reported HP.`);
+    } else {
+      hpPercent.right = hpPercent.left;
+      warnings.push(`Right side cut off; assumed ${hpPercent.right}% like the left side. Check it before saving.`);
+    }
+    estimated.push("right");
+  }
   const cleared = Boolean(extraction.cleared) || Boolean(hpPercent && POSITIONS.every((p) => hpPercent[p] === 0));
   if (!hpPercent && !cleared) warnings.push(`Read ${units.length} of 3 HP bars; check the HP before saving.`);
 
   const tickets = [1, 2, 3].includes(extraction.tickets) ? extraction.tickets : null;
   if (!tickets) warnings.push("Ticket count not read; using the planned cost.");
 
-  const fraction = damageFraction(extraction.score, baseScore);
-  const max = circuit ? unitMaxHp(context.roundStats, circuit) : null;
   const hp = cleared ? { center: 0, left: 0, right: 0 } : hpFromPercent(hpPercent, max);
-  const damage = fraction !== null && max ? Math.round(fraction * sum(max)) : null;
 
   // Cross-checks: the red segments and the HP change since the last report should match the score.
   if (damage !== null && max && !cleared && units.length === 3 && units.every((u) => Number.isFinite(u?.damagePercent))) {
     const fromBars = POSITIONS.reduce((s, p, i) => s + (units[i].damagePercent / 100) * max[p], 0);
     if (Math.abs(fromBars - damage) > 0.05 * sum(max)) warnings.push("HP bars and score disagree; double-check the numbers.");
   }
-  const previous = leaderSlot && circuit && context.previousHp ? context.previousHp(leaderSlot, circuit) : null;
-  if (damage !== null && previous && !cleared && POSITIONS.every((p) => Number.isFinite(previous[p]) && Number.isFinite(hp[p]))) {
+  if (damage !== null && previous && !cleared && !estimatedFromScore && POSITIONS.every((p) => Number.isFinite(previous[p]) && Number.isFinite(hp[p]))) {
     const fromHp = sum(previous) - sum(hp);
     if (Math.abs(fromHp - damage) > 0.05 * sum(max)) warnings.push("This doesn't follow from the last reported HP; was a run missed?");
   }
-  return { leaderSlot, circuit, circuitCandidates: candidates, tickets, cleared, hpPercent, hp, damage, damageFraction: fraction, score: extraction.score ?? null, baseScore, warnings };
+  return { leaderSlot, circuit, circuitCandidates: candidates, tickets, cleared, hpPercent, hpEstimated: cleared ? [] : estimated, hp, damage, damageFraction: fraction, score: extraction.score ?? null, baseScore, warnings };
 }
 
 /** One-line summary for confirm cards and receipts. */
 export function describeRun(run, leaderName) {
-  const pct = (v) => (Number.isFinite(v) ? `${v}%` : "?");
-  const hp = run.cleared ? "CLEARED" : run.hpPercent ? `HP left ${pct(run.hpPercent.center)} / ${pct(run.hpPercent.left)} / ${pct(run.hpPercent.right)}` : "HP unknown";
+  const pct = (p) => (Number.isFinite(run.hpPercent[p]) ? `${run.hpEstimated?.includes(p) ? "~" : ""}${run.hpPercent[p]}%` : "?");
+  const hp = run.cleared ? "CLEARED" : run.hpPercent ? `HP left ${pct("center")} / ${pct("left")} / ${pct("right")}` : "HP unknown";
   const dmg = run.damageFraction !== null && run.damageFraction !== undefined ? ` · dealt ${(run.damageFraction * 100).toFixed(1)}%${run.damage ? ` (${run.damage.toLocaleString("en-US")})` : ""}` : "";
   return `${leaderName ?? "Leader ?"} · C${run.circuit ?? "?"} · ${run.tickets ?? "?"}t · ${hp}${dmg}`;
 }

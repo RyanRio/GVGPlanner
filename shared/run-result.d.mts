@@ -24,6 +24,8 @@ export interface RunResult {
   tickets: number | null;
   cleared: boolean;
   hpPercent: Record<Position, number> | null;
+  /** Sides whose HP was estimated (cut off in the screenshot). */
+  hpEstimated: Position[];
   hp: Hp;
   damage: number | null;
   damageFraction: number | null;

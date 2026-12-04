@@ -64,5 +64,46 @@
     ],
     "cleared": false,
     "cheer": "Mekanixe"
+  },
+  "blaine_cheer_cutoff": {
+    "leaderName": "Blaine",
+    "tickets": 2,
+    "baseScore": 175000,
+    "damageDealtPercent": 86,
+    "score": 151017,
+    "hp": [
+      27,
+      0
+    ],
+    "cleared": false,
+    "cheer": "Mimikyu701"
+  },
+  "brock_narrow": {
+    "leaderName": "Brock",
+    "tickets": 2,
+    "baseScore": 175000,
+    "damageDealtPercent": 94,
+    "score": 164705,
+    "hp": [
+      12,
+      0,
+      0
+    ],
+    "cleared": false,
+    "cheer": null
+  },
+  "misty_black_side": {
+    "leaderName": "Misty",
+    "tickets": 1,
+    "baseScore": 175000,
+    "damageDealtPercent": 33,
+    "score": 59454,
+    "hp": [
+      77,
+      54,
+      58
+    ],
+    "cleared": false,
+    "cheer": null
   }
 }

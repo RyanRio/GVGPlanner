@@ -82,11 +82,35 @@ test("cleared screens and cut-off cards", () => {
   assert.equal(cleared.cleared, true);
   assert.deepEqual(cleared.warnings, []);
   const partial = interpretRun({ leaderName: "Blue", tickets: 3, baseScore: 100000, score: 5000, units: [{ hpPercent: 27 }, { hpPercent: 0 }] }, { leaders, roundStats });
-  assert.ok(partial.warnings.some((w) => /Read 2 of 3 HP bars/.test(w)));
+  assert.ok(partial.warnings.some((w) => /Right side cut off/.test(w)));
+  const one = interpretRun({ leaderName: "Blue", tickets: 3, baseScore: 100000, score: 5000, units: [{ hpPercent: 27 }] }, { leaders, roundStats });
+  assert.ok(one.warnings.some((w) => /Read 1 of 3 HP bars/.test(w)));
 });
 
 test("all bars at 0% is a clear", () => {
   const run = interpretRun({ leaderName: "Blue", tickets: 1, baseScore: 80000, units: [{ hpPercent: 0 }, { hpPercent: 0 }, { hpPercent: 0 }] }, { leaders, roundStats });
   assert.equal(run.cleared, true);
   assert.deepEqual(run.hp, { center: 0, left: 0, right: 0 });
+});
+
+test("a cut-off right side is estimated from the score, else copied from the left side", () => {
+  const two = { leaderName: "Blue", tickets: 2, baseScore: 10000, score: 5000, units: [{ hpPercent: 50 }, { hpPercent: 50 }] };
+  const full = () => ({ center: 500500, left: 250250, right: 250250 });
+  const fromScore = interpretRun(two, { leaders, roundStats, previousHp: full });
+  assert.deepEqual(fromScore.hpPercent, { center: 50, left: 50, right: 50 });
+  assert.deepEqual(fromScore.hpEstimated, ["right"]);
+  assert.equal(fromScore.hp.right, 125125);
+  assert.ok(fromScore.warnings.some((w) => /estimated 50% from the score/.test(w)));
+  assert.match(describeRun(fromScore, "Blue"), /HP left 50% \/ 50% \/ ~50%/);
+
+  const noHistory = interpretRun({ ...two, units: [{ hpPercent: 27 }, { hpPercent: 0 }] }, { leaders, roundStats });
+  assert.deepEqual(noHistory.hpPercent, { center: 27, left: 0, right: 0 });
+  assert.equal(noHistory.cleared, false);
+  assert.ok(noHistory.warnings.some((w) => /assumed 0% like the left side/.test(w)));
+
+  // Last report that can't lead to this run (e.g. HP typed as 99 instead of 99%): fall back and say so.
+  const bogus = interpretRun(two, { leaders, roundStats, previousHp: () => ({ center: 99, left: 99, right: 99 }) });
+  assert.equal(bogus.hpPercent.right, 50);
+  assert.ok(bogus.warnings.some((w) => /like the left side/.test(w)));
+  assert.ok(bogus.warnings.some((w) => /missed/.test(w)));
 });

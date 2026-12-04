@@ -213,7 +213,7 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     day,
     source,
     screenshotPath,
-    notes: [options.notes, cheer ? `Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
+    notes: [options.notes, run.hpEstimated?.length && !options.cleared ? `${run.hpEstimated.join("/")} HP estimated (cut off in screenshot)` : "", cheer ?`Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
     cheer: cheer?.name ?? extraction.cheer ?? null,
     lineup,
     skipped,
