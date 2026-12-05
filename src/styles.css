@@ -538,6 +538,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .damage-table .battle-team-strip img, .damage-table .pair-portrait-fallback, .best-attempt img { width: 26px; height: 26px; }
 .cleared-row td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+.report-team { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.report-team .field { flex: 1 1 280px; }
+.report-pairs summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
 .ticket-diff { color: var(--danger); font-weight: 600; }
 .ticket-diff s { color: var(--muted); font-weight: 400; }
 .notes-cell { max-width: 260px; color: var(--muted); font-size: 0.84rem; }

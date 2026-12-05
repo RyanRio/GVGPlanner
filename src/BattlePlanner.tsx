@@ -1314,6 +1314,7 @@ export default function BattlePlanner({
             members={members}
             catalog={catalog}
             maxHp={startingHp(challenge, report.circuit)}
+            teams={teamsForLeader(teamLibrary.teams, challenge, report.leaderSlot)}
             busy={busy}
             onChange={setReport}
             onClose={() => setReport(null)}

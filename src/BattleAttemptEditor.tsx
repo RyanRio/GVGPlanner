@@ -362,12 +362,15 @@ export function ReportEditor({
   members,
   catalog,
   maxHp,
+  teams = [],
   busy,
   onChange,
   onSave,
   onClose,
 }: {
   report: BattleReport;
+  /** Saved teams for the report's leader, offered so the team is picked instead of typed pair by pair. */
+  teams?: TeamTemplate[];
   members: ImportedMember[];
   catalog: PairCatalog;
   /** Full HP per unit for the report's circuit, so HP can be typed as "99%". */
@@ -377,6 +380,17 @@ export function ReportEditor({
   onSave: () => void;
   onClose: () => void;
 }) {
+  const player = members.find((m) => m.id === report.memberId);
+  const owns = (t: TeamTemplate) => Boolean(player && fieldTeam(t, player).status === "full");
+  const teamOptions = [...teams].sort(
+    (a, b) =>
+      Number(owns(b)) - Number(owns(a)) ||
+      // Teams saved for this kind of run (attack vs setup/cheer) first.
+      Number((b.purpose === "attack") === (report.purpose === "attack")) - Number((a.purpose === "attack") === (report.purpose === "attack")) ||
+      a.name.localeCompare(b.name),
+  );
+  const matching = teamOptions.filter((t) => reportMatchesTeam(t, report.team));
+  const current = matching.find((t) => (t.purpose === "attack") === (report.purpose === "attack")) ?? matching[0];
   return (
     <section className="report-editor" aria-label="Battle report editor">
       <h3>
@@ -493,6 +507,37 @@ export function ReportEditor({
           <option value="attack">Attack</option>
         </select>
       </label>
+      <div className="report-team">
+        <label className="field">
+          <span>Actual team</span>
+          <select
+            aria-label="Report saved team"
+            value={current?.id ?? ""}
+            disabled={busy}
+            onChange={(e) => {
+              const team = teamOptions.find((t) => t.id === e.target.value);
+              if (!team) return;
+              // The player's own pairs (alternates included) when they own the team, else its main pairs.
+              const pairIds = player && owns(team) ? fieldTeam(team, player).pairIds : team.slots.map((s) => s.pairId);
+              onChange({ ...report, team: pairIds });
+            }}
+          >
+            <option value="">
+              {report.team.length ? "Not a saved team (pairs below)" : `Choose a saved team (${teamOptions.length})`}
+            </option>
+            {teamOptions.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+                {t.purpose !== "attack" ? ` · ${t.purpose}` : ""}
+                {player && !owns(t) ? " · not in roster" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        {report.team.length > 0 && <TeamPreview team={report.team} catalog={catalog} />}
+      </div>
+      <details className="report-pairs" open={report.team.length > 0 && !current ? true : undefined}>
+        <summary>Set pairs individually</summary>
       <div className="team-slots">
         {[0, 1, 2].map((slot) => (
           <label className="field" key={slot}>
@@ -523,6 +568,7 @@ export function ReportEditor({
           </label>
         ))}
       </div>
+      </details>
       <label>
         <input
           type="checkbox"
