@@ -127,11 +127,13 @@ export default function BattlePlanner({
   const [remoteNotice, setRemoteNotice] = useState("");
   const [teamLibrary, setTeamLibrary] = useState<{ teams: TeamTemplate[]; typeCatalog: TypePairEntry[] }>({ teams: [], typeCatalog: [] });
   useEffect(() => {
-    // Saved teams power the "Use a saved team" picker; the planner works without them.
+    // Saved teams power the team pickers; the planner works without them. Reload whenever the
+    // planner is shown again, since teams may have been added in another tab (e.g. Setup & cheer teams).
+    if (!visible) return;
     Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()])
       .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
       .catch(() => {});
-  }, [challenge.id, view]);
+  }, [challenge.id, view, visible]);
   const editEpoch = useRef(0);
   const interaction = useRef(false);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
