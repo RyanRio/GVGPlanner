@@ -1,6 +1,7 @@
 // Damage analytics derived from reported remaining HP. Pure functions (no Supabase).
 import type { BattlePlan, BattleReport } from "./battle-plan";
 import type { GymChallenge } from "../types";
+import { reportMatchesTeam, type TeamTemplate } from "./team-planning";
 
 export type Position = "center" | "left" | "right";
 export const positions: Position[] = ["center", "left", "right"];
@@ -46,10 +47,7 @@ export interface PlayerDamage {
 const counts = (r: BattleReport) => r.status === "completed" || r.status === "in_progress";
 
 export function startingHp(challenge: GymChallenge, circuit: number): Hp {
-  const stats =
-    challenge.roundStats.find((r) => r.roundNumber === circuit) ??
-    // Datamines list "and onward" tiers once; later circuits reuse the last known stats.
-    [...challenge.roundStats].sort((a, b) => b.roundNumber - a.roundNumber).find((r) => r.roundNumber <= circuit);
+  const stats = statsForCircuit(challenge, circuit);
   return stats
     ? { center: stats.middleHp, left: stats.sideHp, right: stats.sideHp }
     : { center: null, left: null, right: null };
@@ -170,4 +168,85 @@ export function parseHpInput(text: string, max: number | null): number | null | 
     return max && p <= 100 ? Math.round((p / 100) * max) : undefined;
   }
   return /^\d+$/.test(t) ? Number(t) : undefined;
+}
+
+/* ---------------- Points ---------------- */
+
+/** Points shown by a results screen, saved with screenshot submissions. */
+export type RunScore = { score: number; baseScore: number | null };
+export type EntryPoints = { value: number; estimated: boolean } | null;
+
+/**
+ * Points for an attempt: the screenshot's score when there is one, otherwise an estimate from
+ * damage ÷ the circuit's full HP × its base points (the game scores the share of total HP dealt).
+ */
+export function entryPoints(challenge: GymChallenge, entry: DamageEntry, scores: Map<string, RunScore>): EntryPoints {
+  const saved = scores.get(entry.report.id);
+  if (saved) return { value: saved.score, estimated: false };
+  if (!entry.complete) return null;
+  const stats = statsForCircuit(challenge, entry.report.circuit);
+  const full = startingHp(challenge, entry.report.circuit);
+  const fullTotal = positions.reduce((s, p) => s + (full[p] ?? 0), 0);
+  if (!stats?.points || !fullTotal) return null;
+  return { value: Math.round(Math.min(1, entry.total / fullTotal) * stats.points), estimated: true };
+}
+
+function statsForCircuit(challenge: GymChallenge, circuit: number) {
+  return (
+    challenge.roundStats.find((r) => r.roundNumber === circuit) ??
+    // Datamines list "and onward" tiers once; later circuits reuse the last known stats.
+    [...challenge.roundStats].sort((a, b) => b.roundNumber - a.roundNumber).find((r) => r.roundNumber <= circuit) ??
+    null
+  );
+}
+
+/* ---------------- Per team ---------------- */
+
+export interface TeamDamageRow {
+  /** Saved team id, or "pairs:<sorted ids>" for a lineup that matches no saved team. */
+  key: string;
+  team: TeamTemplate | null;
+  pairIds: string[];
+  purpose: BattleReport["purpose"];
+  attempts: number;
+  tickets: number;
+  damage: number;
+  measuredTickets: number;
+  perTicket: number | null;
+  players: string[];
+  best: DamageEntry | null;
+}
+
+/** Which team an attempt used: the saved team whose pairs (or alternates) match, else its pair set. */
+export function teamKey(report: BattleReport, templates: TeamTemplate[]) {
+  const matches = templates.filter((t) => reportMatchesTeam(t, report.team));
+  // Prefer a team saved for the same kind of run (attack vs setup/cheer).
+  const saved = matches.find((t) => (t.purpose === "attack") === (report.purpose === "attack")) ?? matches[0];
+  return saved ? { key: saved.id, team: saved } : { key: `pairs:${[...report.team].sort().join(",")}`, team: null };
+}
+
+/** Damage grouped by team (and purpose), best damage per ticket first. Attempts without a team are left out. */
+export function damageByTeam(entries: DamageEntry[], templates: TeamTemplate[]): TeamDamageRow[] {
+  const rows = new Map<string, TeamDamageRow>();
+  for (const entry of entries) {
+    if (!entry.report.team.length) continue;
+    const { key, team } = teamKey(entry.report, templates);
+    const id = `${entry.report.purpose}:${key}`;
+    const row = rows.get(id) ?? {
+      key, team, pairIds: entry.report.team, purpose: entry.report.purpose,
+      attempts: 0, tickets: 0, damage: 0, measuredTickets: 0, perTicket: null, players: [], best: null,
+    };
+    row.attempts += 1;
+    row.tickets += entry.report.tickets;
+    if (!row.players.includes(entry.report.memberId)) row.players.push(entry.report.memberId);
+    if (entry.complete) {
+      row.damage += entry.total;
+      row.measuredTickets += entry.report.tickets;
+      if (entry.perTicket !== null && (!row.best || entry.perTicket > (row.best.perTicket ?? 0))) row.best = entry;
+    }
+    rows.set(id, row);
+  }
+  return [...rows.values()]
+    .map((row) => ({ ...row, perTicket: row.measuredTickets ? row.damage / row.measuredTickets : null }))
+    .sort((a, b) => Number(a.purpose === "setup") - Number(b.purpose === "setup") || (b.perTicket ?? -1) - (a.perTicket ?? -1) || b.damage - a.damage);
 }

@@ -532,7 +532,10 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .data-table .strong { font-weight: 600; color: var(--ink); }
 .data-table td small { display: block; color: var(--muted); font-size: 0.76rem; }
 .data-table tbody tr:hover { background: var(--surface-2); }
-.damage-table { min-width: 980px; }
+.damage-table { min-width: 1180px; }
+.hp-left-cell span { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.84rem; }
+.hp-left-cell small { color: var(--muted); }
+tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .damage-table .battle-team-strip img, .damage-table .pair-portrait-fallback, .best-attempt img { width: 26px; height: 26px; }
 .cleared-row td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
 .notes-cell { max-width: 260px; color: var(--muted); font-size: 0.84rem; }

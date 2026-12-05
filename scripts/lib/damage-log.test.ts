@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
-import { formatDamage, parseHpInput, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
+import { damageByTeam, entryPoints, formatDamage, parseHpInput, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
+import type { TeamTemplate } from "../../src/lib/team-planning";
 import type { GymChallenge } from "../../src/types";
 
 const challenge = {
   roundStats: [
-    { roundNumber: 4, middleHp: 8_000_000, sideHp: 4_000_000 },
+    { roundNumber: 4, points: 160_000, middleHp: 8_000_000, sideHp: 4_000_000 },
     { roundNumber: 15, middleHp: 80_000_000, sideHp: 40_000_000 },
   ],
 } as unknown as GymChallenge;
@@ -97,4 +98,36 @@ test("HP fields accept HP or a % of full HP", () => {
   assert.equal(parseHpInput("99%", null), undefined, "no full HP known");
   assert.equal(parseHpInput("120%", 1000), undefined);
   assert.equal(parseHpInput("abc", 1000), undefined);
+});
+
+test("points use the screenshot score, else damage share of full HP × circuit points", () => {
+  const reports = [
+    report({ id: "p1", hp: { center: 6_000_000, left: 3_000_000, right: 3_000_000 } }),
+    report({ id: "p2", hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } }),
+    report({ id: "p3", hp: { center: 4_000_000, left: null, right: 2_000_000 } }),
+  ];
+  const [a, b, c] = summarizeCell(challenge, emptyBattlePlan(), reports, 1, 4).entries;
+  const scores = new Map([["p2", { score: 39_871, baseScore: 160_000 }]]);
+  // 4M of 16M full HP = 25% of 160k points.
+  assert.deepEqual(entryPoints(challenge, a, scores), { value: 40_000, estimated: true });
+  assert.deepEqual(entryPoints(challenge, b, scores), { value: 39_871, estimated: false });
+  assert.equal(entryPoints(challenge, c, scores), null);
+});
+
+test("damage groups by saved team (alternates count) or exact pairs, setup apart from attack", () => {
+  const saved = { id: "t1", name: "Rock A", purpose: "attack", types: ["Rock"], slots: [
+    { pairId: "a", alternates: ["x"] }, { pairId: "b", alternates: [] }, { pairId: "c", alternates: [] },
+  ] } as unknown as TeamTemplate;
+  const reports = [
+    report({ memberId: "pab", team: ["a", "b", "c"], hp: { center: 6_000_000, left: 3_000_000, right: 3_000_000 } }),
+    report({ memberId: "ryan", team: ["x", "c", "b"], tickets: 1, hp: { center: 5_000_000, left: 3_000_000, right: 3_000_000 } }),
+    report({ memberId: "ryan", team: ["d", "e"], purpose: "setup", tickets: 1, hp: { center: 5_000_000, left: 2_000_000, right: 3_000_000 } }),
+    report({ memberId: "pab", team: [], tickets: 1, hp: { center: 4_000_000, left: 2_000_000, right: 3_000_000 } }),
+  ];
+  const rows = damageByTeam(summarizeCell(challenge, emptyBattlePlan(), reports, 1, 4).entries, [saved]);
+  assert.deepEqual(rows.map((r) => [r.key, r.purpose, r.attempts, r.tickets, r.damage, r.players]), [
+    ["t1", "attack", 2, 3, 5_000_000, ["pab", "ryan"]],
+    ["pairs:d,e", "setup", 1, 1, 1_000_000, ["ryan"]],
+  ]);
+  assert.equal(rows[0].best?.report.memberId, "pab");
 });

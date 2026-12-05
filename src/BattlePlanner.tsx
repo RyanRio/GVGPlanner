@@ -673,6 +673,7 @@ export default function BattlePlanner({
           reports={reports}
           members={members}
           catalog={catalog}
+          templates={teamLibrary.teams}
           onSelectBattle={selectBattle}
         />
       ) : view === "player-tickets" ? (

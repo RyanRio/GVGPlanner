@@ -1,12 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRule } from "./lib/battle-plan";
+import { fetchRunScores } from "./lib/battle-plan-data";
 import {
+  damageByTeam,
+  entryPoints,
   formatDamage,
   playerDamage,
   positions,
   summarizeChallenge,
+  teamKey,
+  type RunScore,
 } from "./lib/damage-log";
+import type { TeamTemplate } from "./lib/team-planning";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
 
@@ -16,6 +22,7 @@ export function DamageLog({
   reports,
   members,
   catalog,
+  templates,
   onSelectBattle,
 }: {
   challenge: GymChallenge;
@@ -23,15 +30,25 @@ export function DamageLog({
   reports: BattleReport[];
   members: ImportedMember[];
   catalog: PairCatalog;
+  templates: TeamTemplate[];
   onSelectBattle: (slot: number, circuit: number) => void;
 }) {
   const [leaderFilter, setLeaderFilter] = useState(0);
   const [playerFilter, setPlayerFilter] = useState("");
+  const [teamFilter, setTeamFilter] = useState("");
+  const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
+  useEffect(() => {
+    // Screenshot scores are optional: without them points are estimated from damage.
+    fetchRunScores(challenge.id).then(setScores).catch(() => {});
+  }, [challenge.id, reports]);
   const cells = useMemo(
     () => summarizeChallenge(challenge, plan, reports),
     [challenge, plan, reports],
   );
   const players = useMemo(() => playerDamage(cells), [cells]);
+  const teams = useMemo(() => damageByTeam(cells.flatMap((c) => c.entries), templates), [cells, templates]);
+  const teamName = (row: { team: TeamTemplate | null; pairIds: string[] }) =>
+    row.team?.name ?? row.pairIds.map((id) => catalog.byId.get(id)?.label.split(" & ")[0] ?? id).join(" + ");
   const name = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
   const leaderName = (slot: number) =>
     challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
@@ -40,6 +57,7 @@ export function DamageLog({
     .filter((c) => !leaderFilter || c.leaderSlot === leaderFilter)
     .flatMap((c) => c.entries.map((e) => ({ cell: c, entry: e })))
     .filter(({ entry }) => !playerFilter || entry.report.memberId === playerFilter)
+    .filter(({ entry }) => !teamFilter || (entry.report.team.length > 0 && teamKey(entry.report, templates).key === teamFilter))
     .sort(
       (a, b) =>
         b.entry.report.day - a.entry.report.day ||
@@ -106,6 +124,65 @@ export function DamageLog({
           <p className="empty-state">No reports with HP yet. Record remaining HP when reporting attempts to build the log.</p>
         )}
       </section>
+
+      {teams.length > 0 && (
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="section-kicker">From reported HP</p>
+              <h2>Damage per team</h2>
+              <p className="helper">
+                Attempts grouped by the saved team they match (alternates included), or by their exact pairs when no saved team matches.
+                Click a team to filter the log below.
+              </p>
+            </div>
+          </div>
+          <div className="catalog-table-wrap">
+            <table className="catalog-table data-table">
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th className="num">Attempts</th>
+                  <th className="num">Tickets</th>
+                  <th className="num">Measured damage</th>
+                  <th className="num">Per ticket</th>
+                  <th>Players</th>
+                  <th>Best attempt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teams.map((t) => (
+                  <tr key={`${t.purpose}:${t.key}`} className={teamFilter === t.key ? "selected-row" : ""}>
+                    <td>
+                      <span className="pair-cell">
+                        <TeamPreview team={t.pairIds} catalog={catalog} />
+                        <button type="button" className="link-button inline" onClick={() => setTeamFilter(t.key === teamFilter ? "" : t.key)}>
+                          {teamName(t)}
+                        </button>
+                      </span>
+                      <small>{t.purpose}{t.team ? "" : " · not a saved team"}</small>
+                    </td>
+                    <td className="num">{t.attempts}</td>
+                    <td className="num">{t.tickets}</td>
+                    <td className="num">{formatDamage(t.damage)}</td>
+                    <td className="num strong">{formatDamage(t.perTicket)}</td>
+                    <td>{t.players.map(name).join(", ")}</td>
+                    <td>
+                      {t.best ? (
+                        <small>
+                          {name(t.best.report.memberId)} · {leaderName(t.best.report.leaderSlot)} C{t.best.report.circuit} · {formatDamage(t.best.perTicket)}/t
+                        </small>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {open.length > 0 && (
         <section className="panel">
@@ -185,8 +262,23 @@ export function DamageLog({
                 ))}
               </select>
             </label>
+            <label className="field">
+              <span>Team</span>
+              <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}>
+                <option value="">All teams</option>
+                {[...new Map(teams.map((t) => [t.key, t])).values()].map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {teamName(t)}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
+        <p className="helper">
+          Damage and HP left are per unit (center, left, right). Points come from the results screenshot when one was submitted;
+          ~ marks an estimate from damage ÷ the circuit's full HP × its points.
+        </p>
         {entries.length ? (
           <div className="catalog-table-wrap">
             <table className="catalog-table data-table damage-table">
@@ -202,6 +294,8 @@ export function DamageLog({
                   <th className="num">Right</th>
                   <th className="num">Total</th>
                   <th className="num">Per ticket</th>
+                  <th className="num">Points</th>
+                  <th>HP left</th>
                   <th>Notes</th>
                 </tr>
               </thead>
@@ -234,6 +328,21 @@ export function DamageLog({
                     ))}
                     <td className="num">{entry.complete ? formatDamage(entry.total) : "—"}</td>
                     <td className="num strong">{formatDamage(entry.perTicket)}</td>
+                    <td className="num">
+                      <Points points={entryPoints(challenge, entry, scores)} />
+                    </td>
+                    <td className="hp-left-cell">
+                      {positions.map((p) => {
+                        const left = entry.hpAfter[p];
+                        const full = cell.startHp[p];
+                        return (
+                          <span key={p}>
+                            {p[0].toUpperCase()} {left === null ? "?" : formatDamage(left)}
+                            {left !== null && full ? <small> {Math.round((left / full) * 100)}%</small> : null}
+                          </span>
+                        );
+                      })}
+                    </td>
                     <td className="notes-cell">{entry.report.notes}</td>
                   </tr>
                 ))}
@@ -245,5 +354,14 @@ export function DamageLog({
         )}
       </section>
     </>
+  );
+}
+
+function Points({ points }: { points: ReturnType<typeof entryPoints> }) {
+  if (!points) return <>—</>;
+  return points.estimated ? (
+    <span title="Estimated from damage dealt">~{points.value.toLocaleString()}</span>
+  ) : (
+    <span title="From the results screenshot">{points.value.toLocaleString()}</span>
   );
 }

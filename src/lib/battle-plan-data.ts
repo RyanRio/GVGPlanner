@@ -36,3 +36,19 @@ export async function recordBattleReport(
   });
   if (error) throw new Error(error.message);
 }
+
+/** Points read from bot screenshot submissions, by report (latest submission wins). */
+export async function fetchRunScores(challengeId: string): Promise<Map<string, { score: number; baseScore: number | null }>> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("gym_battle_run_evidence")
+    .select("report_id, score, base_score, created_at")
+    .eq("challenge_id", challengeId)
+    .not("score", "is", null)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  const scores = new Map<string, { score: number; baseScore: number | null }>();
+  for (const row of (data ?? []) as { report_id: string; score: number; base_score: number | null }[])
+    scores.set(row.report_id, { score: Number(row.score), baseScore: row.base_score === null ? null : Number(row.base_score) });
+  return scores;
+}
