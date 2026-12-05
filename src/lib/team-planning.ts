@@ -12,6 +12,7 @@
 import type { CatalogPair, GymChallenge, ImportedMember, ImportedPair } from "../types";
 import { isGeneralistSection, type TypePairEntry } from "./type-pair-catalog";
 import type { CellSummary } from "./damage-log";
+import { reportMatchesTeam as sharedReportMatchesTeam } from "../../shared/damage-chain.mjs";
 
 /** Legacy single-type label for teams that apply to every leader (stored in the old `type` column). */
 export const OFF_TYPE = "Off-type";
@@ -199,14 +200,7 @@ export type TeamDamage = Partial<Record<TicketCount, DamageValue>>;
 
 /** A report used this team when every slot is covered by its primary pair or an alternate. */
 export function reportMatchesTeam(team: Pick<TeamTemplate, "slots">, reportTeam: string[]) {
-  if (reportTeam.length !== team.slots.length) return false;
-  const remaining = new Set(reportTeam);
-  for (const slot of team.slots) {
-    const hit = [slot.pairId, ...slot.alternates].find((id) => remaining.has(id));
-    if (!hit) return false;
-    remaining.delete(hit);
-  }
-  return true;
+  return sharedReportMatchesTeam(team, reportTeam);
 }
 
 /** Fill 1/2/3-ticket values linearly from a per-ticket rate. */

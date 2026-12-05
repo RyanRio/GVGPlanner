@@ -67,6 +67,16 @@ export function createBackend(config) {
       }),
     removeScheduleEntry: (actor, entryId) =>
       rpc("remove_discord_schedule_entry", { ...actor, p_entry_id: entryId }),
+    /** Saved teams (id, name, purpose, slots) for comparing run damage. */
+    async teams() {
+      const { data, error } = await client
+        .from("gym_team_templates")
+        .select("id,name,purpose,slots")
+        .eq("gym_id", config.gymId)
+        .abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Saved teams unavailable.");
+      return data;
+    },
     /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
     readScreenshot: createScreenshotReader(config),
     async integration(guildId) {

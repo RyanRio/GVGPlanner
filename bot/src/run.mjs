@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { dayFor, openingSteps, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
 import { inCrew, stepLabel, stepsForCell } from "../../shared/opening-lineup.mjs";
 import { interpretRun, parseHpPercentText, unitMaxHp, damageFraction, hpFromPercent } from "../../shared/run-result.mjs";
+import { compareRun, describeComparison } from "../../shared/damage-chain.mjs";
 
 
 /** Lowest candidate circuit that this leader hasn't cleared yet (for the shared last score tier). */
@@ -220,6 +221,52 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     purpose: options.purpose ?? null,
     extraction,
   };
+}
+
+/** This run's damage: from the score when read, else the drop from the last reported HP. */
+export function runDamage(run, workspace, roundStats) {
+  if (run.damage != null) return run.damage;
+  const before = previousHp(workspace, roundStats, run.leaderSlot, run.circuit);
+  const after = run.cleared ? { center: 0, left: 0, right: 0 } : run.hp;
+  const keys = ["center", "left", "right"];
+  if (!before || !after || keys.some((k) => before[k] == null || after[k] == null)) return null;
+  return keys.reduce((s, k) => s + Math.max(0, before[k] - after[k]), 0);
+}
+
+/**
+ * Lines comparing the draft's damage per ticket with earlier runs on this leader: the team of the
+ * attempt picked on the card (or other teams on this leader when there is none). Empty when skipped.
+ */
+export function comparisonLines(draft, context, workspace, templates) {
+  if (draft.skipped) return [];
+  const choice = draft.choices.find((c) => c.id === draft.attemptId) ?? null;
+  const roundStats = context.challenge.roundStats ?? [];
+  const run = draft.run;
+  const tickets = run.tickets ?? choice?.attempt.tickets ?? null;
+  if (!tickets) return ["📊 Can't compare: ticket count unknown (add tickets:1–3)."];
+  const comparison = compareRun(
+    {
+      leaderSlot: run.leaderSlot,
+      circuit: run.circuit,
+      tickets,
+      purpose: choice?.attempt.purpose ?? draft.purpose ?? "attack",
+      team: choice?.attempt.team ?? [],
+      damage: runDamage(run, workspace, roundStats),
+      hpBefore: previousHp(workspace, roundStats, run.leaderSlot, run.circuit),
+      hpAfter: run.cleared ? { center: 0, left: 0, right: 0 } : run.hp,
+      excludeAttemptId: choice?.id ?? null,
+    },
+    {
+      reports: workspace.reports.map((r) => ({ ...r, leaderSlot: r.leader_slot, updatedAt: r.updated_at ?? null })),
+      cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attemptIds: (c.attempts ?? []).map((a) => a.id) })),
+      roundStats,
+      templates: templates ?? [],
+    },
+  );
+  const leaderName = context.challenge.leaders.find((l) => l.slot === run.leaderSlot)?.name ?? "this leader";
+  const lines = describeComparison(comparison, { leaderName, runScore: run.score ?? null });
+  if (!templates) lines.push("(Saved teams couldn't be loaded; matched by exact pairs.)");
+  return lines;
 }
 
 /** The report + evidence to save for a confirmed draft. */

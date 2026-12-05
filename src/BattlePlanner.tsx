@@ -1004,17 +1004,26 @@ export default function BattlePlanner({
                                     : "Unplanned"}
                               {cell.overridden ? " · Override" : ""}
                             </strong>
-                            {filtered.map((a) => (
-                              <span className="cell-attempt" key={a.id}>
-                                {cell.attempts.findIndex(
-                                  (attempt) => attempt.id === a.id,
-                                ) + 1}
-                                . {a.purpose === "setup" ? "S" : "A"} ·{" "}
-                                {memberName(a.memberId)} · {a.tickets}t{" "}
-                                {activeReport(reports, a.id) ? "✓" : ""}
-                                <TeamPreview team={a.team} catalog={catalog} />
-                              </span>
-                            ))}
+                            {filtered.map((a) => {
+                              const done = activeReport(reports, a.id);
+                              // A report that used a different ticket count shows the actual count in red.
+                              const changed = done && done.tickets !== a.tickets;
+                              return (
+                                <span className="cell-attempt" key={a.id}>
+                                  {cell.attempts.findIndex((attempt) => attempt.id === a.id) + 1}
+                                  . {a.purpose === "setup" ? "S" : "A"} · {memberName(a.memberId)} ·{" "}
+                                  {changed ? (
+                                    <span className="ticket-diff" title={`Planned ${a.tickets}t, reported ${done.tickets}t`}>
+                                      <s>{a.tickets}t</s> {done.status === "skipped" ? "skipped" : `${done.tickets}t`}
+                                    </span>
+                                  ) : (
+                                    `${a.tickets}t`
+                                  )}{" "}
+                                  {done ? "✓" : ""}
+                                  <TeamPreview team={a.team} catalog={catalog} />
+                                </span>
+                              );
+                            })}
                             {extra.map((r) => (
                               <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
                                 + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
@@ -1030,13 +1039,14 @@ export default function BattlePlanner({
                               </span>
                             )}
                             <small>
+                              {/* Reported attempts count the tickets actually used. */}
                               {cell.attempts
                                 .filter((a) => a.purpose === "setup")
-                                .reduce((s, a) => s + a.tickets, 0)}{" "}
+                                .reduce((s, a) => s + (activeReport(reports, a.id)?.tickets ?? a.tickets), 0)}{" "}
                               setup +{" "}
                               {cell.attempts
                                 .filter((a) => a.purpose === "attack")
-                                .reduce((s, a) => s + a.tickets, 0)}{" "}
+                                .reduce((s, a) => s + (activeReport(reports, a.id)?.tickets ?? a.tickets), 0)}{" "}
                               attack tickets
                             </small>
                           </button>

@@ -538,6 +538,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .damage-table .battle-team-strip img, .damage-table .pair-portrait-fallback, .best-attempt img { width: 26px; height: 26px; }
 .cleared-row td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+.ticket-diff { color: var(--danger); font-weight: 600; }
+.ticket-diff s { color: var(--muted); font-weight: 400; }
 .notes-cell { max-width: 260px; color: var(--muted); font-size: 0.84rem; }
 .link-button.inline { margin: 0; color: var(--ink); font-size: inherit; font-weight: 500; text-align: left; }
 .link-button.inline:hover { color: var(--accent); }

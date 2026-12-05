@@ -12,7 +12,7 @@ import {
   workspaceSchedule,
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
-import { createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot } from "./run.mjs";
+import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot } from "./run.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
@@ -84,6 +84,7 @@ export function runCard(draft, context) {
         ? `Opening lineup (${draft.lineup}): saves as group work and counts toward your planned lineup runs.`
         : `No matching planned attempt: saves as an unplanned ${draft.purpose ?? "attack"}.`,
     ...draft.run.warnings.map((w) => `⚠ ${w}`),
+    ...(draft.compare ? comparisonLines(draft, context, mapWorkspace(context.workspace), draft.compare.templates) : []),
   ];
   if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");
   const rows = [];
@@ -197,6 +198,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
       extraction, options, source: imageUrl ? "screenshot" : "quick", screenshotPath,
     });
     draft.messageUrl = messageUrl;
+    if (options.compare) draft.compare = { templates: await backend.teams().catch(() => null) };
     drafts.put(draft);
     await interaction.editReply(runCard(draft, context));
   }

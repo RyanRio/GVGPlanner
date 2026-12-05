@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
-import { createDraftStore, draftRun, finalizeRun, leaderChoices, matchMemberName, resolveLeaderSlot } from "../src/run.mjs";
+import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices, matchMemberName, resolveLeaderSlot } from "../src/run.mjs";
 import { mapWorkspace } from "../src/domain.mjs";
 
 const USER = "333333333333333333";
@@ -232,4 +232,23 @@ test("/gvg run takes day: when the plan has no event start", async () => {
   };
   assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }]), /Choose an event day/);
   assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }, { name: "day", value: 4 }]), /day 4/);
+});
+
+test("compare: the picked attempt's team vs earlier runs, falling back to the leader's other runs", () => {
+  const ctx = context();
+  const workspace = mapWorkspace(ctx.workspace);
+  const draft = draftRun({ context: ctx, workspace, actorUserId: USER, interactionId: "ic", extraction: falkner, source: "screenshot" });
+  // Earlier Falkner runs: 14 three-ticket clears from full HP (2M) with no team recorded.
+  const lines = comparisonLines(draft, ctx, workspace, []).join("\n");
+  // Those clears killed the sides (overkill lost), so center damage per ticket is compared.
+  assert.match(lines, /comparing with all Falkner runs: \*\*center ≥333K\/ticket\*\* \(14 runs\)/);
+  assert.match(lines, /Sides went down in earlier runs.*this run \*\*197K\/ticket\*\* → -41%, lower/);
+  assert.match(lines, /Total: 206K\/ticket vs 667K\/ticket before/);
+  // Same team reported before on another circuit: compared with that run only.
+  ctx.workspace.reports.push({ id: "rt", revision: 1, attempt_id: "xt", member_slug: "rei", leader_slot: 1, circuit: 16, purpose: "attack", tickets: 3, event_day: 2, team: ["p1"], status: "completed", cleared: false, hp: { center: 800000, left: 400000, right: 400000 } });
+  const again = comparisonLines(draft, ctx, mapWorkspace(ctx.workspace), [{ id: "t", name: "Falkner team", purpose: "attack", slots: [{ pairId: "p1" }] }]).join("\n");
+  assert.match(again, /\*\*Falkner team\*\* on Falkner before: \*\*133K\/ticket\*\* \(1 run\)/);
+  assert.match(again, /This run: \*\*206K\/ticket\*\*.*\+54%, higher/);
+  assert.match(again, /you got 138,953/);
+  assert.deepEqual(comparisonLines({ ...draft, skipped: true }, ctx, workspace, []), []);
 });

@@ -18,6 +18,8 @@ READ
   schedule [--from-day D]                per event day: how far each leader gets on available tickets
                                          and what stops it (days are automatic; a hand-set day is a floor)
   members [--search text]                gym members (id = what attempts use)
+  reports [--member M] [--leader L] [--circuit C]
+                                         reported runs: tickets (planned vs reported), HP left, damage, team
   pairs <search>                         find canonical pair ids (label/trainer/pokemon/type)
   owners <pairId,pairId,...>             who owns each pair, and who owns all of them
   teams [--leader L] [--type T] [--purpose P] [--member M]
@@ -346,6 +348,26 @@ try {
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
       console.log(`Wrote ${file}: ${doc.challenge.name} · ${doc.leaders.length} leaders · ${doc.battles.length} battles · ${doc.setupPairs.length} setup pairs.`);
+      break;
+    }
+    case "reports": {
+      const memberQ = flag("member")?.toLowerCase();
+      const slot = flag("leader") ? leaderArg() : null;
+      const circuitQ = has("circuit") ? num("circuit") : null;
+      const dl = await import("../src/lib/damage-log");
+      const planned = new Map(plan.cells.flatMap((c) => c.attempts.map((a) => [a.id, a] as const)));
+      const rows = dl.summarizeChallenge(challenge, plan, reports)
+        .flatMap((c) => c.entries)
+        .filter(({ report: r }) => (!memberQ || r.memberId.toLowerCase().includes(memberQ) || memberName(r.memberId).toLowerCase().includes(memberQ)) && (slot === null || r.leaderSlot === slot) && (circuitQ === null || r.circuit === circuitQ))
+        .sort((a, b) => a.report.day - b.report.day || a.report.circuit - b.report.circuit || a.report.leaderSlot - b.report.leaderSlot)
+        .map(({ report: r, total, complete, perTicket, hpAfter }) => {
+          const plannedTickets = planned.get(r.attemptId)?.tickets ?? null;
+          return { id: r.id, day: r.day, leader: leaderName(r.leaderSlot), circuit: r.circuit, member: memberName(r.memberId), purpose: r.purpose, status: r.status, cleared: r.cleared,
+            tickets: r.tickets, plannedTickets, damage: complete ? total : null, perTicket, hpAfter, team: r.team.map(pairLabel), notes: r.notes };
+        });
+      out(rows, () => rows.map((r) => `day ${r.day} · ${r.leader} C${r.circuit} · ${r.member} · ${r.purpose} ${r.tickets}t${r.plannedTickets !== null && r.plannedTickets !== r.tickets ? ` (planned ${r.plannedTickets}t)` : r.plannedTickets === null ? " (unplanned)" : ""} · ${r.status}${r.cleared ? " · CLEARED" : ""}
+   damage ${dl.formatDamage(r.damage)}${r.perTicket ? ` (${dl.formatDamage(r.perTicket)}/t)` : ""} · left C ${dl.formatDamage(r.hpAfter.center)} L ${dl.formatDamage(r.hpAfter.left)} R ${dl.formatDamage(r.hpAfter.right)}
+   ${r.team.join(" / ") || "no team"}${r.notes ? ` · "${r.notes}"` : ""}`).join("\n") || "No reports match.");
       break;
     }
     case "members": {

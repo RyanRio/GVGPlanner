@@ -1,7 +1,8 @@
 // Damage analytics derived from reported remaining HP. Pure functions (no Supabase).
 import type { BattlePlan, BattleReport } from "./battle-plan";
 import type { GymChallenge } from "../types";
-import { reportMatchesTeam, type TeamTemplate } from "./team-planning";
+import { savedTeamFor, chainDamage, orderCellReports as orderReports } from "../../shared/damage-chain.mjs";
+import type { TeamTemplate } from "./team-planning";
 
 export type Position = "center" | "left" | "right";
 export const positions: Position[] = ["center", "left", "right"];
@@ -56,14 +57,7 @@ export function startingHp(challenge: GymChallenge, circuit: number): Hp {
 /** Reports for one battle in play order: planned rotation order first, then unplanned by time. */
 export function orderedCellReports(plan: BattlePlan, reports: BattleReport[], slot: number, circuit: number) {
   const cell = plan.cells.find((c) => c.leaderSlot === slot && c.circuit === circuit);
-  const order = new Map(cell?.attempts.map((a, i) => [a.id, i]) ?? []);
-  return reports
-    .filter((r) => r.leaderSlot === slot && r.circuit === circuit && counts(r))
-    .sort((a, b) => {
-      const ia = order.get(a.attemptId) ?? Number.MAX_SAFE_INTEGER;
-      const ib = order.get(b.attemptId) ?? Number.MAX_SAFE_INTEGER;
-      return ia - ib || (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") || a.id.localeCompare(b.id);
-    });
+  return orderReports(cell?.attempts.map((a) => a.id) ?? [], reports, slot, circuit);
 }
 
 export function summarizeCell(
@@ -74,33 +68,9 @@ export function summarizeCell(
   circuit: number,
 ): CellSummary {
   const startHp = startingHp(challenge, circuit);
-  let before: Hp = { ...startHp };
-  const entries: DamageEntry[] = [];
-  let cleared = false;
-  for (const report of orderedCellReports(plan, reports, slot, circuit)) {
-    const after: Hp = report.cleared ? { center: 0, left: 0, right: 0 } : { ...report.hp };
-    const reportedNothing = !report.cleared && positions.every((p) => report.hp[p] === null);
-    // An in-progress report without HP says nothing about damage yet; keep the chain intact.
-    if (report.status === "in_progress" && reportedNothing) {
-      entries.push({ report, damage: { center: null, left: null, right: null }, total: 0, complete: false, perTicket: null, hpAfter: { ...before } });
-      continue;
-    }
-    const damage = Object.fromEntries(
-      positions.map((p) => [p, before[p] !== null && after[p] !== null ? Math.max(0, before[p]! - after[p]!) : null]),
-    ) as Hp;
-    const total = positions.reduce((s, p) => s + (damage[p] ?? 0), 0);
-    const complete = positions.every((p) => damage[p] !== null);
-    entries.push({
-      report,
-      damage,
-      total,
-      complete,
-      perTicket: complete && report.tickets > 0 ? total / report.tickets : null,
-      hpAfter: after,
-    });
-    before = after;
-    if (report.cleared) cleared = true;
-  }
+  const entries: DamageEntry[] = chainDamage(startHp, orderedCellReports(plan, reports, slot, circuit));
+  const cleared = entries.some((e) => e.report.cleared);
+  const before: Hp = entries.length ? entries[entries.length - 1].hpAfter : { ...startHp };
   const remainingTotal = positions.every((p) => before[p] !== null)
     ? positions.reduce((s, p) => s + before[p]!, 0)
     : null;
@@ -219,9 +189,7 @@ export interface TeamDamageRow {
 
 /** Which team an attempt used: the saved team whose pairs (or alternates) match, else its pair set. */
 export function teamKey(report: BattleReport, templates: TeamTemplate[]) {
-  const matches = templates.filter((t) => reportMatchesTeam(t, report.team));
-  // Prefer a team saved for the same kind of run (attack vs setup/cheer).
-  const saved = matches.find((t) => (t.purpose === "attack") === (report.purpose === "attack")) ?? matches[0];
+  const saved = savedTeamFor(report.team, report.purpose, templates);
   return saved ? { key: saved.id, team: saved } : { key: `pairs:${[...report.team].sort().join(",")}`, team: null };
 }
 

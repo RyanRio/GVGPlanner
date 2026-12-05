@@ -223,6 +223,9 @@ export const command = new SlashCommandBuilder()
       )
       .addIntegerOption((o) =>
         o.setName("circuit").setDescription("Only if not the leader's open circuit").setMinValue(1).setMaxValue(60),
+      )
+      .addBooleanOption((o) =>
+        o.setName("compare").setDescription("Also compare damage per ticket with earlier runs of this team on this leader"),
       );
     return day(player(s));
   });

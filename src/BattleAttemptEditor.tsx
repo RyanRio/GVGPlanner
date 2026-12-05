@@ -201,6 +201,9 @@ export function AttemptEditor({
               </span>
               <span className="attempt-actions">
                 <span className={`attempt-status ${report ? "done" : ""}`}>{status}</span>
+                {report && report.status !== "skipped" && report.tickets !== attempt.tickets && (
+                  <span className="ticket-diff" title={`Planned ${attempt.tickets}t`}>used {report.tickets}t</span>
+                )}
                 {onReport && !readOnly && (
                   <button
                     className="ghost-button"
