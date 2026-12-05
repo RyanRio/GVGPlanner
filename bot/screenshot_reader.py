@@ -213,6 +213,22 @@ def find_bars(arr, top):
     return units
 
 
+def complete_banner(rgb, arr, top):
+    """True when the dark teal "Complete" banner sits below the score box: the leader was cleared.
+    (Uncleared results show the carried-over HP bars there instead.)"""
+    h, w = arr.shape[:2]
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    teal = (r < 110) & (g > 100) & (g < 160) & (b > 120) & (b < 180) & (b - r > 40)
+    for y0, y1 in bands(teal[top:int(0.9 * h)], 0.4):
+        y0, y1 = y0 + top, y1 + top
+        if not 0.015 * h <= y1 - y0 <= 0.07 * h:
+            continue
+        text = ocr(light_text(rgb, (int(0.2 * w), y0, int(0.85 * w), y1 + 1), thr=200), psm=7).lower()
+        if "omplet" in text or "clear" in text:
+            return True
+    return False
+
+
 def trim_black_sides(rgb):
     """Drop black columns at the sides (a phone screenshot cropped wider than the game, or
     letterboxing): every region below is placed as a fraction of the game's width."""
@@ -283,7 +299,12 @@ def read(path, debug_dir=None):
             notes.append(f"HP bar reads {u['hpPercent']}% but shows {printed}%; using the bar.")
     out["units"] = [{"hpPercent": u["hpPercent"], "damagePercent": u["damagePercent"], "effects": []} for u in units]
     base, score = out["baseScore"], out["score"]
-    out["cleared"] = not units and base is not None and score is not None and score >= base
+    # Cleared: the "Complete" banner replaces the HP bars. The score can be just under the base
+    # score when earlier runs already did some of the damage, so don't require score >= base.
+    out["cleared"] = not units and (
+        (base is not None and score is not None and score >= base)
+        or complete_banner(rgb, arr, (score_box[3] if score_box else damage_row[1]) + 10)
+    )
     if not units and not out["cleared"]:
         notes.append("HP bars not found.")
     elif units and len(units) < 3:

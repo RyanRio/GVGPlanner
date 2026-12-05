@@ -105,5 +105,15 @@
     ],
     "cleared": false,
     "cheer": null
+  },
+  "surge_cleared_after_setup": {
+    "leaderName": "Lt. Surge",
+    "tickets": 2,
+    "baseScore": 175000,
+    "damageDealtPercent": 99,
+    "score": 174530,
+    "hp": [],
+    "cleared": true,
+    "cheer": "Melissa"
   }
 }
