@@ -42,6 +42,8 @@ export interface PlanPostInput {
   dayOf?: (attempt: PlanPostAttempt) => number | null;
   /** Only these players' attempts (e.g. one player's own). */
   memberIds?: string[];
+  /** Only these leaders' battles (e.g. a leader channel post); a single leader is named in the title. */
+  leaderSlots?: number[];
 }
 export interface PlanPost {
   chunks: string[];

@@ -177,3 +177,44 @@ test("a Discord refusal names the step", async () => {
     /Discord refused creating category gvg-5: missing permissions/,
   );
 });
+
+test("/gvg plan leader_pings: updates leader channel access, posts the plan without mentions, pings each leader's players in its channel", async () => {
+  const guild = fakeGuild();
+  const ctx = context();
+  const handler = createHandler(config, { context: async () => ctx }, createDraftStore());
+  const i = interaction(guild, "plan", [{ name: "from", value: 1 }, { name: "to", value: 4 }, { name: "leader_pings", value: true }]);
+  await handler(i);
+  // Main post here: names only, no mentions.
+  const main = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
+  assert.equal(main.length, 1);
+  assert.match(main[0].content, /C1–C4 plan/);
+  assert.doesNotMatch(main[0].content, /<@/);
+  assert.deepEqual(main[0].allowedMentions, { parse: [], users: [] });
+  // Leader channels were created with access, and each got its own assignments.
+  const brock = guild.sent.find((m) => m.channel === "brock-fighting");
+  const surge = guild.sent.find((m) => m.channel === "lt-surge-ground");
+  assert.match(brock.content, /Assignments on Brock\*\* for <@300000000000000001>/);
+  assert.match(brock.content, /C1–C4 plan · Brock/);
+  assert.match(brock.content, /Attack · <@300000000000000001> · 3t/);
+  assert.match(brock.content, /Attack · Sid · 3t/, "unlinked players are named, not pinged");
+  assert.doesNotMatch(brock.content, /Lt\. Surge/);
+  assert.deepEqual(brock.allowedMentions, { parse: [], users: [users.pab] });
+  assert.match(surge.content, /Assignments on Lt\. Surge/);
+  const surgeChannel = [...guild.channels.cache.values()].find((c) => c.name === "lt-surge-ground");
+  assert.ok(surgeChannel.permissionOverwrites.cache.get(users.rei).allow.has(PermissionFlagsBits.ViewChannel));
+  const reply = i.responses.at(-1).content;
+  assert.match(reply, /pinging 1 linked player in 2 leader channels/);
+  assert.match(reply, /Leader channel access updated: #brock-fighting \(created\)/);
+  assert.match(reply, /Not linked, so not pinged: Sid/);
+});
+
+test("/gvg plan leader_pings is officer-only and changes nothing for others", async () => {
+  const guild = fakeGuild();
+  const ctx = context();
+  ctx.actor.officer = false;
+  const i = interaction(guild, "plan", [{ name: "leader_pings", value: true }]);
+  await createHandler(config, { context: async () => ctx }, createDraftStore())(i);
+  assert.match(i.responses.at(-1).content, /Only gym officers/);
+  assert.equal(guild.channels.cache.size, 0);
+  assert.equal(guild.sent.length, 0);
+});

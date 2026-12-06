@@ -22,8 +22,9 @@ export function buildPlanPost(input) {
   const teamNames = new Set((input.teamNames ?? []).map((n) => n.trim().toLowerCase()));
   // Day an attempt is played: the scheduled (automatic) day when given, else the day set by hand.
   const dayOf = input.dayOf ?? ((attempt) => attempt.day ?? null);
-  // memberIds: only these players' attempts (e.g. "mine").
+  // memberIds: only these players' attempts (e.g. "mine"). leaderSlots: only these leaders (e.g. a leader channel).
   const only = input.memberIds ? new Set(input.memberIds) : null;
+  const leaderOnly = input.leaderSlots ? new Set(input.leaderSlots) : null;
   const reported = new Set(
     reports.filter((r) => r.status !== "void").map((r) => r.attemptId),
   );
@@ -37,6 +38,7 @@ export function buildPlanPost(input) {
   for (const cell of [...cells].sort((a, b) => a.circuit - b.circuit || a.leaderSlot - b.leaderSlot)) {
     if (cleared.has(`${cell.leaderSlot}:${cell.circuit}`)) continue;
     if (cell.circuit < from || cell.circuit > to) continue;
+    if (leaderOnly && !leaderOnly.has(cell.leaderSlot)) continue;
     const todays = cell.attempts
       .map((attempt, index) => ({ attempt, index }))
       .filter(({ attempt }) => (day === null || dayOf(attempt) === day) && !reported.has(attempt.id) && (!only || only.has(attempt.memberId)));
@@ -52,7 +54,8 @@ export function buildPlanPost(input) {
   const range = !ranged ? "" : to === Infinity ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`;
   const scope = [day !== null ? `Day ${day}` : "", range].filter(Boolean).join(" · ");
   const forWhom = only && input.memberIds.length === 1 ? ` for ${memberLabel(input.memberIds[0])}` : "";
-  const lines = [`**${challengeName} — ${scope || "Full"} plan${forWhom}**`];
+  const forLeader = leaderOnly && leaderOnly.size === 1 ? ` · ${leaderBySlot.get([...leaderOnly][0])?.name ?? "leader"}` : "";
+  const lines = [`**${challengeName} — ${scope || "Full"} plan${forLeader}${forWhom}**`];
   let circuit = null;
   for (const { cell, todays, stalled } of groups) {
     if (cell.circuit !== circuit) {

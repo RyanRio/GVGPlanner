@@ -102,7 +102,8 @@ const memberAccess = (channel) =>
 
 /**
  * Create/update the category and leader channels. With apply=false nothing changes; the result
- * describes what would happen. Returns { category, created, leaders: [{ name, action, added, removed, unlinked }] }.
+ * describes what would happen. Returns { category, created, leaders: [{ slot, name, action, added, removed,
+ * unlinked, channel }] }; channel is the Discord channel after apply (undefined in a preview).
  */
 export async function syncLeaderChannels({ guild, botId, config, context, workspace, categoryName, apply }) {
   await guild.channels.fetch();
@@ -122,15 +123,16 @@ export async function syncLeaderChannels({ guild, botId, config, context, worksp
     const added = l.userIds.filter((id) => !before.includes(id));
     const removed = before.filter((id) => !l.userIds.includes(id));
     const overwrites = grantable(leaderOverwrites({ guildId: guild.id, botId, officerRoleIds: config.officerRoleIds, officerUserIds: config.officerUserIds, userIds: l.userIds }), perms);
+    let live = channel;
     if (apply) {
       if (channel) {
         await step(`updating who can see #${l.name}`, () => channel.permissionOverwrites.set(overwrites, "GVG planning channels (/gvg channels)"));
         if (channel.topic !== l.topic) await step(`setting #${l.name}'s topic`, () => channel.setTopic(l.topic));
       } else {
-        await step(`creating #${l.name}`, () => guild.channels.create({ name: l.name, type: ChannelType.GuildText, parent: category.id, topic: l.topic, permissionOverwrites: overwrites, reason: "GVG planning channels (/gvg channels)" }));
+        live = await step(`creating #${l.name}`, () => guild.channels.create({ name: l.name, type: ChannelType.GuildText, parent: category.id, topic: l.topic, permissionOverwrites: overwrites, reason: "GVG planning channels (/gvg channels)" }));
       }
     }
-    leaders.push({ name: l.name, action: channel ? "update" : "create", added, removed, members: l.userIds.length, unlinked: l.unlinked });
+    leaders.push({ slot: l.slot, name: l.name, action: channel ? "update" : "create", added, removed, members: l.userIds.length, unlinked: l.unlinked, channel: apply ? live : undefined });
   }
   return { category: categoryName, created: createdCategory, leaders };
 }

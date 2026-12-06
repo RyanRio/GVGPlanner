@@ -446,18 +446,22 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const day = ranged && options.day == null ? null : viewDay(workspace, options.day);
           // channel: post into a (new) channel under the challenge's gvg category instead of here.
           const target = options.channel ? channelName(options.channel) : null;
-          const post = Boolean(options.post) || Boolean(target);
+          // leader_pings: post the plan without mentions; ping each player in their leader's channel
+          // with that leader's assignments (channel access is updated first, like /gvg channels).
+          const leaderPings = Boolean(options.leader_pings);
+          const post = Boolean(options.post) || Boolean(target) || leaderPings;
           // ping_online: mention only players who are on now; queue the rest for their next online window.
           const pingOnline = Boolean(options.ping_online);
-          const ping = Boolean(options.ping) || pingOnline;
+          const ping = Boolean(options.ping) || pingOnline || leaderPings;
           if ((post || ping) && !context.actor.officer)
-            throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel off for a private preview.");
+            throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel/leader_pings off for a private preview.");
+          if (leaderPings && !interaction.guild) throw new Error("Run this inside the gym's server.");
           if (ping && !post) throw new Error("Set post:true (or channel:) to ping players.");
           if (options.mine && post) throw new Error("mine:true is a private view; leave post/channel/ping off.");
           const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
           const now = Date.now();
-          const postFor = (memberLabel, memberIds) => buildPlanPost({
+          const postFor = (memberLabel, memberIds, leaderSlots) => buildPlanPost({
             challengeName: context.challenge.name,
             day,
             circuits: ranged ? { from, to } : undefined,
@@ -469,19 +473,31 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
             teamNames: context.challenge.teamNames ?? [],
             memberIds,
+            leaderSlots,
             memberLabel,
           });
-          const assignees = postFor((id) => playerName(context, id), mine).memberIds;
+          const plain = (id) => playerName(context, id);
+          const assignees = postFor(plain, mine).memberIds;
           const timing = pingOnline
             ? planPings(context, assignees.filter((id) => userFor.has(id)), { now, deadline: day === null ? null : eventDayEnd(workspace, day) })
             : null;
           const pingNow = new Set(timing ? timing.now.map((p) => p.memberId) : ping ? assignees : []);
-          const plan = postFor((id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id)), mine);
+          const mention = (id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id));
+          // With leader_pings the main post names players; the mentions go to the leader channels.
+          const plan = postFor(leaderPings ? plain : mention, mine);
           if (!post) {
             reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
           } else {
-            const users = [...new Set([...pingNow].map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
+            const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
+            const users = leaderPings ? [] : linkedUsers([...pingNow]);
             await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
+            // Leader channels first: if Discord refuses (permissions), nothing is posted half-way.
+            const sync = leaderPings
+              ? await syncLeaderChannels({
+                  guild: interaction.guild, botId: interaction.client.user.id, config, context, workspace,
+                  categoryName: categoryNameFor(context.challenge), apply: true,
+                })
+              : null;
             let where = "";
             let postedIn = interaction.channelId;
             if (target) {
@@ -493,13 +509,29 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             } else
               for (const content of plan.chunks)
                 await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
+            // Each leader channel gets that leader's assignments, mentioning its players.
+            const leaderPosts = [];
+            for (const l of sync?.leaders ?? []) {
+              if (!l.channel) continue;
+              const lp = postFor(mention, mine, [l.slot]);
+              if (!lp.attemptCount && !lp.stalledCount) continue;
+              const pinged = linkedUsers(lp.memberIds);
+              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""} · full plan in <#${postedIn}> · report with /gvg run`;
+              const [first, ...rest] = lp.chunks;
+              const messages = `${intro}\n${first}`.length <= 2000 ? [`${intro}\n${first}`, ...rest] : [intro, ...lp.chunks];
+              for (const content of messages) await l.channel.send({ content, allowedMentions: { parse: [], users: pinged } });
+              leaderPosts.push({ slot: l.slot, channelId: l.channel.id, pinged: pinged.length });
+            }
             let queued = "";
             if (timing) {
-              await backend.schedulePings(timing.later.map(({ memberId, at }) => {
-                const own = postFor((id) => playerName(context, id), [memberId]);
-                return {
+              // Later pings go where this post pinged: the player's leader channels with leader_pings, else the plan channel.
+              const rows = timing.later.flatMap(({ memberId, at }) => {
+                const targets = leaderPings
+                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot]) })).filter((t) => t.own.attemptCount)
+                  : [{ channelId: postedIn, own: postFor(plain, [memberId]) }];
+                return targets.map(({ channelId, own }) => ({
                   guild_id: interaction.guildId,
-                  channel_id: postedIn,
+                  channel_id: channelId,
                   challenge_id: context.challenge.id,
                   member_slug: memberId,
                   discord_user_id: userFor.get(memberId),
@@ -507,15 +539,23 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
                   content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now — your attempts:\n${own.chunks.join("\n")}`),
                   attempt_ids: own.attemptIds,
                   created_by: interaction.user.id,
-                };
-              }), { guild_id: interaction.guildId, challenge_id: context.challenge.id, member_slugs: [...timing.now, ...timing.later].map((p) => p.memberId) });
+                }));
+              });
+              await backend.schedulePings(rows, { guild_id: interaction.guildId, challenge_id: context.challenge.id, member_slugs: [...timing.now, ...timing.later].map((p) => p.memberId) });
               if (timing.later.length) queued = `\nScheduled pings: ${timing.later
                 .sort((a, b) => a.at - b.at)
                 .map((p) => `${playerName(context, p.memberId)} <t:${Math.floor(p.at / 1000)}:R>${p.tentative ? " (maybe on)" : ""}`)
                 .join(", ")}. They're skipped if those attempts are reported first.`;
             }
             const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
-            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${users.length} linked player${users.length === 1 ? "" : "s"}${pingOnline ? " now" : ""}` : ""}.${queued}`;
+            const pingedCount = leaderPings ? linkedUsers(plan.memberIds).length : users.length;
+            const pingWhere = leaderPings ? ` in ${leaderPosts.length} leader channel${leaderPosts.length === 1 ? "" : "s"} (${leaderPosts.map((p) => `<#${p.channelId}>`).join(" ")})` : "";
+            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${pingedCount} linked player${pingedCount === 1 ? "" : "s"}${pingOnline ? " now" : ""}${pingWhere}` : ""}.${queued}`;
+            if (sync) {
+              const access = sync.leaders.filter((l) => l.added.length || l.removed.length || l.action === "create")
+                .map((l) => `#${l.name}${l.action === "create" ? " (created)" : ""}${l.added.length ? ` +${l.added.map((u) => `<@${u}>`).join(" +")}` : ""}${l.removed.length ? ` −${l.removed.map((u) => `<@${u}>`).join(" −")}` : ""}`);
+              reply += `\nLeader channel access ${access.length ? `updated: ${access.join(" · ")}` : "already up to date"}.`;
+            }
             if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
           }
         } else if (sub === "channels") {
