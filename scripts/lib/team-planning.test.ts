@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import {
-  buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam, ruleDamageMultiplier,
+  buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam,
   ruleTags, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
 } from "../../src/lib/team-planning";
 import { summarizeChallenge } from "../../src/lib/damage-log";
@@ -62,8 +62,6 @@ test("fit is derived from the pairs: damage kind, and super-effective-only needs
   assert.equal(up.unknown, true);
   assert.ok(teamFitsBattle(unknown, up, "Zero special damage", "Fighting"));
   assert.ok(!teamFitsBattle({ ...unknown, types: [] }, up, rulesFor(7, 1), "Fighting"));
-  assert.equal(ruleDamageMultiplier(physical, rulesFor(7, 1), "Fighting"), 1.5);
-  assert.equal(ruleDamageMultiplier(offType, rulesFor(7, 1), "Fighting"), 1);
 });
 
 test("fielding is ownership (with alternates); builds are shown, not required", () => {
@@ -82,7 +80,7 @@ const report = (patch: Partial<BattleReport>): BattleReport => ({
   updatedAt: `2026-12-03T00:${String(n).padStart(2, "0")}:00Z`, ...patch,
 });
 
-test("measured center/side damage overrides estimates; boosted runs normalise to a baseline", () => {
+test("measured center/side damage overrides estimates, as reported", () => {
   const t = team({ estimates: linearEstimates({ center: 1e6, side: 0.5e6 }) });
   assert.ok(reportMatchesTeam(t, ["sup", "phys"]));
   const reports = [report({ circuit: 4, tickets: 3, hp: { center: 2_000_000, left: 2_000_000, right: 3_000_000 } })];
@@ -92,7 +90,6 @@ test("measured center/side damage overrides estimates; boosted runs normalise to
   assert.equal(d[3]!.source, "measured");
   assert.deepEqual([d[3]!.center, d[3]!.side], [6_000_000, 1_500_000]);
   assert.equal(d[1]!.source, "estimate");
-  assert.equal(teamDamage(t, cells, () => 1.5)[3]!.center, 4_000_000);
 });
 
 const roster = [member("ryan", [pair("phys"), pair("sup"), pair("spec")]), member("pab", [pair("phys"), pair("sup")]), member("rei", [pair("off")])];
@@ -105,10 +102,8 @@ test("teams list the weakness types they're for; empty = every leader", () => {
   const names = (slot: number) => teamsForLeader([fighting, both, all, water], challenge, slot).map((t) => t.name);
   assert.deepEqual(names(1), ["fighting", "both", "all"]);
   assert.deepEqual(names(2), ["both", "all"]);
-  // An attack team for every type is off-type: not on super-effective-only circuits, no SE boost.
+  // An attack team for every type is off-type: not on super-effective-only circuits.
   const offAttack = team({ types: [], slots: [{ pairId: "phys", alternates: [] }] });
   const profile = damageProfile(offAttack, typeCatalog, catalog);
   assert.ok(!teamFitsBattle(offAttack, profile, rulesFor(7, 1), "Fighting"));
-  assert.equal(ruleDamageMultiplier(offAttack, "ally supereffective power ↑5", "Fighting"), 1);
-  assert.equal(ruleDamageMultiplier(team({ types: ["Electric", "Fighting"] }), "ally supereffective power ↑5", "fighting"), 1.5);
 });

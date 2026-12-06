@@ -9,7 +9,6 @@ import {
   fitReason,
   forAllTypes,
   linearEstimates,
-  ruleDamageMultiplier,
   teamDamage,
   teamFitsBattle,
   teamsForLeader,
@@ -182,7 +181,7 @@ export function TeamsWorkbench({
                       catalog={catalog}
                       typeCatalog={typeCatalog}
                       members={members}
-                      values={teamDamage(team, cells, (s, c) => ruleDamageMultiplier(team, battleRuleKey(challenge, c, s), leader.weaknessType))}
+                      values={teamDamage(team, cells)}
                       isAdmin={isAdmin}
                       onEdit={() => setEditing(team)}
                       onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
@@ -265,7 +264,7 @@ function TeamCard({
             const c = Number(center) * 1e6, s = Number(side) * 1e6;
             void onSaveEstimates(c > 0 || s > 0 ? linearEstimates({ center: c / 3, side: s / 3 }) : {}).then(() => setEditingDamage(false));
           }}>Save</button>
-          <small>Baseline without the C7+ super-effective boost. 1- and 2-ticket runs scale from this. Damage Log results replace it.</small>
+          <small>Expected damage from a 3-ticket run, as reported. 1- and 2-ticket runs scale from this. Damage Log results replace it.</small>
         </div>
       )}
       {isAdmin && (

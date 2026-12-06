@@ -257,8 +257,8 @@ try {
       });
       const tickets = members.map((m) => {
         const spent = reports.filter((r) => r.memberId === m.id && (r.status === "completed" || r.status === "in_progress")).reduce((s, r) => s + r.tickets, 0);
-        const reported = new Set(reports.filter((r) => r.status !== "void").map((r) => r.attemptId));
-        const planned = plan.cells.flatMap((c) => c.attempts).filter((a) => a.memberId === m.id && !reported.has(a.id)).reduce((s, a) => s + a.tickets, 0);
+        // Unreported attempts on cleared battles won't be played, so they don't count (same rule as the UI).
+        const planned = bp.pendingBattleAttempts(plan, reports).filter(({ attempt: a }) => a.memberId === m.id).reduce((s, { attempt: a }) => s + a.tickets, 0);
         return { member: m.displayName, id: m.id, spent, planned, left: 30 - spent - planned };
       });
       out({ challenge: challenge.name, planVersion: plan.version, circuitCount: plan.circuitCount, leaders: rows, tickets }, () =>

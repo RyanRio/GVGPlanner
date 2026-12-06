@@ -136,16 +136,6 @@ export function fitReason(team: Pick<TeamTemplate, "types" | "purpose">, profile
   return "";
 }
 
-/**
- * Damage multiplier a rule grants teams that hit super-effectively, e.g.
- * "ally supereffective power ↑5" = +50% (No. 5, Extra Battle 4 onward).
- * Estimates and measured averages are kept as no-boost baselines.
- */
-export const SUPEREFFECTIVE_BOOST = 1.5;
-export function ruleDamageMultiplier(team: Pick<TeamTemplate, "types">, rule: string, weaknessType: string) {
-  return /supereffective power/i.test(rule) && hitsType(team, weaknessType) ? SUPEREFFECTIVE_BOOST : 1;
-}
-
 /** Teams usable against one leader: teams for its weakness type or all types, and teams pinned to it. */
 export function teamsForLeader(templates: TeamTemplate[], challenge: GymChallenge, slot: number) {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
@@ -216,22 +206,17 @@ export function linearEstimates(perTicket: UnitDamage): Record<TicketCount, Unit
 /**
  * Measured averages from the Damage Log (center, and the mean of the two sides) override estimates
  * for the same ticket count. Missing counts scale linearly from the best known one ("scaled").
- * multiplierOf(slot, circuit) normalises boosted runs back to a no-boost baseline.
  */
 export function teamDamage(
   team: TeamTemplate,
   cells: CellSummary[],
-  multiplierOf: (leaderSlot: number, circuit: number) => number = () => 1,
 ): TeamDamage {
   const result: TeamDamage = {};
   for (const t of [1, 2, 3] as TicketCount[]) {
     const samples = cells.flatMap((c) =>
       c.entries
         .filter((e) => e.complete && e.report.tickets === t && e.report.purpose === (team.purpose === "attack" ? "attack" : "setup") && reportMatchesTeam(team, e.report.team))
-        .map((e) => {
-          const m = multiplierOf(c.leaderSlot, c.circuit);
-          return { center: e.damage.center! / m, side: (e.damage.left! + e.damage.right!) / 2 / m };
-        }),
+        .map((e) => ({ center: e.damage.center!, side: (e.damage.left! + e.damage.right!) / 2 })),
     );
     if (samples.length)
       result[t] = {
