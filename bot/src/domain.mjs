@@ -116,6 +116,8 @@ export function workspaceSchedule(workspace, now = Date.now()) {
       tickets: r.tickets, day: r.day, status: r.status, cleared: r.cleared,
     })),
     circuitCount: workspace.plan?.circuit_count ?? undefined,
+    // Circuits after the plan's goal are tentative: scheduled with the tickets left after the goal.
+    goalCircuit: workspace.plan?.strategy?.goalCircuit ?? undefined,
     fromDay: today,
   });
 }

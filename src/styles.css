@@ -712,3 +712,9 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .day-gates-table td.done { opacity: 0.6; }
 .day-gates-table tr.today th, .day-gates-table tr.today td { border-top: 2px solid var(--accent); }
 .cell-attempt.unplanned { font-style: italic; color: var(--ink-2); }
+
+/* Tentative circuits (after the plan's goal circuit). */
+.tentative-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px dashed var(--muted); border-radius: 999px; color: var(--muted); font-size: 0.7rem; font-weight: 500; vertical-align: middle; }
+.battle-board th.tentative-col { background: var(--surface-2); }
+.battle-cell.tentative:not(.cleared):not(.stalled) { border-style: dashed; border-color: var(--muted); background: var(--surface-2); }
+.tentative-summary, .budget-table .tentative-cell { color: var(--muted); }

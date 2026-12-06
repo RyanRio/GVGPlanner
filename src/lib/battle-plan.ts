@@ -58,6 +58,11 @@ export interface ChallengeStrategy {
   notes: string;
   /** Early circuits handled as group efforts by fixed crews (see shared/opening-lineup.mjs). */
   opening?: OpeningStep[];
+  /**
+   * Last circuit the gym commits to. Later circuits (up to circuitCount) are tentative: they get
+   * their own ticket totals and only use tickets left after the goal. Unset = every circuit is goal.
+   */
+  goalCircuit?: number | null;
 }
 export const emptyStrategy = (): ChallengeStrategy => ({
   allocations: [],
@@ -204,9 +209,21 @@ export function datamineBattleStart(challenge: Pick<GymChallenge, "datamine">): 
 export function ticketsReleased(day: number) {
   return day < 1 ? 0 : 12 + 3 * (Math.min(7, day) - 1);
 }
+/** Last goal circuit: the strategy's goal, capped at the circuits shown. */
+export function goalCircuit(plan: Pick<BattlePlan, "circuitCount" | "strategy">) {
+  const goal = plan.strategy?.goalCircuit;
+  return goal && goal >= 1 ? Math.min(goal, plan.circuitCount) : plan.circuitCount;
+}
+/** A circuit after the goal: planned with leftover tickets, counted separately. */
+export const isTentativeCircuit = (plan: Pick<BattlePlan, "circuitCount" | "strategy">, circuit: number) => circuit > goalCircuit(plan);
+/**
+ * Unreported attempts that still count (not on a cleared battle). scope: "goal" = circuits up to the
+ * goal, "tentative" = after it; default both.
+ */
 export function pendingBattleAttempts(
   plan: BattlePlan,
   reports: BattleReport[],
+  scope?: "goal" | "tentative",
 ) {
   const reported = new Set(
     reports.filter((r) => r.status !== "void").map((r) => r.attemptId),
@@ -216,8 +233,10 @@ export function pendingBattleAttempts(
       .filter((r) => r.status === "completed" && r.cleared)
       .map((r) => cellKey(r.leaderSlot, r.circuit)),
   );
+  const goal = goalCircuit(plan);
   return plan.cells
     .filter((cell) => !cleared.has(cellKey(cell.leaderSlot, cell.circuit)))
+    .filter((cell) => !scope || (scope === "goal") === (cell.circuit <= goal))
     .flatMap((cell) =>
       cell.attempts
         .filter((a) => !reported.has(a.id))
@@ -230,7 +249,7 @@ export function pendingBattleAttempts(
  * open attempts off days already past.
  */
 export function planSchedule(plan: BattlePlan, reports: BattleReport[], options: { leaderSlots?: number[]; fromDay?: number } = {}): Schedule {
-  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, leaderSlots: options.leaderSlots, fromDay: options.fromDay });
+  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, goalCircuit: goalCircuit(plan), leaderSlots: options.leaderSlots, fromDay: options.fromDay });
 }
 /** The day an attempt is played on: scheduled when known, else the day set by hand. */
 export const attemptDay = (attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) =>
@@ -260,9 +279,14 @@ export function playerBudget(
       report.memberId === memberId &&
       ["completed", "in_progress"].includes(report.status),
   );
-  const pending = pendingBattleAttempts(plan, reports)
+  // Goal work only; tentative circuits (after the goal) are counted separately below.
+  const pending = pendingBattleAttempts(plan, reports, "goal")
     .map(({ attempt }) => attempt)
     .filter((attempt) => attempt.memberId === memberId);
+  const tentative = pendingBattleAttempts(plan, reports, "tentative")
+    .map(({ attempt }) => attempt)
+    .filter((attempt) => attempt.memberId === memberId);
+  const tentativeTotal = tentative.reduce((sum, attempt) => sum + attempt.tickets, 0);
   const spent = spentReports
     .filter((report) => report.day <= day)
     .reduce((sum, report) => sum + report.tickets, 0);
@@ -301,6 +325,10 @@ export function playerBudget(
     afterScheduled: ticketsReleased(day) - spent - scheduled,
     totalCommitted: actualTotal + pendingTotal,
     eventRemaining: 30 - actualTotal - pendingTotal,
+    /** Tickets planned on tentative circuits, the part that doesn't fit, and what's left after them. */
+    tentativeTotal,
+    tentativeUnfit: tentative.filter((a) => dayOf(a) === null).reduce((sum, a) => sum + a.tickets, 0),
+    afterTentative: 30 - actualTotal - pendingTotal - tentativeTotal,
     breaches,
   };
 }

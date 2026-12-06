@@ -8,6 +8,8 @@
 // - Reported attempts happened on their report day. An attempt with a day set by hand is played no
 //   earlier than that day. Every other attempt gets the earliest day its member can afford it.
 // Leaders compete for a member's tickets; within a day the leader on the lowest circuit goes first.
+// - With a goal circuit, later circuits are tentative: they are scheduled only after every goal
+//   circuit (all leaders), from the day a leader's goal circuits are done, with the tickets left.
 
 const MAX_DAY = 7;
 export const ticketsReleased = (day) => (day < 1 ? 0 : 12 + 3 * (Math.min(MAX_DAY, day) - 1));
@@ -55,17 +57,19 @@ export function scheduleAttempts(input) {
   // Per leader: its planned battles in circuit order, as a queue of open attempts.
   const slots = [...new Set(input.leaderSlots ?? cells.map((c) => c.leaderSlot))].sort((a, b) => a - b);
   const lastCircuit = input.circuitCount ?? Math.max(0, ...cells.map((c) => c.circuit));
+  // Circuits after the goal are tentative: they only get tickets left once a leader's goal is planned through.
+  const goal = Math.min(lastCircuit, input.goalCircuit ?? lastCircuit);
   const cellOf = new Map(cells.map((c) => [`${c.leaderSlot}:${c.circuit}`, c]));
   /** @type {Map<string, import('./attempt-schedule.d.mts').ScheduledDay>} */
   const days = new Map();
   for (const cell of cells)
     for (const a of cell.attempts) {
       const r = reportOf.get(a.id);
-      if (r) days.set(a.id, { day: r.day, source: "reported" });
+      if (r) days.set(a.id, { day: r.day, source: "reported", ...(cell.circuit > goal ? { tentative: true } : {}) });
     }
-  const leaders = slots.map((slot) => {
+  const queueFor = (slot, from, to) => {
     const queue = [];
-    for (let circuit = 1; circuit <= lastCircuit; circuit++) {
+    for (let circuit = from; circuit <= to; circuit++) {
       if (cleared.has(`${slot}:${circuit}`)) continue;
       const cell = cellOf.get(`${slot}:${circuit}`);
       const open = (cell?.attempts ?? []).filter((a) => !reportOf.has(a.id));
@@ -80,41 +84,69 @@ export function scheduleAttempts(input) {
       }
       for (const attempt of open) queue.push({ circuit, attempt });
     }
-    return { slot, queue, position: 0 };
-  });
+    return queue;
+  };
 
-  /** @type {import('./attempt-schedule.d.mts').DayStatus[]} */
-  const timeline = [];
-  for (let day = fromDay; day <= MAX_DAY; day++) {
-    let progressed = true;
-    while (progressed) {
-      progressed = false;
-      const order = leaders
-        .filter((l) => l.position < l.queue.length && l.queue[l.position].attempt)
-        .sort((a, b) => a.queue[a.position].circuit - b.queue[b.position].circuit || a.slot - b.slot);
-      for (const l of order) {
-        const { attempt } = l.queue[l.position];
-        if (attempt.day && attempt.day > day) continue;
-        if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day)) continue;
-        if (attempt.memberId) commit(attempt.memberId, day, attempt.tickets);
-        days.set(attempt.id, { day, source: attempt.day ? "planned" : "auto", ...(attempt.day && attempt.day < day ? { late: true } : {}) });
-        l.position += 1;
-        progressed = true;
+  /** Places queued attempts day by day; returns each day's progress. */
+  function run(group, tentative) {
+    /** @type {import('./attempt-schedule.d.mts').DayStatus[]} */
+    const timeline = [];
+    for (let day = fromDay; day <= MAX_DAY; day++) {
+      let progressed = true;
+      while (progressed) {
+        progressed = false;
+        const order = group
+          .filter((l) => day >= l.startDay && l.position < l.queue.length && l.queue[l.position].attempt)
+          .sort((a, b) => a.queue[a.position].circuit - b.queue[b.position].circuit || a.slot - b.slot);
+        for (const l of order) {
+          const { attempt } = l.queue[l.position];
+          if (attempt.day && attempt.day > day) continue;
+          if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day)) continue;
+          if (attempt.memberId) commit(attempt.memberId, day, attempt.tickets);
+          days.set(attempt.id, {
+            day,
+            source: attempt.day ? "planned" : "auto",
+            ...(attempt.day && attempt.day < day ? { late: true } : {}),
+            ...(tentative ? { tentative: true } : {}),
+          });
+          l.position += 1;
+          l.lastDay = day;
+          progressed = true;
+        }
       }
+      timeline.push({
+        day,
+        leaders: group.map((l) => {
+          if (l.blocked) return { slot: l.slot, through: null, gate: { circuit: goal + 1, reason: "goal-first" } };
+          const done = l.queue.slice(0, l.position);
+          const next = l.queue[l.position];
+          // Last circuit whose planned attempts are all done by the end of this day.
+          let through = next ? next.circuit - 1 : done.length ? done[done.length - 1].circuit : null;
+          if (tentative && through !== null && through <= goal) through = null; // no tentative circuit done yet
+          return { slot: l.slot, through, gate: next ? gateFor(next, day) : null };
+        }),
+      });
     }
-    timeline.push({
-      day,
-      leaders: leaders.map((l) => {
-        const done = l.queue.slice(0, l.position);
-        const next = l.queue[l.position];
-        // Last circuit whose planned attempts are all done by the end of this day.
-        const through = next ? next.circuit - 1 : done.length ? done[done.length - 1].circuit : null;
-        return { slot: l.slot, through, gate: next ? gateFor(next, day) : null };
-      }),
-    });
+    // Attempts that never fit in the event.
+    for (const l of group) for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, { day: null, source: "auto", ...(tentative ? { tentative: true } : {}) });
+    return timeline;
   }
-  // Attempts that never fit in the event.
-  for (const l of leaders) for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, { day: null, source: "auto" });
+
+  const leaders = slots.map((slot) => ({ slot, queue: queueFor(slot, 1, goal), position: 0, startDay: fromDay, lastDay: fromDay }));
+  const timeline = run(leaders, false);
+
+  // Tentative circuits: a leader starts them the day its goal circuits are done, with what's left.
+  /** @type {import('./attempt-schedule.d.mts').DayStatus[] | undefined} */
+  let tentativeTimeline;
+  if (goal < lastCircuit) {
+    const stretch = leaders.map((l) => {
+      const finished = l.position === l.queue.length;
+      const queue = queueFor(l.slot, goal + 1, lastCircuit);
+      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: l.lastDay, lastDay: l.lastDay, blocked: !finished, waiting: finished ? [] : queue };
+    });
+    tentativeTimeline = run(stretch, true);
+    for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, { day: null, source: "auto", tentative: true });
+  }
 
   function gateFor(next, day) {
     const a = next.attempt;
@@ -126,7 +158,7 @@ export function scheduleAttempts(input) {
     return { circuit: next.circuit, reason: "tickets", memberId: a.memberId, tickets: a.tickets, available: left, readyDay: needTotal > 30 ? null : dayAffording(used(a.memberId, day) + a.tickets) };
   }
 
-  return { days, timeline };
+  return tentativeTimeline ? { days, timeline, goalCircuit: goal, tentativeTimeline } : { days, timeline };
 }
 
 /** One-line reason a leader can't go further, for UI, bot and CLI. */
@@ -134,6 +166,7 @@ export function describeGate(gate, memberLabel = (id) => id) {
   if (!gate) return "plan done";
   const at = `C${gate.circuit}`;
   if (gate.reason === "no-attempts") return `${at}: no attempts planned`;
+  if (gate.reason === "goal-first") return `${at}: waits for the goal circuits`;
   if (gate.reason === "unassigned") return `${at}: ${gate.tickets}t attempt has no player`;
   if (gate.reason === "planned-day") return `${at}: ${memberLabel(gate.memberId)} is set for day ${gate.day}`;
   return `${at}: ${memberLabel(gate.memberId)} needs ${gate.tickets}t, has ${Math.max(0, gate.available)}` +

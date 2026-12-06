@@ -11,6 +11,10 @@ import {
   earliestAffordableDay,
   eventDay,
   getCell,
+  goalCircuit,
+  isTentativeCircuit,
+  pendingBattleAttempts,
+  planSchedule,
   newAttempt,
   nextCircuit,
   playerBudget,
@@ -302,4 +306,24 @@ test("fill forward: applyBulk rules filter only touches circuits with a listed b
   assert.equal(getCell(same.plan, 1, 8).overridden, false);
   const all = applyBulk(plan, [], challenge, 1, { from: 8, to: 10, overwrite: false, source, rules: [] });
   assert.deepEqual(all.changed, [8, 9, 10]);
+});
+test("circuits after the goal are tentative: counted apart from the goal budget", () => {
+  const goalWork = { ...attempt(), id: "g1", tickets: 3 };
+  const extra = { ...attempt(), id: "t1", tickets: 2 };
+  let plan = { ...emptyBattlePlan(), circuitCount: 16, strategy: { allocations: [], dayOneMemberIds: [], notes: "", goalCircuit: 15 } };
+  plan = replaceCell(plan, { ...getCell(plan, 1, 15), attempts: [goalWork] });
+  plan = replaceCell(plan, { ...getCell(plan, 1, 16), attempts: [extra] });
+  assert.equal(goalCircuit(plan), 15);
+  assert.ok(isTentativeCircuit(plan, 16) && !isTentativeCircuit(plan, 15));
+  assert.deepEqual(pendingBattleAttempts(plan, [], "tentative").map(({ attempt: a }) => a.id), ["t1"]);
+  const schedule = planSchedule(plan, [], { leaderSlots: [1] });
+  const b = playerBudget(plan, [], "adam", 7, schedule);
+  assert.equal(b.pendingTotal, 3);
+  assert.equal(b.eventRemaining, 27);
+  assert.equal(b.tentativeTotal, 2);
+  assert.equal(b.afterTentative, 25);
+  assert.equal(schedule.days.get("t1")?.tentative, true);
+  // No goal (or a goal past the circuits shown): everything is goal work.
+  assert.equal(goalCircuit({ ...plan, strategy: { ...plan.strategy, goalCircuit: null } }), 16);
+  assert.equal(goalCircuit({ ...plan, strategy: { ...plan.strategy, goalCircuit: 40 } }), 16);
 });

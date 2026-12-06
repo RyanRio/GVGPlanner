@@ -61,3 +61,38 @@ test("isStalled: reported, not cleared, every planned attempt used up", async ()
   assert.equal(isStalled(attempts, [r("a"), r("b", "void")]), false, "a voided report reopens b");
   assert.equal(isStalled([], [r("extra")]), true, "unplanned run, nothing planned");
 });
+
+test("tentative circuits after the goal get only the tickets left, after the leader's goal is done", () => {
+  // Leader 1 (ann): goal C1–C2. Tentative C3 can't take tickets leader 2's goal needs.
+  const t3 = at("ann", 3);
+  const cells = [
+    cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("ann", 3)]), cell(1, 3, [t3]),
+    cell(2, 1, [at("ann", 3)]), cell(2, 2, [at("ann", 3), at("ann", 3)]),
+  ];
+  const s = scheduleAttempts({ cells, reports: [], circuitCount: 3, goalCircuit: 2 });
+  // Goal work: 15 tickets for ann → 12 on day 1, last 3 on day 2. The tentative C3 goes after: day 3.
+  assert.deepEqual(s.days.get(t3.id), { day: 3, source: "auto", tentative: true });
+  assert.equal(s.goalCircuit, 2);
+  // The goal timeline stops at the goal; the tentative one shows C3.
+  assert.deepEqual(s.timeline.at(-1).leaders.map((l) => [l.through, l.gate]), [[2, null], [2, null]]);
+  assert.equal(s.tentativeTimeline[1].leaders[0].through, null);
+  assert.equal(s.tentativeTimeline[2].leaders[0].through, 3);
+});
+
+test("a leader whose goal circuits don't fit doesn't start tentative circuits", () => {
+  const t3 = at("bob", 1);
+  // Goal C1–C2 needs 33 of bob's tickets, so C2 never finishes.
+  const cells = [cell(1, 1, [at("bob", 3)]), cell(1, 2, [at("bob", 3)]), cell(1, 3, [t3])];
+  cells[1].attempts.push(...Array.from({ length: 9 }, () => at("bob", 3)));
+  const s = scheduleAttempts({ cells, reports: [], circuitCount: 3, goalCircuit: 2 });
+  assert.deepEqual(s.days.get(t3.id), { day: null, source: "auto", tentative: true });
+  assert.deepEqual(s.tentativeTimeline[0].leaders[0].gate, { circuit: 3, reason: "goal-first" });
+  assert.equal(describeGate({ circuit: 3, reason: "goal-first" }), "C3: waits for the goal circuits");
+});
+
+test("without a goal the schedule is unchanged (no tentative timeline)", () => {
+  const cells = [cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("ann", 3)])];
+  const s = scheduleAttempts({ cells, reports: [], circuitCount: 2 });
+  assert.equal(s.tentativeTimeline, undefined);
+  assert.equal(s.goalCircuit, undefined);
+});

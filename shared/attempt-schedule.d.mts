@@ -29,6 +29,8 @@ export interface ScheduleInput {
   circuitCount?: number;
   /** First day open attempts may use, e.g. today's event day (default 1). */
   fromDay?: number;
+  /** Last circuit the gym commits to; later circuits are tentative (scheduled with leftover tickets). */
+  goalCircuit?: number;
 }
 export interface ScheduledDay {
   /** null = doesn't fit in the event's tickets. */
@@ -36,9 +38,13 @@ export interface ScheduledDay {
   source: "reported" | "planned" | "auto";
   /** Set by hand for an earlier day than tickets/circuit order allow. */
   late?: boolean;
+  /** In a circuit after the goal. */
+  tentative?: boolean;
 }
 export type Gate =
   | { circuit: number; reason: "no-attempts" }
+  /** Tentative circuit of a leader whose goal circuits don't fit. */
+  | { circuit: number; reason: "goal-first" }
   | { circuit: number; reason: "unassigned"; tickets: number }
   | { circuit: number; reason: "planned-day"; memberId: string; tickets: number; day: number }
   | { circuit: number; reason: "tickets"; memberId: string; tickets: number; available: number; readyDay: number | null };
@@ -49,7 +55,12 @@ export interface DayStatus {
 }
 export interface Schedule {
   days: Map<string, ScheduledDay>;
+  /** Goal circuits only. */
   timeline: DayStatus[];
+  /** Set when the plan has tentative circuits (after goalCircuit). */
+  goalCircuit?: number;
+  /** Tentative circuits: how far each leader gets on the tickets left after the goal. */
+  tentativeTimeline?: DayStatus[];
 }
 export function ticketsReleased(day: number): number;
 export function dayAffording(total: number): number | null;

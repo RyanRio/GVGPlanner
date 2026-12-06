@@ -19,7 +19,9 @@ import {
   emptyStrategy,
   eventDay,
   getCell,
+  goalCircuit,
   isStalled,
+  isTentativeCircuit,
   newAttempt,
   nextCircuit,
   attemptDay,
@@ -324,6 +326,8 @@ export default function BattlePlanner({
       })),
     [budgetPlayers, plan, reports, day, schedule],
   );
+  // Circuits after the goal are tentative: their tickets are shown separately.
+  const tentativeShown = goalCircuit(plan) < plan.circuitCount;
   const unsavedReports = cellReports(reports, slot, circuit);
   const leaderTeams = teamsForLeader(teamLibrary.teams, challenge, slot);
   const battleTeams = {
@@ -637,7 +641,29 @@ export default function BattlePlanner({
                   }}
                 />
               </label>
+              <label className="field">
+                <span>Goal: last committed circuit</span>
+                <input
+                  aria-label="Goal circuit"
+                  type="number"
+                  min="1"
+                  max={plan.circuitCount}
+                  placeholder={`All (C${plan.circuitCount})`}
+                  value={plan.strategy?.goalCircuit ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const value = raw === "" ? null : Number(raw);
+                    if (value !== null && (!Number.isInteger(value) || value < 1 || value > plan.circuitCount)) return;
+                    change({ ...plan, strategy: { ...(plan.strategy ?? emptyStrategy()), goalCircuit: value } });
+                  }}
+                />
+              </label>
             </div>
+            <p className="helper">
+              Circuits after the goal are tentative: shown with their own ticket totals, and scheduled
+              only with the tickets left once a leader's goal circuits are done. Leave the goal blank to
+              commit to every circuit shown.
+            </p>
             <p className="helper">
               12 tickets on day 1, then 3 per day through day 7. The start
               timestamp is the first reset; later days begin every 24 hours.
@@ -689,7 +715,7 @@ export default function BattlePlanner({
               <strong>
                 {playerRows.reduce((s, r) => s + r.budget.pendingTotal, 0)}
               </strong>{" "}
-              pending tickets
+              pending tickets{tentativeShown ? ` (goal, to C${goalCircuit(plan)})` : ""}
             </span>
             <span>
               <strong>
@@ -697,6 +723,14 @@ export default function BattlePlanner({
               </strong>{" "}
               unscheduled
             </span>
+            {tentativeShown && (
+              <span className="tentative-summary">
+                <strong>{playerRows.reduce((s, r) => s + r.budget.tentativeTotal, 0)}</strong>{" "}
+                tentative (C{goalCircuit(plan) + 1}+) ·{" "}
+                <strong>{playerRows.reduce((s, r) => s + Math.max(0, r.budget.afterTentative), 0)}</strong>{" "}
+                tickets still unplanned
+              </span>
+            )}
           </div>
           <p className="helper">
             Unassigned work:{" "}
@@ -717,7 +751,9 @@ export default function BattlePlanner({
                   <th>After scheduled</th>
                   <th>Unscheduled</th>
                   <th>Strategy target</th>
-                  <th>Event committed / 30</th>
+                  <th>{tentativeShown ? "Goal committed / 30" : "Event committed / 30"}</th>
+                  {tentativeShown && <th>Tentative (C{goalCircuit(plan) + 1}+)</th>}
+                  {tentativeShown && <th>Left after tentative</th>}
                   <th>Warnings</th>
                 </tr>
               </thead>
@@ -748,6 +784,14 @@ export default function BattlePlanner({
                           "Unspecified"}
                       </td>
                       <td>{b.totalCommitted} / 30</td>
+                      {tentativeShown && (
+                        <td className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
+                          {b.tentativeTotal}{b.tentativeUnfit ? ` (${b.tentativeUnfit} don't fit)` : ""}
+                        </td>
+                      )}
+                      {tentativeShown && (
+                        <td className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
+                      )}
                       <td>
                         {b.breaches.length
                           ? `Over budget on days ${b.breaches.join(", ")}. `
@@ -770,7 +814,11 @@ export default function BattlePlanner({
             afford them (circuit order, 12 tickets on day 1, +3 a day). Availability
             below considers actual spending through the selected day.
           </p>
-          {pendingBattleAttempts(plan, reports)
+          {(["goal", "tentative"] as const).flatMap((scope) => [
+            scope === "tentative" && pendingBattleAttempts(plan, reports, "tentative").length ? (
+              <h3 key="tentative-heading">Tentative work (after C{goalCircuit(plan)})</h3>
+            ) : null,
+            ...pendingBattleAttempts(plan, reports, scope)
             .filter(
               ({ attempt }) =>
                 !playerFilter || attempt.memberId === playerFilter,
@@ -809,7 +857,8 @@ export default function BattlePlanner({
                   </span>
                 </button>
               );
-            })}
+            }),
+          ])}
         </section>
       ) : view === "battle-progress" ? (
         <section className="panel">
@@ -923,8 +972,9 @@ export default function BattlePlanner({
                 <tr>
                   <th>Leader / weakness</th>
                   {circuits.map((c) => (
-                    <th key={c}>
+                    <th key={c} className={isTentativeCircuit(plan, c) ? "tentative-col" : undefined}>
                       Circuit {c}
+                      {isTentativeCircuit(plan, c) && <span className="tentative-badge" title="After the goal circuit: planned with leftover tickets, counted separately">Tentative</span>}
                       <small>
                         {challenge.roundStats
                           .find((r) => r.roundNumber === c)
@@ -964,7 +1014,7 @@ export default function BattlePlanner({
                       return (
                         <td key={c}>
                           <button
-                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""}`}
+                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
                             type="button"
                             aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}`}
                             title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
@@ -1098,7 +1148,7 @@ export default function BattlePlanner({
               >
                 {Array.from({ length: plan.circuitCount }, (_, i) => (
                   <option key={i + 1} value={i + 1}>
-                    {i + 1}
+                    {i + 1}{isTentativeCircuit(plan, i + 1) ? " (tentative)" : ""}
                   </option>
                 ))}
               </select>

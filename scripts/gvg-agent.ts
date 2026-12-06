@@ -12,7 +12,7 @@ const HELP = `GVGPlanner agent CLI — current challenge. Local Supabase by defa
 project (.env.remote.local). Writes need --apply.
 
 READ
-  status                                 leaders, next circuit, plan version, ticket use
+  status                                 leaders, next circuit, plan version, ticket use (goal vs tentative)
   show --leader L [--circuit C | --from C --to C]   planned attempts per battle
   rules --leader L                       battle rule (parameter) for every circuit
   schedule [--from-day D]                per event day: how far each leader gets on available tickets
@@ -33,6 +33,9 @@ READ
                                          (--json prints it instead)
 
 PLAN WRITES  (preview; add --apply to save)
+  goal [--circuit N | --clear] [--circuits M]
+                                         last committed circuit (later ones are tentative: own ticket
+                                         totals, scheduled with leftover tickets) and circuits shown
   set --leader L --circuit C --attempt SPEC [--attempt SPEC ...] [--notes text]
                                          replace the battle's unreported attempts
   add --leader L --circuit C --attempt SPEC [--position N] [--forward]
@@ -75,7 +78,7 @@ L = leader slot number, leader name, or weakness type.  Add --json to read comma
 /* ---------- args ---------- */
 const argv = process.argv.slice(2);
 const command = argv[0] ?? "help";
-const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help"]);
+const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help", "clear"]);
 const positional: string[] = [];
 const flags = new Map<string, string[]>();
 for (let i = 1; i < argv.length; i++) {
@@ -258,17 +261,21 @@ try {
       const tickets = members.map((m) => {
         const spent = reports.filter((r) => r.memberId === m.id && (r.status === "completed" || r.status === "in_progress")).reduce((s, r) => s + r.tickets, 0);
         // Unreported attempts on cleared battles won't be played, so they don't count (same rule as the UI).
-        const planned = bp.pendingBattleAttempts(plan, reports).filter(({ attempt: a }) => a.memberId === m.id).reduce((s, { attempt: a }) => s + a.tickets, 0);
-        return { member: m.displayName, id: m.id, spent, planned, left: 30 - spent - planned };
+        const sum = (scope: "goal" | "tentative") => bp.pendingBattleAttempts(plan, reports, scope).filter(({ attempt: a }) => a.memberId === m.id).reduce((s, { attempt: a }) => s + a.tickets, 0);
+        const planned = sum("goal");
+        const tentative = sum("tentative");
+        return { member: m.displayName, id: m.id, spent, planned, left: 30 - spent - planned, tentative, leftAfterTentative: 30 - spent - planned - tentative };
       });
-      out({ challenge: challenge.name, planVersion: plan.version, circuitCount: plan.circuitCount, leaders: rows, tickets }, () =>
+      const goal = bp.goalCircuit(plan);
+      const hasTentative = goal < plan.circuitCount;
+      out({ challenge: challenge.name, planVersion: plan.version, circuitCount: plan.circuitCount, goalCircuit: goal, leaders: rows, tickets }, () =>
         [
-          `${challenge.name} · plan v${plan.version} · ${plan.circuitCount} circuits`,
+          `${challenge.name} · plan v${plan.version} · ${plan.circuitCount} circuits${hasTentative ? ` · goal C${goal} (C${goal + 1}–C${plan.circuitCount} tentative)` : ""}`,
           ...rows.map((r) => `  ${r.slot}. ${r.leader} (${r.weakness}) · next C${r.nextCircuit ?? "done"} · planned ${r.plannedCircuits.length ? `C${r.plannedCircuits.join(",")}` : "none"}`),
           "",
-          "Tickets (of 30): spent + planned → left",
-          ...tickets.filter((t) => t.spent || t.planned).map((t) => `  ${t.member}: ${t.spent} + ${t.planned} → ${t.left}${t.left < 0 ? "  ⚠ OVER" : ""}`),
-          `  (${tickets.filter((t) => !t.spent && !t.planned).length} members with nothing planned)`,
+          hasTentative ? `Tickets (of 30): spent + planned to C${goal} → left  |  + tentative → left after` : "Tickets (of 30): spent + planned → left",
+          ...tickets.filter((t) => t.spent || t.planned || t.tentative).map((t) => `  ${t.member}: ${t.spent} + ${t.planned} → ${t.left}${t.left < 0 ? "  ⚠ OVER" : ""}${hasTentative ? `  |  + ${t.tentative} → ${t.leftAfterTentative}${t.leftAfterTentative < 0 ? " ⚠" : ""}` : ""}`),
+          `  (${tickets.filter((t) => !t.spent && !t.planned && !t.tentative).length} members with nothing planned)`,
         ].join("\n"),
       );
       break;
@@ -286,8 +293,14 @@ try {
         day: d.day,
         leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
       }));
-      const unfit = plan.cells.flatMap((c) => c.attempts.filter((a) => schedule.days.get(a.id)?.day === null).map((a) => `${leaderName(c.leaderSlot)} C${c.circuit} ${memberName(a.memberId)} ${a.tickets}t`));
-      out({ fromDay: schedule.timeline[0]?.day, days: rows, unfit }, () =>
+      const unfitOf = (tentative: boolean) => plan.cells.flatMap((c) => c.attempts.filter((a) => schedule.days.get(a.id)?.day === null && Boolean(schedule.days.get(a.id)?.tentative) === tentative).map((a) => `${leaderName(c.leaderSlot)} C${c.circuit} ${memberName(a.memberId)} ${a.tickets}t`));
+      const unfit = unfitOf(false);
+      const tentativeUnfit = unfitOf(true);
+      const tentativeRows = (schedule.tentativeTimeline ?? []).map((d) => ({
+        day: d.day,
+        leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
+      }));
+      out({ fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
         [
           `Days from tickets${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
           ...rows.map((d) => [
@@ -295,8 +308,35 @@ try {
             ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
           ].join("\n")),
           unfit.length ? `\nDon't fit in the event's tickets: ${unfit.join("; ")}` : "",
+          ...(tentativeRows.length
+            ? [
+                `\nTentative circuits (after C${schedule.goalCircuit}), on the tickets left after the goal:`,
+                ...tentativeRows.map((d) => [
+                  `Day ${d.day}`,
+                  ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : l.through ? " · plan done" : " · nothing tentative planned"}`),
+                ].join("\n")),
+                tentativeUnfit.length ? `\nTentative attempts that don't fit: ${tentativeUnfit.join("; ")}` : "",
+              ]
+            : []),
         ].join("\n"),
       );
+      break;
+    }
+    case "goal": {
+      // Goal circuit and circuits shown live outside the cells, so this writes without a cell diff.
+      const circuits = has("circuits") ? num("circuits") : plan.circuitCount;
+      if (!Number.isInteger(circuits) || circuits < 1 || circuits > 60) throw new Error("--circuits must be 1–60.");
+      if (circuits < plan.circuitCount && (plan.cells.some((c) => c.circuit > circuits && c.attempts.length) || reports.some((r) => r.circuit > circuits && r.status !== "void")))
+        throw new Error(`Circuits after C${circuits} have attempts or reports; clear them first.`);
+      const goalValue = has("clear") ? null : has("circuit") ? num("circuit") : (plan.strategy?.goalCircuit ?? null);
+      if (goalValue !== null && (!Number.isInteger(goalValue) || goalValue < 1 || goalValue > circuits)) throw new Error(`--circuit must be 1–${circuits}.`);
+      const next = { ...plan, circuitCount: circuits, cells: plan.cells.filter((c) => c.circuit <= circuits), strategy: { ...(plan.strategy ?? { allocations: [], dayOneMemberIds: [], notes: "" }), goalCircuit: goalValue } };
+      const describe = (p: typeof plan) => `${p.circuitCount} circuits shown · goal ${p.strategy?.goalCircuit ? `C${Math.min(p.strategy.goalCircuit, p.circuitCount)}` : "all"}`;
+      console.log(`BEFORE ${describe(plan)}\nAFTER  ${describe(next)}`);
+      if (describe(plan) === describe(next)) { console.log("No changes."); break; }
+      if (!has("apply")) { console.log(`\nPREVIEW ONLY (${target}, plan v${plan.version}). Re-run with --apply to save.`); break; }
+      await planData.saveBattlePlan(challenge.id, next);
+      console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
       break;
     }
     case "notes-replace": {

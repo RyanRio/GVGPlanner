@@ -200,8 +200,9 @@ export function describeAttempt(ctx: Pick<Ctx, "members" | "catalog">, a: Battle
 export function describeCell(ctx: Ctx, cell: BattleCell, reports: BattleReport[], schedule?: Schedule) {
   const reported = activeReportIds(reports);
   const cleared = reports.some((r) => r.status === "completed" && r.cleared && r.leaderSlot === cell.leaderSlot && r.circuit === cell.circuit);
+  const tentative = schedule?.goalCircuit !== undefined && cell.circuit > schedule.goalCircuit;
   const lines = [
-    `C${cell.circuit} · ${battleRule(ctx.challenge, cell.circuit, cell.leaderSlot)}${cell.overridden ? " · protected" : ""}${cleared ? " · CLEARED (unreported attempts don't count)" : ""}${cell.notes ? ` · notes: ${cell.notes}` : ""}`,
+    `C${cell.circuit} · ${battleRule(ctx.challenge, cell.circuit, cell.leaderSlot)}${tentative ? " · TENTATIVE (after the goal)" : ""}${cell.overridden ? " · protected" : ""}${cleared ? " · CLEARED (unreported attempts don't count)" : ""}${cell.notes ? ` · notes: ${cell.notes}` : ""}`,
   ];
   if (!cell.attempts.length) lines.push("   (no attempts)");
   cell.attempts.forEach((a, i) => lines.push(`  ${i + 1}. ${describeAttempt(ctx, a, reported.has(a.id), schedule)}`));
