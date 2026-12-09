@@ -231,6 +231,26 @@ test("plan previews privately by default without mentions", async () => {
   assert.match(i.responses[1].content, /Attack · Pab · 2t/);
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
 });
+test("plan leader: only that leader's battles, by name", async () => {
+  const context = planContext(true);
+  context.challenge.leaders.push({ slot: 2, name: "Misty", weakness: "Electric" });
+  context.workspace.cells.push({ leader_slot: 2, circuit: 4, notes: "", attempts: [
+    { id: "b1", memberId: "rei", purpose: "attack", tickets: 3, day: 2, team: [], notes: "" },
+  ] });
+  const handler = createHandler(config, { context: async () => context });
+  const all = planInteraction([{ name: "day", value: 2 }]);
+  await handler(all);
+  assert.match(all.responses[1].content, /Misty/);
+  const i = planInteraction([{ name: "day", value: 2 }, { name: "leader", value: "misty" }, { name: "post", value: true }]);
+  await handler(i);
+  const posted = i.responses.filter((r) => r.followUp).map((r) => r.followUp.content).join(" ");
+  assert.match(posted, /Misty/);
+  assert.doesNotMatch(posted, /Brock/);
+  assert.match(i.responses.at(-1).content, /Posted the Misty day 2 plan \(1 attempts, 3 tickets\)/);
+  const bad = planInteraction([{ name: "day", value: 2 }, { name: "leader", value: "Nobody" }]);
+  await handler(bad);
+  assert.match(bad.responses.at(-1).content, /No leader "Nobody"/);
+});
 test("plan shows the battle rule and team pairs instead of the team name", async () => {
   const context = planContext(false);
   context.challenge = {

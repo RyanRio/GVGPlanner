@@ -151,6 +151,12 @@ export const command = new SlashCommandBuilder()
           .setMinValue(1)
           .setMaxValue(60),
       )
+      .addStringOption((o) =>
+        o
+          .setName("leader")
+          .setDescription("Only this gym leader's battles")
+          .setAutocomplete(true),
+      )
       .addBooleanOption((o) =>
         o
           .setName("post")
@@ -170,6 +176,11 @@ export const command = new SlashCommandBuilder()
         o
           .setName("leader_pings")
           .setDescription("Officer: post the plan; ping players in their leader channels with their part (updates access)"),
+      )
+      .addBooleanOption((o) =>
+        o
+          .setName("leader_channels")
+          .setDescription("Officer: post each leader's part in its leader channel, no pings (add post:true for the full plan)"),
       )
       .addBooleanOption((o) =>
         o.setName("mine").setDescription("Only your own attempts (private)"),
@@ -295,6 +306,33 @@ command
           o.setName("remove").setDescription("Entry to remove (type to pick)").setAutocomplete(true),
         ),
     ),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName("purpose")
+      .setDescription("What is my purpose?"),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName("set_purpose")
+      .setDescription("Officer: give players a purpose (an image and/or text) for /gvg purpose")
+      .addStringOption((o) =>
+        o
+          .setName("members")
+          .setDescription("Players, comma-separated (pab, sunyshore), or all")
+          .setRequired(true)
+          .setAutocomplete(true)
+          .setMaxLength(1000),
+      )
+      .addAttachmentOption((o) =>
+        o.setName("image").setDescription("Image the bot posts for them (PNG, JPEG or WebP, up to 10 MB)"),
+      )
+      .addStringOption((o) =>
+        o.setName("text").setDescription("Text posted with it").setMaxLength(500),
+      )
+      .addBooleanOption((o) =>
+        o.setName("clear").setDescription("Remove their purpose instead"),
+      ),
   );
 
 /** Right-click a message with a results screenshot → Apps → Report GVG run. */

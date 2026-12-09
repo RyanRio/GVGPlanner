@@ -718,3 +718,66 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .battle-board th.tentative-col { background: var(--surface-2); }
 .battle-cell.tentative:not(.cleared):not(.stalled) { border-style: dashed; border-color: var(--muted); background: var(--surface-2); }
 .tentative-summary, .budget-table .tentative-cell { color: var(--muted); }
+
+/* Outlook tab: gym-wide current circuit, the gate, and the next circuit's rotation per leader.
+   Lane colours come from the leader's attacking type (--type / --type-ink set inline). */
+.outlook { display: grid; gap: 16px; }
+.outlook h3 { margin: 0 0 6px; font-family: var(--font-serif); font-weight: 500; }
+.outlook-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: end; }
+.outlook-head h3 { font-size: 1.6rem; line-height: 1.15; }
+.outlook-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(7em, 1fr)); gap: 8px; }
+.outlook-figures div { background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; }
+.outlook-figures strong { display: block; font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.outlook-figures span { font-size: 0.8rem; color: var(--muted); }
+.outlook-open { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.outlook-battle { display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--line); border-top: 4px solid var(--type); border-radius: var(--radius); background: var(--surface); }
+.outlook-battle.cleared { opacity: 0.6; }
+.outlook-name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.outlook-type { font-size: 0.72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--type); color: var(--type-ink); }
+.outlook-hp { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 3.8em; gap: 6px; align-items: center; font-size: 0.8rem; }
+.outlook-hpbar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.outlook-hpbar i { display: block; height: 100%; background: var(--ok); }
+.outlook-hp b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.outlook-gate { background: #ffc21a; color: #3a2a00; border-radius: var(--radius); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.outlook-gate strong { font-size: 1.05rem; }
+.outlook-lanes { display: grid; }
+.outlook-lane { display: grid; grid-template-columns: 12em minmax(0, 1fr) 3.4em; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.outlook-who { display: grid; gap: 2px; }
+.outlook-who .helper, .outlook-battle .helper { margin: 0; font-size: 0.8rem; }
+.outlook-track { display: flex; gap: 3px; }
+.outlook-spacer { flex: 0 1 0; }
+.outlook-track.wrap { flex-wrap: wrap; margin-top: 6px; }
+.outlook-chip { flex: 1 1 0; min-width: 0; min-height: 40px; display: flex; flex-direction: column; justify-content: center; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--type); color: var(--type-ink); font-size: 0.78rem; line-height: 1.2; overflow: hidden; }
+.outlook-chip strong, .outlook-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.outlook-chip small { color: inherit; opacity: 0.85; font-size: 0.72rem; }
+.outlook-chip.setup { background: repeating-linear-gradient(135deg, var(--type) 0 6px, color-mix(in srgb, var(--type) 68%, #fff) 6px 12px); }
+.outlook-chip.done { opacity: 0.4; }
+.outlook-chip.live { outline: 2px solid var(--accent); outline-offset: 1px; }
+.outlook-track.wrap .outlook-chip { flex: 0 1 auto; min-width: 5.5em; }
+.outlook-total { text-align: right; }
+.outlook-total strong { display: block; font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.outlook-total span { font-size: 0.72rem; color: var(--muted); }
+.outlook-teams { grid-column: 2 / 4; margin: 0; font-size: 0.8rem; }
+.outlook-key i { display: inline-block; width: 20px; height: 11px; border-radius: 3px; vertical-align: -1px; background: var(--muted); }
+.outlook-key i.setup { background: repeating-linear-gradient(135deg, var(--muted) 0 4px, var(--line-strong) 4px 8px); }
+.outlook-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.outlook-pace { display: grid; gap: 8px; margin-top: 10px; }
+.outlook-prow { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 4.6em; gap: 10px; align-items: center; font-size: 0.85rem; }
+.outlook-pbar { position: relative; height: 18px; background: var(--surface-2); border-radius: 5px; }
+.outlook-pbar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--type); }
+.outlook-pbar em { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--ink); border-radius: 2px; }
+.outlook-prow b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.outlook-prow b.tight, .outlook-ledger td.over { color: var(--danger); font-weight: 600; }
+.outlook-scroll { overflow-x: auto; }
+.outlook-ledger { width: 100%; }
+@media (max-width: 900px) {
+  .outlook-head, .outlook-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .outlook-lane { grid-template-columns: minmax(0, 1fr) 3.2em; }
+  .outlook-who { grid-column: 1 / 3; }
+  .outlook-track:not(.wrap) { flex-wrap: wrap; }
+  .outlook-spacer { display: none; }
+  .outlook-track:not(.wrap) .outlook-chip { flex: 0 1 auto; min-width: 5.5em; }
+  .outlook-teams { grid-column: 1 / 3; }
+}

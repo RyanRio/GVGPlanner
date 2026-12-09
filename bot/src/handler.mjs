@@ -16,6 +16,7 @@ import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
+import { reportMatchesTeam, savedTeamFor } from "../../shared/damage-chain.mjs";
 import { roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
 import {
   buildEntry,
@@ -29,6 +30,7 @@ import {
 } from "../../shared/availability.mjs";
 import { entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
 import { eventDayEnd, planPings } from "./pings.mjs";
+import { memberListChoices, resolveMembers } from "./purpose.mjs";
 
 export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
@@ -310,6 +312,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           values = leaderChoices(context, mapWorkspace(context.workspace), memberId, query);
         }
         if (focus.name === "zone") values = timeZoneChoices(focus.value);
+        if (focus.name === "members" && context.actor.officer) values = memberListChoices(context, focus.value);
         if (focus.name === "remove") {
           const memberId = resolveMember(context, interaction.user.id, options.player);
           values = entryChoices(context, memberId, query);
@@ -349,6 +352,39 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         });
         await interaction.editReply({
           content: "Bonk sent.",
+          allowedMentions: { parse: [] },
+        });
+        return;
+      }
+      if (sub === "purpose") {
+        const memberId = resolveMember(context, interaction.user.id);
+        const purpose = await backend.purposes.get(memberId);
+        if (!purpose) {
+          await interaction.editReply({ content: "You don't have a purpose yet. Ask an officer.", allowedMentions: { parse: [] } });
+          return;
+        }
+        // Public, like /gvg ping: finish the private deferred reply, then post.
+        await interaction.editReply({ content: "Revealing your purpose…", allowedMentions: { parse: [] } });
+        await interaction.followUp({
+          content: `**${playerName(context, memberId)}**, your purpose:${purpose.text ? `\n${purpose.text}` : ""}`,
+          files: purpose.image ? [{ attachment: purpose.image, name: `purpose${purpose.imageName.slice(purpose.imageName.lastIndexOf("."))}` }] : [],
+          flags: 0,
+          allowedMentions: { parse: [] },
+        });
+        await interaction.editReply({ content: "Purpose revealed.", allowedMentions: { parse: [] } });
+        return;
+      }
+      if (sub === "set_purpose") {
+        if (!context.actor.officer) throw new Error("Only gym officers can set purposes.");
+        const image = options.image;
+        if (image && !String(image.contentType ?? "").startsWith("image/")) throw new Error("The purpose must be an image.");
+        if (!options.clear && !image && !options.text) throw new Error("Attach an image, add text, or set clear:true.");
+        const ids = resolveMembers(context, options.members);
+        const count = await backend.purposes.set(ids, { imageUrl: image?.url ?? null, text: options.text ?? "", clear: Boolean(options.clear), setBy: interaction.user.id });
+        const names = ids.map((id) => playerName(context, id));
+        const who = names.length > 12 ? `${count} players` : names.join(", ");
+        await interaction.editReply({
+          content: options.clear ? `Cleared the purpose of ${who}.` : `Set the purpose of ${who}${image ? " (with image)" : ""}. They can see it with /gvg purpose.`,
           allowedMentions: { parse: [] },
         });
         return;
@@ -449,19 +485,25 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           // leader_pings: post the plan without mentions; ping each player in their leader's channel
           // with that leader's assignments (channel access is updated first, like /gvg channels).
           const leaderPings = Boolean(options.leader_pings);
+          // leader_channels: post each leader's assignments in its channel without mentions; the full
+          // plan is posted too only with post:/channel:.
+          const leaderChannels = leaderPings || Boolean(options.leader_channels);
           const post = Boolean(options.post) || Boolean(target) || leaderPings;
+          const publish = post || leaderChannels;
           // ping_online: mention only players who are on now; queue the rest for their next online window.
           const pingOnline = Boolean(options.ping_online);
           const ping = Boolean(options.ping) || pingOnline || leaderPings;
-          if ((post || ping) && !context.actor.officer)
-            throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel/leader_pings off for a private preview.");
-          if (leaderPings && !interaction.guild) throw new Error("Run this inside the gym's server.");
+          if ((publish || ping) && !context.actor.officer)
+            throw new Error("Only gym officers may post the plan publicly. Leave post/ping/channel/leader_pings/leader_channels off for a private preview.");
+          if (leaderChannels && !interaction.guild) throw new Error("Run this inside the gym's server.");
           if (ping && !post) throw new Error("Set post:true (or channel:) to ping players.");
-          if (options.mine && post) throw new Error("mine:true is a private view; leave post/channel/ping off.");
+          if (options.mine && publish) throw new Error("mine:true is a private view; leave post/channel/ping/leader_channels off.");
           const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined;
+          // leader: only that leader's battles (and, with leader_pings, only its channel).
+          const onlyLeader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
           const now = Date.now();
-          const postFor = (memberLabel, memberIds, leaderSlots) => buildPlanPost({
+          const postFor = (memberLabel, memberIds, leaderSlots = onlyLeader === null ? undefined : [onlyLeader], teamNotes = undefined) => buildPlanPost({
             challengeName: context.challenge.name,
             day,
             circuits: ranged ? { from, to } : undefined,
@@ -472,6 +514,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             ruleFor: (slot, circuit) => battleRuleText(context.challenge, circuit, slot),
             pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
             teamNames: context.challenge.teamNames ?? [],
+            teamNotes,
             memberIds,
             leaderSlots,
             memberLabel,
@@ -485,38 +528,45 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           const mention = (id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id));
           // With leader_pings the main post names players; the mentions go to the leader channels.
           const plan = postFor(leaderPings ? plain : mention, mine);
-          if (!post) {
+          if (!publish) {
             reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
           } else {
             const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
             const users = leaderPings ? [] : linkedUsers([...pingNow]);
             await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
+            // Leader channel posts add each attempt's saved-team notes (order, sync timing…).
+            // Without the team library the posts still go out, just without team notes.
+            const templates = leaderChannels ? await Promise.resolve().then(() => backend.teams()).catch(() => []) ?? [] : [];
+            const teamNoteFor = (a) => {
+              const named = templates.find((t) => t.name.trim().toLowerCase() === String(a.notes ?? "").trim().toLowerCase() && reportMatchesTeam(t, a.team));
+              return (named ?? savedTeamFor(a.team ?? [], a.purpose, templates))?.notes ?? "";
+            };
             // Leader channels first: if Discord refuses (permissions), nothing is posted half-way.
-            const sync = leaderPings
+            const sync = leaderChannels
               ? await syncLeaderChannels({
                   guild: interaction.guild, botId: interaction.client.user.id, config, context, workspace,
                   categoryName: categoryNameFor(context.challenge), apply: true,
                 })
               : null;
             let where = "";
-            let postedIn = interaction.channelId;
+            let postedIn = post ? interaction.channelId : null;
             if (target) {
               const category = categoryNameFor(context.challenge);
               const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
               for (const content of plan.chunks) await channel.send({ content, allowedMentions: { parse: [], users } });
               where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
               postedIn = channel.id;
-            } else
+            } else if (post)
               for (const content of plan.chunks)
                 await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
             // Each leader channel gets that leader's assignments, mentioning its players.
             const leaderPosts = [];
             for (const l of sync?.leaders ?? []) {
-              if (!l.channel) continue;
-              const lp = postFor(mention, mine, [l.slot]);
+              if (!l.channel || (onlyLeader !== null && l.slot !== onlyLeader)) continue;
+              const lp = postFor(mention, mine, [l.slot], teamNoteFor);
               if (!lp.attemptCount && !lp.stalledCount) continue;
               const pinged = linkedUsers(lp.memberIds);
-              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""} · full plan in <#${postedIn}> · report with /gvg run`;
+              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with /gvg run`;
               const [first, ...rest] = lp.chunks;
               const messages = `${intro}\n${first}`.length <= 2000 ? [`${intro}\n${first}`, ...rest] : [intro, ...lp.chunks];
               for (const content of messages) await l.channel.send({ content, allowedMentions: { parse: [], users: pinged } });
@@ -527,7 +577,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
               // Later pings go where this post pinged: the player's leader channels with leader_pings, else the plan channel.
               const rows = timing.later.flatMap(({ memberId, at }) => {
                 const targets = leaderPings
-                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot]) })).filter((t) => t.own.attemptCount)
+                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot], teamNoteFor) })).filter((t) => t.own.attemptCount)
                   : [{ channelId: postedIn, own: postFor(plain, [memberId]) }];
                 return targets.map(({ channelId, own }) => ({
                   guild_id: interaction.guildId,
@@ -549,8 +599,10 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
             }
             const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
             const pingedCount = leaderPings ? linkedUsers(plan.memberIds).length : users.length;
-            const pingWhere = leaderPings ? ` in ${leaderPosts.length} leader channel${leaderPosts.length === 1 ? "" : "s"} (${leaderPosts.map((p) => `<#${p.channelId}>`).join(" ")})` : "";
-            reply = `Posted the ${[day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${ping ? `, pinging ${pingedCount} linked player${pingedCount === 1 ? "" : "s"}${pingOnline ? " now" : ""}${pingWhere}` : ""}.${queued}`;
+            const leaderWhere = ` ${leaderPosts.length} leader channel${leaderPosts.length === 1 ? "" : "s"} (${leaderPosts.map((p) => `<#${p.channelId}>`).join(" ") || "none had assignments"})`;
+            const pingWhere = leaderPings ? ` in${leaderWhere}` : "";
+            if (!post) where = ` to${leaderWhere}, without pings`;
+            reply = `Posted the ${[onlyLeader !== null ? leaderName(context, onlyLeader) : "", day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${post && leaderChannels && !leaderPings ? `, and each leader's part to${leaderWhere} without pings` : ""}${ping ? `, pinging ${pingedCount} linked player${pingedCount === 1 ? "" : "s"}${pingOnline ? " now" : ""}${pingWhere}` : ""}.${queued}`;
             if (sync) {
               const access = sync.leaders.filter((l) => l.added.length || l.removed.length || l.action === "create")
                 .map((l) => `#${l.name}${l.action === "create" ? " (created)" : ""}${l.added.length ? ` +${l.added.map((u) => `<@${u}>`).join(" +")}` : ""}${l.removed.length ? ` −${l.removed.map((u) => `<@${u}>`).join(" −")}` : ""}`);

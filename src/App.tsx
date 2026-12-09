@@ -609,7 +609,7 @@ function App() {
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
           <div className="tab-row planning-navigation">
-            {([ ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"], ["damage-log", "Damage Log"] ] as const).map(([view, label]) => (
+            {([ ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"] ] as const).map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
             ))}
           </div>
@@ -683,7 +683,7 @@ function App() {
           )}
         </section>
 
-        {(["battle-plan", "teams", "player-tickets", "battle-progress", "damage-log"] as string[]).includes(activeView) ? (
+        {(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? (
           planningChallenge ? null : <section className="panel"><h2>No current challenge</h2><p>Select a current challenge in Challenge Admin to start planning.</p></section>
         ) : activeView === "roster" ? (
           <>
@@ -925,8 +925,8 @@ function App() {
           </div>
         )}
         {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin}
-          view={(["battle-plan", "teams", "player-tickets", "battle-progress", "damage-log"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
-          visible={(["battle-plan", "teams", "player-tickets", "battle-progress", "damage-log"] as string[]).includes(activeView)} />}
+          view={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
+          visible={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView)} />}
       </main>
     </div>
   );

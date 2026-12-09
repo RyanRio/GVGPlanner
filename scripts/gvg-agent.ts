@@ -17,6 +17,8 @@ READ
   rules --leader L                       battle rule (parameter) for every circuit
   schedule [--from-day D]                per event day: how far each leader gets on available tickets
                                          and what stops it (days are automatic; a hand-set day is a floor)
+  outlook                                same as the Outlook tab: gym-wide current circuit (the gate), its
+                                         open battles, the next circuit's runs per leader, tickets per member
   members [--search text]                gym members (id = what attempts use)
   reports [--member M] [--leader L] [--circuit C]
                                          reported runs: tickets (planned vs reported), HP left, damage, team
@@ -194,6 +196,7 @@ const planData = await import("../src/lib/battle-plan-data");
 const teamData = await import("../src/lib/team-templates-data");
 const ops = await import("./lib/agent-ops");
 const bp = await import("../src/lib/battle-plan");
+const outlookLib = await import("../src/lib/outlook");
 const tp = await import("../src/lib/team-planning");
 const av = await import("../shared/availability.mjs");
 if (!supabase) throw new Error("Supabase is not configured.");
@@ -286,6 +289,20 @@ try {
       const to = has("circuit") ? num("circuit") : has("to") ? num("to") : plan.circuitCount;
       const cells = Array.from({ length: to - from + 1 }, (_, i) => bp.getCell(plan, slot, from + i));
       out(cells, () => [`${leaderName(slot)} (slot ${slot})`, ...cells.map((c) => ops.describeCell(ctx, c, reports, schedule))].join("\n"));
+      break;
+    }
+    case "outlook": {
+      const o = outlookLib.buildOutlook(challenge, plan, reports, members.map((m) => m.id), (c, s) => bp.battleRuleKey(challenge, c, s));
+      const M = (v: number | null) => (v === null ? "?" : `${(v / 1e6).toFixed(1)}M`);
+      const run = (r: import("../src/lib/outlook").OutlookRun) => `${memberName(r.memberId)} ${r.purpose === "setup" ? "setup " : ""}${r.tickets}t${r.reported ? (r.inProgress ? " (live)" : " (done)") : ""}`;
+      out(o, () => o.gate === null ? "Every planned circuit is cleared." : [
+        `${challenge.name} · plan v${plan.version} · gate C${o.gate}${o.next ? ` → C${o.next}` : ""} · ${o.ticketsLeft} tickets left · ${o.toCloseGate} to close C${o.gate}${o.next ? ` · ${o.onNext} on C${o.next}` : ""}`,
+        `C${o.gate}:`,
+        ...o.open.map((b) => `  ${leaderName(b.leaderSlot)}: ${b.cleared ? "cleared" : `left C ${b.stale.center ? "≤" : ""}${M(b.remaining.center)} L ${b.stale.left ? "≤" : ""}${M(b.remaining.left)} R ${b.stale.right ? "≤" : ""}${M(b.remaining.right)} · to do: ${b.pending.map(run).join(", ") || "nothing planned"}`}`),
+        ...(o.next ? [`C${o.next}:`, ...o.lanes.map((l) => `  ${leaderName(l.leaderSlot)} (${l.planned}t${l.pace ? `, ~${Math.round(l.pace.expected)}t at C${l.pace.circuit} pace` : ""}): ${l.runs.map(run).join(", ") || "nothing planned"}`)] : []),
+        "Tickets: left = C" + o.gate + (o.next ? ` + C${o.next}` : "") + " + later + unplanned",
+        ...o.members.filter((m) => m.left > 0 || m.current + m.next + m.later > 0).map((m) => `  ${memberName(m.memberId)}: ${m.left} = ${m.current} + ${m.next} + ${m.later} + ${m.rest}${m.rest < 0 ? " ⚠" : ""}`),
+      ].join("\n"));
       break;
     }
     case "schedule": {

@@ -86,6 +86,7 @@ export async function loadConfig(
     python: values.RAMPARDOS_PYTHON?.trim() || "",
     tesseract: values.RAMPARDOS_TESSERACT?.trim() || "",
     screenshotDir: values.RAMPARDOS_SCREENSHOT_DIR?.trim() || "",
+    purposeDir: values.RAMPARDOS_PURPOSE_DIR?.trim() || "",
   };
 }
 const snowflake = /^[0-9]{17,20}$/;

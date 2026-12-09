@@ -57,10 +57,10 @@ test("slash command schema is valid, guild-only, and preserves required-option o
   const json = command.toJSON();
   assert.equal(json.name, "gvg");
   assert.equal(json.dm_permission, false);
-  assert.equal(json.options.length, 16);
-  assert.deepEqual(json.options.slice(10).map((s) => s.name), ["online", "timezone", "free", "busy", "tentative", "schedule"]);
+  assert.equal(json.options.length, 18);
+  assert.deepEqual(json.options.slice(10).map((s) => s.name), ["online", "timezone", "free", "busy", "tentative", "schedule", "purpose", "set_purpose"]);
   const plan = json.options.find((sub) => sub.name === "plan");
-  assert.deepEqual(plan.options.map((o) => [o.name, Boolean(o.required)]), [["day", false], ["from", false], ["to", false], ["post", false], ["ping", false], ["ping_online", false], ["leader_pings", false], ["mine", false], ["channel", false]]);
+  assert.deepEqual(plan.options.map((o) => [o.name, Boolean(o.required)]), [["day", false], ["from", false], ["to", false], ["leader", false], ["post", false], ["ping", false], ["ping_online", false], ["leader_pings", false], ["leader_channels", false], ["mine", false], ["channel", false]]);
   const ping = json.options.find((sub) => sub.name === "ping");
   assert.equal(ping.options.length, 1);
   assert.equal(ping.options[0].name, "user");

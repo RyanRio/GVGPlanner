@@ -20,6 +20,8 @@ export function buildPlanPost(input) {
   // Teams are listed by their pairs. Notes that only repeat a team's name are dropped.
   const pairLabel = input.pairLabel ?? ((id) => id);
   const teamNames = new Set((input.teamNames ?? []).map((n) => n.trim().toLowerCase()));
+  // teamNotes: the saved team's own notes (order, sync timing…), shown under the attempt.
+  const teamNotes = input.teamNotes ?? (() => "");
   // Day an attempt is played: the scheduled (automatic) day when given, else the day set by hand.
   const dayOf = input.dayOf ?? ((attempt) => attempt.day ?? null);
   // memberIds: only these players' attempts (e.g. "mine"). leaderSlots: only these leaders (e.g. a leader channel).
@@ -79,6 +81,8 @@ export function buildPlanPost(input) {
       lines.push(
         `${index + 1}. ${attempt.purpose === "setup" ? "Setup" : "Attack"} · ${who} · ${attempt.tickets}t${day === null ? ` · ${dayOf(attempt) ? `day ${dayOf(attempt)}` : "unscheduled"}` : ""}${team ? ` · ${team}` : ""}${note}`,
       );
+      const extra = String(teamNotes(attempt) ?? "").trim();
+      if (extra && !notes.toLowerCase().includes(extra.toLowerCase())) lines.push(`   ↳ _${oneLine(extra, 300)}_`);
     }
   }
   const attemptCount = groups.reduce((s, g) => s + g.todays.length, 0);
@@ -94,9 +98,9 @@ export function buildPlanPost(input) {
   return { chunks: chunk(lines), memberIds: [...memberIds], attemptIds, attemptCount, stalledCount, tickets };
 }
 
-function oneLine(text) {
+function oneLine(text, max = 160) {
   const flat = String(text).replace(/\s+/g, " ").trim();
-  return flat.length > 160 ? `${flat.slice(0, 157)}…` : flat;
+  return flat.length > max ? `${flat.slice(0, max - 3)}…` : flat;
 }
 
 /** Split on line boundaries so no message exceeds the Discord limit. */

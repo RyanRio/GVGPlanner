@@ -126,3 +126,17 @@ test("stalled battles (runs reported, not cleared, nothing left planned) show on
   const cleared = buildPlanPost({ ...base, day: 2, reports: [...reports, { attemptId: "x", leaderSlot: 5, circuit: 5, status: "completed", cleared: true }] });
   assert.doesNotMatch(cleared.chunks.join("\n"), /Koga/);
 });
+
+test("teamNotes: the saved team's notes go on a line under the attempt, unless the attempt note already says it", () => {
+  const cells = [{ leaderSlot: 1, circuit: 3, attempts: [
+    { id: "x1", memberId: "pab", purpose: "attack", tickets: 2, day: 1, team: ["p1"], notes: "Rika team" },
+    { id: "x2", memberId: "rei", purpose: "setup", tickets: 1, day: 1, team: ["p2"], notes: "burn first" },
+    { id: "x3", memberId: "sid", purpose: "attack", tickets: 2, day: 1, team: ["p3"], notes: "" },
+  ] }];
+  const notes = { x1: "Sabi syncs first, Rika moves after", x2: "Burn first", x3: "" };
+  const base = { challengeName: "No. 5", day: 1, leaders, cells, reports: [], memberLabel: (id) => id, teamNames: ["Rika team"] };
+  const text = buildPlanPost({ ...base, teamNotes: (att) => notes[att.id] }).chunks.join("\n");
+  assert.match(text, /1\. Attack · pab · 2t · p1\n   ↳ _Sabi syncs first, Rika moves after_\n2\. Setup/);
+  assert.match(text, /2\. Setup · rei · 1t · p2 — burn first\n3\. Attack/, "a note already in the attempt isn't repeated");
+  assert.doesNotMatch(buildPlanPost(base).chunks.join("\n"), /↳/, "no team notes without teamNotes");
+});

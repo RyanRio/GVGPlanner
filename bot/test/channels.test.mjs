@@ -208,6 +208,51 @@ test("/gvg plan leader_pings: updates leader channel access, posts the plan with
   assert.match(reply, /Not linked, so not pinged: Sid/);
 });
 
+test("/gvg plan leader_channels: posts each leader's part in its channel without pings, and no main post", async () => {
+  const guild = fakeGuild();
+  const ctx = context();
+  const handler = createHandler(config, { context: async () => ctx }, createDraftStore());
+  const i = interaction(guild, "plan", [{ name: "from", value: 1 }, { name: "to", value: 4 }, { name: "leader_channels", value: true }]);
+  await handler(i);
+  assert.equal(i.responses.filter((r) => r.followUp).length, 0, "no main post without post:true");
+  const brock = guild.sent.find((m) => m.channel === "brock-fighting");
+  assert.match(brock.content, /Assignments on Brock\*\* · report with \/gvg run/);
+  assert.match(brock.content, /Attack · Pab · 3t/);
+  assert.doesNotMatch(brock.content, /<@|full plan in/);
+  assert.deepEqual(brock.allowedMentions, { parse: [], users: [] });
+  assert.ok(guild.sent.some((m) => m.channel === "lt-surge-ground"));
+  const reply = i.responses.at(-1).content;
+  assert.match(reply, /Posted the C1–C4 plan to 2 leader channels \(.*\), without pings/);
+  assert.doesNotMatch(reply, /pinging/);
+
+  // With post:true the full plan goes here too, still without pings.
+  const both = interaction(fakeGuild(), "plan", [{ name: "from", value: 1 }, { name: "to", value: 4 }, { name: "leader_channels", value: true }, { name: "post", value: true }]);
+  await handler(both);
+  const main = both.responses.filter((r) => r.followUp).map((r) => r.followUp);
+  assert.equal(main.length, 1);
+  assert.doesNotMatch(main[0].content, /<@/);
+  assert.match(both.responses.at(-1).content, /and each leader's part to 2 leader channels .* without pings\./);
+});
+
+test("/gvg plan leader channel posts add the saved team's notes", async () => {
+  const guild = fakeGuild();
+  const ctx = context();
+  ctx.workspace.cells[0].attempts[0] = { ...ctx.workspace.cells[0].attempts[0], team: ["p1", "p2", "p3"], notes: "Fighting nuke" };
+  ctx.workspace.cells[0].attempts[1] = { ...ctx.workspace.cells[0].attempts[1], team: ["p1", "p2", "p9"] };
+  const teams = async () => [
+    { id: "t1", name: "Fighting nuke", purpose: "attack", slots: [{ pairId: "p1" }, { pairId: "p2" }, { pairId: "p3" }], notes: "Sync on turn 2; p2 sets up first" },
+    { id: "t2", name: "Other", purpose: "attack", slots: [{ pairId: "p1" }, { pairId: "p2" }, { pairId: "p9", alternates: [] }], notes: "" },
+  ];
+  const handler = createHandler(config, { context: async () => ctx, teams }, createDraftStore());
+  const i = interaction(guild, "plan", [{ name: "from", value: 1 }, { name: "to", value: 4 }, { name: "leader_channels", value: true }, { name: "post", value: true }]);
+  await handler(i);
+  const brock = guild.sent.find((m) => m.channel === "brock-fighting");
+  assert.match(brock.content, /1\. Attack · Pab · 3t · .*\n   ↳ _Sync on turn 2; p2 sets up first_\n2\. Attack · Sid/);
+  assert.equal((brock.content.match(/↳/g) ?? []).length, 1, "a team with no notes adds no line");
+  const main = i.responses.filter((r) => r.followUp).map((r) => r.followUp.content).join(" ");
+  assert.doesNotMatch(main, /↳/, "the full plan stays compact");
+});
+
 test("/gvg plan leader_pings is officer-only and changes nothing for others", async () => {
   const guild = fakeGuild();
   const ctx = context();

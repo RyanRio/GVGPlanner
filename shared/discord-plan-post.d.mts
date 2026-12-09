@@ -38,6 +38,8 @@ export interface PlanPostInput {
   pairLabel?: (pairId: string) => string;
   /** Team library names: an attempt note equal to one of these is dropped, since the pairs are shown. */
   teamNames?: string[];
+  /** The saved team's notes for an attempt (shown on a line under it); "" for none. */
+  teamNotes?: (attempt: PlanPostAttempt) => string;
   /** Day each attempt is played (e.g. automatic days from attempt-schedule). Default: its set day. */
   dayOf?: (attempt: PlanPostAttempt) => number | null;
   /** Only these players' attempts (e.g. one player's own). */

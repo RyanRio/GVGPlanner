@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createScreenshotReader } from "./screenshot.mjs";
+import { createPurposeStore } from "./purpose.mjs";
 import { withEventStart } from "./domain.mjs";
 
 export function createBackend(config) {
@@ -71,7 +72,7 @@ export function createBackend(config) {
     async teams() {
       const { data, error } = await client
         .from("gym_team_templates")
-        .select("id,name,purpose,slots")
+        .select("id,name,purpose,slots,notes")
         .eq("gym_id", config.gymId)
         .abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved teams unavailable.");
@@ -79,6 +80,8 @@ export function createBackend(config) {
     },
     /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
     readScreenshot: createScreenshotReader(config),
+    /** /gvg purpose images and text, kept on the bot host (see purpose.mjs). */
+    purposes: createPurposeStore(config),
     async integration(guildId) {
       const { data, error } = await client
         .from("gym_discord_integrations")

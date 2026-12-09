@@ -41,6 +41,7 @@ import { BattleDiscussion } from "./BattleDiscussion";
 import { DayGates } from "./DayGates";
 import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
+import { Outlook } from "./Outlook";
 import { TeamsWorkbench } from "./TeamsWorkbench";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
@@ -68,7 +69,7 @@ import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { TeamPreview } from "./TeamPreview";
 
-export type BattleView = "battle-plan" | "teams" | "player-tickets" | "battle-progress" | "damage-log";
+export type BattleView = "battle-plan" | "teams" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
 export default function BattlePlanner({
   challenge,
   members,
@@ -388,6 +389,8 @@ export default function BattlePlanner({
                 ? "Players & Tickets"
                 : view === "damage-log"
                   ? "Damage Log"
+                  : view === "outlook"
+                    ? "Outlook"
                   : view === "teams"
                     ? "Teams"
                   : "Battle Progress"}
@@ -691,6 +694,14 @@ export default function BattlePlanner({
           members={members}
           catalog={catalog}
           isAdmin={isAdmin}
+        />
+      ) : view === "outlook" ? (
+        <Outlook
+          challenge={challenge}
+          plan={plan}
+          reports={reports}
+          members={members}
+          templates={teamLibrary.teams}
         />
       ) : view === "damage-log" ? (
         <DamageLog
@@ -1111,6 +1122,7 @@ export default function BattlePlanner({
         </section>
       )}
 
+      {view !== "outlook" && (<>
       <section className="panel rotation-panel">
         <div className="panel-header">
           <div>
@@ -1731,6 +1743,7 @@ export default function BattlePlanner({
           )}
         </section>
       )}
+      </>)}
     </div>
   );
 }
