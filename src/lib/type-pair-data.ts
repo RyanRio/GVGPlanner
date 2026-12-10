@@ -1,12 +1,16 @@
+import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import type { TypePairEntry } from "./type-pair-catalog";
+
+type CatalogRow = { useful_type: string; pair_id: string; damage_category: string; notes: string; extra_roles: string[] | null };
 
 export async function fetchTypePairCatalog(): Promise<TypePairEntry[]> {
   if (!supabase) throw new Error("Supabase is not configured.");
   // Catalogs may exceed the API's default 1,000-row limit.
   const entries: TypePairEntry[] = [];
+  const guest = guestSnapshot();
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await supabase
+    const { data, error } = guest ? { data: guest.typePairs.slice(offset, offset + 1000) as CatalogRow[], error: null } : await supabase
       .from("gym_type_pair_catalog")
       .select("useful_type,pair_id,damage_category,notes,extra_roles")
       .order("useful_type")

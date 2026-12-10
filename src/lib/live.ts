@@ -42,6 +42,7 @@ export function useLiveChallenge(
   challengeId: string,
   presence: PresenceState,
   onChange: (change: LiveChange) => void,
+  enabled = true,
 ) {
   const [status, setStatus] = useState<LiveStatus>(supabase ? "connecting" : "offline");
   const [viewers, setViewers] = useState<Viewer[]>([]);
@@ -54,7 +55,7 @@ export function useLiveChallenge(
 
   useEffect(() => {
     const client = supabase;
-    if (!client) return;
+    if (!client || !enabled) return;
     let disposed = false;
     let channel: RealtimeChannel | null = null;
     setStatus("connecting");
@@ -92,7 +93,7 @@ export function useLiveChallenge(
       channelRef.current = null;
       if (channel) void client.removeChannel(channel);
     };
-  }, [challengeId]);
+  }, [challengeId, enabled]);
 
   // Share the latest state once at join, then coalesce quick changes.
   const presenceKey = JSON.stringify(presence);

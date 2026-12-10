@@ -1,4 +1,5 @@
 import { buildGymChallengePayload, type GymChallengeInput } from "./challenge-form";
+import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import type {
   CatalogPair,
@@ -116,10 +117,27 @@ export async function fetchCatalog() {
   return catalog;
 }
 
-export async function fetchImportedMembers() {
+type MemberRow = {
+  id: string;
+  member_slug: string;
+  display_name: string;
+  member_current_roster: Array<{
+    pair_id: string;
+    sync_level: number;
+    is_ex: boolean;
+    raw_value: string | null;
+  }> | null;
+};
+
+/** Rosters carry pair ids only; pair details come from the catalog, which is downloaded once. */
+export async function fetchImportedMembers(catalogRequest: PairCatalog | Promise<PairCatalog> = fetchCatalog()) {
   if (!supabase) throw new Error("Supabase is not configured.");
 
-  const [membersResult, importsResult] = await Promise.all([
+  const guest = guestSnapshot();
+  const [membersResult, importsResult] = guest ? [
+    { data: guest.members as never[], error: null },
+    { data: [] as never[], error: null }
+  ] : await Promise.all([
     supabase
       .from("gym_roster_members")
       .select(
@@ -131,17 +149,7 @@ export async function fetchImportedMembers() {
             pair_id,
             sync_level,
             is_ex,
-            metadata,
-            sync_pairs (
-              id,
-              display_label,
-              premium_category,
-              role_category,
-              role_label,
-              ex_role_category,
-              ex_role_label,
-              type
-            )
+            raw_value:metadata->>raw_value
           )
         `
       )
@@ -153,6 +161,7 @@ export async function fetchImportedMembers() {
       .order("created_at", { ascending: false })
   ]);
 
+  const catalog = await catalogRequest;
   if (membersResult.error) throw membersResult.error;
   if (importsResult.error) throw importsResult.error;
 
@@ -168,27 +177,24 @@ export async function fetchImportedMembers() {
     }
   });
 
-  return membersResult.data.map((member) => {
+  return (membersResult.data as MemberRow[]).map((member) => {
     const pairs = (member.member_current_roster ?? [])
       .map((entry) => {
-        const pair = Array.isArray(entry.sync_pairs) ? entry.sync_pairs[0] : entry.sync_pairs;
+        const pair = catalog.byId.get(entry.pair_id);
         if (!pair) return null;
 
         const importedPair: ImportedPair = {
-          pairId: pair.id,
-          label: pair.display_label,
+          pairId: pair.pairId,
+          label: pair.label,
           syncLevel: entry.sync_level,
           isEx: entry.is_ex,
-          rawValue:
-            entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata)
-              ? String((entry.metadata as Record<string, unknown>).raw_value ?? "")
-              : "",
-          roleCategory: pair.role_category,
-          roleLabel: pair.role_label,
-          exRoleCategory: pair.ex_role_category ?? "",
-          exRoleLabel: pair.ex_role_label ?? "",
+          rawValue: entry.raw_value ?? "",
+          roleCategory: pair.roleCategory,
+          roleLabel: pair.roleLabel,
+          exRoleCategory: pair.exRoleCategory,
+          exRoleLabel: pair.exRoleLabel,
           type: pair.type,
-          premiumCategory: pair.premium_category
+          premiumCategory: pair.premiumCategory
         };
 
         return isImportedPair(importedPair) ? importedPair : null;
@@ -663,6 +669,8 @@ const challengeSelect = `
 
 export async function fetchCurrentChallenge() {
   if (!supabase) throw new Error("Supabase is not configured.");
+  const guest = guestSnapshot();
+  if (guest) return guest.challenge ? mapChallenge(guest.challenge as Parameters<typeof mapChallenge>[0]) : null;
 
   const { data, error } = await supabase
     .from("gym_challenges")

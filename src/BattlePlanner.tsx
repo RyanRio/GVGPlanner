@@ -75,6 +75,8 @@ export default function BattlePlanner({
   members,
   catalog,
   isAdmin,
+  isGuest = false,
+  onGuestRefresh,
   view,
   visible,
   onDirtyChange,
@@ -85,6 +87,9 @@ export default function BattlePlanner({
   members: ImportedMember[];
   catalog: PairCatalog;
   isAdmin: boolean;
+  /** Anonymised read-only view: no discussion and no live channel. */
+  isGuest?: boolean;
+  onGuestRefresh?: () => Promise<void>;
   view: BattleView;
   visible: boolean;
   onDirtyChange?: (dirty: boolean) => void;
@@ -137,6 +142,15 @@ export default function BattlePlanner({
       .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
       .catch(() => {});
   }, [challenge.id, view, visible]);
+  /** The Refresh button. Only it downloads a new guest copy; the 30s timer stays local. */
+  async function refresh() {
+    if (isGuest) {
+      await onGuestRefresh?.();
+      const [teams, typeCatalog] = await Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()]);
+      setTeamLibrary({ teams, typeCatalog });
+    }
+    await load();
+  }
   const editEpoch = useRef(0);
   const interaction = useRef(false);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
@@ -176,6 +190,7 @@ export default function BattlePlanner({
       editing: dirty || Boolean(report),
     },
     handleLiveChange,
+    !isGuest,
   );
   const otherViewers = live.viewers.filter((v) => !v.self);
   const counts = useMemo(() => commentCounts(comments), [comments]);
@@ -398,7 +413,7 @@ export default function BattlePlanner({
           <p className="helper">
             {dirty ? "Unsaved draft" : `Saved version ${plan.version}`}
           </p>
-          <div className="live-bar">
+          {!isGuest && <div className="live-bar">
             <span className={`live-dot ${live.status}`} aria-hidden="true" />
             <span>
               {live.status === "live"
@@ -427,7 +442,7 @@ export default function BattlePlanner({
                 {otherViewers.length > 8 && <span className="avatar more">+{otherViewers.length - 8}</span>}
               </span>
             )}
-          </div>
+          </div>}
           {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
@@ -506,7 +521,7 @@ export default function BattlePlanner({
             className="ghost-button"
             type="button"
             disabled={busy}
-            onClick={() => void run(load, "Loaded latest plan.")}
+            onClick={() => void run(refresh, "Loaded latest plan.")}
           >
             {dirty ? "Reload (discard draft)" : "Refresh"}
           </button>
@@ -1414,7 +1429,7 @@ export default function BattlePlanner({
         ) : (
           <p className="helper">No reports for this battle.</p>
         )}
-        <BattleDiscussion
+        {!isGuest && <BattleDiscussion
           comments={comments.filter((c) => c.leaderSlot === slot && c.circuit === circuit)}
           authorName={authorName}
           onAuthorNameChange={(name) => {
@@ -1431,7 +1446,7 @@ export default function BattlePlanner({
             await deleteBattleComment(id);
             setComments(await fetchBattleComments(challenge.id));
           }}
-        />
+        />}
         {reports.some(
           (r) =>
             r.leaderSlot === slot &&

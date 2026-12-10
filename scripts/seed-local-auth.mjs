@@ -111,12 +111,19 @@ async function main() {
     displayName: "GVG Members"
   });
 
+  const guestUser = await ensureUser({
+    email: "guest@gvgplanner.local",
+    password: "GauntletGuest123!",
+    displayName: "Guest"
+  });
+
   const { data: profileData, error: profileError } = await client
     .from("profiles")
     .upsert(
       [
         { id: adminUser.id, display_name: "GVG Admin", app_role: "admin" },
-        { id: memberUser.id, display_name: "GVG Members", app_role: "member" }
+        { id: memberUser.id, display_name: "GVG Members", app_role: "member" },
+        { id: guestUser.id, display_name: "Guest", app_role: "guest" }
       ],
       { onConflict: "id" }
     )
@@ -143,7 +150,8 @@ async function main() {
   const { error: gymMembersError } = await client.from("gym_members").upsert(
     [
       { gym_id: gymData.id, profile_id: adminUser.id, role: "admin" },
-      { gym_id: gymData.id, profile_id: memberUser.id, role: "member" }
+      { gym_id: gymData.id, profile_id: memberUser.id, role: "member" },
+      { gym_id: gymData.id, profile_id: guestUser.id, role: "member" }
     ],
     { onConflict: "gym_id,profile_id" }
   );

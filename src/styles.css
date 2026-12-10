@@ -781,3 +781,6 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
   .outlook-track:not(.wrap) .outlook-chip { flex: 0 1 auto; min-width: 5.5em; }
   .outlook-teams { grid-column: 1 / 3; }
 }
+
+.login-panel .login-form { margin-top: 20px; }
+.login-panel > .ghost-button { margin-top: 12px; }

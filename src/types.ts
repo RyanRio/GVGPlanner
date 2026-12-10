@@ -1,4 +1,4 @@
-export type AppRole = "admin" | "member";
+export type AppRole = "admin" | "member" | "guest";
 
 export type PremiumCategory =
   | "general"

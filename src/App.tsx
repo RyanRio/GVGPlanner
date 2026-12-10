@@ -2,6 +2,7 @@ import { validateChallengeForm } from "./lib/challenge-form";
 import { ThemeToggle } from "./ThemeToggle";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { TypePairCatalog } from "./TypePairCatalog";
+import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
@@ -158,6 +159,8 @@ function App() {
   const [currentChallenge, setCurrentChallengeState] = useState<GymChallenge | null>(null);
   const [challengeList, setChallengeList] = useState<GymChallenge[]>([]);
   const [activeView, setActiveView] = useState<AppView>("battle-plan");
+  // Local development always offers email sign-in; elsewhere it is behind "Guest sign-in" or /guest.
+  const [showEmailLogin, setShowEmailLogin] = useState(() => import.meta.env.DEV || isGuestPath(window.location.pathname));
   const [planningChallengeId, setPlanningChallengeId] = useState(() => new URLSearchParams(window.location.search).get("plan") ?? "");
   const [planningDirty, setPlanningDirty] = useState(false);
   useEffect(() => { if (!planningDirty) setError((message) => message.startsWith("Save the current plan") ? "" : message); }, [planningDirty]);
@@ -198,6 +201,7 @@ function App() {
       if (disposed) return;
 
       if (!session) {
+        clearGuestSnapshot();
         setTypeEntries([]);
         setProfile(null);
         setCatalog(null);
@@ -239,9 +243,14 @@ function App() {
         return;
       }
 
+      // Guests can't query the gym tables; load their anonymised copy before anything reads it.
+      if (currentProfile.appRole === "guest") await loadGuestSnapshot();
+      else clearGuestSnapshot();
+
+      const catalogRequest = fetchCatalog();
       const [currentCatalog, currentMembers, nextCurrentChallenge, nextChallengeList, nextTypeEntries] = await Promise.all([
-        fetchCatalog(),
-        fetchImportedMembers(),
+        catalogRequest,
+        fetchImportedMembers(catalogRequest),
         fetchCurrentChallenge(),
         currentProfile.appRole === "admin" ? fetchChallengeList() : Promise.resolve([]),
         fetchTypePairCatalog()
@@ -288,6 +297,20 @@ function App() {
     }
   }
 
+  /** Guests read a copy of the gym data, so refreshing means downloading a new one. */
+  async function refreshGuestData() {
+    if (!catalog) return;
+    await loadGuestSnapshot();
+    const [nextMembers, nextChallenge, nextTypeEntries] = await Promise.all([
+      fetchImportedMembers(catalog),
+      fetchCurrentChallenge(),
+      fetchTypePairCatalog()
+    ]);
+    setMembers(nextMembers);
+    setCurrentChallengeState(nextChallenge);
+    setTypeEntries(nextTypeEntries);
+  }
+
   async function refreshTypeCatalogState() {
     const [entries, current, list] = await Promise.all([fetchTypePairCatalog(),fetchCurrentChallenge(),fetchChallengeList()]);
     // Challenge pair lists are derived from the catalog in the database; just reload them.
@@ -301,6 +324,7 @@ function App() {
 
     try {
       await signIn(loginEmail.trim(), loginPassword);
+      if (isGuestPath(window.location.pathname)) window.history.replaceState(null, "", `/${window.location.search}`);
       await loadAppData({ showBootScreen: true });
       setLoginPassword("");
     } catch (loginError) {
@@ -545,7 +569,13 @@ function App() {
             Sign in with Discord
           </button>
 
-          {import.meta.env.DEV && (
+          {!showEmailLogin && (
+            <button className="ghost-button" type="button" onClick={() => setShowEmailLogin(true)}>
+              Guest sign-in
+            </button>
+          )}
+
+          {showEmailLogin && (
             <>
               <form className="login-form" onSubmit={handleLogin}>
                 <label className="field">
@@ -554,7 +584,7 @@ function App() {
                     type="email"
                     value={loginEmail}
                     onChange={(event) => setLoginEmail(event.target.value)}
-                    placeholder="member@gvgplanner.local"
+                    placeholder="Email"
                     autoComplete="username"
                   />
                 </label>
@@ -572,11 +602,12 @@ function App() {
                   {isLoggingIn ? "Signing in..." : "Sign in"}
                 </button>
               </form>
-              <div className="dev-creds">
+              {import.meta.env.DEV && <div className="dev-creds">
                 <p className="helper">Local dev credentials</p>
                 <code>member@gvgplanner.local / GauntletMember123!</code>
                 <code>admin@gvgplanner.local / GauntletAdmin123!</code>
-              </div>
+                <code>guest@gvgplanner.local / GauntletGuest123!</code>
+              </div>}
             </>
           )}
 
@@ -587,6 +618,7 @@ function App() {
   }
 
   const isAdmin = profile.appRole === "admin";
+  const isGuest = profile.appRole === "guest";
   const planningChallenge = (isAdmin ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
   return (
@@ -645,6 +677,7 @@ function App() {
 
           {activeView === "roster" ? (
             <div className="import-card">
+              {isGuest ? <p className="helper">Guest view: read-only, with member names and discussion hidden.</p> : <>
               <label className="field">
                 <span>Target roster member</span>
                 <input
@@ -665,6 +698,7 @@ function App() {
                 <span>SyncPairsTracker export</span>
                 <input type="file" accept="application/json" onChange={handleFileImport} />
               </label>
+              </>}
 
               <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
                 Sign out
@@ -924,7 +958,7 @@ function App() {
             </section>
           </div>
         )}
-        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData}
           view={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
           visible={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView)} />}
       </main>

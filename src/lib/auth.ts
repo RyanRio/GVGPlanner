@@ -1,4 +1,5 @@
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import { isGuestPath } from "./guest";
 import { supabase } from "./supabase";
 import type { AuthProfile } from "../types";
 
@@ -32,7 +33,8 @@ export async function signIn(email: string, password: string) {
 export async function signInWithDiscord() {
   if (!supabase) throw new Error("Supabase is not configured.");
   const { origin, pathname, search } = window.location;
-  const redirectTo = new URL(pathname, origin);
+  // Only the root is an allowed redirect, so the /guest shortcut isn't carried through.
+  const redirectTo = new URL(isGuestPath(pathname) ? "/" : pathname, origin);
   const plan = new URLSearchParams(search).get("plan");
   if (plan) redirectTo.searchParams.set("plan", plan);
   const { error } = await supabase.auth.signInWithOAuth({

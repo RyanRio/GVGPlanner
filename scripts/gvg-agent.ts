@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PlanOp } from "./lib/agent-ops";
+type BattleReportHp = { center: number | null; left: number | null; right: number | null };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -211,9 +212,10 @@ try {
   const current = await data.fetchCurrentChallenge();
   if (!current) throw new Error("No current challenge.");
   const challenge = current;
+  const catalogRequest = data.fetchCatalog();
   const [members, catalogFull, templates, workspace] = await Promise.all([
-    data.fetchImportedMembers(),
-    data.fetchCatalog(),
+    data.fetchImportedMembers(catalogRequest),
+    catalogRequest,
     teamData.fetchTeamTemplates(),
     planData.fetchBattleWorkspace(challenge.id),
   ]);
@@ -529,6 +531,67 @@ try {
       if (op.op === "set" && !op.attempts.length) throw new Error("set needs at least one --attempt (use clear to empty a battle).");
       const r = ops.applyOp(ctx, plan, reports, op);
       await commitPlan(r.plan, r.notes);
+      break;
+    }
+    case "report-dump": {
+      // Raw reports grouped by battle (play order), with the battle's starting HP: the input for report-patch.
+      const dl = await import("../src/lib/damage-log");
+      const cells = dl.summarizeChallenge(challenge, plan, reports).map((c) => ({
+        leaderSlot: c.leaderSlot, leader: leaderName(c.leaderSlot), circuit: c.circuit, startHp: c.startHp, cleared: c.cleared, remaining: c.remaining,
+        reports: c.entries.map((e) => ({ ...e.report, member: memberName(e.report.memberId), teamLabels: e.report.team.map(pairLabel), damage: e.complete ? e.total : null })),
+      }));
+      const voided = reports.filter((r) => r.status === "void").length;
+      const used = [...new Set(reports.flatMap((r) => r.team))];
+      const pairs = Object.fromEntries(used.map((id) => { const p = catalog.get(id); return [id, p ? { label: p.label, trainer: p.trainerName, pokemon: p.pokemonName, type: p.type, imagePaths: p.imagePaths ?? [] } : null]; }));
+      const memberNames = Object.fromEntries(members.map((m) => [m.id, m.displayName]));
+      console.log(JSON.stringify({ challenge: challenge.name, voidedReports: voided, memberNames, pairs, cells }, null, 2));
+      break;
+    }
+    case "report-patch": {
+      // File: [{ "id": reportId, ...fields to change } | { "new": true, leaderSlot, circuit, memberId, purpose, tickets, day, team, hp, cleared, status?, notes? }]
+      const file = positional[0];
+      if (!file) throw new Error("report-patch <patch.json>");
+      const raw = JSON.parse(await readFile(path.resolve(process.cwd(), file), "utf8")) as Record<string, unknown>[];
+      if (!Array.isArray(raw)) throw new Error("Patch file must be a JSON array.");
+      // Several entries for one report merge into one write (each write bumps its revision).
+      const list: Record<string, unknown>[] = [];
+      const seen = new Map<string, Record<string, unknown>>();
+      for (const p of raw) {
+        if (p.new || !seen.has(String(p.id))) { const copy = { ...p }; list.push(copy); if (!p.new) seen.set(String(p.id), copy); }
+        else Object.assign(seen.get(String(p.id))!, p);
+      }
+      const byId = new Map(reports.map((r) => [r.id, r]));
+      const editable = ["memberId", "purpose", "tickets", "day", "team", "status", "cleared", "hp", "notes"] as const;
+      const show = (r: Partial<import("../src/lib/battle-plan").BattleReport>) =>
+        `${memberName(r.memberId ?? "")} ${r.purpose} ${r.tickets}t d${r.day} ${r.status}${r.cleared ? " CLEARED" : ""} hp C ${r.hp?.center ?? "?"} L ${r.hp?.left ?? "?"} R ${r.hp?.right ?? "?"} · ${(r.team ?? []).map(pairLabel).join(" / ") || "no team"}${r.notes ? ` · "${r.notes}"` : ""}`;
+      const writes: import("../src/lib/battle-plan").BattleReport[] = [];
+      for (const [i, p] of list.entries()) {
+        let next: import("../src/lib/battle-plan").BattleReport;
+        if (p.new) {
+          const slot = Number(p.leaderSlot), circuit = Number(p.circuit);
+          next = { id: crypto.randomUUID(), revision: 0, attemptId: crypto.randomUUID(), leaderSlot: slot, circuit, memberId: String(p.memberId), purpose: (p.purpose as "attack" | "setup") ?? "attack",
+            tickets: Number(p.tickets), day: Number(p.day), team: (p.team as string[]) ?? [], status: (p.status as "completed") ?? "completed", cleared: Boolean(p.cleared),
+            hp: (p.hp as BattleReportHp) ?? { center: null, left: null, right: null }, notes: String(p.notes ?? "") };
+          console.log(`#${i + 1} NEW  ${leaderName(slot)} C${circuit}\n   AFTER  ${show(next)}`);
+        } else {
+          const cur = byId.get(String(p.id));
+          if (!cur) throw new Error(`#${i + 1}: no report ${p.id}`);
+          next = { ...cur, team: [...cur.team], hp: { ...cur.hp } };
+          for (const k of editable) if (k in p) (next as unknown as Record<string, unknown>)[k] = p[k];
+          if (next.cleared) next.hp = { center: 0, left: 0, right: 0 };
+          const same = (x: import("../src/lib/battle-plan").BattleReport) =>
+            JSON.stringify(editable.map((k) => (k === "hp" ? [x.hp.center, x.hp.left, x.hp.right] : x[k])));
+          if (!p.touch && same(next) === same(cur)) continue; // touch: re-save unchanged (moves an unplanned run later in play order)
+          console.log(`#${i + 1} ${leaderName(cur.leaderSlot)} C${cur.circuit}\n   BEFORE ${show(cur)}\n   AFTER  ${show(next)}`);
+        }
+        for (const id of next.team) if (!catalog.has(id)) throw new Error(`#${i + 1}: unknown pair ${id}`);
+        if (!members.some((m) => m.id === next.memberId)) throw new Error(`#${i + 1}: unknown member ${next.memberId}`);
+        writes.push(next);
+      }
+      if (!writes.length) { console.log("No changes."); break; }
+      if (!has("apply")) { console.log(`\n${writes.length} report write(s). PREVIEW ONLY (${target}). Re-run with --apply to save.`); break; }
+      for (const r of writes) await planData.recordBattleReport(challenge.id, r);
+      console.log(`\nSaved ${writes.length} report(s) to ${target}. Reload the Battle Plan / Damage Log.`);
       break;
     }
     case "batch": {

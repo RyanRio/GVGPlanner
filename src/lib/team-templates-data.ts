@@ -1,3 +1,4 @@
+import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import { legacyType, OFF_TYPE, type TeamTemplate, type TicketCount, type UnitDamage } from "./team-planning";
 
@@ -46,6 +47,8 @@ export function mapTemplate(row: Row): TeamTemplate {
 
 export async function fetchTeamTemplates(): Promise<TeamTemplate[]> {
   if (!supabase) throw new Error("Supabase is not configured.");
+  const guest = guestSnapshot();
+  if (guest) return (guest.templates as Row[]).map(mapTemplate);
   const { data, error } = await supabase
     .from("gym_team_templates")
     .select("*")

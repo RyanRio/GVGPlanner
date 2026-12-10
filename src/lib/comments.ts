@@ -1,3 +1,4 @@
+import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import type { BattleComment } from "./collab";
 
@@ -27,6 +28,7 @@ export function mapComment(row: Row): BattleComment {
 
 export async function fetchBattleComments(challengeId: string): Promise<BattleComment[]> {
   if (!supabase) throw new Error("Supabase is not configured.");
+  if (guestSnapshot()) return [];
   const { data, error } = await supabase
     .from("gym_battle_comments")
     .select("id,leader_slot,circuit,author_profile,author_name,body,created_at")

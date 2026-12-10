@@ -153,6 +153,21 @@ Rotations are built in **Battle Plan** (by hand, *Fill later circuits*, or `npm.
 The Vite development server supports local test accounts.
 - Member login: `member@gvgplanner.local` / `GauntletMember123!`
 - Admin login: `admin@gvgplanner.local` / `GauntletAdmin123!`
+- Guest login: `guest@gvgplanner.local` / `GauntletGuest123!`
+
+## Guest access
+
+A guest signs in with email and password through **Guest sign-in** on the login page, or by opening `/guest`. Guests are read-only. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams and presets get generic names. Boss names, the challenge name and game data are shown as they are.
+
+The database enforces this: guests can't query gym tables and read only `read_guest_snapshot()`, which copies listed fields. A new field the guest view needs has to be added there.
+
+To set up the hosted guest account:
+
+1. Apply the migrations (`npx supabase db push`), then deploy the frontend.
+2. In Supabase, keep the Email provider enabled and add a user under Authentication (auto-confirm).
+3. Paste [scripts/provision-guest.sql](scripts/provision-guest.sql) into the SQL editor, change the email there, and run it. Don't save the real email or password into the repository.
+
+Everyone sharing the account can change its password through the Auth API; if that happens, or to revoke access, set a new one in the SQL editor with `update auth.users set encrypted_password = extensions.crypt('NEW PASSWORD', extensions.gen_salt('bf')) where email = 'guest@example.com';`. The email only has to look like one; it needs no mailbox. SQL test: `scripts/lib/guest-access.integration.sql` (rolled back).
 
 ## Hosted sign-in with Discord
 

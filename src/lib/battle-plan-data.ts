@@ -1,3 +1,4 @@
+import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import { mapBattleWorkspace } from "./battle-plan-mapping";
 import type { BattlePlan, BattleReport } from "./battle-plan";
@@ -6,6 +7,8 @@ export async function fetchBattleWorkspace(
   challengeId: string,
 ): Promise<{ plan: BattlePlan; reports: BattleReport[] }> {
   if (!supabase) throw new Error("Supabase is not configured.");
+  const guest = guestSnapshot();
+  if (guest) return mapBattleWorkspace(guest.workspace as Parameters<typeof mapBattleWorkspace>[0]);
   const { data, error } = await supabase.rpc("read_battle_workspace", {
     p_challenge_id: challengeId,
   });
@@ -40,7 +43,8 @@ export async function recordBattleReport(
 /** Points read from bot screenshot submissions, by report (latest submission wins). */
 export async function fetchRunScores(challengeId: string): Promise<Map<string, { score: number; baseScore: number | null }>> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  const { data, error } = await supabase
+  const guest = guestSnapshot();
+  const { data, error } = guest ? { data: guest.runScores, error: null } : await supabase
     .from("gym_battle_run_evidence")
     .select("report_id, score, base_score, created_at")
     .eq("challenge_id", challengeId)
