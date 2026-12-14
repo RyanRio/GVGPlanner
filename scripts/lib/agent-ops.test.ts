@@ -4,7 +4,7 @@ import { battleRuleKey, emptyBattlePlan, getCell } from "../../src/lib/battle-pl
 import type { BattleReport } from "../../src/lib/battle-plan";
 import type { TeamTemplate } from "../../src/lib/team-planning";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
-import { applyOp, buildTeam, diffPlans, parseAttempt, parseEstimate, resolveLeader, type Ctx } from "./agent-ops";
+import { applyOp, buildTeam, clearEstimates, diffPlans, parseAttempt, parseEstimate, resolveLeader, type Ctx } from "./agent-ops";
 
 const challenge = {
   id: "ch1",
@@ -93,6 +93,9 @@ test("team-save builds templates with estimates, alternates and leader pinning",
   assert.deepEqual(buildTeam(ctx, { name: "Water hitters", pairs: ["p1", "p2", "p3"] }).types, ["Water"]);
   assert.deepEqual(buildTeam(ctx, { name: "Setup", type: "rock, ground", pairs: ["p1"], purpose: "setup" }).types, ["Rock", "Ground"]);
   assert.deepEqual(buildTeam(ctx, { name: "Cheer", type: "all", pairs: ["p1"], purpose: "cheer" }).types, []);
+  assert.deepEqual(clearEstimates({ ...t, estimates: { 1: t.estimates[2]!, 2: t.estimates[2]! } }, [2]).estimates, { 1: { center: 8e6, side: 4e6 } });
+  assert.deepEqual(clearEstimates(t).estimates, {});
+  assert.throws(() => clearEstimates(t, [4]));
   assert.throws(() => buildTeam(ctx, { name: "New one", pairs: ["p1"] }), /--type is required/);
   assert.throws(() => buildTeam(ctx, { name: "x", type: "Wter", pairs: ["p1"] }), /Unknown type/);
   assert.throws(() => buildTeam(ctx, { name: "x", type: "Water", pairs: ["p1", "p1"] }), /same pair/);

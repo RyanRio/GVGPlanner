@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHandler } from "../src/handler.mjs";
+import { createHandler, runCard } from "../src/handler.mjs";
 import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices, matchMemberName, resolveLeaderSlot } from "../src/run.mjs";
 import { mapWorkspace } from "../src/domain.mjs";
 
@@ -236,14 +236,20 @@ test("/gvg run takes day: when the plan has no event start", async () => {
 
 test("compare: the picked attempt's team vs earlier runs, falling back to the leader's other runs", () => {
   const ctx = context();
+  // The earlier runs were planned (unplanned runs are tentative and left out; see the next test).
+  const planned = (id, circuit) => ({ leader_slot: 1, circuit, attempts: [{ id, memberId: "rei", purpose: "attack", tickets: 3, team: [] }] });
+  ctx.workspace.cells.push(...ctx.workspace.reports.map((r) => planned(r.attempt_id, r.circuit)), planned("xt", 16));
   const workspace = mapWorkspace(ctx.workspace);
   const draft = draftRun({ context: ctx, workspace, actorUserId: USER, interactionId: "ic", extraction: falkner, source: "screenshot" });
   // Earlier Falkner runs: 14 three-ticket clears from full HP (2M) with no team recorded.
   const lines = comparisonLines(draft, ctx, workspace, []).join("\n");
-  // Those clears killed the sides (overkill lost), so center damage per ticket is compared.
+  // This screenshot's score (618K) doesn't match its HP drop from full HP (1.3M): tentative.
+  assert.match(lines, /⚠ Tentative \(score says 618K, HP drop 1\.3M\)/);
+  assert.match(lines, /Damage: center 590K · left 385K · right 335K\./);
+  // Those clears killed every enemy (overkill lost), so center damage per ticket is compared, as a floor.
   assert.match(lines, /comparing with all Falkner runs: \*\*center ≥333K\/ticket\*\* \(14 runs\)/);
-  assert.match(lines, /Sides went down in earlier runs.*this run \*\*197K\/ticket\*\* → -41%, lower/);
-  assert.match(lines, /Total: 206K\/ticket vs 667K\/ticket before/);
+  assert.match(lines, /Sides died in earlier runs.*this run \*\*197K\/ticket\*\* → -41%, lower/);
+  assert.match(lines, /Total: 206K\/ticket vs ≥667K\/ticket before/);
   // Same team reported before on another circuit: compared with that run only.
   ctx.workspace.reports.push({ id: "rt", revision: 1, attempt_id: "xt", member_slug: "rei", leader_slot: 1, circuit: 16, purpose: "attack", tickets: 3, event_day: 2, team: ["p1"], status: "completed", cleared: false, hp: { center: 800000, left: 400000, right: 400000 } });
   const again = comparisonLines(draft, ctx, mapWorkspace(ctx.workspace), [{ id: "t", name: "Falkner team", purpose: "attack", slots: [{ pairId: "p1" }] }]).join("\n");
@@ -252,3 +258,91 @@ test("compare: the picked attempt's team vs earlier runs, falling back to the le
   assert.match(again, /you got 138,953/);
   assert.deepEqual(comparisonLines({ ...draft, skipped: true }, ctx, workspace, []), []);
 });
+
+test("compare: unplanned runs are tentative; a team new here falls back to an earlier challenge, labelled", () => {
+  const ctx = context(); // the 14 earlier Falkner clears have no planned attempt
+  const workspace = mapWorkspace(ctx.workspace);
+  const draft = draftRun({ context: ctx, workspace, actorUserId: USER, interactionId: "iu", extraction: { ...falkner, score: 290000 }, source: "screenshot" });
+  const none = comparisonLines(draft, ctx, workspace, []).join("\n");
+  assert.doesNotMatch(none, /Tentative/); // planned attempt, and the score (1.29M) matches the HP drop (1.31M)
+  assert.match(none, /No earlier Falkner runs with known damage to compare against yet \(14 tentative left out\)/);
+  const no5 = {
+    name: "Pasio Gym Battle No. 5",
+    roundStats: [{ roundNumber: 15, points: 450000, middleHp: 4000000, sideHp: 2000000 }],
+    reports: [{ id: "old", attemptId: "o1", leaderSlot: 6, circuit: 15, memberId: "rei", purpose: "attack", tickets: 3, team: ["p1"], status: "completed", cleared: false, hp: { center: 3400000, left: 1700000, right: 1700000 } }],
+    cells: [{ leaderSlot: 6, circuit: 15, attemptIds: ["o1"] }],
+  };
+  const lines = comparisonLines(draft, ctx, workspace, [], { scores: {}, earlier: [no5] }).join("\n");
+  assert.match(lines, /this lineup has no Falkner runs yet; from No\. 5: \*\*400K\/ticket\*\* \(1 run\)/);
+  // An unplanned run says so on the confirm card even without compare:.
+  const card = runCard({ ...draft, attemptId: null }, ctx).content;
+  assert.match(card, /⚠ Tentative \(unplanned run\): saved and shown, but not used for team damage\./);
+});
+
+test("run context: setup before from the report chain (overridable), cheer pair, optional rotation", async () => {
+  const ctx = context();
+  ctx.members.push({ id: "mek", name: "Mekanixx" });
+  // A setup already reported on Falkner C15 → this run defaults to "setup before: yes".
+  ctx.workspace.reports.push({ id: "rs", revision: 1, attempt_id: "s-unplanned", member_slug: "rei", leader_slot: 1, circuit: 15, purpose: "setup", tickets: 1, event_day: 3, team: [], status: "completed", cleared: false, hp: { center: 900000, left: 400000, right: 400000 }, updated_at: "2026-12-01T00:00:00Z" });
+  const saved = [];
+  const asked = [];
+  const backend = {
+    context: async () => ctx, receipt: async () => null,
+    readScreenshot: async () => ({ extraction: { ...falkner, cheer: "Mekanixe" } }),
+    cheerPairs: async (actor, memberId) => { asked.push(memberId); return [{ pairId: "c1", label: "Cheer One" }, { pairId: "c2", label: "Cheer Two" }]; },
+    report: async (...a) => { saved.push(a); return 1; }, evidence: async () => {},
+  };
+  const handler = createHandler(config, backend, createDraftStore());
+  const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true,
+    options: { getSubcommand: () => "run", data: [{ options: [{ name: "screenshot", attachment: { url: "https://cdn.discordapp.com/a.png", contentType: "image/png" } }] }] } });
+  await handler(cmd);
+  let card = cmd.responses.at(-1);
+  assert.deepEqual(asked, ["mek"]);
+  assert.match(card.content, /Setup before this run: \*\*yes\*\* \(from this battle's reports\)/);
+  assert.match(card.content, /Cheer: Mekanixx · pick the pair below/);
+  assert.match(card.content, /Rotation: not given/);
+  const ids = card.components.flatMap((row) => row.components.map((c) => c.data.custom_id));
+  const pick = ids.find((id) => id.includes(":cheerpair:"));
+  const setup = ids.find((id) => id.includes(":setup:"));
+  const rotation = ids.find((id) => id.includes(":rotation:"));
+  await handler(fakeInteraction({ customId: pick, isStringSelectMenu: () => true, values: ["c2"] }));
+  const toggle = fakeInteraction({ customId: setup, isButton: () => true });
+  await handler(toggle);
+  card = toggle.responses.at(-1);
+  assert.match(card.content, /Setup before this run: \*\*no\*\* \(set by you\)/);
+  assert.match(card.content, /Cheer: Mekanixx · Cheer Two/);
+  let modal = null;
+  await handler(fakeInteraction({ customId: rotation, isButton: () => true, async showModal(m) { modal = m; } }));
+  assert.ok(modal.data.custom_id.includes(":rotationtext:"));
+  const submit = fakeInteraction({ customId: modal.data.custom_id, isModalSubmit: () => true, fields: { getTextInputValue: () => "  Sync, then S-move x2  " } });
+  await handler(submit);
+  assert.match(submit.responses.at(-1).content, /Rotation: Sync, then S-move x2/);
+  await handler(fakeInteraction({ customId: ids.find((id) => id.includes(":confirm:")), isButton: () => true }));
+  const report = saved[0].at(-1);
+  assert.equal(report.setupBefore, false);
+  assert.equal(report.cheerMemberId, "mek");
+  assert.equal(report.cheerPairId, "c2");
+  assert.equal(report.rotationText, "Sync, then S-move x2");
+});
+
+test("run context: no setup reported → no; slash options set cheer, setup and rotation; skipped runs carry none", () => {
+  const ctx = context();
+  ctx.members.push({ id: "mek", name: "Mekanixx" });
+  const plain = draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i20", extraction: falkner, source: "screenshot" });
+  const report = finalizeRun(plain, ctx).report;
+  assert.equal(report.setupBefore, false);
+  assert.equal(report.cheerMemberId, null);
+  assert.equal(report.cheerPairId, null);
+  assert.equal(report.rotationText, null);
+  const opts = draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i21", extraction: falkner, source: "screenshot",
+    options: { cheer: "mek", setup_before: true, rotation: " Max move first " } });
+  const withOpts = finalizeRun(opts, ctx).report;
+  assert.deepEqual([withOpts.setupBefore, withOpts.cheerMemberId, withOpts.rotationText], [true, "mek", "Max move first"]);
+  assert.throws(() => draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i22", extraction: falkner, source: "screenshot", options: { cheer: "qqqqqq" } }), /No roster player/);
+  const skipped = draftRun({ context: ctx, workspace: mapWorkspace(ctx.workspace), actorUserId: USER, interactionId: "i23", extraction: quickSkip(ctx), source: "quick", options: { leader: 1, circuit: 15, skipped: true } });
+  assert.equal("setupBefore" in finalizeRun(skipped, ctx).report, false);
+});
+
+function quickSkip() {
+  return { leaderName: "Falkner", tickets: null, baseScore: 450000, score: null, cleared: false, units: [] };
+}

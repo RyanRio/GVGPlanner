@@ -95,7 +95,7 @@ export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue
   const sources = { moveLevel: mlSource, isEx: exSource, exRoleUnlocked: exRoleSource, superawakening: saSource };
   const fromRoster = (Object.keys(sources) as Field[]).filter((f) => sources[f] === "roster");
   if (fromRoster.length && progress)
-    assumptions.push(`${label}: ${fromRoster.map((f) => ({ moveLevel: "move level", isEx: "EX", exRoleUnlocked: "EX role", superawakening: "superawakening" })[f]).join(", ")} from the imported roster (tracker level ${progress.trackerLevel}${progress.trackerLevel > 5 ? ` = move level 5 + superawakening ${progress.superawakening}` : ""}${sources.superawakening === "roster" ? "; tracker levels 6–10 are read as move level 5 + superawakening 1–5, unconfirmed" : ""}).`);
+    assumptions.push(`${label}: ${fromRoster.map((f) => ({ moveLevel: "move level", isEx: "EX", exRoleUnlocked: "EX role", superawakening: "superawakening" })[f]).join(", ")} from the imported roster (tracker level ${progress.trackerLevel}${progress.trackerLevel > 5 ? ` = move level 5 + superawakening ${progress.superawakening}` : ""}).`);
   if (!build) {
     assumptions.push(`${label}: no saved build — level 200, potential 0, no grid, no lucky skill, no gear.`);
   } else {

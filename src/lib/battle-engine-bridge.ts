@@ -144,6 +144,12 @@ export type ProtectionKey = "critical-protection" | "damage-reduction-passives" 
 export interface MappedEffect { text: string; modelled: string; protection?: ProtectionKey }
 
 /**
+ * Strength of the Physical / Special Damage Reduction field effect. Neither the game text nor PoMaTools states it;
+ * 50% is a placeholder (user decision 2026-12-14: model it, fix the number when known).
+ */
+export const FIELD_DR_FRACTION = 0.5;
+
+/**
  * Enemy passive texts mapped onto engine inputs, ONLY where the text says exactly what it does. Conditional
  * effects (e.g. Survivor Mentality, only while in a pinch) stay unmodelled: the damage check has no enemy HP state.
  * Returns null for a text that is not mapped.
@@ -155,6 +161,12 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
     const fraction = Math.min(0.7, Number(sterner[1]) / 10);
     return { enemy: { damageReductions: [{ category: "physical", fraction }] },
       effect: { text: t, modelled: `physical damage taken −${Math.round(fraction * 100)}%`, protection: "damage-reduction-passives" } };
+  }
+  const fieldDr = t.match(/^Debut: Continuous (Physical|Special) DR on Field$/i);
+  if (fieldDr) {
+    const category = fieldDr[1]!.toLowerCase() as "physical" | "special";
+    return { enemy: { damageReductions: [{ category, fraction: FIELD_DR_FRACTION }] },
+      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for the whole battle (placeholder strength, unconfirmed)`, protection: "damage-reduction-passives" } };
   }
   if (/^Debut: Endure$/i.test(t)) return { enemy: { enduring: true }, effect: { text: t, modelled: "endures one hit (recorded only; no enemy HP model)", protection: "enduring" } };
   const weather = t.match(/^Debut: Continuous (Sun|Sandstorm|Rain|Hail)$/i);

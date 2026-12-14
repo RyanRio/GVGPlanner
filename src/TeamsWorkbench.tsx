@@ -1,10 +1,14 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRuleKey } from "./lib/battle-plan";
-import { formatDamage, summarizeChallenge } from "./lib/damage-log";
+import { formatDamage, summarizeChallenge, type RunScore } from "./lib/damage-log";
+import { fetchRunScores } from "./lib/battle-plan-data";
+import { fetchEarlierDamage } from "./lib/damage-history-data";
 import {
   buildLabel,
   damageProfile,
+  damageValueText,
+  damageValueTitle,
   fieldTeam,
   fitReason,
   forAllTypes,
@@ -13,6 +17,7 @@ import {
   teamFitsBattle,
   teamsForLeader,
   typesLabel,
+  type EarlierDamage,
   type TeamTemplate,
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
@@ -61,6 +66,8 @@ export function TeamsWorkbench({
   const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
   const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
+  const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
+  const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot) ?? challenge.leaders[0];
   const pairRows = useMemo(() => {
     const rank = (c: string) => ({ physical: 0, special: 0, both: 0, sub_dps: 1, rebuff: 2, unclassified: 3 })[c] ?? 4;
@@ -103,7 +110,15 @@ export function TeamsWorkbench({
     await reload();
   }
 
-  const cells = useMemo(() => summarizeChallenge(challenge, plan, reports), [challenge, plan, reports]);
+  useEffect(() => {
+    // Screenshot scores mark runs whose score and HP drop disagree as tentative; optional.
+    fetchRunScores(challenge.id).then(setScores).catch(() => {});
+  }, [challenge.id, reports]);
+  useEffect(() => {
+    // Earlier challenges: the fallback for teams with no qualifying run here yet; optional.
+    fetchEarlierDamage(challenge).then(setEarlier).catch(() => setEarlier([]));
+  }, [challenge.id, challenge.createdAt]);
+  const cells = useMemo(() => summarizeChallenge(challenge, plan, reports, scores), [challenge, plan, reports, scores]);
   const leaderTeams = useMemo(
     () => {
       // Attack teams first (typed, then off-type), then setup and cheer teams.
@@ -213,7 +228,7 @@ export function TeamsWorkbench({
                       catalog={catalog}
                       typeCatalog={typeCatalog}
                       members={members}
-                      values={teamDamage(team, cells)}
+                      values={teamDamage(team, cells, earlier)}
                       isAdmin={isAdmin}
                       onEdit={() => setEditing(team)}
                       onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
@@ -238,14 +253,14 @@ export function TeamsWorkbench({
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
           <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} calculated={calculated} initialTeamId={damageTeamId} />
+            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} />
         </Suspense>
       )}
 
       {step === "simulator" && (
         <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
           <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} calculated={calculated} initialTeamId={damageTeamId}
+            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
             isAdmin={isAdmin} isGuest={guestSnapshot() !== null} onEstimatesChanged={reloadCalculated} />
         </Suspense>
       )}
@@ -308,11 +323,12 @@ function TeamCard({
         ))}
       </div>
       <dl className="team-stats">
-        <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={v3 ? `${v3.source}${v3.samples ? ` (${v3.samples} runs)` : ""}${v3.scaling ? ` (${v3.scaling === "fitted" ? "ticket ratio fitted from the gym's runs" : "linear: too few runs to fit a ticket ratio"})` : ""}` : "no estimate"}>
-          {v3 ? `${formatDamage(v3.center)} center · ${formatDamage(v3.side)} sides` : "no estimate"}</dd></div>
+        <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={damageValueTitle(v3)}>
+          {v3 ? damageValueText(v3, formatDamage) : "no estimate"}
+          {v3?.from && <small className="from-badge" title={`No qualifying run in ${challenge.name} yet; measured in ${v3.from}`}>from {v3.from}</small>}</dd></div>
         {calculated.length > 0 && (() => {
           const latest = [...calculated].sort((a, b) => b.circuit - a.circuit || b.tickets - a.tickets)[0]!;
-          return <div><dt>Calculated</dt><dd className="calculated" title="From a saved simulation (max roll); shown apart from recorded damage">
+          return <div><dt>Calculated</dt><dd className="calculated" title="From a saved simulation (average of the damage rolls); shown apart from recorded damage">
             {formatDamage(latest.center)} center · {formatDamage(latest.side)} sides <small>C{latest.circuit}, {latest.tickets} tkt{calculated.length > 1 ? ` +${calculated.length - 1}` : ""}</small></dd></div>;
         })()}
         <div><dt>Owned by</dt><dd>{fielders}</dd></div>

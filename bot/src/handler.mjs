@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import {
   correctReport,
   dayFor,
@@ -12,7 +12,7 @@ import {
   workspaceSchedule,
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
-import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot } from "./run.mjs";
+import { cheerChoices, comparisonLines, createDraftStore, draftRun, draftSetupBefore, draftTentative, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot, setCheerPairs } from "./run.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
@@ -74,6 +74,7 @@ const RUN_PREFIX = "gvgrun:";
 export function runCard(draft, context) {
   const leader = context.challenge.leaders.find((l) => l.slot === draft.run.leaderSlot);
   const choice = draft.choices.find((c) => c.id === draft.attemptId);
+  const tentative = draftTentative(draft, mapWorkspace(context.workspace), context.challenge.roundStats ?? []);
   const lines = [
     "**Check this run — not saved yet**",
     `${playerName(context, draft.memberId)} · day ${draft.day}`,
@@ -85,8 +86,11 @@ export function runCard(draft, context) {
       : draft.lineup
         ? `Opening lineup (${draft.lineup}): saves as group work and counts toward your planned lineup runs.`
         : `No matching planned attempt: saves as an unplanned ${draft.purpose ?? "attack"}.`,
+    ...(draft.skipped ? [] : runContextLines(draft, context)),
     ...draft.run.warnings.map((w) => `⚠ ${w}`),
-    ...(draft.compare ? comparisonLines(draft, context, mapWorkspace(context.workspace), draft.compare.templates) : []),
+    // With compare:, the comparison lines carry the tentative note.
+    ...(!draft.compare && tentative ? [`⚠ Tentative (${tentative.text}): saved and shown, but not used for team damage.`] : []),
+    ...(draft.compare ? comparisonLines(draft, context, mapWorkspace(context.workspace), draft.compare.templates, draft.compare.history) : []),
   ];
   if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");
   const rows = [];
@@ -100,13 +104,64 @@ export function runCard(draft, context) {
       ]);
     rows.push(new ActionRowBuilder().addComponents(select));
   }
-  rows.push(
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`${RUN_PREFIX}confirm:${draft.token}`).setLabel("Confirm & save").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId(`${RUN_PREFIX}cancel:${draft.token}`).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
-    ),
-  );
+  if (!draft.skipped && draft.cheerPairs?.length > 1)
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`${RUN_PREFIX}cheerpair:${draft.token}`)
+          .setPlaceholder("Which pair cheered?")
+          .addOptions([
+            ...draft.cheerPairs.map((p) => ({ label: String(p.label ?? p.pairId).slice(0, 100), value: p.pairId, default: p.pairId === draft.cheerPairId })),
+            { label: "Pair unknown", value: "unknown", default: !draft.cheerPairId },
+          ]),
+      ),
+    );
+  const buttons = [
+    new ButtonBuilder().setCustomId(`${RUN_PREFIX}confirm:${draft.token}`).setLabel("Confirm & save").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`${RUN_PREFIX}cancel:${draft.token}`).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
+  ];
+  if (!draft.skipped)
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(`${RUN_PREFIX}setup:${draft.token}`)
+        .setLabel(draftSetupBefore(draft, mapWorkspace(context.workspace)) ? "Setup before: yes" : "Setup before: no")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`${RUN_PREFIX}rotation:${draft.token}`).setLabel(draft.rotationText ? "Edit rotation" : "Add rotation").setStyle(ButtonStyle.Secondary),
+    );
+  rows.push(new ActionRowBuilder().addComponents(...buttons));
   return { content: truncate(lines.join("\n")), components: rows, allowedMentions: { parse: [] } };
+}
+
+/** Card lines for the run context saved with the report: setup before, cheer, rotation. */
+function runContextLines(draft, context) {
+  const setup = draftSetupBefore(draft, mapWorkspace(context.workspace));
+  const how = draft.setupOverride === null || draft.setupOverride === undefined ? " (from this battle's reports)" : " (set by you)";
+  const lines = [`Setup before this run: **${setup ? "yes" : "no"}**${how}`];
+  if (draft.cheerMemberId) {
+    const pair = draft.cheerPairs?.find((p) => p.pairId === draft.cheerPairId);
+    lines.push(`Cheer: ${playerName(context, draft.cheerMemberId)} · ${pair ? pair.label ?? pair.pairId : draft.cheerPairs?.length ? "pick the pair below" : "pair unknown"}`);
+  }
+  const rotation = draft.rotationText && draft.rotationText.length > 200 ? `${draft.rotationText.slice(0, 199)}…` : draft.rotationText;
+  lines.push(rotation ? `Rotation: ${rotation}` : "Rotation: not given (optional)");
+  return lines;
+}
+
+/** Modal for the optional rotation text. */
+export function rotationModal(draft) {
+  return new ModalBuilder()
+    .setCustomId(`${RUN_PREFIX}rotationtext:${draft.token}`)
+    .setTitle("Rotation used (optional)")
+    .addComponents(
+      new ActionRowBuilder().addComponents(
+        new TextInputBuilder()
+          .setCustomId("rotation")
+          .setLabel("Moves in order, or the saved rotation's name")
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(false)
+          .setMaxLength(500)
+          .setValue(draft.rotationText ?? ""),
+      ),
+    );
 }
 
 export function createHandler(config, backend, drafts = createDraftStore()) {
@@ -200,7 +255,16 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
       extraction, options, source: imageUrl ? "screenshot" : "quick", screenshotPath,
     });
     draft.messageUrl = messageUrl;
-    if (options.compare) draft.compare = { templates: await backend.teams().catch(() => null) };
+    if (draft.cheerMemberId && backend.cheerPairs)
+      setCheerPairs(draft, await backend.cheerPairs(actorArguments(interaction), draft.cheerMemberId).catch(() => []));
+    if (options.compare) {
+      const [templates, history] = await Promise.all([
+        backend.teams().catch(() => null),
+        // Scores (tentative check) and earlier challenges (fallback); the comparison works without them.
+        backend.damageHistory ? backend.damageHistory(context.challenge.id).catch(() => null) : null,
+      ]);
+      draft.compare = { templates, history };
+    }
     drafts.put(draft);
     await interaction.editReply(runCard(draft, context));
   }
@@ -223,10 +287,31 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
       await interaction.update({ content: "Cancelled. Nothing was saved.", components: [] });
       return;
     }
+    if (action === "rotation") {
+      await interaction.showModal(rotationModal(draft));
+      return;
+    }
     const context = await backend.context(actor);
     if (action === "attempt") {
       const value = interaction.values?.[0];
       draft.attemptId = value === "unplanned" ? null : value;
+      await interaction.update(runCard(draft, context));
+      return;
+    }
+    if (action === "cheerpair") {
+      const value = interaction.values?.[0];
+      draft.cheerPairId = draft.cheerPairs.some((p) => p.pairId === value) ? value : null;
+      await interaction.update(runCard(draft, context));
+      return;
+    }
+    if (action === "setup") {
+      draft.setupOverride = !draftSetupBefore(draft, mapWorkspace(context.workspace));
+      await interaction.update(runCard(draft, context));
+      return;
+    }
+    if (action === "rotationtext") {
+      const text = String(interaction.fields?.getTextInputValue?.("rotation") ?? "").trim();
+      draft.rotationText = text ? text.slice(0, 500) : null;
       await interaction.update(runCard(draft, context));
       return;
     }
@@ -243,8 +328,10 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         evidenceNote = "\n(Report saved; the screenshot details couldn't be attached.)";
       }
       const leader = context.challenge.leaders.find((l) => l.slot === saved.report.leaderSlot);
+      const tentative = draftTentative(draft, mapWorkspace(context.workspace), context.challenge.roundStats ?? []);
+      const tentativeNote = tentative ? `\n⚠ Tentative (${tentative.text}): shown in the log, but not used for team damage.` : "";
       await interaction.editReply({
-        content: truncate(`✅ Saved for **${playerName(context, saved.report.memberId)}**: ${describeRun({ ...draft.run, tickets: saved.report.tickets }, leader?.name)}\nReport \`${saved.id}\` · revision **${revision}**. Use /gvg correct to fix it.${evidenceNote}`),
+        content: truncate(`✅ Saved for **${playerName(context, saved.report.memberId)}**: ${describeRun({ ...draft.run, tickets: saved.report.tickets }, leader?.name)}\nReport \`${saved.id}\` · revision **${revision}**. Use /gvg correct to fix it.${tentativeNote}${evidenceNote}`),
         components: [],
         allowedMentions: { parse: [] },
       });
@@ -255,7 +342,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
   }
 
   return async (interaction) => {
-    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && interaction.customId?.startsWith(RUN_PREFIX)) {
+    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.() || interaction.isModalSubmit?.()) && interaction.customId?.startsWith(RUN_PREFIX)) {
       try {
         await runComponent(interaction);
       } catch (error) {
@@ -312,6 +399,7 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
           values = leaderChoices(context, mapWorkspace(context.workspace), memberId, query);
         }
         if (focus.name === "zone") values = timeZoneChoices(focus.value);
+        if (focus.name === "cheer") values = cheerChoices(context, focus.value);
         if (focus.name === "members" && context.actor.officer) values = memberListChoices(context, focus.value);
         if (focus.name === "remove") {
           const memberId = resolveMember(context, interaction.user.id, options.player);

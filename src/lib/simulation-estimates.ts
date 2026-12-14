@@ -1,13 +1,22 @@
 // Calculated team estimates from simulations. Pure (no Supabase) so they can be unit tested.
 // Recorded runs stay the source of truth: a calculated estimate is stored and shown apart from them.
 
-/** Damage dealt to one enemy over a simulation (sum of each turn's per-enemy range). */
-export interface EnemyDealt { enemyId: string; label: string; min: number; max: number; maxHp: number | null }
+/**
+ * Damage dealt to one enemy over a simulation, capped at its max HP: min / max over the rolls, and the average and
+ * quartiles (damage-distribution.ts). Simulations saved before averages were stored have only min / max.
+ */
+export interface EnemyDealt {
+  enemyId: string; label: string; min: number; max: number; maxHp: number | null;
+  mean?: number; p25?: number; p50?: number; p75?: number;
+}
 
-/** Center = the first enemy; side = the mean of the side enemies (0 when the battle had none). Max roll, as the engine scores. */
+/** The figure an estimate uses for one enemy: the average of the rolls (max roll for older saves without one). */
+export const dealtAverage = (e: EnemyDealt) => e.mean ?? e.max;
+
+/** Center = the first enemy; side = the mean of the side enemies (0 when the battle had none). Average of the damage rolls. */
 export function simulationUnitDamage(perEnemy: readonly EnemyDealt[]): { center: number; side: number } {
   const [center, ...sides] = perEnemy;
-  return { center: Math.round(center?.max ?? 0), side: sides.length ? Math.round(sides.reduce((sum, e) => sum + e.max, 0) / sides.length) : 0 };
+  return { center: Math.round(center ? dealtAverage(center) : 0), side: sides.length ? Math.round(sides.reduce((sum, e) => sum + dealtAverage(e), 0) / sides.length) : 0 };
 }
 
 export interface EstimateKey { teamId: string; challengeId: string; leaderSlot: number; circuit: number; tickets: 1 | 2 | 3 }

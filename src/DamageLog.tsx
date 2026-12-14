@@ -6,6 +6,7 @@ import {
   damageByTeam,
   entryPoints,
   formatDamage,
+  formatFloor,
   playerDamage,
   positions,
   summarizeChallenge,
@@ -42,8 +43,8 @@ export function DamageLog({
     fetchRunScores(challenge.id).then(setScores).catch(() => {});
   }, [challenge.id, reports]);
   const cells = useMemo(
-    () => summarizeChallenge(challenge, plan, reports),
-    [challenge, plan, reports],
+    () => summarizeChallenge(challenge, plan, reports, scores),
+    [challenge, plan, reports, scores],
   );
   const players = useMemo(() => playerDamage(cells), [cells]);
   const teams = useMemo(() => damageByTeam(cells.flatMap((c) => c.entries), templates), [cells, templates]);
@@ -133,7 +134,8 @@ export function DamageLog({
               <h2>Damage per team</h2>
               <p className="helper">
                 Attempts grouped by the saved team they match (alternates included), or by their exact pairs when no saved team matches.
-                Click a team to filter the log below.
+                Rates count each enemy only in runs where it survived; ≥ marks a minimum from runs that killed it.
+                Tentative runs are counted but left out of the rates. Click a team to filter the log below.
               </p>
             </div>
           </div>
@@ -146,6 +148,7 @@ export function DamageLog({
                   <th className="num">Tickets</th>
                   <th className="num">Measured damage</th>
                   <th className="num">Per ticket</th>
+                  <th className="num">Center / ticket</th>
                   <th>Players</th>
                   <th>Best attempt</th>
                 </tr>
@@ -162,10 +165,14 @@ export function DamageLog({
                       </span>
                       <small>{t.purpose}{t.team ? "" : " · not a saved team"}</small>
                     </td>
-                    <td className="num">{t.attempts}</td>
+                    <td className="num">
+                      {t.attempts}
+                      {t.tentative > 0 && <small title="Unplanned, or score and HP disagree: left out of the rates">{t.tentative} tentative</small>}
+                    </td>
                     <td className="num">{t.tickets}</td>
                     <td className="num">{formatDamage(t.damage)}</td>
-                    <td className="num strong">{formatDamage(t.perTicket)}</td>
+                    <td className="num strong" title={t.perTicketAtLeast ? "Every run killed an enemy, so this is a minimum" : undefined}>{formatFloor(t.perTicket, t.perTicketAtLeast)}</td>
+                    <td className="num" title={t.centerAtLeast ? "The center died in every run, so this is a minimum" : undefined}>{formatFloor(t.centerPerTicket, t.centerAtLeast)}</td>
                     <td>{t.players.map(name).join(", ")}</td>
                     <td>
                       {t.best ? (
@@ -277,7 +284,9 @@ export function DamageLog({
         </div>
         <p className="helper">
           Damage and HP left are per unit (center, left, right). Points come from the results screenshot when one was submitted;
-          ~ marks an estimate from damage ÷ the circuit's full HP × its points.
+          ~ marks an estimate from damage ÷ the circuit's full HP × its points. ≥ 💀 marks an enemy killed in that run: its damage
+          is a minimum (overkill is lost), while the enemies that survived show exact damage. Tentative runs (unplanned, or the
+          score and HP drop disagree by more than 5% of full HP) are shown but left out of team damage.
         </p>
         {entries.length ? (
           <div className="catalog-table-wrap">
@@ -301,7 +310,7 @@ export function DamageLog({
               </thead>
               <tbody>
                 {entries.map(({ cell, entry }) => (
-                  <tr key={entry.report.id} className={entry.report.cleared ? "cleared-row" : ""}>
+                  <tr key={entry.report.id} className={[entry.report.cleared ? "cleared-row" : "", entry.tentative ? "run-tentative-row" : ""].join(" ").trim()}>
                     <td>{entry.report.day}</td>
                     <td>
                       <button type="button" className="link-button inline" onClick={() => onSelectBattle(cell.leaderSlot, cell.circuit)}>
@@ -316,22 +325,28 @@ export function DamageLog({
                         {entry.report.status === "in_progress" ? " · in progress" : ""}
                         {entry.report.cleared ? " · cleared" : ""}
                       </small>
+                      {entry.tentative && (
+                        <span className="run-tentative" title={`Tentative: ${entry.tentative.text}. Shown, but left out of team damage.`}>
+                          tentative · {entry.tentative.reason === "unplanned" ? "unplanned" : "score ≠ HP"}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <TeamPreview team={entry.report.team} catalog={catalog} />
                     </td>
-                    <td className="num">{entry.report.tickets}</td>
+                    <td className="num" data-label="Tickets">{entry.report.tickets}</td>
                     {positions.map((p) => (
-                      <td className="num" key={p}>
-                        {formatDamage(entry.damage[p])}
+                      <td className={`num pos${entry.killed[p] ? " killed-cell" : ""}`} key={p} data-label={p[0].toUpperCase() + p.slice(1)}
+                        title={entry.killed[p] ? `${p} killed: at least ${formatDamage(entry.damage[p])} (overkill is lost)` : undefined}>
+                        {entry.killed[p] ? <>≥{formatDamage(entry.damage[p])} <span aria-label="killed">💀</span></> : formatDamage(entry.damage[p])}
                       </td>
                     ))}
-                    <td className="num">{entry.complete ? formatDamage(entry.total) : "—"}</td>
-                    <td className="num strong">{formatDamage(entry.perTicket)}</td>
-                    <td className="num">
+                    <td className="num pos" data-label="Total">{entry.complete ? formatFloor(entry.total, positions.some((p) => entry.killed[p])) : "—"}</td>
+                    <td className="num strong pos" data-label="Per ticket">{entry.perTicket === null ? "—" : formatFloor(entry.perTicket, positions.some((p) => entry.killed[p]))}</td>
+                    <td className="num" data-label="Points">
                       <Points points={entryPoints(challenge, entry, scores)} />
                     </td>
-                    <td className="hp-left-cell">
+                    <td className="hp-left-cell" data-label="HP left">
                       {positions.map((p) => {
                         const left = entry.hpAfter[p];
                         const full = cell.startHp[p];

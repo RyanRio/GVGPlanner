@@ -179,6 +179,15 @@ export function buildTeam(
   };
 }
 
+/** The team without its manual estimates for the given ticket counts (all of them when none are given). */
+export function clearEstimates(team: TeamTemplate, tickets?: number[]): TeamTemplate {
+  for (const t of tickets ?? []) if (![1, 2, 3].includes(t)) throw new Error(`--tickets takes 1, 2 or 3 (got ${t}).`);
+  const estimates = tickets?.length
+    ? Object.fromEntries(Object.entries(team.estimates).filter(([k]) => !tickets.includes(Number(k))))
+    : {};
+  return { ...team, estimates };
+}
+
 export function fielders(team: TeamTemplate, members: ImportedMember[]) {
   const out = { full: [] as string[], partial: [] as string[] };
   for (const m of members) {

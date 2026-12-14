@@ -85,6 +85,18 @@ export interface BattleReport {
   hp: { center: number | null; left: number | null; right: number | null };
   notes: string;
   updatedAt?: string;
+  /**
+   * Run context, for comparing calculated with recorded damage (all optional; null = not recorded).
+   * Absent keys keep the stored value when saving; null clears it.
+   */
+  /** Did a setup run before this one in the same battle? */
+  setupBefore?: boolean | null;
+  /** Roster player who cheered the run, and the cheering pair (SyncPairsTracker id). */
+  cheerMemberId?: string | null;
+  cheerPairId?: string | null;
+  /** Rotation used: a saved simulator battle for this leader and/or a short note. */
+  rotationSimulationId?: string | null;
+  rotationText?: string | null;
 }
 export const emptyBattlePlan = (): BattlePlan => ({
   version: 0,

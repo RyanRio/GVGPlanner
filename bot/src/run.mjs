@@ -1,10 +1,10 @@
 // Quick run submissions: a results screenshot (read by the Supabase Edge Function) or typed
 // HP % becomes a report draft, shown on a confirm card before anything is saved.
 import { randomBytes } from "node:crypto";
-import { dayFor, openingSteps, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
+import { dayFor, mapWorkspace, openingSteps, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
 import { inCrew, stepLabel, stepsForCell } from "../../shared/opening-lineup.mjs";
 import { interpretRun, parseHpPercentText, unitMaxHp, damageFraction, hpFromPercent } from "../../shared/run-result.mjs";
-import { compareRun, describeComparison } from "../../shared/damage-chain.mjs";
+import { compareRun, describeComparison, setupRanBefore, tentativeReason } from "../../shared/damage-chain.mjs";
 
 
 /** Lowest candidate circuit that this leader hasn't cleared yet (for the shared last score tier). */
@@ -182,7 +182,9 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
   if (!run.leaderSlot) throw new Error(`${run.warnings[0] ?? "Couldn't tell the leader."} Re-run with /gvg run leader:<slot>.`);
   if (!run.circuit) throw new Error("Couldn't tell the circuit from the base score. Re-run with /gvg run circuit:<n>.");
 
-  const cheer = extraction.cheer ? matchMemberName(extraction.cheer, context.members) : null;
+  // cheer: (picked from the roster) wins over the name read from the screenshot.
+  const cheerOption = options.cheer ? resolveCheerMember(context, options.cheer) : null;
+  const cheer = cheerOption ?? (extraction.cheer ? matchMemberName(extraction.cheer, context.members) : null);
   if (extraction.cheer && !cheer) run.warnings.push(`Cheered by "${extraction.cheer}" (not matched to a roster name).`);
   const choices = attemptChoices(workspace, memberId, run.leaderSlot, run.circuit);
   // purpose: picks the setup/attack attempt when both are planned here; otherwise it's the
@@ -216,11 +218,53 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     screenshotPath,
     notes: [options.notes, run.hpEstimated?.length && !options.cleared ? `${run.hpEstimated.join("/")} HP estimated (cut off in screenshot)` : "", cheer ?`Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
     cheer: cheer?.name ?? extraction.cheer ?? null,
+    cheerMemberId: cheer?.id ?? null,
+    // Filled in by the handler from the cheering player's roster (cheerPairChoices); null = unknown.
+    cheerPairs: [],
+    cheerPairId: null,
+    // null = follow the battle's report chain (setupBefore()); true/false = set by the submitter.
+    setupOverride: typeof options.setup_before === "boolean" ? options.setup_before : null,
+    rotationText: options.rotation?.trim() ? options.rotation.trim().slice(0, 500) : null,
     lineup,
     skipped,
     purpose: options.purpose ?? null,
     extraction,
   };
+}
+
+/** Roster member for cheer: (autocomplete sends the member id; typed names are fuzzy-matched). */
+export function resolveCheerMember(context, value) {
+  const text = String(value ?? "").trim();
+  const member = (context.members ?? []).find((m) => m.id === text) ?? matchMemberName(text, context.members);
+  if (!member) throw new Error(`No roster player "${text}" to credit the cheer to. Pick one from the list.`);
+  return member;
+}
+
+/** Autocomplete entries for cheer: active roster players. */
+export function cheerChoices(context, query = "") {
+  const q = squash(query);
+  return (context.members ?? [])
+    .filter((m) => m.active !== false && (!q || squash(`${m.name}${m.id}`).includes(q)))
+    .map((m) => ({ name: m.name, value: m.id }));
+}
+
+/** Did a setup run before this draft's run in its battle (the submitter's choice, else from the report chain)? */
+export function draftSetupBefore(draft, workspace) {
+  if (draft.setupOverride !== null && draft.setupOverride !== undefined) return draft.setupOverride;
+  const cell = workspace.cells.find((c) => c.leader_slot === draft.run.leaderSlot && c.circuit === draft.run.circuit);
+  const choice = draft.choices.find((c) => c.id === draft.attemptId) ?? null;
+  return setupRanBefore(
+    (cell?.attempts ?? []).map((a) => a.id),
+    workspace.reports.map((r) => ({ ...r, leaderSlot: r.leader_slot, updatedAt: r.updated_at ?? null })),
+    { leaderSlot: draft.run.leaderSlot, circuit: draft.run.circuit, attemptId: choice?.id ?? null },
+  );
+}
+
+/** Use the cheering player's cheer pairs: the only one is taken as the cheer pair; several are offered on the card. */
+export function setCheerPairs(draft, pairs) {
+  draft.cheerPairs = (pairs ?? []).filter((p) => p?.pairId).slice(0, 24);
+  draft.cheerPairId = draft.cheerPairs.length === 1 ? draft.cheerPairs[0].pairId : null;
+  return draft;
 }
 
 /** This run's damage: from the score when read, else the drop from the last reported HP. */
@@ -234,10 +278,35 @@ export function runDamage(run, workspace, roundStats) {
 }
 
 /**
+ * Is the draft's run tentative (saved and shown, but left out of team damage)? Unplanned (no planned
+ * attempt or opening-lineup step), or its score and HP drop disagree by more than 5% of full HP.
+ * Returns null or { reason, text } (shared tentativeReason).
+ */
+export function draftTentative(draft, workspace, roundStats) {
+  if (draft.skipped) return null;
+  const run = draft.run;
+  const before = previousHp(workspace, roundStats, run.leaderSlot, run.circuit);
+  const after = run.cleared ? { center: 0, left: 0, right: 0 } : run.hp;
+  const keys = ["center", "left", "right"];
+  const known = before && after && keys.every((k) => before[k] != null && after[k] != null);
+  const full = unitMaxHp(roundStats, run.circuit);
+  return tentativeReason({
+    planned: Boolean(draft.choices.find((c) => c.id === draft.attemptId)) || Boolean(draft.lineup),
+    chainTotal: known ? keys.reduce((s, k) => s + Math.max(0, before[k] - after[k]), 0) : null,
+    scoreTotal: run.score != null ? run.damage ?? null : null,
+    fullTotal: full ? full.center + full.left + full.right : null,
+  });
+}
+
+/**
  * Lines comparing the draft's damage per ticket with earlier runs on this leader: the team of the
  * attempt picked on the card (or other teams on this leader when there is none). Empty when skipped.
+ * history (optional, from backend.damageHistory): { scores, earlier } — screenshot scores mark
+ * earlier runs whose score and HP drop disagree as tentative; earlier challenges are the fallback
+ * for a team with no runs on this leader yet. The run itself is flagged tentative when it's
+ * unplanned (no planned attempt or opening-lineup step) or its score and HP drop disagree.
  */
-export function comparisonLines(draft, context, workspace, templates) {
+export function comparisonLines(draft, context, workspace, templates, history = null) {
   if (draft.skipped) return [];
   const choice = draft.choices.find((c) => c.id === draft.attemptId) ?? null;
   const roundStats = context.challenge.roundStats ?? [];
@@ -255,12 +324,17 @@ export function comparisonLines(draft, context, workspace, templates) {
       hpBefore: previousHp(workspace, roundStats, run.leaderSlot, run.circuit),
       hpAfter: run.cleared ? { center: 0, left: 0, right: 0 } : run.hp,
       excludeAttemptId: choice?.id ?? null,
+      planned: Boolean(choice) || Boolean(draft.lineup),
+      scoreDamage: run.score != null ? run.damage ?? null : null,
     },
     {
       reports: workspace.reports.map((r) => ({ ...r, leaderSlot: r.leader_slot, updatedAt: r.updated_at ?? null })),
       cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attemptIds: (c.attempts ?? []).map((a) => a.id) })),
       roundStats,
       templates: templates ?? [],
+      scores: history?.scores ?? null,
+      opening: openingSteps(workspace),
+      earlier: history?.earlier ?? [],
     },
   );
   const leaderName = context.challenge.leaders.find((l) => l.slot === run.leaderSlot)?.name ?? "this leader";
@@ -289,6 +363,14 @@ export function finalizeRun(draft, context) {
     hp: draft.skipped ? { center: null, left: null, right: null } : draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
     notes: [draft.notes || (draft.skipped ? "Skipped" : draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
   };
+  // Run context for comparing calculated with recorded damage (not for skipped runs).
+  if (!draft.skipped)
+    Object.assign(report, {
+      setupBefore: draftSetupBefore(draft, mapWorkspace(context.workspace)),
+      cheerMemberId: draft.cheerMemberId ?? null,
+      cheerPairId: draft.cheerPairId ?? null,
+      rotationText: draft.rotationText ?? null,
+    });
   const fraction = draft.run.damageFraction ?? damageFraction(draft.run.score, draft.run.baseScore);
   return {
     id: choice?.report?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:report`),

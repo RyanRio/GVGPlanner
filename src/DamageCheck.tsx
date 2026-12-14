@@ -2,15 +2,17 @@
 // enemy unit of a circuit. Read-only. Loaded lazily (engine + data are fetched on first open).
 import { useEffect, useState } from "react";
 import { runDamageCheck, type DamageCheckResult } from "./lib/battle-engine";
-import { teamDamage } from "./lib/team-planning";
+import { teamDamage, type EarlierDamage } from "./lib/team-planning";
 import type { CellSummary } from "./lib/damage-log";
 import type { CalculatedEstimate } from "./lib/simulations-data";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
+import { DamageFigure } from "./DamageFigure";
 // Trace steps carry multipliers (e.g. ×10.5) as well as integers: keep their decimals.
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+const whole = (n: number) => Math.round(n).toLocaleString();
 
-export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary[]; calculated: CalculatedEstimate[] }) {
+export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[] }) {
   const setup = useTeamSetup(props);
   const { team, slots, unit, tickets, ticketTable, enemySetup, circuit, unitPosition } = setup;
   const [result, setResult] = useState<DamageCheckResult | null>(null);
@@ -29,13 +31,13 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   }, [slots, unit, tickets, ticketTable, enemySetup]);
 
   if (!setup.attackTeams.length) return <p className="empty-state">Save a three-pair team first; the damage check runs on saved teams.</p>;
-  const recorded = team ? teamDamage(team, props.cells)[tickets] : undefined;
+  const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;
   const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === circuit && c.tickets === tickets) : undefined;
 
   return (
     <div className="step-body damage-check">
       <p className="helper">
-        BattlePlanner's damage engine on one team at battle start: every move's damage per target over the 11 damage rolls, from the member's roster and saved builds.
+        BattlePlanner's damage engine on one team at battle start: every move's average damage per target over the 11 damage rolls (open a figure for its range and quartiles), from the member's roster and saved builds.
         Recorded runs (Damage Log) stay the source of truth; use this to plan rotations and to see what a build changes.
       </p>
       <TeamSetupControls setup={setup} />
@@ -49,7 +51,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
           <ProtectionList protections={result.protections} />
           <div className="catalog-table-wrap">
             <table className="data-table damage-table" aria-busy={running}>
-              <thead><tr><th>Pair</th><th>Move</th><th className="num">Damage per target</th><th className="num">Targets</th><th>Result</th></tr></thead>
+              <thead><tr><th>Pair</th><th>Move</th><th className="num">Damage per target (avg)</th><th className="num">Targets</th><th>Result</th></tr></thead>
               <tbody>
                 {result.rows.map((r, i) => (
                   <tr key={i} className={r.isSync ? "sync-row" : ""}>
@@ -66,7 +68,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
                         </div>
                       </details>
                     </td>
-                    <td className="num">{fmt(r.min)}–{fmt(r.max)}</td>
+                    <td className="num"><DamageFigure stats={r.stats} format={whole} /></td>
                     <td className="num">{r.targetsHit}</td>
                     <td><span className={`exact-badge ${r.exact ? "exact" : r.engineExact ? "partial" : "inexact"}`}
                       title={r.exact ? "Every mechanic involved is modelled." : r.engineExact ? "The team's mechanics are modelled; the enemy's effects are not." : "Some of the team's mechanics are not modelled; see the assumptions."}>

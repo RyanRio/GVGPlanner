@@ -242,6 +242,15 @@ export const command = new SlashCommandBuilder()
       )
       .addBooleanOption((o) =>
         o.setName("compare").setDescription("Also compare damage per ticket with earlier runs of this team on this leader"),
+      )
+      .addStringOption((o) =>
+        o.setName("cheer").setDescription("Who cheered this run (read from a screenshot when there is one)").setAutocomplete(true),
+      )
+      .addBooleanOption((o) =>
+        o.setName("setup_before").setDescription("Did a setup run before this one? (default: from this battle's reports)"),
+      )
+      .addStringOption((o) =>
+        o.setName("rotation").setDescription("Optional: the rotation used (moves in order, or a saved rotation's name)").setMaxLength(500),
       );
     return day(player(s));
   });

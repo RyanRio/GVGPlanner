@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
-import { damageByTeam, entryPoints, formatDamage, parseHpInput, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
+import { damageByTeam, entryPoints, formatDamage, formatFloor, parseHpInput, playerDamage, summarizeCell, summarizeChallenge } from "../../src/lib/damage-log";
 import type { TeamTemplate } from "../../src/lib/team-planning";
 import type { GymChallenge } from "../../src/types";
 
@@ -139,4 +139,21 @@ test("damage groups by saved team (alternates count) or exact pairs, setup apart
     ["pairs:d,e", "setup", 1, 1, 1_000_000, ["ryan"]],
   ]);
   assert.equal(rows[0].best?.report.memberId, "pab");
+});
+
+test("team rows: per-enemy rates (a dead side doesn't drop the center), floors marked, tentative runs counted but left out", () => {
+  const saved = { id: "t1", name: "Rock A", purpose: "attack", types: ["Rock"], slots: [
+    { pairId: "a", alternates: [] }, { pairId: "b", alternates: [] }, { pairId: "c", alternates: [] },
+  ] } as unknown as TeamTemplate;
+  const sides = report({ leaderSlot: 2, team: ["a", "b", "c"], tickets: 2, hp: { center: 6_000_000, left: 0, right: 0 } }); // 2M center, sides killed
+  const odd = report({ leaderSlot: 3, team: ["a", "b", "c"], tickets: 2, hp: { center: 0, left: 4_000_000, right: 4_000_000 } });
+  const plan: BattlePlan = { ...emptyBattlePlan(), cells: [{ leaderSlot: 2, circuit: 4, overridden: false, notes: "", attempts: [
+    { id: sides.attemptId, memberId: "pab", purpose: "attack", tickets: 2, day: 1, team: ["a", "b", "c"], notes: "" },
+  ] }] };
+  const entries = summarizeChallenge(challenge, plan, [sides, odd]).flatMap((c) => c.entries);
+  assert.deepEqual(entries.map((e) => e.tentative?.reason ?? null), [null, "unplanned"]);
+  assert.deepEqual(entries[0]!.killed, { center: false, left: true, right: true });
+  const [row] = damageByTeam(entries, [saved]);
+  assert.deepEqual([row!.attempts, row!.tentative, row!.centerPerTicket, row!.centerAtLeast, row!.perTicket, row!.perTicketAtLeast], [2, 1, 1_000_000, false, 5_000_000, true]);
+  assert.equal(formatFloor(row!.perTicket, row!.perTicketAtLeast), "≥5.0M");
 });

@@ -12,7 +12,7 @@
 import type { CatalogPair, GymChallenge, ImportedMember, ImportedPair } from "../types";
 import { isGeneralistSection, type TypePairEntry } from "./type-pair-catalog";
 import type { CellSummary } from "./damage-log";
-import { reportMatchesTeam as sharedReportMatchesTeam } from "../../shared/damage-chain.mjs";
+import { challengeShortName, enemySummary, reportMatchesTeam as sharedReportMatchesTeam } from "../../shared/damage-chain.mjs";
 
 /** Legacy single-type label for teams that apply to every leader (stored in the old `type` column). */
 export const OFF_TYPE = "Off-type";
@@ -41,6 +41,17 @@ export interface TeamTemplate {
   estimates: Partial<Record<TicketCount, UnitDamage>>;
   notes: string;
   updatedAt?: string;
+}
+
+/**
+ * Pairs that can cheer: the Pair Catalog's Cheer section plus every pair (alternates included) of
+ * the saved cheer teams.
+ */
+export function cheerPairIds(teams: Pick<TeamTemplate, "purpose" | "slots">[], typeCatalog: { usefulType: string; pairId: string }[]) {
+  const ids = new Set(typeCatalog.filter((e) => e.usefulType === "Cheer").map((e) => e.pairId));
+  for (const t of teams)
+    if (t.purpose === "cheer") for (const s of t.slots) for (const id of [s.pairId, ...(s.alternates ?? [])]) if (id) ids.add(id);
+  return ids;
 }
 
 /* ---------------- Types ---------------- */
@@ -185,8 +196,18 @@ export function fieldTeam(team: Pick<TeamTemplate, "slots">, member: ImportedMem
 
 /* ---------------- Damage values: estimate + actuals ---------------- */
 
-export type DamageValue = UnitDamage & { source: "measured" | "estimate" | "scaled"; samples: number; scaling?: "fitted" | "linear" };
+export type DamageValue = UnitDamage & {
+  source: "measured" | "estimate" | "scaled";
+  samples: number;
+  scaling?: "fitted" | "linear";
+  /** Only a minimum: no run left that enemy alive, so the value comes from runs that killed it. */
+  atLeast?: { center?: boolean; side?: boolean };
+  /** Measured in an earlier challenge (short name, e.g. "No. 5"): the team has no qualifying run in this one yet. */
+  from?: string;
+};
 export type TeamDamage = Partial<Record<TicketCount, DamageValue>>;
+/** An earlier challenge's damage log, used as a fallback for teams with no qualifying run in the current one. */
+export type EarlierDamage = { challengeId: string; name: string; cells: CellSummary[] };
 
 /** A report used this team when every slot is covered by its primary pair or an alternate. */
 export function reportMatchesTeam(team: Pick<TeamTemplate, "slots">, reportTeam: string[]) {
@@ -210,7 +231,7 @@ export function linearEstimates(perTicket: UnitDamage): Record<TicketCount, Unit
 export function fittedTicketRatios(cells: CellSummary[]): Partial<Record<`${TicketCount}/${TicketCount}`, number>> {
   const byTeam = new Map<string, Partial<Record<TicketCount, number[]>>>();
   for (const e of cells.flatMap((c) => c.entries)) {
-    if (!e.complete || e.lowerBound || e.report.purpose !== "attack" || !e.report.team?.length || !e.report.tickets) continue;
+    if (!e.complete || e.lowerBound || e.tentative || e.report.purpose !== "attack" || !e.report.team?.length || !e.report.tickets) continue;
     const key = [...e.report.team].sort().join(",");
     const row = byTeam.get(key) ?? {};
     (row[e.report.tickets as TicketCount] ??= []).push(e.total);
@@ -228,39 +249,81 @@ export function fittedTicketRatios(cells: CellSummary[]): Partial<Record<`${Tick
 }
 
 /**
- * Measured averages from the Damage Log (center, and the mean of the two sides) override estimates for the same ticket
- * count. Runs whose damage is only a minimum (a clear, or a side at 0 HP) are left out. Missing counts scale from the
- * best known one with ratios fitted from the gym's runs, or linearly when too few teams have runs at both counts.
+ * Measured damage for one ticket count from a damage log, per enemy: the center from runs the center survived (even
+ * when the sides died), the sides from each side that survived. With no surviving run for an enemy, the runs that
+ * killed it give a floor (atLeast). Tentative runs are left out. null = no qualifying run.
+ */
+function measuredDamage(team: TeamTemplate, cells: CellSummary[], t: TicketCount): DamageValue | null {
+  const purpose = team.purpose === "attack" ? "attack" : "setup";
+  const entries = cells.flatMap((c) => c.entries).filter((e) =>
+    !e.tentative && e.report.tickets === t && e.report.purpose === purpose && reportMatchesTeam(team, e.report.team)
+    && (["center", "left", "right"] as const).some((p) => e.exact[p] || e.killed[p]));
+  if (!entries.length) return null;
+  const s = enemySummary(entries);
+  const fallback = team.estimates[t];
+  const atLeast: DamageValue["atLeast"] = {};
+  // A part with no data at all (e.g. sides already dead in every run) takes the manual estimate, else a floor of 0.
+  if (s.center.atLeast || (s.center.value === null && !fallback)) atLeast.center = true;
+  if (s.side.atLeast || (s.side.value === null && !fallback)) atLeast.side = true;
+  return {
+    center: s.center.value ?? fallback?.center ?? 0,
+    side: s.side.value ?? fallback?.side ?? 0,
+    source: "measured",
+    samples: entries.length,
+    ...(atLeast.center || atLeast.side ? { atLeast } : {}),
+  };
+}
+
+/**
+ * Measured averages from the Damage Log (center, and per side) override estimates for the same ticket count. Each
+ * enemy uses only runs where it survived (exact); an enemy that died only gives a floor ("≥"). Tentative runs are left
+ * out. A team with no qualifying run in this challenge uses its runs from the most recent earlier challenge that has
+ * one (`earlier`, most recent first; labelled with `from`). Missing counts scale from the best known one with ratios
+ * fitted from the gym's runs, or linearly when too few teams have runs at both counts.
  */
 export function teamDamage(
   team: TeamTemplate,
   cells: CellSummary[],
+  earlier: EarlierDamage[] = [],
 ): TeamDamage {
+  const sources: { cells: CellSummary[]; from?: string }[] = [{ cells }, ...earlier.map((e) => ({ cells: e.cells, from: challengeShortName(e.name) }))];
+  const source = sources.find((s) => ([1, 2, 3] as TicketCount[]).some((t) => measuredDamage(team, s.cells, t))) ?? sources[0]!;
   const result: TeamDamage = {};
   for (const t of [1, 2, 3] as TicketCount[]) {
-    const samples = cells.flatMap((c) =>
-      c.entries
-        .filter((e) => e.complete && !e.lowerBound && e.report.tickets === t && e.report.purpose === (team.purpose === "attack" ? "attack" : "setup") && reportMatchesTeam(team, e.report.team))
-        .map((e) => ({ center: e.damage.center!, side: (e.damage.left! + e.damage.right!) / 2 })),
-    );
-    if (samples.length)
-      result[t] = {
-        center: samples.reduce((s, x) => s + x.center, 0) / samples.length,
-        side: samples.reduce((s, x) => s + x.side, 0) / samples.length,
-        source: "measured",
-        samples: samples.length,
-      };
+    const measured = measuredDamage(team, source.cells, t);
+    if (measured) result[t] = source.from ? { ...measured, from: source.from } : measured;
     else if (team.estimates[t] && (team.estimates[t]!.center > 0 || team.estimates[t]!.side > 0))
       result[t] = { ...team.estimates[t]!, source: "estimate", samples: 0 };
   }
   const known = ([3, 2, 1] as TicketCount[]).find((t) => result[t]);
-  const ratios = fittedTicketRatios(cells);
+  // Ratios from this challenge's runs, filled in from earlier challenges where this one has too few teams yet.
+  const ratios = { ...fittedTicketRatios(earlier.flatMap((e) => e.cells)), ...fittedTicketRatios(cells) };
   if (known)
     for (const t of [1, 2, 3] as TicketCount[]) {
       if (result[t]) continue;
       const fitted = ratios[`${t}/${known}`];
       const ratio = fitted ?? t / known;
-      result[t] = { center: result[known]!.center * ratio, side: result[known]!.side * ratio, source: "scaled", samples: 0, scaling: fitted ? "fitted" : "linear" };
+      const base = result[known]!;
+      result[t] = {
+        center: base.center * ratio, side: base.side * ratio, source: "scaled", samples: 0, scaling: fitted ? "fitted" : "linear",
+        ...(base.atLeast ? { atLeast: base.atLeast } : {}), ...(base.from ? { from: base.from } : {}),
+      };
     }
   return result;
+}
+
+/** "≥14.0M center · 10.0M sides" for a team damage value. */
+export function damageValueText(v: DamageValue, format: (n: number) => string) {
+  return `${v.atLeast?.center ? "≥" : ""}${format(v.center)} center · ${v.atLeast?.side ? "≥" : ""}${format(v.side)} sides`;
+}
+
+/** Tooltip for a team damage value: where it comes from. */
+export function damageValueTitle(v: DamageValue | undefined) {
+  if (!v) return "no estimate";
+  const parts = [v.source === "measured" ? "measured" : v.source === "estimate" ? "manual estimate" : "scaled"];
+  if (v.samples) parts.push(`${v.samples} run${v.samples > 1 ? "s" : ""}`);
+  if (v.from) parts.push(`from ${v.from}: no qualifying run in this challenge yet`);
+  if (v.scaling) parts.push(v.scaling === "fitted" ? "ticket ratio fitted from the gym's runs" : "linear: too few runs to fit a ticket ratio");
+  if (v.atLeast?.center || v.atLeast?.side) parts.push("≥ = only runs that killed that enemy, so a minimum");
+  return parts.join(" · ");
 }

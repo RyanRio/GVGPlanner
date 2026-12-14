@@ -42,6 +42,16 @@ export function mapBattleWorkspace(data: RawBattleWorkspace): {
       hp: r.hp,
       notes: r.notes,
       updatedAt: r.updated_at,
+      // Guests' snapshot leaves the run context out; keep the keys absent then.
+      ...("setup_before" in r
+        ? {
+            setupBefore: r.setup_before ?? null,
+            cheerMemberId: r.cheer_member_slug ?? null,
+            cheerPairId: r.cheer_pair_id ?? null,
+            rotationSimulationId: r.rotation_simulation_id ?? null,
+            rotationText: r.rotation_text ?? null,
+          }
+        : {}),
     })),
   };
 }
@@ -77,5 +87,10 @@ export interface RawBattleWorkspace {
     hp: BattleReport["hp"];
     notes: string;
     updated_at: string;
+    setup_before?: boolean | null;
+    cheer_member_slug?: string | null;
+    cheer_pair_id?: string | null;
+    rotation_simulation_id?: string | null;
+    rotation_text?: string | null;
   }[];
 }

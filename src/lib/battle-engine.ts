@@ -5,6 +5,7 @@ import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBatt
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild } from "./battle-builds";
+import { DISTRIBUTION_ASSUMPTION, damageDistribution, rollStats, rollsFromRange, type DamageStats, type RollHit } from "./damage-distribution";
 import {
   buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
   type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
@@ -146,9 +147,8 @@ export interface DamageRow {
   pair: string;
   action: string;
   isSync: boolean;
-  /** Per target hit, over the 11 rolls. */
-  min: number;
-  max: number;
+  /** Per target hit, over the 11 equally likely rolls (mean = the figure shown). */
+  stats: DamageStats;
   targetsHit: number;
   hits: number;
   engineExact: boolean;
@@ -179,7 +179,8 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
   const assumptions = [...team.assumptions, ...enemyAssumptions,
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table).`,
-    "First action from the battle-start state after entry effects; three opponents on the field, damage shown per target hit."];
+    "First action from the battle-start state after entry effects; three opponents on the field, damage shown per target hit.",
+    DISTRIBUTION_ASSUMPTION];
 
   const byPair = engine.mechanicsByTeam(builds, kit.mechanics);
   let state: EngineBattleState = { ...engine.initialBattleState(builds.map((b) => b.pair.id)), opponentsOnField: 3, syncBuffRanks };
@@ -200,7 +201,7 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
       pair: team.labels[index] ?? pair?.displayName ?? action.actorPairId,
       action: action.label,
       isSync: pair?.syncMove?.id === Number(action.id.split("@")[0]),
-      min: Math.min(...perTarget), max: Math.max(...perTarget),
+      stats: rollStats(perTarget),
       targetsHit: result.targetsHit, hits: result.hits,
       engineExact: result.exact, exact: result.exact && unmodelled.length === 0,
       assumptions: result.assumptions, warnings: result.warnings.map((w) => w.message), trace: result.damage.trace,
@@ -237,7 +238,8 @@ export async function startSimulation(input: {
   const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup);
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
   const assumptions = [...team.assumptions, ...enemyAssumptions,
-    `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`];
+    `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
+    DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP."];
   const side = input.side;
   if (input.opponentCount > 1 && side) {
     if (side.defense !== input.center.defense || side.specialDefense !== input.center.specialDefense || side.weakness !== input.center.weakness)
@@ -270,12 +272,14 @@ export async function sessionFromReference(raw: unknown): Promise<BattleSession>
   return kit.engine.fromReference(ref, pairs, kit.mechanics);
 }
 
-/** Per-enemy damage dealt over a session (sum of each turn's per-enemy min/max). */
-export function damageDealt(session: BattleSession): Record<string, [number, number]> {
-  const out: Record<string, [number, number]> = {};
-  for (const turn of session.history) for (const hit of turn.perEnemy) {
-    const [lo, hi] = out[hit.targetId] ?? [0, 0];
-    out[hit.targetId] = [lo + hit.range[0], hi + hit.range[1]];
-  }
-  return out;
+/**
+ * Per-enemy and total damage dealt over a session: each turn's per-enemy rolls are independent hits, capped at each
+ * enemy's max HP (see damage-distribution.ts). Turns saved without roll lists use 11 rolls spread over their range.
+ */
+export function damageDealt(session: BattleSession): { perEnemy: Record<string, DamageStats>; total: DamageStats } {
+  const hits: RollHit[] = session.history.flatMap((turn) => turn.perEnemy.map((hit) => ({
+    enemyId: hit.targetId, rolls: hit.rolls?.length ? hit.rolls.map((r) => r.damage) : rollsFromRange(hit.range),
+  })));
+  const hpCaps = Object.fromEntries(session.enemies.map((e) => [e.id, e.maxHp ?? null]));
+  return damageDistribution(hits, { hpCaps });
 }

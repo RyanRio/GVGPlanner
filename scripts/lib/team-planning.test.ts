@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import {
-  buildLabel, damageProfile, fieldTeam, linearEstimates, reportMatchesTeam,
+  buildLabel, cheerPairIds, damageProfile, damageValueText, damageValueTitle, fieldTeam, linearEstimates, reportMatchesTeam,
   ruleTags, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
 } from "../../src/lib/team-planning";
 import { summarizeChallenge } from "../../src/lib/damage-log";
@@ -92,15 +92,51 @@ test("measured center/side damage overrides estimates, as reported", () => {
   assert.equal(d[1]!.source, "estimate");
 });
 
-test("runs that only show a minimum (a clear or a dead side) are left out of team damage", () => {
+test("a kill caps only that enemy: survivors of the same run count exactly; kills alone give a floor", () => {
   const t = team({ estimates: {} });
   const reports = [
     report({ leaderSlot: 1, circuit: 4, tickets: 3, hp: { center: 2_000_000, left: 0, right: 3_000_000 } }), // left side died
     report({ leaderSlot: 2, circuit: 4, tickets: 3, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } }),
   ];
   const d = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), reports));
-  assert.equal(d[3]!.samples, 1);
-  assert.deepEqual([d[3]!.center, d[3]!.side], [4_000_000, 2_000_000]);
+  assert.equal(d[3]!.samples, 2);
+  // Center: (6M + 4M) / 2, both exact. Sides: the right side of run 1 (1M) and both of run 2 (2M each); the killed left is out.
+  assert.deepEqual([d[3]!.center, d[3]!.side], [5_000_000, 5_000_000 / 3]);
+  assert.equal(d[3]!.atLeast, undefined);
+  // Only a clear: everything died, so the values are floors.
+  const floor = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), [report({ leaderSlot: 3, circuit: 4, tickets: 3, cleared: true })]));
+  assert.deepEqual([floor[3]!.center, floor[3]!.side, floor[3]!.atLeast], [8_000_000, 4_000_000, { center: true, side: true }]);
+  assert.equal(damageValueText(floor[3]!, (n) => `${n / 1e6}M`), "≥8M center · ≥4M sides");
+});
+
+test("tentative runs (unplanned, or score vs HP mismatch) stay out of team damage", () => {
+  const t = team({ estimates: {} });
+  const planned = report({ leaderSlot: 1, circuit: 4, tickets: 3, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } });
+  const stray = report({ leaderSlot: 2, circuit: 4, tickets: 3, hp: { center: 1_000_000, left: 1_000_000, right: 1_000_000 } });
+  const cell = (r: BattleReport) => ({ leaderSlot: r.leaderSlot, circuit: r.circuit, overridden: false, notes: "",
+    attempts: [{ id: r.attemptId, memberId: r.memberId, purpose: r.purpose, tickets: r.tickets, day: 1, team: r.team, notes: "" }] });
+  const plan = { ...emptyBattlePlan(), cells: [cell(planned)] };
+  const d = teamDamage(t, summarizeChallenge(challenge, plan, [planned, stray]));
+  assert.deepEqual([d[3]!.samples, d[3]!.center], [1, 4_000_000]);
+  // The planned run's screenshot score says it dealt 16M (the whole C4), not the 8M HP drop: tentative too.
+  const scores = new Map([[planned.id, { score: 160_000, baseScore: 160_000 }]]);
+  const cells = summarizeChallenge(challenge, plan, [planned], scores);
+  assert.equal(cells[0]!.entries[0]!.tentative?.reason, "mismatch");
+  assert.equal(teamDamage(t, cells)[3], undefined);
+});
+
+test("no qualifying run in this challenge: the most recent earlier challenge's runs, labelled, until one exists", () => {
+  const t = team({ estimates: linearEstimates({ center: 1e6, side: 0.5e6 }) });
+  // No. 5 had other HP: C4 = 20M center, 10M sides. The team did 5M center, 2M per side there.
+  const no5 = { roundStats: [{ roundNumber: 4, points: 1, middleHp: 20_000_000, sideHp: 10_000_000 }] };
+  const earlier = [{ challengeId: "c5", name: "Pasio Gym Battle No. 5",
+    cells: summarizeChallenge(no5, emptyBattlePlan(), [report({ leaderSlot: 6, circuit: 4, tickets: 3, hp: { center: 15_000_000, left: 8_000_000, right: 8_000_000 } })]) }];
+  const before = teamDamage(t, [], earlier);
+  assert.deepEqual([before[3]!.source, before[3]!.from, before[3]!.center, before[3]!.side], ["measured", "No. 5", 5_000_000, 2_000_000]);
+  assert.match(damageValueTitle(before[3]), /from No\. 5/);
+  assert.equal(before[1]!.source, "estimate");
+  const now = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), [report({ circuit: 4, tickets: 3, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } })]), earlier);
+  assert.deepEqual([now[3]!.from, now[3]!.center], [undefined, 4_000_000]);
 });
 
 test("missing ticket counts scale by ratios fitted from teams with runs at both counts (≥3 teams), else linearly", () => {
@@ -134,4 +170,15 @@ test("teams list the weakness types they're for; empty = every leader", () => {
   const offAttack = team({ types: [], slots: [{ pairId: "phys", alternates: [] }] });
   const profile = damageProfile(offAttack, typeCatalog, catalog);
   assert.ok(!teamFitsBattle(offAttack, profile, rulesFor(7, 1), "Fighting"));
+});
+
+test("cheer pairs: the catalog's Cheer section plus saved cheer teams, alternates included", () => {
+  const ids = cheerPairIds(
+    [
+      { purpose: "cheer", slots: [{ pairId: "c1", alternates: ["c2"] }] },
+      { purpose: "attack", slots: [{ pairId: "a1", alternates: [] }] },
+    ],
+    [{ usefulType: "Cheer", pairId: "c3" }, { usefulType: "Fire", pairId: "f1" }],
+  );
+  assert.deepEqual([...ids].sort(), ["c1", "c2", "c3"]);
 });

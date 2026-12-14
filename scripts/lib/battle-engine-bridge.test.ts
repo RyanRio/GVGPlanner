@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPairCrosswalk, engineBuild, enemyFromUnit, mapEnemyPassive, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
+import { FIELD_DR_FRACTION, buildPairCrosswalk, engineBuild, enemyFromUnit, mapEnemyPassive, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 
 const pair = (id: string, trackerPairId: string, extra: Partial<EnginePairRef> = {}): EnginePairRef & { grid: EngineGridCell[] } => ({
@@ -59,7 +59,9 @@ test("enemy passives: only unambiguous texts are modelled; the rest keep their t
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 3")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.3 }] });
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 9")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.7 }] });
   assert.equal(mapEnemyPassive("Survivor Mentality"), null); // only while in a pinch: conditional
-  assert.equal(mapEnemyPassive("Debut: Continuous Physical DR on Field"), null); // strength not stated
+  assert.deepEqual(mapEnemyPassive("Debut: Continuous Physical DR on Field")?.enemy, { damageReductions: [{ category: "physical", fraction: FIELD_DR_FRACTION }] });
+  assert.deepEqual(mapEnemyPassive("Debut: Continuous Special DR on Field")?.enemy, { damageReductions: [{ category: "special", fraction: FIELD_DR_FRACTION }] });
+  assert.match(mapEnemyPassive("Debut: Continuous Special DR on Field")!.effect.modelled, /placeholder/);
   assert.equal(mapEnemyPassive("Debut: Continuous Ghost Zone"), null);
   assert.deepEqual(mapEnemyPassive("Debut: Continuous Sun")?.field, { kind: "weather", id: "Sun", side: "opponents", remainingActions: null });
   const r = enemyFromUnit({ ...unit, passives: ["Sterner Stuff 2", "Debut: Endure", "Debut: Continuous Sandstorm", "Unbending"], adjustments: [], damageReduction: "All Enemy - Level 4" });

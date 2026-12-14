@@ -57,7 +57,7 @@ declare module "@battleplanner/engine" {
   export interface SessionBuildPair { id: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
   export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; maximumUses?: number; targetPairId?: string }
   export interface SessionTurn {
-    action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number] }>;
+    action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number]; rolls?: Array<{ roll: number; damage: number }> }>;
     calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[];
   }
   export interface BattleSession {

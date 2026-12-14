@@ -62,6 +62,9 @@ TEAM WRITES  (preview; add --apply to save)
             "all" (every leader; an attack team for all types is off-type). Same name/--id updates
             that team; --type may then be left out to keep its types.
             --est tickets=centerM/sideM (millions). --alt slot=alternate ids (slot 1–3).
+  estimates-clear --team id|name[,id|name ...] [--tickets 1,2,3]
+                                         remove manual estimates (all ticket counts unless --tickets);
+                                         the team then shows recorded damage or "unknown"
 
 AVAILABILITY  (timezones, notes, free/busy/tentative entries; same data as /gvg online)
   availability [--member M]              everyone's timezone, status now and live entries
@@ -639,6 +642,21 @@ try {
       }
       await teamData.saveTeamTemplate(team);
       console.log(`\nSaved team ${team.id} to ${target}.`);
+      break;
+    }
+    case "estimates-clear": {
+      const tickets = has("tickets") ? need("tickets").split(",").map((s) => Number(s.trim())) : undefined;
+      const teams = need("team").split(",").map((s) => s.trim()).filter(Boolean).map((ref) => ops.resolveTeam(ctx, ref));
+      const changed = teams.map((t) => ops.clearEstimates(t, tickets)).filter((t, i) => JSON.stringify(t.estimates) !== JSON.stringify(teams[i]!.estimates));
+      const est = (t: { estimates: typeof teams[number]["estimates"] }) => Object.entries(t.estimates).map(([k, v]) => `${k}t ${(v!.center / 1e6).toFixed(1)}M/${(v!.side / 1e6).toFixed(1)}M`).join(", ") || "none";
+      for (const t of changed) console.log(`UPDATE team "${t.name}" (${t.id})\n   est: ${est(teams.find((o) => o.id === t.id)!)}  →  ${est(t)}`);
+      if (!changed.length) { console.log("Nothing to clear."); break; }
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      for (const t of changed) await teamData.saveTeamTemplate(t);
+      console.log(`\nCleared estimates on ${changed.length} team(s) in ${target}.`);
       break;
     }
     case "availability": {

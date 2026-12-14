@@ -7,6 +7,7 @@
     "dev": "node scripts/build-battle-data.mjs && vite",
     "build": "node scripts/build-battle-data.mjs && tsc -b && vite build",
     "battle:data": "node scripts/build-battle-data.mjs",
+    "battleplanner:update": "node scripts/update-battleplanner.mjs",
     "preview": "vite preview",
     "seed:catalog": "node scripts/generate-sync-pairs-seed.mjs",
     "seed:auth-local": "node scripts/seed-local-auth.mjs",
@@ -40,7 +41,7 @@
     "agent": "tsx scripts/gvg-agent.ts",
     "test:agent": "tsx --test scripts/lib/agent-ops.test.ts",
     "engine:preview": "tsx scripts/battle-engine-preview.ts",
-    "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts"
+    "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts scripts/lib/damage-distribution.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

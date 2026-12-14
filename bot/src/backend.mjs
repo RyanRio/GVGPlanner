@@ -52,6 +52,9 @@ export function createBackend(config) {
         p_report_id: reportId,
         p_evidence: evidence,
       }),
+    /** Cheer pairs this roster player can field: [{ pairId, label }]. */
+    cheerPairs: (actor, memberId) =>
+      rpc("read_discord_cheer_pairs", { ...actor, p_member_slug: memberId }),
     setAvailability: (actor, memberId, timezone, note) =>
       rpc("set_discord_member_availability", {
         ...actor,
@@ -77,6 +80,48 @@ export function createBackend(config) {
         .abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved teams unavailable.");
       return data;
+    },
+    /**
+     * Read-only damage history for comparing a run: screenshot scores of the current challenge (by report id) and
+     * up to `limit` earlier challenges of this gym, most recent first, each with its own reports, plan order, HP
+     * (round stats), scores and opening lineup. See damageHistory() in run.mjs for how they are used.
+     */
+    async damageHistory(currentChallengeId, limit = 3) {
+      const signal = () => AbortSignal.timeout(15000);
+      const scoresOf = async (challengeId) => {
+        const { data, error } = await client.from("gym_battle_run_evidence").select("report_id,score,base_score,created_at")
+          .eq("challenge_id", challengeId).not("score", "is", null).order("created_at", { ascending: true }).abortSignal(signal());
+        if (error) throw new Error("Run scores unavailable.");
+        return Object.fromEntries(data.map((r) => [r.report_id, { score: Number(r.score), baseScore: r.base_score === null ? null : Number(r.base_score) }]));
+      };
+      const current = await client.from("gym_challenges").select("id,created_at").eq("id", currentChallengeId).maybeSingle().abortSignal(signal());
+      if (current.error || !current.data) throw new Error("Challenge unavailable.");
+      const past = await client.from("gym_challenges")
+        .select("id,name,gym_challenge_round_stats(round_number,points,middle_hp,side_hp),gym_battle_plans(strategy)")
+        .eq("gym_id", config.gymId).neq("id", currentChallengeId).lt("created_at", current.data.created_at)
+        .order("created_at", { ascending: false }).limit(limit).abortSignal(signal());
+      if (past.error) throw new Error("Earlier challenges unavailable.");
+      const earlier = [];
+      for (const c of past.data) {
+        const [reports, cells, scores] = await Promise.all([
+          client.from("gym_battle_reports").select("id,attempt_id,leader_slot,circuit,member_slug,purpose,tickets,team,status,cleared,hp,updated_at")
+            .eq("challenge_id", c.id).in("status", ["completed", "in_progress"]).abortSignal(signal()),
+          client.from("gym_battle_plan_cells").select("leader_slot,circuit,attempts").eq("challenge_id", c.id).abortSignal(signal()),
+          scoresOf(c.id),
+        ]);
+        if (reports.error || cells.error) throw new Error("Earlier reports unavailable.");
+        if (!reports.data.length) continue;
+        const plan = Array.isArray(c.gym_battle_plans) ? c.gym_battle_plans[0] : c.gym_battle_plans;
+        earlier.push({
+          name: c.name,
+          roundStats: (c.gym_challenge_round_stats ?? []).map((r) => ({ roundNumber: r.round_number, points: Number(r.points), middleHp: Number(r.middle_hp), sideHp: Number(r.side_hp) })),
+          reports: reports.data.map((r) => ({ ...r, attemptId: r.attempt_id, leaderSlot: r.leader_slot, memberId: r.member_slug, updatedAt: r.updated_at })),
+          cells: cells.data.map((x) => ({ leaderSlot: x.leader_slot, circuit: x.circuit, attemptIds: (x.attempts ?? []).map((a) => a.id) })),
+          scores,
+          opening: plan?.strategy?.opening ?? [],
+        });
+      }
+      return { scores: await scoresOf(currentChallengeId), earlier };
     },
     /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
     readScreenshot: createScreenshotReader(config),

@@ -34,6 +34,7 @@ import {
 } from "./lib/battle-plan";
 import {
   fetchBattleWorkspace,
+  fetchRunScores,
   recordBattleReport,
   saveBattlePlan,
 } from "./lib/battle-plan-data";
@@ -43,13 +44,15 @@ import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
 import { Outlook } from "./Outlook";
 import { TeamsWorkbench } from "./TeamsWorkbench";
-import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
+import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
+import { fetchSimulations, type SavedSimulation } from "./lib/simulations-data";
+import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
-import { formatDamage, startingHp, summarizeCell } from "./lib/damage-log";
+import { formatDamage, startingHp, summarizeCell, type RunScore } from "./lib/damage-log";
 import {
   addBattleComment,
   commentCounts,
@@ -124,6 +127,23 @@ export default function BattlePlanner({
     typeof applyBulk
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
+  // Saved simulator battles for the open report's leader (the rotation it used).
+  const [reportSimulations, setReportSimulations] = useState<SavedSimulation[]>([]);
+  const reportSlot = report?.leaderSlot ?? null;
+  useEffect(() => {
+    setReportSimulations([]);
+    if (reportSlot === null || isGuest) return;
+    let live = true;
+    fetchSimulations(challenge.id, reportSlot)
+      .then((sims) => { if (live) setReportSimulations(sims); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [challenge.id, reportSlot, isGuest]);
+  // Screenshot scores: runs whose score and HP drop disagree are tentative (left out of the projection).
+  const [runScores, setRunScores] = useState<Map<string, RunScore>>(new Map());
+  useEffect(() => {
+    fetchRunScores(challenge.id).then(setRunScores).catch(() => {});
+  }, [challenge.id, reports]);
   const [autoDay, setAutoDay] = useState(true);
   // Circuit range for the Discord post (0 = no limit).
   const [postFrom, setPostFrom] = useState(0);
@@ -297,14 +317,20 @@ export default function BattlePlanner({
     setCircuit(nextCircuit);
     setBulkPreview(null);
   }
+  /** Did a setup run before this report in its battle, from the battle's reports? */
+  function setupBeforeFromReports(r: Pick<BattleReport, "leaderSlot" | "circuit" | "attemptId">) {
+    const cell = plan.cells.find((c) => c.leaderSlot === r.leaderSlot && c.circuit === r.circuit);
+    return setupRanBefore(cell?.attempts.map((a) => a.id) ?? [], reports, r);
+  }
   function openReport(attempt?: BattleAttempt) {
     editEpoch.current++;
     const existing = attempt && reports.find((r) => r.attemptId === attempt.id);
+    const attemptId = attempt?.id ?? crypto.randomUUID();
     setReport(
       existing ?? {
         id: crypto.randomUUID(),
         revision: 0,
-        attemptId: attempt?.id ?? crypto.randomUUID(),
+        attemptId,
         leaderSlot: slot,
         circuit,
         memberId: attempt?.memberId ?? "",
@@ -316,6 +342,11 @@ export default function BattlePlanner({
         cleared: false,
         hp: { center: null, left: null, right: null },
         notes: "",
+        setupBefore: setupBeforeFromReports({ leaderSlot: slot, circuit, attemptId }),
+        cheerMemberId: null,
+        cheerPairId: null,
+        rotationSimulationId: null,
+        rotationText: null,
       },
     );
   }
@@ -353,7 +384,7 @@ export default function BattlePlanner({
     // Setup runs aren't limited by damage rules: any saved team for this leader (setup/cheer teams first).
     setup: leaderTeams,
   };
-  const selectedDamage = summarizeCell(challenge, plan, reports, slot, circuit);
+  const selectedDamage = summarizeCell(challenge, plan, reports, slot, circuit, runScores);
   const latestHp = [...unsavedReports]
     .reverse()
     .find(
@@ -1392,6 +1423,9 @@ export default function BattlePlanner({
             catalog={catalog}
             maxHp={startingHp(challenge, report.circuit)}
             teams={teamsForLeader(teamLibrary.teams, challenge, report.leaderSlot)}
+            setupDefault={setupBeforeFromReports(report)}
+            cheerPairs={cheerPairIds(teamLibrary.teams, teamLibrary.typeCatalog)}
+            simulations={reportSimulations}
             busy={busy}
             onChange={setReport}
             onClose={() => setReport(null)}

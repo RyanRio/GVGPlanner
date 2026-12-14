@@ -9,6 +9,7 @@ import type { ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
 import { parseHpInput } from "./lib/damage-log";
 import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
+import type { SavedSimulation } from "./lib/simulations-data";
 
 export function AttemptEditor({
   attempts,
@@ -363,12 +364,21 @@ export function ReportEditor({
   catalog,
   maxHp,
   teams = [],
+  setupDefault = null,
+  cheerPairs = new Set<string>(),
+  simulations = [],
   busy,
   onChange,
   onSave,
   onClose,
 }: {
   report: BattleReport;
+  /** Setup before this run according to the battle's reports (null = unknown). */
+  setupDefault?: boolean | null;
+  /** Pairs that can cheer (Pair Catalog Cheer section + saved cheer teams). */
+  cheerPairs?: Set<string>;
+  /** Saved simulator battles for this leader, offered as the rotation used. */
+  simulations?: SavedSimulation[];
   /** Saved teams for the report's leader, offered so the team is picked instead of typed pair by pair. */
   teams?: TeamTemplate[];
   members: ImportedMember[];
@@ -600,6 +610,16 @@ export function ReportEditor({
           />
         ))}
       </div>
+      <RunContextFields
+        report={report}
+        members={members}
+        catalog={catalog}
+        setupDefault={setupDefault}
+        cheerPairs={cheerPairs}
+        simulations={simulations}
+        busy={busy}
+        onChange={onChange}
+      />
       <label className="field">
         <span>Result / correction notes</span>
         <textarea
@@ -628,6 +648,150 @@ export function ReportEditor({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Setup before / cheer / rotation: recorded with the run to compare the engine's calculated damage
+ * with the recorded damage later. All optional.
+ */
+function RunContextFields({
+  report,
+  members,
+  catalog,
+  setupDefault,
+  cheerPairs,
+  simulations,
+  busy,
+  onChange,
+}: {
+  report: BattleReport;
+  members: ImportedMember[];
+  catalog: PairCatalog;
+  setupDefault: boolean | null;
+  cheerPairs: Set<string>;
+  simulations: SavedSimulation[];
+  busy: boolean;
+  onChange: (report: BattleReport) => void;
+}) {
+  const setup = report.setupBefore === true ? "yes" : report.setupBefore === false ? "no" : "";
+  const cheerer = members.find((m) => m.id === report.cheerMemberId);
+  const owned = cheerer?.pairs ?? [];
+  const label = (id: string) => catalog.byId.get(id)?.label ?? id;
+  const cheerOptions = owned.filter((p) => cheerPairs.has(p.pairId));
+  const otherOptions = owned.filter((p) => !cheerPairs.has(p.pairId));
+  const knownPair = !report.cheerPairId || owned.some((p) => p.pairId === report.cheerPairId);
+  const knownSim = !report.rotationSimulationId || simulations.some((s) => s.id === report.rotationSimulationId);
+  const disabled = busy || ["skipped", "void"].includes(report.status);
+  return (
+    <fieldset className="run-context" disabled={disabled}>
+      <legend>Run context (for calculated vs recorded damage)</legend>
+      <div className="attempt-fields run-context-fields">
+        <label className="field">
+          <span>Setup before this run</span>
+          <select
+            aria-label="Setup before this run"
+            value={setup}
+            onChange={(e) => onChange({ ...report, setupBefore: e.target.value === "" ? null : e.target.value === "yes" })}
+          >
+            <option value="">Not recorded</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+          {setupDefault !== null && (
+            <small className="helper">
+              This battle's reports: {setupDefault ? "a setup ran before" : "no setup before"}.
+              {report.setupBefore !== setupDefault && (
+                <>
+                  {" "}
+                  <button className="inline-link" type="button" onClick={() => onChange({ ...report, setupBefore: setupDefault })}>
+                    Use {setupDefault ? "yes" : "no"}
+                  </button>
+                </>
+              )}
+            </small>
+          )}
+        </label>
+        <label className="field">
+          <span>Cheered by</span>
+          <select
+            aria-label="Cheered by"
+            value={report.cheerMemberId ?? ""}
+            onChange={(e) => {
+              const id = e.target.value || null;
+              const pairs = members.find((m) => m.id === id)?.pairs.filter((p) => cheerPairs.has(p.pairId)) ?? [];
+              // The player's only cheer pair is taken as the cheer pair.
+              onChange({ ...report, cheerMemberId: id, cheerPairId: id && pairs.length === 1 ? pairs[0].pairId : null });
+            }}
+          >
+            <option value="">No cheer / unknown</option>
+            {report.cheerMemberId && !cheerer && <option value={report.cheerMemberId}>{report.cheerMemberId} (inactive roster)</option>}
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.displayName}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Cheer pair</span>
+          <select
+            aria-label="Cheer pair"
+            value={report.cheerPairId ?? ""}
+            disabled={!report.cheerMemberId}
+            onChange={(e) => onChange({ ...report, cheerPairId: e.target.value || null })}
+          >
+            <option value="">Unknown</option>
+            {!knownPair && report.cheerPairId && <option value={report.cheerPairId}>{label(report.cheerPairId)}</option>}
+            {cheerOptions.length > 0 && (
+              <optgroup label="Cheer pairs">
+                {cheerOptions.map((p) => (
+                  <option key={p.pairId} value={p.pairId}>
+                    {label(p.pairId)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {otherOptions.length > 0 && (
+              <optgroup label="Rest of their roster">
+                {otherOptions.map((p) => (
+                  <option key={p.pairId} value={p.pairId}>
+                    {label(p.pairId)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        <label className="field">
+          <span>Rotation (saved simulation)</span>
+          <select
+            aria-label="Rotation simulation"
+            value={report.rotationSimulationId ?? ""}
+            onChange={(e) => onChange({ ...report, rotationSimulationId: e.target.value || null })}
+          >
+            <option value="">{simulations.length ? "None" : "None saved"}</option>
+            {!knownSim && report.rotationSimulationId && <option value={report.rotationSimulationId}>Saved simulation</option>}
+            {simulations.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name || "Simulation"} · C{s.circuit} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="field">
+        <span>Rotation notes (optional)</span>
+        <input
+          aria-label="Rotation notes"
+          type="text"
+          maxLength={500}
+          value={report.rotationText ?? ""}
+          placeholder="Moves in order, e.g. sync, then S-move ×2"
+          onChange={(e) => onChange({ ...report, rotationText: e.target.value || null })}
+        />
+      </label>
+    </fieldset>
   );
 }
 

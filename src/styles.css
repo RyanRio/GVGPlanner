@@ -538,6 +538,12 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .damage-table .battle-team-strip img, .damage-table .pair-portrait-fallback, .best-attempt img { width: 26px; height: 26px; }
 .cleared-row td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+/* Tentative runs (unplanned, or score vs HP disagree): shown, left out of team damage. Killed enemies: damage is a minimum. */
+.run-tentative-row td { opacity: 0.72; }
+.run-tentative-row td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.run-tentative { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
+.killed-cell { color: var(--muted); white-space: nowrap; }
+.from-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; background: var(--info-soft); color: var(--info); white-space: nowrap; }
 .report-team { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
 .report-team .field { flex: 1 1 280px; }
 .report-pairs summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
@@ -858,6 +864,12 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
   .damage-table td:nth-child(4)::before { content: "Targets hit: "; color: var(--muted); font-size: 0.8rem; }
   .damage-table .sync-row { box-shadow: inset 3px 0 0 var(--accent); }
   .damage-table .sync-row td:first-child { box-shadow: none; }
+  /* The Damage log (catalog-table) labels its cells instead; damage per enemy, total and per ticket sit on one line. */
+  .catalog-table.damage-table td:nth-child(3)::after, .catalog-table.damage-table td:nth-child(4)::before { content: none; }
+  .catalog-table.damage-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
+  .catalog-table.damage-table { min-width: 0; }
+  .catalog-table.damage-table td.pos { display: inline-block; width: auto; margin-right: 14px; }
+  .catalog-table.damage-table .hp-left-cell span { display: inline-block; margin-right: 10px; }
 }
 .damage-details code { white-space: normal; overflow-wrap: anywhere; }
 
@@ -901,3 +913,30 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 @media (max-width: 720px) {
   .sim-enemies, .sim-allies, .sim-commit { grid-template-columns: 1fr; }
 }
+
+/* Calculated damage: average of the rolls, expandable to range + quartiles (DamageFigure.tsx). */
+.damage-figure { display: inline-block; margin: 0; text-align: inherit; }
+.damage-figure > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; border-bottom: 1px dotted var(--line-strong); }
+.damage-figure > summary::-webkit-details-marker { display: none; }
+.damage-figure > summary:hover { border-bottom-color: var(--accent); }
+.damage-figure-tag { color: var(--muted); font-size: 0.72rem; font-weight: 400; }
+.damage-quartiles { display: grid; grid-template-columns: auto auto; gap: 2px 10px; margin: 6px 0 2px; padding: 6px 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 0.78rem; text-align: left; }
+.damage-quartiles > div { display: contents; }
+.damage-quartiles dt { color: var(--muted); }
+.damage-quartiles dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sim-dealt { font-size: 0.88rem; }
+.sim-so-far .damage-figure { vertical-align: top; }
+
+/* Report editor: run context (setup before, cheer, rotation) */
+.run-context { min-width: 0; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.run-context legend { padding: 0 4px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
+.run-context .field .helper { display: block; margin-top: 4px; font-size: 0.82rem; }
+.run-context-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 720px) { .run-context-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.run-context select, .run-context input[type="text"] { max-width: 100%; }
+.damage-figure { vertical-align: top; }
+@media (max-width: 720px) {
+  .damage-quartiles { grid-template-columns: auto; gap: 0; }
+  .damage-quartiles dd { text-align: left; margin-bottom: 2px; }
+}
+.sim-dealt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }

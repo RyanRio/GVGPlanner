@@ -6,22 +6,27 @@ import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner
 import { damageDealt, loadBattleKit, sessionFromReference, startSimulation, type BattleKit, type SimulationStart } from "./lib/battle-engine";
 import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
-import { estimateChange, simulationUnitDamage, type EnemyDealt } from "./lib/simulation-estimates";
+import { dealtAverage, estimateChange, simulationUnitDamage, type EnemyDealt } from "./lib/simulation-estimates";
+import { damageDistribution, rollStats } from "./lib/damage-distribution";
+import { DamageFigure } from "./DamageFigure";
 import {
   deleteSimulation, fetchSimulationReference, fetchSimulations, saveCalculatedEstimate, saveSimulation,
   type CalculatedEstimate, type SavedSimulation,
 } from "./lib/simulations-data";
-import { teamDamage } from "./lib/team-planning";
+import { teamDamage, type EarlierDamage } from "./lib/team-planning";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const range = (r: readonly [number, number] | null | undefined) => (r ? `${fmt(r[0])}–${fmt(r[1])}` : "—");
+/** A turn's average damage over all enemies it hit (sum of each enemy's mean roll; no HP cap). */
+const turnAverage = (turn: BattleSession["history"][number]) => turn.perEnemy.reduce((sum, hit) =>
+  sum + (hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2), 0);
 
 type Started = Omit<SimulationStart, "session"> | { imported: true; labels: Record<string, string>; data: SimulationStart["data"] };
 
 export default function Simulator(props: TeamSetupProps & {
-  cells: CellSummary[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; onEstimatesChanged: () => Promise<void>;
+  cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; onEstimatesChanged: () => Promise<void>;
 }) {
   const setup = useTeamSetup(props);
   const [opponents, setOpponents] = useState<1 | 2 | 3>(3);
@@ -83,10 +88,14 @@ export default function Simulator(props: TeamSetupProps & {
   }
 
   const labelOf = (pairId: string) => started?.labels[pairId] ?? session?.builds.find((b) => b.pair.id === pairId)?.pair.displayName ?? pairId;
-  const dealt = useMemo(() => (session ? damageDealt(session) : {}), [session]);
-  const perEnemy: EnemyDealt[] = session ? session.enemies.map((e) => ({ enemyId: e.id, label: e.label, min: dealt[e.id]?.[0] ?? 0, max: dealt[e.id]?.[1] ?? 0, maxHp: e.maxHp ?? null })) : [];
+  // Average of the rolls (quartiles on demand), capped at each enemy's max HP; see damage-distribution.ts.
+  const dealt = useMemo(() => (session ? damageDealt(session) : null), [session]);
+  const perEnemy: EnemyDealt[] = session ? session.enemies.map((e) => {
+    const d = dealt?.perEnemy[e.id];
+    return { enemyId: e.id, label: e.label, min: d?.min ?? 0, max: d?.max ?? 0, maxHp: e.maxHp ?? null, mean: d?.mean ?? 0, p25: d?.p25 ?? 0, p50: d?.p50 ?? 0, p75: d?.p75 ?? 0 };
+  }) : [];
   const unitDamage = simulationUnitDamage(perEnemy);
-  const recorded = team ? teamDamage(team, props.cells)[tickets] : undefined;
+  const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;
   const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === circuit && c.tickets === tickets) : undefined;
   const imported = started && "imported" in started;
   // The engine targets the selected enemy, or the first one still on the field.
@@ -176,7 +185,7 @@ export default function Simulator(props: TeamSetupProps & {
                 {saved.map((sim) => (
                   <li key={sim.id}>
                     <button className="link-button inline" type="button" onClick={() => void openSaved(sim)}>{sim.name || "Untitled"}</button>
-                    <small> C{sim.circuit} · {sim.tickets} tkt · {sim.perEnemy.map((e) => `${e.label} ${formatDamage(e.max)}`).join(" · ")} · {new Date(sim.createdAt).toLocaleDateString()}
+                    <small> C{sim.circuit} · {sim.tickets} tkt · {sim.perEnemy.map((e) => `${e.label} ${formatDamage(dealtAverage(e))}${e.mean === undefined ? " (max roll)" : " avg"}`).join(" · ")} · {new Date(sim.createdAt).toLocaleDateString()}
                       {memberName(sim.memberId) ? ` · ${memberName(sim.memberId)}'s roster` : ""} · data {sim.dataVersion}</small>
                     {(props.isAdmin) && <button className="link-button" type="button" onClick={() => { if (window.confirm(`Delete "${sim.name}"?`)) void run(async () => { await deleteSimulation(sim.id); await reloadSaved(); }); }}>Delete</button>}
                   </li>
@@ -215,8 +224,8 @@ export default function Simulator(props: TeamSetupProps & {
           <div className="sim-enemies">
             {session.enemies.map((e) => {
               const targeted = !e.fainted && targetId === e.id;
-              const d = dealt[e.id];
-              const pct = e.maxHp && d ? Math.min(100, (d[1] / e.maxHp) * 100) : 0;
+              const d = dealt?.perEnemy[e.id];
+              const pct = e.maxHp && d ? Math.min(100, (d.mean / e.maxHp) * 100) : 0;
               return (
                 <article key={e.id} className={`sim-card enemy ${e.fainted ? "fainted" : ""} ${targeted ? "targeted" : ""}`}>
                   <header>
@@ -224,8 +233,8 @@ export default function Simulator(props: TeamSetupProps & {
                       onChange={() => change((s) => kit.engine.setTarget(s, e.id))} />{e.label}</label>
                     <button className="link-button" type="button" onClick={() => change((s) => kit.engine.toggleFainted(s, e.id))}>{e.fainted ? "Back on field" : "Fainted"}</button>
                   </header>
-                  <p>Dealt {range(d)}{e.maxHp ? ` / ${fmt(e.maxHp)} HP` : ""}</p>
-                  {e.maxHp ? <div className="hp-bar" aria-label={`${Math.round(pct)}% of max HP (max roll)`}><span style={{ width: `${pct}%` }} /></div> : null}
+                  <div className="sim-dealt">Dealt {d ? <DamageFigure stats={d} format={fmt} /> : "—"}{e.maxHp ? <span> / {fmt(e.maxHp)} HP</span> : null}</div>
+                  {e.maxHp ? <div className="hp-bar" title="Average roll" aria-label={`${Math.round(pct)}% of max HP (average roll)`}><span style={{ width: `${pct}%` }} /></div> : null}
                   <small>Def {e.defenseRank} · Sp. Def {e.specialDefenseRank}{Object.entries(e.typeRebuffRanks).filter(([, v]) => v).map(([, v]) => ` · rebuff ${v}`).join("")}</small>
                   {e.conditions.length > 0 && (
                     <div className="chip-row">{e.conditions.map((c) => (
@@ -283,20 +292,20 @@ export default function Simulator(props: TeamSetupProps & {
               <h3>{labelOf(preview.action.actorPairId)}: {preview.action.label}</h3>
               {preview.across ? (
                 <table className="data-table compact">
-                  <thead><tr><th>Enemy</th><th className="num">Damage</th><th>Result</th></tr></thead>
+                  <thead><tr><th>Enemy</th><th className="num">Damage (avg)</th><th>Result</th></tr></thead>
                   <tbody>
                     {preview.across.perEnemy.map((hit) => {
-                      const lo = hit.rolls[0]?.damage ?? 0, hi = hit.rolls.at(-1)?.damage ?? 0;
                       const exact = hit.evaluation.exact && !(started && "unmodelled" in started && started.unmodelled.length);
                       return (
                         <tr key={hit.targetId}>
                           <td>{session.enemies.find((e) => e.id === hit.targetId)?.label ?? hit.targetId}</td>
-                          <td className="num">{fmt(lo)}–{fmt(hi)}</td>
+                          <td className="num"><DamageFigure stats={rollStats(hit.rolls.map((r) => r.damage))} format={fmt} /></td>
                           <td><span className={`exact-badge ${exact ? "exact" : hit.evaluation.exact ? "partial" : "inexact"}`}>{exact ? "exact" : hit.evaluation.exact ? "enemy effects not modelled" : "not exact"}</span></td>
                         </tr>
                       );
                     })}
-                    {preview.across.perEnemy.length > 1 && <tr><th>Total</th><td className="num">{fmt(preview.across.total[0]?.damage ?? 0)}–{fmt(preview.across.total.at(-1)?.damage ?? 0)}</td><td></td></tr>}
+                    {preview.across.perEnemy.length > 1 && <tr><th>Total</th><td className="num"><DamageFigure format={fmt}
+                      stats={damageDistribution(preview.across.perEnemy.map((h) => ({ enemyId: h.targetId, rolls: h.rolls.map((r) => r.damage) }))).total} /></td><td></td></tr>}
                   </tbody>
                 </table>
               ) : <p className="helper">No damage: {preview.hitIds.length ? `reaches ${preview.hitIds.map((id) => session.enemies.find((e) => e.id === id)?.label ?? id).join(", ")}` : "affects the team"}.</p>}
@@ -342,7 +351,7 @@ export default function Simulator(props: TeamSetupProps & {
                   <li key={i}>
                     <strong>{actorLabel(turn.action.actorPairId)}</strong> {turn.action.label}
                     {turn.targetId ? ` → ${session.enemies.find((e) => e.id === turn.targetId)?.label ?? turn.targetId}` : ""}
-                    {turn.range ? ` · ${range(turn.range)}` : ""}
+                    {turn.range ? ` · avg ${fmt(turnAverage(turn))} (${range(turn.range)})` : ""}
                     {turn.perEnemy.length > 1 ? ` (${turn.perEnemy.map((p) => `${session.enemies.find((e) => e.id === p.targetId)?.label ?? p.targetId} ${range(p.range)}`).join(", ")})` : ""}
                     {turn.observedDamage !== null ? ` · observed ${fmt(turn.observedDamage)}` : ""}
                     {turn.outcomes.length ? <small> · {turn.outcomes.join("; ")}</small> : null}
@@ -356,7 +365,8 @@ export default function Simulator(props: TeamSetupProps & {
           <div className="damage-compare">
             <div>
               <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated} />
-              <p className="helper">This simulation so far: center {formatDamage(unitDamage.center)}{perEnemy.length > 1 ? ` · per side ${formatDamage(unitDamage.side)}` : ""} (max roll).</p>
+              <div className="helper sim-so-far">This simulation so far (average of the damage rolls, capped at each enemy's HP): center {formatDamage(unitDamage.center)}{perEnemy.length > 1 ? ` · per side ${formatDamage(unitDamage.side)}` : ""}
+                {dealt && dealt.total.max > 0 ? <> · all enemies <DamageFigure stats={dealt.total} format={formatDamage} /></> : null}</div>
               {!props.isGuest && (
                 <div className="sim-save">
                   <label className="field"><span>Name</span><input value={simName} maxLength={80} onChange={(e) => setSimName(e.target.value)} /></label>
