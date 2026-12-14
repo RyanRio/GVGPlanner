@@ -185,7 +185,7 @@ export function fieldTeam(team: Pick<TeamTemplate, "slots">, member: ImportedMem
 
 /* ---------------- Damage values: estimate + actuals ---------------- */
 
-export type DamageValue = UnitDamage & { source: "measured" | "estimate" | "scaled"; samples: number };
+export type DamageValue = UnitDamage & { source: "measured" | "estimate" | "scaled"; samples: number; scaling?: "fitted" | "linear" };
 export type TeamDamage = Partial<Record<TicketCount, DamageValue>>;
 
 /** A report used this team when every slot is covered by its primary pair or an alternate. */
@@ -204,8 +204,33 @@ export function linearEstimates(perTicket: UnitDamage): Record<TicketCount, Unit
 }
 
 /**
- * Measured averages from the Damage Log (center, and the mean of the two sides) override estimates
- * for the same ticket count. Missing counts scale linearly from the best known one ("scaled").
+ * Damage ratio between ticket counts, fitted from teams with measured runs at both counts (median over teams, needs
+ * ≥3 teams); damage does not grow linearly with tickets (a short 1-ticket run rarely reaches the sync move).
+ */
+export function fittedTicketRatios(cells: CellSummary[]): Partial<Record<`${TicketCount}/${TicketCount}`, number>> {
+  const byTeam = new Map<string, Partial<Record<TicketCount, number[]>>>();
+  for (const e of cells.flatMap((c) => c.entries)) {
+    if (!e.complete || e.lowerBound || e.report.purpose !== "attack" || !e.report.team?.length || !e.report.tickets) continue;
+    const key = [...e.report.team].sort().join(",");
+    const row = byTeam.get(key) ?? {};
+    (row[e.report.tickets as TicketCount] ??= []).push(e.total);
+    byTeam.set(key, row);
+  }
+  const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2; };
+  const out: Partial<Record<`${TicketCount}/${TicketCount}`, number>> = {};
+  for (const a of [1, 2, 3] as TicketCount[]) for (const b of [1, 2, 3] as TicketCount[]) {
+    if (a === b) continue;
+    const ratios = [...byTeam.values()].filter((r) => r[a]?.length && r[b]?.length).map((r) => mean(r[a]!) / mean(r[b]!));
+    if (ratios.length >= 3) out[`${a}/${b}`] = median(ratios);
+  }
+  return out;
+}
+
+/**
+ * Measured averages from the Damage Log (center, and the mean of the two sides) override estimates for the same ticket
+ * count. Runs whose damage is only a minimum (a clear, or a side at 0 HP) are left out. Missing counts scale from the
+ * best known one with ratios fitted from the gym's runs, or linearly when too few teams have runs at both counts.
  */
 export function teamDamage(
   team: TeamTemplate,
@@ -215,7 +240,7 @@ export function teamDamage(
   for (const t of [1, 2, 3] as TicketCount[]) {
     const samples = cells.flatMap((c) =>
       c.entries
-        .filter((e) => e.complete && e.report.tickets === t && e.report.purpose === (team.purpose === "attack" ? "attack" : "setup") && reportMatchesTeam(team, e.report.team))
+        .filter((e) => e.complete && !e.lowerBound && e.report.tickets === t && e.report.purpose === (team.purpose === "attack" ? "attack" : "setup") && reportMatchesTeam(team, e.report.team))
         .map((e) => ({ center: e.damage.center!, side: (e.damage.left! + e.damage.right!) / 2 })),
     );
     if (samples.length)
@@ -229,8 +254,13 @@ export function teamDamage(
       result[t] = { ...team.estimates[t]!, source: "estimate", samples: 0 };
   }
   const known = ([3, 2, 1] as TicketCount[]).find((t) => result[t]);
+  const ratios = fittedTicketRatios(cells);
   if (known)
-    for (const t of [1, 2, 3] as TicketCount[])
-      if (!result[t]) result[t] = { center: (result[known]!.center * t) / known, side: (result[known]!.side * t) / known, source: "scaled", samples: 0 };
+    for (const t of [1, 2, 3] as TicketCount[]) {
+      if (result[t]) continue;
+      const fitted = ratios[`${t}/${known}`];
+      const ratio = fitted ?? t / known;
+      result[t] = { center: result[known]!.center * ratio, side: result[known]!.side * ratio, source: "scaled", samples: 0, scaling: fitted ? "fitted" : "linear" };
+    }
   return result;
 }

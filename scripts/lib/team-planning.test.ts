@@ -92,6 +92,34 @@ test("measured center/side damage overrides estimates, as reported", () => {
   assert.equal(d[1]!.source, "estimate");
 });
 
+test("runs that only show a minimum (a clear or a dead side) are left out of team damage", () => {
+  const t = team({ estimates: {} });
+  const reports = [
+    report({ leaderSlot: 1, circuit: 4, tickets: 3, hp: { center: 2_000_000, left: 0, right: 3_000_000 } }), // left side died
+    report({ leaderSlot: 2, circuit: 4, tickets: 3, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } }),
+  ];
+  const d = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), reports));
+  assert.equal(d[3]!.samples, 1);
+  assert.deepEqual([d[3]!.center, d[3]!.side], [4_000_000, 2_000_000]);
+});
+
+test("missing ticket counts scale by ratios fitted from teams with runs at both counts (≥3 teams), else linearly", () => {
+  const teams = [["a", "b"], ["c", "d"], ["e", "f"]];
+  // Each fitting team does 7× more with 3 tickets than with 1 (1M then 7M total; linear would be 3×), on separate leaders at C4.
+  const fitting = teams.flatMap((team, i) => [
+    report({ leaderSlot: i + 1, circuit: 4, tickets: 1, team, hp: { center: 7_500_000, left: 3_750_000, right: 3_750_000 } }),
+    report({ leaderSlot: i + 1, circuit: 4, tickets: 3, team, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } }),
+  ]);
+  const own = report({ leaderSlot: 8, circuit: 4, tickets: 3, hp: { center: 4_000_000, left: 2_000_000, right: 2_000_000 } });
+  const t = team({ estimates: {} });
+  const fitted = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), [...fitting, own]));
+  assert.equal(fitted[1]!.scaling, "fitted");
+  assert.ok(Math.abs(fitted[1]!.center - 4_000_000 / 7) < 1e-6);
+  const linear = teamDamage(t, summarizeChallenge(challenge, emptyBattlePlan(), [own]));
+  assert.equal(linear[1]!.scaling, "linear");
+  assert.equal(linear[1]!.center, 4_000_000 / 3);
+});
+
 const roster = [member("ryan", [pair("phys"), pair("sup"), pair("spec")]), member("pab", [pair("phys"), pair("sup")]), member("rei", [pair("off")])];
 
 test("teams list the weakness types they're for; empty = every leader", () => {

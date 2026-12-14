@@ -248,7 +248,7 @@ function TeamCard({
         ))}
       </div>
       <dl className="team-stats">
-        <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={v3 ? `${v3.source}${v3.samples ? ` (${v3.samples} runs)` : ""}` : "no estimate"}>
+        <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={v3 ? `${v3.source}${v3.samples ? ` (${v3.samples} runs)` : ""}${v3.scaling ? ` (${v3.scaling === "fitted" ? "ticket ratio fitted from the gym's runs" : "linear: too few runs to fit a ticket ratio"})` : ""}` : "no estimate"}>
           {v3 ? `${formatDamage(v3.center)} center · ${formatDamage(v3.side)} sides` : "no estimate"}</dd></div>
         <div><dt>Owned by</dt><dd>{fielders}</dd></div>
         {team.purpose === "attack" && <div><dt>Usable on</dt><dd>{usable.length}/{leaderRules.flatMap(([, c]) => c).length} circuits</dd></div>}

@@ -16,6 +16,8 @@ export interface DamageEntry {
   total: number;
   /** True when all three positions are known, so total/perTicket are exact. */
   complete: boolean;
+  /** A clear or a side at 0 HP: the damage is only a minimum of what the team can do. */
+  lowerBound: boolean;
   perTicket: number | null;
   hpAfter: Hp;
 }
@@ -29,7 +31,10 @@ export interface CellSummary {
   remainingTotal: number | null;
   ticketsSpent: number;
   attackPerTicket: number | null;
-  /** Estimated attack tickets to clear at the observed damage rate; null when unknown. */
+  /**
+   * Estimated attack tickets to clear: the center's remaining HP at the observed center damage per attack ticket (the
+   * center limits clears); null when unknown.
+   */
   projectedTickets: number | null;
   entries: DamageEntry[];
 }
@@ -77,6 +82,10 @@ export function summarizeCell(
   const measured = entries.filter((e) => e.complete && e.report.purpose === "attack" && e.report.tickets > 0);
   const measuredTickets = measured.reduce((s, e) => s + e.report.tickets, 0);
   const attackPerTicket = measuredTickets ? measured.reduce((s, e) => s + e.total, 0) / measuredTickets : null;
+  // Center damage stays valid when a side dies (only a clear caps it), so use every attack with a known center.
+  const centerRuns = entries.filter((e) => e.report.purpose === "attack" && e.report.tickets > 0 && !e.report.cleared && e.damage.center !== null);
+  const centerTickets = centerRuns.reduce((s, e) => s + e.report.tickets, 0);
+  const centerPerTicket = centerTickets ? centerRuns.reduce((s, e) => s + e.damage.center!, 0) / centerTickets : null;
   return {
     leaderSlot: slot,
     circuit,
@@ -87,7 +96,7 @@ export function summarizeCell(
     ticketsSpent: entries.reduce((s, e) => s + e.report.tickets, 0),
     attackPerTicket,
     projectedTickets:
-      cleared ? 0 : remainingTotal !== null && attackPerTicket ? Math.ceil(remainingTotal / attackPerTicket) : null,
+      cleared ? 0 : before.center !== null && centerPerTicket ? Math.ceil(before.center / centerPerTicket) : null,
     entries,
   };
 }

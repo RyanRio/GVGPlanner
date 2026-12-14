@@ -20,6 +20,8 @@ export interface ChainEntry<R extends ChainReport = ChainReport> {
   damage: Hp;
   total: number;
   complete: boolean;
+  /** A clear or a side at 0 HP: the damage is only a minimum of what the team can do. */
+  lowerBound: boolean;
   perTicket: number | null;
   hpAfter: Hp;
 }

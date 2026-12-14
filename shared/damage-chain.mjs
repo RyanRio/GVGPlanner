@@ -30,7 +30,7 @@ export function chainDamage(startHp, ordered) {
     const reportedNothing = !report.cleared && POSITIONS.every((p) => report.hp?.[p] === null || report.hp?.[p] === undefined);
     // An in-progress report without HP says nothing about damage yet; keep the chain intact.
     if (report.status === "in_progress" && reportedNothing) {
-      entries.push({ report, damage: { center: null, left: null, right: null }, total: 0, complete: false, perTicket: null, hpAfter: { ...before } });
+      entries.push({ report, damage: { center: null, left: null, right: null }, total: 0, complete: false, lowerBound: false, perTicket: null, hpAfter: { ...before } });
       continue;
     }
     const damage = Object.fromEntries(
@@ -38,7 +38,9 @@ export function chainDamage(startHp, ordered) {
     );
     const total = POSITIONS.reduce((s, p) => s + (damage[p] ?? 0), 0);
     const complete = POSITIONS.every((p) => damage[p] !== null);
-    entries.push({ report, damage, total, complete, perTicket: complete && report.tickets > 0 ? total / report.tickets : null, hpAfter: after });
+    // A clear or a side brought to 0 only shows a minimum: the team could have done more (thread C analysis).
+    const lowerBound = Boolean(report.cleared) || POSITIONS.some((p) => after[p] === 0);
+    entries.push({ report, damage, total, complete, lowerBound, perTicket: complete && report.tickets > 0 ? total / report.tickets : null, hpAfter: after });
     before = after;
   }
   return entries;
