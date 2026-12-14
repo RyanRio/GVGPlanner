@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node scripts/build-battle-data.mjs && vite",
+    "build": "node scripts/build-battle-data.mjs && tsc -b && vite build",
+    "battle:data": "node scripts/build-battle-data.mjs",
     "preview": "vite preview",
     "seed:catalog": "node scripts/generate-sync-pairs-seed.mjs",
     "seed:auth-local": "node scripts/seed-local-auth.mjs",
@@ -37,7 +38,9 @@
     "test:availability": "node --test shared/availability.test.mjs",
     "test:challenge-export": "node --test shared/challenge-export.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",
-    "test:agent": "tsx --test scripts/lib/agent-ops.test.ts"
+    "test:agent": "tsx --test scripts/lib/agent-ops.test.ts",
+    "engine:preview": "tsx scripts/battle-engine-preview.ts",
+    "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

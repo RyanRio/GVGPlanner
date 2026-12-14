@@ -32,3 +32,6 @@ mastersofdiscord/
 Thumbs.db
 
 .claude
+
+# Generated from BattlePlanner by scripts/build-battle-data.mjs
+public/battle-data/

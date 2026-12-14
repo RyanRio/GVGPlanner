@@ -1,0 +1,18 @@
+// The only file that imports BattlePlanner sources. Vite resolves `@battleplanner-src` to the checkout found by
+// scripts/lib/battleplanner-root.mjs; GVGPlanner's own code imports `@battleplanner/engine` (typed in
+// src/types/battleplanner-engine.d.ts) and loads it lazily, so the engine is a separate chunk.
+// Engine and domain modules only: never BattlePlanner's ui/ or development/ folders.
+export { actionsForBuilds, evaluateActionDamage, enemyStatRanks } from "@battleplanner-src/engine/action-damage.ts";
+export { applyTeamEntryMechanics, initialBattleState } from "@battleplanner-src/engine/battle-state.ts";
+export { mechanicsByTeam } from "@battleplanner-src/engine/pair-mechanics.ts";
+export { resolvePassiveMechanics } from "@battleplanner-src/engine/resolve-passives.ts";
+export { gridEnergyLimit, validateGridSelection } from "@battleplanner-src/engine/grid.ts";
+export { decodePomaToolsSnapshot } from "@battleplanner-src/importers/pomatools-link.ts";
+export { LUCKY_SKILLS } from "@battleplanner-src/domain/lucky-skills.ts";
+export const available = true;
+export { targetProtectionBypasses } from "@battleplanner-src/engine/proc-chance.ts";
+export {
+  startSession, previewAction, defaultSelection, commitAction, recordHp, recordForm, recordInterference, recordFlinch, recordStatus,
+  clearEnemyCondition, toggleFainted, setTarget, recordOpponentAction, undo, changeStartingSyncBuffs, toReference, fromReference,
+  aliveEnemies, selectedEnemy,
+} from "@battleplanner-src/engine/battle-session.ts";

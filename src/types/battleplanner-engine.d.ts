@@ -1,0 +1,97 @@
+// Types for the BattlePlanner engine entry (battle-engine/entry.ts, resolved by the Vite alias in vite.config.ts).
+// Only the surface GVGPlanner calls, written structurally so GVGPlanner's tsc never compiles BattlePlanner sources.
+// Keep in step with BattlePlanner's src/engine/action-damage.ts, battle-state.ts, grid.ts and domain/scenario.ts.
+declare module "@battleplanner/engine" {
+  export interface EnginePlannerAction { id: string; actorPairId: string; label: string; moveName?: string; damageCategory?: string }
+  export interface EngineDamageTraceStep { label: string; operation: string; input: number; output: number }
+  export interface EngineAttackEvaluation {
+    exact: boolean;
+    pair: string;
+    move: string;
+    damage: { movePower: number; attack: number; defense: number; environmentMultiplier: number; trace: EngineDamageTraceStep[] };
+    scoreRolls: Array<{ roll: number; damage: number }>;
+    targetsHit: number;
+    hits: number;
+    activeGridCellIds: number[];
+    assumptions: string[];
+    warnings: Array<{ code: string; message: string; sourceId?: string }>;
+  }
+  export interface EngineMechanicsLookup { passives: Map<number, unknown[]>; gridAbilities: Map<string, unknown> }
+  export type EngineBattleState = Record<string, unknown> & { syncBuffRanks: number; history: string[] };
+  export const available: boolean;
+  export function actionsForBuilds(builds: readonly unknown[]): EnginePlannerAction[];
+  export function evaluateActionDamage(before: EngineBattleState, action: EnginePlannerAction, context: {
+    builds: [unknown, unknown, unknown]; mechanics: EngineMechanicsLookup; enemy: unknown; weaknessTypeId: number; opponentCount: 1 | 3; targetId?: string;
+  }): EngineAttackEvaluation | null;
+  export function enemyStatRanks(enemy: unknown): Record<string, number>;
+  export function initialBattleState(pairIds?: string[]): EngineBattleState;
+  export function applyTeamEntryMechanics(current: EngineBattleState, team: Array<{ pairId: string; themes: string[]; mechanics: unknown[] }>,
+    opponents?: ReadonlyArray<{ targetId: string; weaknessTypeId: number; typeRebuffRanks: Partial<Record<number, number>>; statRanks: Record<string, number>; conditions: string[] }>): EngineBattleState;
+  export function mechanicsByTeam(builds: readonly unknown[], lookup: EngineMechanicsLookup): ReadonlyMap<string, readonly unknown[]>;
+  export function resolvePassiveMechanics(passives: unknown[]): Map<number, unknown[]>;
+  export function gridEnergyLimit(moveLevel: 1 | 2 | 3 | 4 | 5): number;
+  export function validateGridSelection(pair: unknown, selectedCellIds: number[], moveLevel: 1 | 2 | 3 | 4 | 5): { valid: boolean; energy: number; errors: string[] };
+  export function decodePomaToolsSnapshot(linkOrData: string): Array<{
+    trainerId: string; level: number; moveLevel: number; bonusLevel: number; superawakeningLevel: number; potential: number;
+    exRoleEnabled: boolean; gear: { attack: number; specialAttack: number }; selectedGridIndices: number[];
+  }>;
+  export const LUCKY_SKILLS: ReadonlyArray<{ id: number; name: string }>;
+  export function targetProtectionBypasses(mechanics: readonly unknown[]): Set<"damage-reduction-passives" | "critical-protection" | "enduring" | "miss">;
+
+  /* ---------- battle-session.ts (simulator) ---------- */
+  export interface SessionPairState {
+    currentHPPercent?: number; form?: string; attackRank: number; specialAttackRank: number; defenseRank?: number; specialDefenseRank?: number;
+    speedRank: number; criticalRateRank: number; physicalMovesUpNext: number; specialMovesUpNext: number; syncMoveUpNext: number;
+    superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>;
+  }
+  export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; variant?: string }
+  export interface SessionBattle {
+    actionIndex: number; elapsedSeconds: number; moveGauge: number; syncCountdown: number; syncBuffRanks: number;
+    pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
+  }
+  export interface SessionEnemy {
+    id: string; label: string; maxHp?: number; fainted?: boolean; conditions: string[];
+    defense: number; specialDefense: number; defenseRank: number; specialDefenseRank: number; attackRank: number; specialAttackRank: number;
+    typeRebuffRanks: Partial<Record<number, number>>;
+  }
+  export interface SessionBuildPair { id: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
+  export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; maximumUses?: number; targetPairId?: string }
+  export interface SessionTurn {
+    action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number] }>;
+    calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[];
+  }
+  export interface BattleSession {
+    builds: Array<{ pair: SessionBuildPair }>; actions: SessionAction[]; battle: SessionBattle; enemies: SessionEnemy[]; target: string;
+    initialBattle: SessionBattle; initialEnemies: SessionEnemy[]; history: SessionTurn[]; context: { weaknessTypeId: number; opponentCount: 1 | 2 | 3 };
+  }
+  export interface OutcomeOption { id: string; label: string; optional: boolean; group?: string; enemyId?: string }
+  export interface ActionPreview {
+    action: SessionAction;
+    damage: EngineAttackEvaluation | null;
+    across: { hitIds: string[]; perEnemy: Array<{ targetId: string; evaluation: EngineAttackEvaluation; rolls: Array<{ roll: number; damage: number }> }>; total: Array<{ roll: number; damage: number }> } | null;
+    hitIds: string[];
+    outcomes: OutcomeOption[];
+  }
+  export interface BattleReference { schemaVersion: 1 | 2; app: string; builds: Array<{ pairId: string; pairName: string }>; totals: { calculatedDamage: number; observedDamage: number | null; elapsedSeconds: number }; turns: unknown[]; [key: string]: unknown }
+  export function startSession(setup: {
+    builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
+    syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[];
+  }): BattleSession;
+  export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
+  export function defaultSelection(preview: ActionPreview): string[];
+  export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;
+  export function recordHp(s: BattleSession, pairId: string, percent: number): BattleSession;
+  export function recordForm(s: BattleSession, pairId: string, form: string): BattleSession;
+  export function recordInterference(s: BattleSession, pairId: string, condition: "confused" | "trapped", event: "inflicted" | "end"): BattleSession;
+  export function recordFlinch(s: BattleSession, pairId: string, event: "attempt" | "end"): BattleSession;
+  export function recordStatus(s: BattleSession, pairId: string, condition: string): BattleSession;
+  export function clearEnemyCondition(s: BattleSession, enemyId: string, condition: string): BattleSession;
+  export function toggleFainted(s: BattleSession, enemyId: string): BattleSession;
+  export function setTarget(s: BattleSession, enemyId: string): BattleSession;
+  export function undo(s: BattleSession): BattleSession;
+  export function changeStartingSyncBuffs(s: BattleSession, startingBuffs: number): BattleSession;
+  export function toReference(s: BattleSession): BattleReference;
+  export function fromReference(raw: BattleReference, catalog: readonly unknown[], lookup: EngineMechanicsLookup): BattleSession;
+  export function aliveEnemies(s: BattleSession): SessionEnemy[];
+  export function selectedEnemy(s: BattleSession): SessionEnemy;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRuleKey } from "./lib/battle-plan";
 import { formatDamage, summarizeChallenge } from "./lib/damage-log";
@@ -16,6 +16,9 @@ import {
   type TeamTemplate,
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
+import { fetchBuildAccess, type BuildAccess } from "./lib/member-builds-data";
+import { fetchCalculatedEstimates, type CalculatedEstimate } from "./lib/simulations-data";
+import { guestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
@@ -23,12 +26,21 @@ import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
-type Step = "pairs" | "teams" | "fielding";
+// The engine-backed views load on first open (BattlePlanner engine + data stay out of the main bundle).
+const DamageCheck = lazy(() => import("./DamageCheck"));
+const BuildManager = lazy(() => import("./BuildManager"));
+const Simulator = lazy(() => import("./Simulator"));
+
+type Step = "pairs" | "teams" | "fielding" | "damage" | "simulator" | "builds";
 const steps: [Step, string, string][] = [
   ["pairs", "1", "Relevant pairs"],
   ["teams", "2", "Teams"],
   ["fielding", "3", "Who can field"],
+  ["damage", "4", "Damage check"],
+  ["simulator", "5", "Simulator"],
+  ["builds", "6", "Builds"],
 ];
+const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null };
 
 export function TeamsWorkbench({
   challenge, plan, reports, members, catalog, isAdmin,
@@ -46,6 +58,9 @@ export function TeamsWorkbench({
   const [typeCatalog, setTypeCatalog] = useState<TypePairEntry[]>([]);
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<TeamTemplate | null>(null);
+  const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
+  const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
+  const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot) ?? challenge.leaders[0];
   const pairRows = useMemo(() => {
     const rank = (c: string) => ({ physical: 0, special: 0, both: 0, sub_dps: 1, rebuff: 2, unclassified: 3 })[c] ?? 4;
@@ -59,8 +74,25 @@ export function TeamsWorkbench({
       setTemplates(t);
       setTypeCatalog(c);
       setLoadError("");
+      await reloadBuilds();
+      await reloadCalculated();
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Could not load teams.");
+    }
+  }
+  async function reloadCalculated() {
+    try {
+      setCalculated(await fetchCalculatedEstimates(challenge.id));
+    } catch (e) {
+      setLoadError(`Calculated estimates: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  async function reloadBuilds() {
+    try {
+      setBuildAccess(await fetchBuildAccess());
+    } catch (e) {
+      // Builds are optional for every view; report and carry on without them.
+      setLoadError(`Saved builds: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   useEffect(() => {
@@ -135,7 +167,7 @@ export function TeamsWorkbench({
                         <td><span className="pair-cell"><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</span></td>
                         <td>{p.usefulType === leader.weaknessType ? damageLabels[p.damageCategory] + extraRolesOf(p).map((r) => ` + ${extraRoleLabels[r]}`).join("") : p.usefulType}<small>{catalog.byId.get(p.pairId)?.roleLabel}</small></td>
                         <td className="num">{owners.length}</td>
-                        <td className="builds">{owners.slice(0, 6).map(({ m, owned }) => `${m.displayName} ${buildLabel(owned!)}`).join(" · ") || "—"}</td>
+                        <td className="builds">{owners.slice(0, 6).map(({ m, owned }) => `${m.displayName} ${buildLabel(owned!)}${buildAccess.builds.some((b) => b.pairId === p.pairId && b.memberSlug === m.id) ? " ★" : ""}`).join(" · ") || "—"}</td>
                       </tr>
                     );
                   })}
@@ -187,6 +219,9 @@ export function TeamsWorkbench({
                       onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
                       onSaveEstimates={(estimates) => save({ ...team, estimates })}
+                      onDamageCheck={() => { setDamageTeamId(team.id); setStep("damage"); }}
+                      onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
+                      calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
                     />
                   ))}
                 </div>
@@ -198,14 +233,36 @@ export function TeamsWorkbench({
         </div>
       )}
 
-      {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} />}
+      {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} builds={buildAccess} />}
+
+      {step === "damage" && (
+        <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
+          <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
+            members={members} catalog={catalog} access={buildAccess} cells={cells} calculated={calculated} initialTeamId={damageTeamId} />
+        </Suspense>
+      )}
+
+      {step === "simulator" && (
+        <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
+          <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
+            members={members} catalog={catalog} access={buildAccess} cells={cells} calculated={calculated} initialTeamId={damageTeamId}
+            isAdmin={isAdmin} isGuest={guestSnapshot() !== null} onEstimatesChanged={reloadCalculated} />
+        </Suspense>
+      )}
+
+      {step === "builds" && (
+        <Suspense fallback={<p className="helper">Loading builds…</p>}>
+          <BuildManager pairIds={[...pairRows.map((p) => p.pairId), ...leaderTeams.flatMap((t) => t.slots.flatMap((s) => [s.pairId, ...s.alternates]))].filter(Boolean)}
+            members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onChanged={reloadBuilds} />
+        </Suspense>
+      )}
 
     </section>
   );
 }
 
 function TeamCard({
-  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, onEdit, onDuplicate, onDelete, onSaveEstimates,
+  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, onEdit, onDuplicate, onDelete, onSaveEstimates, onDamageCheck, onSimulate, calculated,
 }: {
   team: TeamTemplate;
   challenge: GymChallenge;
@@ -220,6 +277,9 @@ function TeamCard({
   onDuplicate: () => void;
   onDelete: () => void;
   onSaveEstimates: (estimates: TeamTemplate["estimates"]) => Promise<void>;
+  onDamageCheck: () => void;
+  onSimulate: () => void;
+  calculated: CalculatedEstimate[];
 }) {
   const [editingDamage, setEditingDamage] = useState(false);
   const three = team.estimates[3];
@@ -250,6 +310,11 @@ function TeamCard({
       <dl className="team-stats">
         <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={v3 ? `${v3.source}${v3.samples ? ` (${v3.samples} runs)` : ""}${v3.scaling ? ` (${v3.scaling === "fitted" ? "ticket ratio fitted from the gym's runs" : "linear: too few runs to fit a ticket ratio"})` : ""}` : "no estimate"}>
           {v3 ? `${formatDamage(v3.center)} center · ${formatDamage(v3.side)} sides` : "no estimate"}</dd></div>
+        {calculated.length > 0 && (() => {
+          const latest = [...calculated].sort((a, b) => b.circuit - a.circuit || b.tickets - a.tickets)[0]!;
+          return <div><dt>Calculated</dt><dd className="calculated" title="From a saved simulation (max roll); shown apart from recorded damage">
+            {formatDamage(latest.center)} center · {formatDamage(latest.side)} sides <small>C{latest.circuit}, {latest.tickets} tkt{calculated.length > 1 ? ` +${calculated.length - 1}` : ""}</small></dd></div>;
+        })()}
         <div><dt>Owned by</dt><dd>{fielders}</dd></div>
         {team.purpose === "attack" && <div><dt>Usable on</dt><dd>{usable.length}/{leaderRules.flatMap(([, c]) => c).length} circuits</dd></div>}
       </dl>
@@ -267,19 +332,22 @@ function TeamCard({
           <small>Expected damage from a 3-ticket run, as reported. 1- and 2-ticket runs scale from this. Damage Log results replace it.</small>
         </div>
       )}
-      {isAdmin && (
-        <div className="button-row">
+      <div className="button-row">
+        {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onDamageCheck}>Damage check</button>}
+        {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onSimulate}>Simulate</button>}
+        {isAdmin && <>
           <button className="ghost-button" type="button" onClick={onEdit}>Edit</button>
           <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>
           <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Damage</button>
           <button className="ghost-button danger" type="button" onClick={onDelete}>Delete</button>
-        </div>
-      )}
+        </>}
+      </div>
     </article>
   );
 }
 
-function FieldingMatrix({ teams, members, catalog }: { teams: TeamTemplate[]; members: ImportedMember[]; catalog: PairCatalog }) {
+function FieldingMatrix({ teams, members, catalog, builds }: { teams: TeamTemplate[]; members: ImportedMember[]; catalog: PairCatalog; builds: BuildAccess }) {
+  const hasBuild = (memberSlug: string, pairId: string | null) => Boolean(pairId) && builds.builds.some((b) => b.pairId === pairId && b.memberSlug === memberSlug);
   const [showAll, setShowAll] = useState(false);
   if (!teams.length) return <p className="empty-state">Create teams first; this grid shows who owns each one.</p>;
   const grid = members.map((m) => ({ m, fits: teams.map((t) => fieldTeam(t, m)) }));
@@ -306,7 +374,7 @@ function FieldingMatrix({ teams, members, catalog }: { teams: TeamTemplate[]; me
                   <td key={teams[i].id} className={`fit ${f.status}`}
                     title={f.slots.map((s) => `${s.pairId ? catalog.byId.get(s.pairId)?.label ?? s.pairId : `Pair ${s.slot + 1}`}: ${s.ok ? s.build : "missing"}`).join("\n")}>
                     {f.status === "full" ? "✓" : f.status === "partial" ? "½" : ""}
-                    {f.status !== "none" && <small>{f.slots.map((s) => (s.ok ? s.build : "✗")).join(" · ")}</small>}
+                    {f.status !== "none" && <small>{f.slots.map((s) => (s.ok ? `${s.build}${hasBuild(m.id, s.pairId) ? "★" : ""}` : "✗")).join(" · ")}</small>}
                   </td>
                 ))}
               </tr>
@@ -314,7 +382,7 @@ function FieldingMatrix({ teams, members, catalog }: { teams: TeamTemplate[]; me
           </tbody>
         </table>
       </div>
-      <p className="helper">✓ owns all three pairs (builds shown, e.g. 5EXR) · ½ missing one pair · highlighted teams have two or fewer owners.</p>
+      <p className="helper">✓ owns all three pairs (builds shown, e.g. 5EXR; ★ = saved build in Builds) · ½ missing one pair · highlighted teams have two or fewer owners.</p>
     </div>
   );
 }

@@ -1,0 +1,281 @@
+// Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
+// scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
+// or build editor opens, so the engine and its data stay out of the main bundle.
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineMechanicsLookup } from "@battleplanner/engine";
+import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
+import type { ImportedPair } from "../types";
+import { resolveBuild, type MemberBuild } from "./battle-builds";
+import {
+  buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
+  type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
+  type ProtectionKey,
+} from "./battle-engine-bridge";
+
+type Engine = typeof import("@battleplanner/engine");
+
+export interface BattleDataManifest { dataVersion: string; battlePlannerCommit: string | null; gameDataVersion: string | null; generatedAt: string; pairCount: number }
+export interface EngineIndexPair { id: string; trackerPairId: string; displayName: string; exAvailable: boolean; typeId: number; roleId: number }
+export interface EngineMove { id: number; name: string; typeId: number; category: string; basePower: number }
+export interface EnginePair extends EngineIndexPair {
+  grid: Array<EngineGridCell & { abilityId: string; energyCost: number; x: number; y: number; z: number }>;
+  moves: EngineMove[];
+  syncMove: EngineMove | null;
+  teamSkills: Array<{ theme: string }>;
+}
+type MechanicsJson = {
+  passives: Array<{ id: number; name: string; description: string; childIds: number[]; mechanics: unknown[] }>;
+  gridAbilities: Array<{ abilityId: string; mechanic: { kind: string; stat?: string; value?: number; moveId?: number; passiveSkillId?: number } }>;
+};
+
+export interface BattleKit {
+  engine: Engine;
+  manifest: BattleDataManifest;
+  index: EngineIndexPair[];
+  mechanics: EngineMechanicsLookup;
+  passiveNames: Map<number, string>;
+  gridMechanics: Map<string, MechanicsJson["gridAbilities"][number]["mechanic"]>;
+  /** GVGPlanner pair id -> BattlePlanner pair id for the whole catalog. */
+  crosswalk(gvgIds: readonly string[]): PairCrosswalk;
+  loadPair(engineId: string): Promise<EnginePair>;
+}
+
+const base = () => `${import.meta.env.BASE_URL}battle-data/`;
+let kitPromise: Promise<BattleKit> | null = null;
+
+async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${base()}${path}`, init);
+  if (!response.ok) throw new Error(`Battle data ${path} is missing (${response.status}). Run npm.cmd run battle:data.`);
+  return response.json() as Promise<T>;
+}
+
+/** Engine + index + mechanics, loaded once per page. */
+export function loadBattleKit(): Promise<BattleKit> {
+  kitPromise ??= (async () => {
+    const engine = await import("@battleplanner/engine");
+    if (!engine.available) throw new Error("This build has no BattlePlanner engine (no checkout was found when it was built).");
+    const manifest = await getJson<BattleDataManifest>("manifest.json", { cache: "no-store" });
+    const v = `?v=${manifest.dataVersion}`;
+    const [index, raw] = await Promise.all([getJson<EngineIndexPair[]>(`index.json${v}`), getJson<MechanicsJson>(`mechanics.json${v}`)]);
+    const mechanics: EngineMechanicsLookup = {
+      passives: engine.resolvePassiveMechanics(raw.passives),
+      gridAbilities: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
+    };
+    const pairs = new Map<string, Promise<EnginePair>>();
+    return {
+      engine, manifest, index, mechanics,
+      passiveNames: new Map(raw.passives.map((p) => [p.id, p.name])),
+      gridMechanics: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
+      crosswalk: (gvgIds) => buildPairCrosswalk(gvgIds, index),
+      loadPair(engineId) {
+        if (!pairs.has(engineId)) pairs.set(engineId, getJson<EnginePair>(`pairs/${encodeURIComponent(engineId)}.json${v}`));
+        return pairs.get(engineId)!;
+      },
+    };
+  })();
+  kitPromise.catch(() => { kitPromise = null; });
+  return kitPromise;
+}
+
+/** Readable label of a grid cell (same wording as BattlePlanner's grid view). */
+export function gridCellLabel(kit: BattleKit, pair: EnginePair, abilityId: string): string {
+  const m = kit.gridMechanics.get(abilityId);
+  if (!m) return abilityId;
+  if (m.kind === "stat-add") return `${String(m.stat).replace("special", "Sp. ")} +${m.value}`;
+  if (m.kind === "move-power-add") return `${[...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])].find((x) => x.id === m.moveId)?.name ?? "Move"} +${m.value}`;
+  if (m.kind === "move-accuracy-add") return `Accuracy +${m.value}`;
+  if ((m.kind === "passive-reference" || m.kind === "additional-move-effect") && m.passiveSkillId) return kit.passiveNames.get(m.passiveSkillId) ?? `Passive ${m.passiveSkillId}`;
+  return m.kind.replaceAll("-", " ");
+}
+
+/* ---------------- Team preparation (damage check and simulator) ---------------- */
+
+export interface DamageCheckSlot { pairId: string; label: string; roster: ImportedPair | null; build: MemberBuild | null }
+export interface ProtectionCheck extends MappedEffect { bypassedBy: string[] }
+interface PreparedTeam {
+  kit: BattleKit;
+  builds: BridgedBuild<EnginePair>[];
+  labels: string[];
+  assumptions: string[];
+  gridProblems: string[];
+}
+
+/** Resolve three slots to engine builds (crosswalk, saved builds, roster), with every assumption. */
+async function prepareTeam(slots: readonly DamageCheckSlot[]): Promise<PreparedTeam> {
+  const kit = await loadBattleKit();
+  if (slots.length !== 3) throw new Error("A team needs three pairs.");
+  const walk = kit.crosswalk(slots.map((s) => s.pairId));
+  const missing = slots.filter((s) => !walk.byGvgId.has(s.pairId));
+  if (missing.length) throw new Error(`No battle data for ${missing.map((s) => s.label).join(", ")}.`);
+  if (new Set(walk.byGvgId.values()).size !== 3) throw new Error("A team needs three different pairs.");
+  const assumptions: string[] = [];
+  const gridProblems: string[] = [];
+  const builds: BridgedBuild<EnginePair>[] = [];
+  for (const slot of slots) {
+    const pair = await kit.loadPair(walk.byGvgId.get(slot.pairId)!);
+    const resolved = resolveBuild(slot.label, slot.roster, slot.build);
+    assumptions.push(...resolved.assumptions);
+    const build = engineBuild(pair, resolved.settings);
+    if (build.selectedGridCellIds.length) {
+      const check = kit.engine.validateGridSelection(pair, build.selectedGridCellIds, build.moveLevel);
+      gridProblems.push(...check.errors.map((e) => `${slot.label}: ${e}`));
+    }
+    builds.push(build);
+  }
+  return { kit, builds, labels: slots.map((s) => s.label), assumptions, gridProblems };
+}
+
+/** Which of the team's pairs get past each modelled enemy protection (BattlePlanner targetProtectionBypasses). */
+function protectionChecks(team: PreparedTeam, mechanicsByPair: ReadonlyMap<string, readonly unknown[]>, modelled: MappedEffect[]): ProtectionCheck[] {
+  const bypasses = team.builds.map((b) => team.kit.engine.targetProtectionBypasses(mechanicsByPair.get(b.pair.id) ?? []));
+  return modelled.map((m) => ({ ...m, bypassedBy: m.protection ? team.labels.filter((_, i) => bypasses[i]!.has(m.protection as ProtectionKey)) : [] }));
+}
+
+const fieldsWith = <T extends { kind: string }>(fields: readonly T[], added: readonly BridgedField[]) =>
+  [...fields.filter((f) => !added.some((a) => a.kind === f.kind)), ...added];
+
+/* ---------------- Damage check ---------------- */
+
+export interface DamageCheckInput {
+  slots: DamageCheckSlot[];
+  unit: ExportUnit;
+  setup: EnemySetupState;
+  tickets: 1 | 2 | 3;
+  ticketTable: readonly TicketRow[];
+}
+export interface DamageRow {
+  pair: string;
+  action: string;
+  isSync: boolean;
+  /** Per target hit, over the 11 rolls. */
+  min: number;
+  max: number;
+  targetsHit: number;
+  hits: number;
+  engineExact: boolean;
+  /** Engine-exact and the enemy has no unmodelled effects. */
+  exact: boolean;
+  assumptions: string[];
+  warnings: string[];
+  trace: EngineAttackEvaluation["damage"]["trace"];
+}
+export interface DamageCheckResult {
+  rows: DamageRow[];
+  /** Inputs that came from defaults, rosters or the user, not from saved builds. */
+  assumptions: string[];
+  unmodelled: string[];
+  protections: ProtectionCheck[];
+  syncBuffRanks: number;
+  /** Grid problems found by the engine (energy, connectivity); the check still runs with the cells given. */
+  gridProblems: string[];
+  data: BattleDataManifest;
+}
+
+/** First-action damage for each move of a three-pair team at battle start (after entry effects), against one unit. */
+export async function runDamageCheck(input: DamageCheckInput): Promise<DamageCheckResult> {
+  const team = await prepareTeam(input.slots);
+  const { kit, builds } = team;
+  const { engine } = kit;
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, input.setup);
+  const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
+  const assumptions = [...team.assumptions, ...enemyAssumptions,
+    `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table).`,
+    "First action from the battle-start state after entry effects; three opponents on the field, damage shown per target hit."];
+
+  const byPair = engine.mechanicsByTeam(builds, kit.mechanics);
+  let state: EngineBattleState = { ...engine.initialBattleState(builds.map((b) => b.pair.id)), opponentsOnField: 3, syncBuffRanks };
+  state = engine.applyTeamEntryMechanics(state,
+    builds.map((b) => ({ pairId: b.pair.id, themes: b.pair.teamSkills.map((s) => s.theme), mechanics: [...(byPair.get(b.pair.id) ?? [])] })),
+    [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: engine.enemyStatRanks(enemy), conditions: [] }]);
+  if (fields.length) state = { ...state, fields: fieldsWith((state.fields ?? []) as Array<{ kind: string }>, fields) };
+  const context = { builds: builds as [unknown, unknown, unknown], mechanics: kit.mechanics, enemy, weaknessTypeId, opponentCount: 3 as const, targetId: "enemy" };
+
+  const rows: DamageRow[] = [];
+  for (const action of engine.actionsForBuilds(builds)) {
+    const result = engine.evaluateActionDamage(state, action, context);
+    if (!result) continue;
+    const perTarget = result.scoreRolls.map((r) => r.damage / Math.max(1, result.targetsHit));
+    const index = builds.findIndex((b) => b.pair.id === action.actorPairId);
+    const pair = builds[index]?.pair;
+    rows.push({
+      pair: team.labels[index] ?? pair?.displayName ?? action.actorPairId,
+      action: action.label,
+      isSync: pair?.syncMove?.id === Number(action.id.split("@")[0]),
+      min: Math.min(...perTarget), max: Math.max(...perTarget),
+      targetsHit: result.targetsHit, hits: result.hits,
+      engineExact: result.exact, exact: result.exact && unmodelled.length === 0,
+      assumptions: result.assumptions, warnings: result.warnings.map((w) => w.message), trace: result.damage.trace,
+    });
+  }
+  return { rows, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), syncBuffRanks, gridProblems: team.gridProblems, data: kit.manifest };
+}
+
+/* ---------------- Simulator ---------------- */
+
+export interface SimulationStart {
+  session: BattleSession;
+  assumptions: string[];
+  unmodelled: string[];
+  protections: ProtectionCheck[];
+  gridProblems: string[];
+  data: BattleDataManifest;
+  /** BattlePlanner pair id -> the label GVGPlanner shows. */
+  labels: Record<string, string>;
+}
+
+const ENEMY_LABELS = ["Center", "Left side", "Right side"];
+
+/**
+ * A battle session for a GVG battle: center plus up to two sides, sharing the center's Def / Sp. Def / weakness
+ * (the engine's model; a differing side is called out), each with its own max HP from the circuit.
+ */
+export async function startSimulation(input: {
+  slots: DamageCheckSlot[]; center: ExportUnit; side: ExportUnit | null; opponentCount: 1 | 2 | 3;
+  setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[];
+}): Promise<SimulationStart> {
+  const team = await prepareTeam(input.slots);
+  const { kit, builds } = team;
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup);
+  const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
+  const assumptions = [...team.assumptions, ...enemyAssumptions,
+    `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`];
+  const side = input.side;
+  if (input.opponentCount > 1 && side) {
+    if (side.defense !== input.center.defense || side.specialDefense !== input.center.specialDefense || side.weakness !== input.center.weakness)
+      assumptions.push(`Sides use the center's Def ${input.center.defense} / Sp. Def ${input.center.specialDefense} / ${input.center.weakness} (the simulator shares them); the sides' own are Def ${side.defense} / Sp. Def ${side.specialDefense} / ${side.weakness}.`);
+    const sideMapped = enemyFromUnit(side, input.setup);
+    for (const u of sideMapped.unmodelled) if (!unmodelled.includes(u)) unmodelled.push(u);
+    for (const m of sideMapped.modelled) if (!modelled.some((x) => x.text === m.text)) { modelled.push(m); assumptions.push(`Side passive ${m.text} applied to every enemy (enemies share one state).`); }
+  }
+  const hp = [input.center.hp ?? 0, side?.hp ?? 0, side?.hp ?? 0].slice(0, input.opponentCount);
+  if (hp.some((h) => !h)) assumptions.push("Some enemy max HP is unknown in the challenge; HP dealt is shown without a max.");
+  let session = kit.engine.startSession({
+    builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
+    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
+    initialFields: fields,
+  });
+  const relabel = <E extends { label: string }>(list: E[]) => list.map((e, i) => ({ ...e, label: input.opponentCount === 1 ? "Center" : ENEMY_LABELS[i] ?? e.label }));
+  session = { ...session, enemies: relabel(session.enemies), initialEnemies: relabel(session.initialEnemies) };
+  const byPair = kit.engine.mechanicsByTeam(builds, kit.mechanics);
+  return { session, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), gridProblems: team.gridProblems, data: kit.manifest,
+    labels: Object.fromEntries(builds.map((b, i) => [b.pair.id, team.labels[i]!])) };
+}
+
+/** Load a battle reference (BattlePlanner JSON, schema 1 or 2) against the current pair data and mechanics. */
+export async function sessionFromReference(raw: unknown): Promise<BattleSession> {
+  const kit = await loadBattleKit();
+  const ref = raw as BattleReference;
+  if (!ref || typeof ref !== "object" || (ref.schemaVersion !== 1 && ref.schemaVersion !== 2) || !Array.isArray(ref.builds))
+    throw new Error("Not a BattlePlanner battle reference (schemaVersion 1 or 2).");
+  const pairs = await Promise.all(ref.builds.map((b) => kit.loadPair(String(b.pairId))));
+  return kit.engine.fromReference(ref, pairs, kit.mechanics);
+}
+
+/** Per-enemy damage dealt over a session (sum of each turn's per-enemy min/max). */
+export function damageDealt(session: BattleSession): Record<string, [number, number]> {
+  const out: Record<string, [number, number]> = {};
+  for (const turn of session.history) for (const hit of turn.perEnemy) {
+    const [lo, hi] = out[hit.targetId] ?? [0, 0];
+    out[hit.targetId] = [lo + hit.range[0], hi + hit.range[1]];
+  }
+  return out;
+}

@@ -784,3 +784,120 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 
 .login-panel .login-form { margin-top: 20px; }
 .login-panel > .ghost-button { margin-top: 12px; }
+
+/* ---------- Teams › Damage check and Builds (BattlePlanner engine) ---------- */
+.damage-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 12px; }
+.damage-controls .field:first-child, .damage-controls .field:nth-child(2) { grid-column: span 2; }
+.damage-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.damage-slot { display: grid; gap: 6px; align-content: start; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.damage-slot strong { font-family: var(--font-serif); font-weight: 500; }
+.damage-slot small, .muted-text { color: var(--muted); font-size: 0.78rem; }
+.damage-slot small.warning { color: var(--warn); }
+.damage-table td { vertical-align: top; }
+.damage-table .sync-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.damage-table summary { cursor: pointer; color: var(--ink); }
+.damage-details { display: grid; gap: 4px; margin-top: 8px; font-size: 0.8rem; color: var(--ink-2); max-width: 640px; }
+.damage-details ul, .damage-details ol { margin: 0 0 6px; padding-left: 18px; }
+.damage-details .trace li span { color: var(--ink); }
+.damage-details code { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
+.exact-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; white-space: nowrap; }
+.exact-badge.exact { background: var(--ok-soft); color: var(--ok); }
+.exact-badge.partial { background: var(--warn-soft); color: var(--warn); }
+.exact-badge.inexact { background: var(--danger-soft); color: var(--danger); }
+.damage-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin-top: 14px; }
+.damage-compare > div { padding: 12px 14px; background: var(--surface-2); border-radius: var(--radius); font-size: 0.86rem; }
+.damage-compare p { margin: 6px 0; }
+.damage-compare ul { margin: 6px 0; padding-left: 18px; color: var(--ink-2); }
+.build-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.build-toolbar .field { min-width: min(100%, 320px); }
+.build-group h3 { margin: 18px 0 8px; font-size: 0.95rem; }
+.build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.build-card { display: grid; gap: 8px; align-content: start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.build-card header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.build-card header small { color: var(--muted); }
+.build-card p { margin: 0; color: var(--ink-2); font-size: 0.86rem; }
+.build-card .copy-to select { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.build-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 12px; margin-bottom: 10px; }
+.build-editor h3, .build-editor h4 { margin: 4px 0 10px; }
+.build-link { display: flex; align-items: end; gap: 10px; }
+.build-link .field { flex: 1; }
+.grid-scroll { overflow: auto; max-height: 520px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.grid-map { position: relative; }
+.grid-node { position: absolute; width: 58px; height: 52px; display: grid; place-items: center; gap: 0; padding: 5px; border: 0;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+  background: var(--surface-3); color: var(--ink-2); font: inherit; font-size: 0.5rem; line-height: 1.05; text-align: center; cursor: pointer; overflow: hidden; }
+.grid-node span { max-width: 46px; max-height: 26px; overflow: hidden; }
+.grid-node b { font-size: 0.56rem; color: var(--muted); }
+.grid-node:hover:not(:disabled) { background: var(--accent-soft); }
+.grid-node.active { background: var(--accent); color: var(--accent-ink); }
+.grid-node.active b { color: var(--accent-ink); }
+.grid-node.automatic { background: var(--ok); color: var(--surface); cursor: default; }
+.grid-node.automatic b { color: var(--surface); }
+.grid-node.locked { opacity: 0.35; cursor: not-allowed; }
+.grid-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 0.78rem; }
+.grid-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: var(--surface-3); vertical-align: -1px; }
+.grid-legend .active::before { background: var(--accent); }
+.grid-legend .automatic::before { background: var(--ok); }
+@media (max-width: 720px) {
+  .damage-slots, .damage-compare { grid-template-columns: 1fr; }
+  .damage-controls .field:first-child, .damage-controls .field:nth-child(2) { grid-column: 1 / -1; }
+  .build-link { flex-direction: column; align-items: stretch; }
+}
+.damage-table th { text-align: left; }
+.damage-table th.num { text-align: right; }
+.damage-table details { margin: 0; padding: 0; border: 0; background: none; }
+.damage-table summary { padding: 0; }
+@media (max-width: 720px) {
+  .damage-table, .damage-table tbody, .damage-table tr, .damage-table td { display: block; width: 100%; }
+  .damage-table thead { display: none; }
+  .damage-table tr { padding: 10px 0 10px 8px; border-bottom: 1px solid var(--line); }
+  .damage-table td { padding: 2px 0; border: 0; text-align: left; }
+  .damage-table td.num { text-align: left; }
+  .damage-table td:first-child { color: var(--muted); font-size: 0.8rem; }
+  .damage-table td:nth-child(3)::after { content: " per target"; color: var(--muted); font-size: 0.8rem; }
+  .damage-table td:nth-child(4)::before { content: "Targets hit: "; color: var(--muted); font-size: 0.8rem; }
+  .damage-table .sync-row { box-shadow: inset 3px 0 0 var(--accent); }
+  .damage-table .sync-row td:first-child { box-shadow: none; }
+}
+.damage-details code { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- Teams › Simulator ---------- */
+.protection-list, .recorded-vs-calculated { display: grid; gap: 6px; margin-bottom: 10px; }
+.protection-list ul { margin: 0; padding-left: 18px; }
+.ok-text { color: var(--ok); }
+.data-table.compact th, .data-table.compact td { padding: 4px 8px; }
+.team-stats dd.calculated { color: var(--info); }
+.sim-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius); }
+.sim-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.88rem; color: var(--ink-2); }
+.inline-field { display: inline-flex; align-items: center; gap: 6px; }
+.inline-field input, .inline-field select { width: auto; min-width: 64px; padding: 6px 8px; }
+.sim-enemies, .sim-allies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sim-card { display: grid; gap: 6px; align-content: start; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.sim-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sim-card header .inline-check { margin: 0; font-weight: 600; }
+.sim-card p { margin: 0; font-size: 0.88rem; }
+.sim-card small { color: var(--muted); font-size: 0.78rem; }
+.sim-card.targeted { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sim-card.fainted { opacity: 0.55; }
+.hp-bar { height: 6px; background: var(--surface-3); border-radius: 999px; overflow: hidden; }
+.hp-bar span { display: block; height: 100%; background: var(--accent); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-x { margin-left: 4px; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.sim-ally-events { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-actions { display: grid; gap: 6px; }
+.sim-actions .ghost-button { justify-content: space-between; text-align: left; width: 100%; }
+.sim-actions .ghost-button small { margin-left: 6px; }
+.sim-actions .ghost-button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.sim-preview, .sim-log, .saved-simulations { margin-top: 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.sim-preview h3, .sim-log h3, .saved-simulations h3 { margin: 0 0 8px; font-size: 0.98rem; }
+.sim-outcomes { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.sim-outcomes .inline-check { margin: 4px 0; }
+.sim-commit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.sim-log ol, .saved-simulations ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.86rem; }
+.saved-simulations li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.saved-simulations li .link-button:not(.inline) { margin-left: auto; }
+.sim-save, .sim-estimate { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
+.sim-save .field { flex: 1; min-width: 180px; }
+@media (max-width: 720px) {
+  .sim-enemies, .sim-allies, .sim-commit { grid-template-columns: 1fr; }
+}

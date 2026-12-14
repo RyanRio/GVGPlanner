@@ -1,0 +1,80 @@
+// gym_battle_simulations and gym_team_calculated_estimates. Guests read neither.
+import { guestSnapshot } from "./guest";
+import { supabase } from "./supabase";
+import type { EnemyDealt, EstimateKey } from "./simulation-estimates";
+
+export interface SavedSimulation {
+  id: string;
+  challengeId: string;
+  leaderSlot: number;
+  circuit: number;
+  teamId: string | null;
+  memberId: string | null;
+  pairIds: string[];
+  tickets: 1 | 2 | 3;
+  name: string;
+  perEnemy: EnemyDealt[];
+  totalMax: number;
+  battlePlannerCommit: string | null;
+  dataVersion: string;
+  createdBy: string;
+  createdAt: string;
+}
+export interface CalculatedEstimate extends EstimateKey { center: number; side: number; simulationId: string | null; updatedAt: string }
+
+type SimRow = { id: string; challenge_id: string; leader_slot: number; circuit: number; team_template_id: string | null; member_id: string | null;
+  pair_ids: string[]; tickets: 1 | 2 | 3; name: string; per_enemy: EnemyDealt[]; total_max: number; battleplanner_commit: string | null;
+  data_version: string; created_by: string; created_at: string };
+type EstRow = { team_template_id: string; challenge_id: string; leader_slot: number; circuit: number; tickets: 1 | 2 | 3; center: number; side: number;
+  simulation_id: string | null; updated_at: string };
+
+const need = () => { if (!supabase) throw new Error("Supabase is not configured."); return supabase; };
+
+export async function fetchSimulations(challengeId: string, leaderSlot: number): Promise<SavedSimulation[]> {
+  if (guestSnapshot()) return [];
+  const { data, error } = await need().from("gym_battle_simulations")
+    .select("id, challenge_id, leader_slot, circuit, team_template_id, member_id, pair_ids, tickets, name, per_enemy, total_max, battleplanner_commit, data_version, created_by, created_at")
+    .eq("challenge_id", challengeId).eq("leader_slot", leaderSlot).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data as SimRow[]).map((r) => ({ id: r.id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit, teamId: r.team_template_id,
+    memberId: r.member_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, perEnemy: r.per_enemy, totalMax: Number(r.total_max),
+    battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at }));
+}
+
+export async function fetchSimulationReference(id: string): Promise<unknown> {
+  const { data, error } = await need().from("gym_battle_simulations").select("reference").eq("id", id).single();
+  if (error) throw error;
+  return (data as { reference: unknown }).reference;
+}
+
+export async function saveSimulation(input: Omit<SavedSimulation, "id" | "createdBy" | "createdAt"> & { reference: unknown }): Promise<string> {
+  const { data, error } = await need().from("gym_battle_simulations").insert({
+    challenge_id: input.challengeId, leader_slot: input.leaderSlot, circuit: input.circuit, team_template_id: input.teamId, member_id: input.memberId,
+    pair_ids: input.pairIds, tickets: input.tickets, name: input.name, reference: input.reference, per_enemy: input.perEnemy,
+    total_max: Math.round(input.totalMax), battleplanner_commit: input.battlePlannerCommit, data_version: input.dataVersion,
+  }).select("id").single();
+  if (error) throw error;
+  return (data as { id: string }).id;
+}
+
+export async function deleteSimulation(id: string) {
+  const { error } = await need().from("gym_battle_simulations").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function fetchCalculatedEstimates(challengeId: string): Promise<CalculatedEstimate[]> {
+  if (guestSnapshot()) return [];
+  const { data, error } = await need().from("gym_team_calculated_estimates").select("*").eq("challenge_id", challengeId);
+  if (error) throw error;
+  return (data as EstRow[]).map((r) => ({ teamId: r.team_template_id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit,
+    tickets: r.tickets, center: Number(r.center), side: Number(r.side), simulationId: r.simulation_id, updatedAt: r.updated_at }));
+}
+
+/** Admin only (RLS). Call after showing estimateChange() and getting confirmation. */
+export async function saveCalculatedEstimate(key: EstimateKey, value: { center: number; side: number }, simulationId: string | null) {
+  const { error } = await need().from("gym_team_calculated_estimates").upsert({
+    team_template_id: key.teamId, challenge_id: key.challengeId, leader_slot: key.leaderSlot, circuit: key.circuit, tickets: key.tickets,
+    center: value.center, side: value.side, simulation_id: simulationId,
+  });
+  if (error) throw error;
+}
