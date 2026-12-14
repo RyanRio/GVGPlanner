@@ -1,3 +1,6 @@
 [submodule "vendor/pokemas-datamine"]
 	path = vendor/pokemas-datamine
 	url = https://github.com/absolutelypm/pokemas-datamine.git
+[submodule "vendor/battleplanner"]
+	path = vendor/battleplanner
+	url = https://github.com/RyanRio/BattlePlanner.git
