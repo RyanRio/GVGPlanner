@@ -6,7 +6,7 @@
 // copied from a gym-mate keeps its grid/lucky skill/gear but uses your own progress. Every value the
 // damage check takes from somewhere other than a saved build is listed as an assumption.
 import type { BuildSettings, Gear, MoveLevel, Superawakening } from "./battle-engine-bridge";
-import { hasExRole, moveLevel } from "./team-planning";
+import { applyPomaSnapshot, buildProblems, buildSummary, copyBuild as sharedCopyBuild, gearText, hasGear, newBuild as sharedNewBuild, NO_GEAR as SHARED_NO_GEAR, rosterProgress } from "../../shared/member-builds.mjs";
 import type { ImportedPair } from "../types";
 
 export interface MemberBuild {
@@ -31,40 +31,17 @@ export interface MemberBuild {
   updatedAt?: string;
 }
 
-export const NO_GEAR: Gear = { attack: 0, specialAttack: 0, moveDamagePercent: 0, syncDamagePercent: 0 };
+export const NO_GEAR: Gear = { ...SHARED_NO_GEAR };
 
-export function newBuild(pairId: string, memberSlug: string | null, name = "My build"): MemberBuild {
-  return {
-    id: crypto.randomUUID(), memberSlug, pairId, name, isDefault: false,
-    moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null,
-    potential: 0, level: 200, luckySkillId: null, gridCellIds: [], gridLink: "", gear: { ...NO_GEAR }, notes: "", copiedFromId: null,
-  };
-}
-
+// newBuild / copyBuild / rosterProgress / buildSummary / buildProblems live in shared/member-builds.mjs (also used by
+// the Discord bot's /gvg build).
+export const newBuild = sharedNewBuild as (pairId: string, memberSlug: string | null, name?: string) => MemberBuild;
 /**
  * Copy a build (a gym-mate's or a standard build) for `memberSlug`. The grid, lucky skill, gear, potential and
  * level carry over; move level / EX / EX role / superawakening follow the new owner's roster unless `keepProgress`.
  */
-export function copyBuild(source: MemberBuild, memberSlug: string | null, sourceOwner: string, keepProgress = false): MemberBuild {
-  return {
-    ...source, id: crypto.randomUUID(), memberSlug, isDefault: false, copiedFromId: source.id,
-    name: `${source.name} (from ${sourceOwner})`.slice(0, 60),
-    gridCellIds: [...source.gridCellIds], gear: { ...source.gear },
-    ...(keepProgress ? {} : { moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null }),
-  };
-}
-
-/** SyncPairsTracker levels 1–10: 1–5 are move levels, 6–10 are move level 5 with superawakening 1–5 (as in PoMaTools). */
-export function rosterProgress(pair: Pick<ImportedPair, "rawValue" | "syncLevel" | "isEx">) {
-  const level = moveLevel(pair);
-  return {
-    trackerLevel: level,
-    moveLevel: Math.max(1, Math.min(5, level)) as MoveLevel,
-    superawakening: Math.max(0, Math.min(5, level - 5)) as Superawakening,
-    isEx: pair.isEx,
-    exRoleUnlocked: pair.isEx && hasExRole(pair as ImportedPair),
-  };
-}
+export const copyBuild = sharedCopyBuild as (source: MemberBuild, memberSlug: string | null, sourceOwner: string, keepProgress?: boolean) => MemberBuild;
+export { applyPomaSnapshot, buildProblems, buildSummary, rosterProgress };
 
 type Field = "moveLevel" | "isEx" | "exRoleUnlocked" | "superawakening";
 export type SettingSource = "build" | "roster";
@@ -79,7 +56,8 @@ export interface ResolvedBuild {
  * member doesn't own needs a build that states its move level). Without a build, grid/lucky skill/gear are empty
  * and level/potential are 200/0, each stated as an assumption.
  */
-export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue" | "syncLevel" | "isEx"> | null, build: MemberBuild | null): ResolvedBuild {
+export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue" | "syncLevel" | "isEx"> | null, build: MemberBuild | null,
+  { gearSet = false }: { gearSet?: boolean } = {}): ResolvedBuild {
   const progress = roster ? rosterProgress(roster) : null;
   const assumptions: string[] = [];
   const pick = <K extends Field>(field: K, fromRoster: BuildSettings[K] | undefined, what: string): [BuildSettings[K], SettingSource] => {
@@ -97,8 +75,12 @@ export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue
   if (fromRoster.length && progress)
     assumptions.push(`${label}: ${fromRoster.map((f) => ({ moveLevel: "move level", isEx: "EX", exRoleUnlocked: "EX role", superawakening: "superawakening" })[f]).join(", ")} from the imported roster (tracker level ${progress.trackerLevel}${progress.trackerLevel > 5 ? ` = move level 5 + superawakening ${progress.superawakening}` : ""}).`);
   if (!build) {
-    assumptions.push(`${label}: no saved build — level 200, potential 0, no grid, no lucky skill, no gear.`);
+    assumptions.push(`${label}: no saved build — level 200, potential 0, no grid, no lucky skill${gearSet ? "" : ", no gear"}.`);
   } else {
+    // A gear set replaces the build's manual gear numbers (the caller states the set).
+    if (!gearSet) assumptions.push(hasGear(build.gear)
+      ? `${label}: gear from build "${build.name}" manual numbers (${gearText(build.gear)}), no gear set.`
+      : `${label}: no gear (build "${build.name}" has no manual gear numbers and no gear set applies).`);
     if (!build.gridCellIds.length) assumptions.push(`${label}: build "${build.name}" has no grid cells selected.`);
     if (!build.luckySkillId) assumptions.push(`${label}: build "${build.name}" has no lucky skill.`);
   }
@@ -125,24 +107,4 @@ const newest = (list: MemberBuild[]) => [...list].sort((a, b) => String(b.update
 /** Members (by slug) with at least one saved build for the pair, for "who has a build" hints. */
 export function buildOwners(builds: readonly MemberBuild[], pairId: string): string[] {
   return [...new Set(builds.filter((b) => b.pairId === pairId && b.memberSlug).map((b) => b.memberSlug!))];
-}
-
-/** Compact summary, e.g. "5/5 EX R · SA 2 · 14 grid cells · lucky". Empty progress fields read "roster". */
-export function buildSummary(b: MemberBuild): string {
-  const progress = b.moveLevel === null && b.isEx === null && b.superawakening === null ? "roster progress"
-    : [b.moveLevel ? `${b.moveLevel}/5` : "roster level", b.isEx ? `EX${b.exRoleUnlocked ? " R" : ""}` : b.isEx === false ? "no EX" : "", b.superawakening ? `SA ${b.superawakening}` : ""].filter(Boolean).join(" ");
-  return [progress, b.gridCellIds.length ? `${b.gridCellIds.length} grid cells` : "no grid", b.luckySkillId ? "lucky skill" : "",
-    b.potential ? `potential ${b.potential}` : "", b.gear.attack || b.gear.specialAttack || b.gear.moveDamagePercent || b.gear.syncDamagePercent ? "gear" : ""]
-    .filter(Boolean).join(" · ");
-}
-
-/** Validation the database also enforces, so the form can explain it before saving. */
-export function buildProblems(b: MemberBuild): string[] {
-  const out: string[] = [];
-  if (!b.name.trim() || b.name.length > 60) out.push("Name is required (up to 60 characters).");
-  if (b.exRoleUnlocked && b.isEx === false) out.push("An EX role needs EX.");
-  if (!Number.isInteger(b.potential) || b.potential < 0 || b.potential > 20) out.push("Potential is 0–20.");
-  if (!Number.isInteger(b.level) || b.level < 1 || b.level > 200) out.push("Level is 1–200.");
-  for (const [k, v] of Object.entries(b.gear)) if (!Number.isFinite(v) || v < 0 || v > (k.endsWith("Percent") ? 100 : 999)) out.push(`Gear ${k} is out of range.`);
-  return out;
 }

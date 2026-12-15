@@ -13,6 +13,8 @@ declare module "@battleplanner/engine" {
     targetsHit: number;
     hits: number;
     activeGridCellIds: number[];
+    /** Absent from BattlePlanner checkouts older than the gear model. */
+    gear?: { source: "gear-set" | "manual"; stat: number; damagePercent: number; applied: string[]; notApplied: string[] };
     assumptions: string[];
     warnings: Array<{ code: string; message: string; sourceId?: string }>;
   }
@@ -37,6 +39,35 @@ declare module "@battleplanner/engine" {
   }>;
   export const LUCKY_SKILLS: ReadonlyArray<{ id: number; name: string }>;
   export function targetProtectionBypasses(mechanics: readonly unknown[]): Set<"damage-reduction-passives" | "critical-protection" | "enduring" | "miss">;
+
+  /* ---------- gear (domain/gear.ts, engine/gear.ts; see BattlePlanner docs/GEAR.md) ---------- */
+  export type EngineGearSlot = "Bandana" | "Bracelet" | "Pin";
+  export type EngineGearStat = "hp" | "attack" | "defense" | "specialAttack" | "specialDefense" | "speed";
+  export interface EngineGearCatalog {
+    schema: string; gameVersion: string;
+    typeGear: { maxLevel: number; typeMatchRatePercent: number; typeMismatchRatePercent: number; items: Array<{ itemId: string; name: string; slot: EngineGearSlot; rarity: number; typeId: number }> };
+    skillGear: {
+      themes: Record<string, { themeId: number; name: string; category: string }>;
+      effects: Record<string, { passiveSkillId: number; name: string; description: string; family: "moveDamage" | "syncMoveDamage" | "damageReduction"; group: number; percent: number; isBest: boolean; condition: Record<string, unknown> }>;
+      feathers: Array<{ itemId: string; name: string; rarity: number; kind: "standard" | "special"; tagSetId: string; effectSetId: string; statPoolId: string }>;
+      statPools: Record<string, Partial<Record<EngineGearSlot, Array<{ stat: EngineGearStat; min: number; max: number; coefficient: number; engineUses: boolean }>>>>;
+    };
+  }
+  export type EngineGearPiece = { kind: "type"; typeId: number | null } | { kind: "skill"; featherId?: string | null; themeIds: number[]; stats: Array<{ stat: EngineGearStat; value: number }>; effectIds: number[] };
+  export type EngineTeamGearSet = Partial<Record<EngineGearSlot, EngineGearPiece | null>>;
+  export interface EngineResolvedGear {
+    attack: number; specialAttack: number; stats: Record<EngineGearStat, number>;
+    damageEffects: Array<{ slot: EngineGearSlot; passiveSkillId: number; name: string; family: "moveDamage" | "syncMoveDamage"; percent: number; condition: Record<string, unknown> }>;
+    storedOnly: string[]; trace: string[];
+  }
+  export function loadGearCatalog(raw: unknown): EngineGearCatalog;
+  export function resolvePairGear(catalog: EngineGearCatalog, set: EngineTeamGearSet, pair: { typeId: number; teamSkills: ReadonlyArray<{ themeId: number }> }, options?: { attackTypeId?: number | null }): EngineResolvedGear;
+  export function teamGearSetProblems(catalog: EngineGearCatalog, set: EngineTeamGearSet): string[];
+  export function gearPieceProblems(catalog: EngineGearCatalog, slot: EngineGearSlot, piece: EngineGearPiece | null): string[];
+  export function gearConditionText(condition: Record<string, unknown>): string;
+  export function skillStatPool(catalog: EngineGearCatalog, slot: EngineGearSlot, featherId?: string | null): Array<{ stat: EngineGearStat; min: number; max: number; coefficient: number; engineUses: boolean }>;
+  export function allowedThemeIds(catalog: EngineGearCatalog, featherId?: string | null): number[];
+  export function allowedEffectIds(catalog: EngineGearCatalog, featherId?: string | null): number[];
 
   /* ---------- battle-session.ts (simulator) ---------- */
   export interface SessionPairState {

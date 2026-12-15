@@ -11,6 +11,10 @@ export { decodePomaToolsSnapshot } from "@battleplanner-src/importers/pomatools-
 export { LUCKY_SKILLS } from "@battleplanner-src/domain/lucky-skills.ts";
 export const available = true;
 export { targetProtectionBypasses } from "@battleplanner-src/engine/proc-chance.ts";
+export { loadGearCatalog } from "@battleplanner-src/domain/gear.ts";
+export {
+  resolvePairGear, teamGearSetProblems, gearPieceProblems, gearForAction, gearConditionText, skillStatPool, allowedThemeIds, allowedEffectIds,
+} from "@battleplanner-src/engine/gear.ts";
 export {
   startSession, previewAction, defaultSelection, commitAction, recordHp, recordForm, recordInterference, recordFlinch, recordStatus,
   clearEnemyCondition, toggleFainted, setTarget, recordOpponentAction, undo, changeStartingSyncBuffs, toReference, fromReference,

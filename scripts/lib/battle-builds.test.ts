@@ -54,3 +54,14 @@ test("summary and validation", () => {
   assert.deepEqual(buildProblems(newBuild("p", "ann")), []);
   assert.equal(buildProblems({ ...newBuild("p", "ann"), name: " ", isEx: false, exRoleUnlocked: true, potential: 25 }).length, 3);
 });
+
+test("gear: a build's manual numbers are labelled; a gear set replaces them", () => {
+  const b: MemberBuild = { ...newBuild("p", "ann", "Crit"), gear: { attack: 40, specialAttack: 0, moveDamagePercent: 10, syncDamagePercent: 0 } };
+  const manual = resolveBuild("Pair", roster("4|0|5|0|0", 5, false), b);
+  assert.match(manual.assumptions.join("\n"), /Pair: gear from build "Crit" manual numbers \(Atk \+40 · Sp\. Atk \+0 · Move dmg 10% · Sync dmg 0%\), no gear set\./);
+  const none = resolveBuild("Pair", roster("4|0|5|0|0", 5, false), newBuild("p", "ann", "Bare"));
+  assert.match(none.assumptions.join("\n"), /no gear \(build "Bare" has no manual gear numbers and no gear set applies\)/);
+  const withSet = resolveBuild("Pair", roster("4|0|5|0|0", 5, false), b, { gearSet: true });
+  assert.doesNotMatch(withSet.assumptions.join("\n"), /gear/);
+  assert.doesNotMatch(resolveBuild("Pair", roster("4|0|5|0|0", 5, false), null, { gearSet: true }).assumptions.join("\n"), /no gear/);
+});

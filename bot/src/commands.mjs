@@ -344,6 +344,56 @@ command
       ),
   );
 
+// Builds and the team library (bot/src/builds.mjs, bot/src/teams.mjs).
+command
+  .addSubcommand((s) =>
+    s
+      .setName("build")
+      .setDescription("Your saved build of a sync pair: progress, grid, gear, lucky skill, notes")
+      .addStringOption((o) =>
+        o.setName("pair").setDescription("Sync pair (your roster first; type to search)").setRequired(true).setAutocomplete(true).setMaxLength(100),
+      )
+      .addStringOption((o) =>
+        o.setName("member").setDescription("Officer: another player's builds").setAutocomplete(true),
+      ),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName("team")
+      .setDescription("Browse the team library: slots, alternates, who can field it (officers can edit)")
+      .addStringOption((o) => o.setName("team").setDescription("Saved team (type to search; empty lists them all)").setAutocomplete(true))
+      .addIntegerOption((o) => o.setName("slot").setDescription("Officer: slot to change (1-3; one past the last adds a slot)").setMinValue(1).setMaxValue(3))
+      .addStringOption((o) => o.setName("pair").setDescription("Officer: new pair for that slot").setAutocomplete(true).setMaxLength(100))
+      .addStringOption((o) =>
+        o.setName("alternates").setDescription('Officer: that slot\'s alternates, comma-separated ("-" clears them)').setAutocomplete(true).setMaxLength(100),
+      ),
+  );
+
+// Gear sets (bot/src/gear.mjs): skill gear themes/effects/feathers use autocomplete (select menus hold 25 options).
+const GEAR_TYPE_CHOICES = [{ name: "The team's attack type", value: "team" },
+  ...["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"]
+    .map((t) => ({ name: t, value: t }))];
+command.addSubcommand((s) =>
+  s
+    .setName("gear")
+    .setDescription("Your gear sets (Bandana, Bracelet, Pin shared by a team) and which set each team uses")
+    .addStringOption((o) => o.setName("set").setDescription("Gear set to open or change (type to search; empty lists them)").setAutocomplete(true).setMaxLength(100))
+    .addStringOption((o) => o.setName("new").setDescription("Create a new gear set with this name").setMaxLength(60))
+    .addStringOption((o) => o.setName("slot").setDescription("Piece to change").addChoices(
+      { name: "Bandana (Sp. Atk)", value: "Bandana" }, { name: "Bracelet (Atk)", value: "Bracelet" }, { name: "Pin (HP)", value: "Pin" }))
+    .addStringOption((o) => o.setName("kind").setDescription("Type gear (3★ Lv 15), skill gear, or empty").addChoices(
+      { name: "Type gear", value: "type" }, { name: "Skill gear", value: "skill" }, { name: "Empty", value: "empty" }))
+    .addStringOption((o) => o.setName("type").setDescription("Type gear: its type (default: the team's attack type)").addChoices(...GEAR_TYPE_CHOICES))
+    .addStringOption((o) => o.setName("themes").setDescription("Skill gear: 1-3 themes, comma-separated (type to search)").setAutocomplete(true).setMaxLength(100))
+    .addStringOption((o) => o.setName("stats").setDescription('Skill gear: stats, e.g. "Atk 80, HP 10" (multiples of 5; "-" clears)').setMaxLength(60))
+    .addStringOption((o) => o.setName("effects").setDescription('Skill gear: up to 3 effects, comma-separated (type to search; "-" clears)').setAutocomplete(true).setMaxLength(100))
+    .addStringOption((o) => o.setName("feather").setDescription("Skill gear: the feather it was rolled with (optional)").setAutocomplete(true).setMaxLength(100))
+    .addStringOption((o) => o.setName("team").setDescription("Use this set for a saved team").setAutocomplete(true).setMaxLength(100))
+    .addBooleanOption((o) => o.setName("default").setDescription("Make it your default set (used for teams without their own choice)"))
+    .addStringOption((o) => o.setName("name").setDescription("Rename the set").setMaxLength(60))
+    .addStringOption((o) => o.setName("member").setDescription("Officer: another player's gear").setAutocomplete(true)),
+);
+
 /** Right-click a message with a results screenshot → Apps → Report GVG run. */
 export const RUN_MENU_NAME = "Report GVG run";
 export const runMenu = new ContextMenuCommandBuilder()

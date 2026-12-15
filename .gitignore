@@ -35,3 +35,8 @@ Thumbs.db
 
 # Generated from BattlePlanner by scripts/build-battle-data.mjs
 public/battle-data/
+
+# Wrangler local secrets and state
+.dev.vars
+.dev.vars.*
+.wrangler/

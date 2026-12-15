@@ -1,7 +1,8 @@
 // Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
 // scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
 // or build editor opens, so the engine and its data stay out of the main bundle.
-import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineMechanicsLookup } from "@battleplanner/engine";
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear } from "@battleplanner/engine";
+import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild } from "./battle-builds";
@@ -14,14 +15,22 @@ import {
 
 type Engine = typeof import("@battleplanner/engine");
 
-export interface BattleDataManifest { dataVersion: string; battlePlannerCommit: string | null; gameDataVersion: string | null; generatedAt: string; pairCount: number }
-export interface EngineIndexPair { id: string; trackerPairId: string; displayName: string; exAvailable: boolean; typeId: number; roleId: number }
+export interface BattleDataManifest {
+  dataVersion: string; battlePlannerCommit: string | null; gameDataVersion: string | null; generatedAt: string; pairCount: number;
+  /** Absent when the BattlePlanner checkout had no gear catalog. */
+  gearCatalog?: { gameVersion: string; file: string } | null;
+}
+export interface EngineIndexPair {
+  id: string; trackerPairId: string; displayName: string; exAvailable: boolean; typeId: number; roleId: number;
+  /** Base theme skills (teamSkills[].themeId); absent in battle data built before gear sets. */
+  themeIds?: number[];
+}
 export interface EngineMove { id: number; name: string; typeId: number; category: string; basePower: number }
 export interface EnginePair extends EngineIndexPair {
   grid: Array<EngineGridCell & { abilityId: string; energyCost: number; x: number; y: number; z: number }>;
   moves: EngineMove[];
   syncMove: EngineMove | null;
-  teamSkills: Array<{ theme: string }>;
+  teamSkills: Array<{ theme: string; themeId: number }>;
 }
 type MechanicsJson = {
   passives: Array<{ id: number; name: string; description: string; childIds: number[]; mechanics: unknown[] }>;
@@ -38,6 +47,8 @@ export interface BattleKit {
   /** GVGPlanner pair id -> BattlePlanner pair id for the whole catalog. */
   crosswalk(gvgIds: readonly string[]): PairCrosswalk;
   loadPair(engineId: string): Promise<EnginePair>;
+  /** BattlePlanner's gear catalog (loaded on first use); null when this battle data has none. */
+  gearCatalog(): Promise<EngineGearCatalog | null>;
 }
 
 const base = () => `${import.meta.env.BASE_URL}battle-data/`;
@@ -62,6 +73,7 @@ export function loadBattleKit(): Promise<BattleKit> {
       gridAbilities: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
     };
     const pairs = new Map<string, Promise<EnginePair>>();
+    let gear: Promise<EngineGearCatalog | null> | null = null;
     return {
       engine, manifest, index, mechanics,
       passiveNames: new Map(raw.passives.map((p) => [p.id, p.name])),
@@ -70,6 +82,11 @@ export function loadBattleKit(): Promise<BattleKit> {
       loadPair(engineId) {
         if (!pairs.has(engineId)) pairs.set(engineId, getJson<EnginePair>(`pairs/${encodeURIComponent(engineId)}.json${v}`));
         return pairs.get(engineId)!;
+      },
+      gearCatalog() {
+        gear ??= manifest.gearCatalog ? getJson<unknown>(`${manifest.gearCatalog.file}${v}`).then((raw) => engine.loadGearCatalog(raw)) : Promise.resolve(null);
+        gear.catch(() => { gear = null; });
+        return gear;
       },
     };
   })();
@@ -92,16 +109,24 @@ export function gridCellLabel(kit: BattleKit, pair: EnginePair, abilityId: strin
 
 export interface DamageCheckSlot { pairId: string; label: string; roster: ImportedPair | null; build: MemberBuild | null }
 export interface ProtectionCheck extends MappedEffect { bypassedBy: string[] }
+type GearedBuild = BridgedBuild<EnginePair> & { resolvedGear?: EngineResolvedGear };
 interface PreparedTeam {
   kit: BattleKit;
-  builds: BridgedBuild<EnginePair>[];
+  builds: GearedBuild[];
   labels: string[];
   assumptions: string[];
   gridProblems: string[];
 }
 
-/** Resolve three slots to engine builds (crosswalk, saved builds, roster), with every assumption. */
-async function prepareTeam(slots: readonly DamageCheckSlot[]): Promise<PreparedTeam> {
+/**
+ * The member's gear for the team (shared/gear-sets.mjs gearChoiceFor): a gear set is resolved per pair with
+ * BattlePlanner's resolvePairGear (type gear "of the team's type" takes the battle's weakness type); otherwise each
+ * build's manual gear numbers are used. Omitted = manual numbers.
+ */
+export interface TeamGearInput { choice: GearChoice; attackTypeId: number | null }
+
+/** Resolve three slots to engine builds (crosswalk, saved builds, roster, gear set), with every assumption. */
+async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: TeamGearInput): Promise<PreparedTeam> {
   const kit = await loadBattleKit();
   if (slots.length !== 3) throw new Error("A team needs three pairs.");
   const walk = kit.crosswalk(slots.map((s) => s.pairId));
@@ -110,12 +135,26 @@ async function prepareTeam(slots: readonly DamageCheckSlot[]): Promise<PreparedT
   if (new Set(walk.byGvgId.values()).size !== 3) throw new Error("A team needs three different pairs.");
   const assumptions: string[] = [];
   const gridProblems: string[] = [];
-  const builds: BridgedBuild<EnginePair>[] = [];
+  const builds: GearedBuild[] = [];
+  const gearSet = gear?.choice.kind === "set" ? gear.choice.set : null;
+  const catalog = gearSet ? await kit.gearCatalog() : null;
+  if (gearSet && !catalog) throw new Error("This battle data has no gear catalog; rebuild it (npm.cmd run battle:data) with a BattlePlanner checkout that has one.");
+  if (gearSet && catalog) {
+    const problems = kit.engine.teamGearSetProblems(catalog, gearSet.slots);
+    if (problems.length) throw new Error(`Gear set "${gearSet.name}": ${problems.join(" ")}`);
+    assumptions.push(`Gear: ${gearChoiceText(gear!.choice)}, shared by the three pairs; type gear is 3★ Lv ${catalog.typeGear.maxLevel}${gear!.attackTypeId ? `, "team's type" = ${gearTypeName(gear!.attackTypeId)}` : ""}; the build's manual gear numbers are not used.`);
+  } else if (gear) {
+    assumptions.push(`Gear: ${gearChoiceText(gear.choice)}.`);
+  }
   for (const slot of slots) {
     const pair = await kit.loadPair(walk.byGvgId.get(slot.pairId)!);
-    const resolved = resolveBuild(slot.label, slot.roster, slot.build);
+    const resolved = resolveBuild(slot.label, slot.roster, slot.build, { gearSet: Boolean(gearSet) });
     assumptions.push(...resolved.assumptions);
-    const build = engineBuild(pair, resolved.settings);
+    const build: GearedBuild = engineBuild(pair, resolved.settings);
+    if (gearSet && catalog) {
+      build.resolvedGear = kit.engine.resolvePairGear(catalog, gearSet.slots, pair, { attackTypeId: gear!.attackTypeId });
+      assumptions.push(`${slot.label} gear: ${build.resolvedGear.trace.join(" ") || "the set's slots are empty."}${build.resolvedGear.storedOnly.length ? ` Not modelled: ${build.resolvedGear.storedOnly.join(", ")}.` : ""}`);
+    }
     if (build.selectedGridCellIds.length) {
       const check = kit.engine.validateGridSelection(pair, build.selectedGridCellIds, build.moveLevel);
       gridProblems.push(...check.errors.map((e) => `${slot.label}: ${e}`));
@@ -142,6 +181,7 @@ export interface DamageCheckInput {
   setup: EnemySetupState;
   tickets: 1 | 2 | 3;
   ticketTable: readonly TicketRow[];
+  gear?: TeamGearInput;
 }
 export interface DamageRow {
   pair: string;
@@ -172,7 +212,7 @@ export interface DamageCheckResult {
 
 /** First-action damage for each move of a three-pair team at battle start (after entry effects), against one unit. */
 export async function runDamageCheck(input: DamageCheckInput): Promise<DamageCheckResult> {
-  const team = await prepareTeam(input.slots);
+  const team = await prepareTeam(input.slots, input.gear);
   const { kit, builds } = team;
   const { engine } = kit;
   const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, input.setup);
@@ -231,9 +271,9 @@ const ENEMY_LABELS = ["Center", "Left side", "Right side"];
  */
 export async function startSimulation(input: {
   slots: DamageCheckSlot[]; center: ExportUnit; side: ExportUnit | null; opponentCount: 1 | 2 | 3;
-  setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[];
+  setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[]; gear?: TeamGearInput;
 }): Promise<SimulationStart> {
-  const team = await prepareTeam(input.slots);
+  const team = await prepareTeam(input.slots, input.gear);
   const { kit, builds } = team;
   const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup);
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);

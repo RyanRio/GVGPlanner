@@ -9,7 +9,7 @@
 // - "Normal or supereffective only" (No. 5: C7+) is the only rule that excludes off-type teams.
 //
 // A team is just up to three pairs. What it can be used for is derived from those pairs.
-import type { CatalogPair, GymChallenge, ImportedMember, ImportedPair } from "../types";
+import type { CatalogPair, GymChallenge } from "../types";
 import { isGeneralistSection, type TypePairEntry } from "./type-pair-catalog";
 import type { CellSummary } from "./damage-log";
 import { challengeShortName, enemySummary, reportMatchesTeam as sharedReportMatchesTeam } from "../../shared/damage-chain.mjs";
@@ -160,39 +160,8 @@ export function teamsForLeader(templates: TeamTemplate[], challenge: GymChalleng
 
 /* ---------------- Roster fielding ---------------- */
 
-/** SyncPairsTracker value: level|image|star|fav|roleEX|grid. Level index 0–9 → move level 1–10. */
-export function moveLevel(pair: Pick<ImportedPair, "rawValue" | "syncLevel">) {
-  const index = Number.parseInt(String(pair.rawValue ?? "").split("|")[0] ?? "", 10);
-  return Number.isInteger(index) && index >= 0 && index <= 9 ? index + 1 : pair.syncLevel;
-}
-export function hasExRole(pair: Pick<ImportedPair, "rawValue">) {
-  return String(pair.rawValue ?? "").split("|")[4] === "1";
-}
-/** Compact build label like the gym sheets: "5EXR", "10R", "3EX", "1". */
-export function buildLabel(pair: Pick<ImportedPair, "rawValue" | "syncLevel" | "isEx">) {
-  return `${moveLevel(pair)}${pair.isEx ? "EX" : ""}${hasExRole(pair) ? "R" : ""}`;
-}
-
-export type SlotFit = { slot: number; pairId: string | null; build: string; ok: boolean };
-export type Fielding = { status: "full" | "partial" | "none"; pairIds: string[]; slots: SlotFit[]; missing: number };
-
-/** A member fields a team when they own every pair (or an alternate). Builds are shown, not required. */
-export function fieldTeam(team: Pick<TeamTemplate, "slots">, member: ImportedMember): Fielding {
-  const used = new Set<string>();
-  const slots = team.slots.map((slot, index) => {
-    const id = [slot.pairId, ...slot.alternates].find((p) => !used.has(p) && member.pairs.some((x) => x.pairId === p));
-    if (id) used.add(id);
-    const owned = id ? member.pairs.find((x) => x.pairId === id) : undefined;
-    return { slot: index, pairId: id ?? null, build: owned ? buildLabel(owned) : "", ok: Boolean(id) };
-  });
-  const missing = slots.filter((s) => !s.ok).length;
-  return {
-    status: missing === 0 ? "full" : missing === 1 && slots.length > 1 ? "partial" : "none",
-    pairIds: slots.map((s) => s.pairId).filter((id): id is string => Boolean(id)),
-    slots,
-    missing,
-  };
-}
+// moveLevel / hasExRole / buildLabel / fieldTeam live in shared/team-fielding.mjs (also used by the Discord bot).
+export { buildLabel, fieldTeam, hasExRole, moveLevel, type Fielding, type SlotFit } from "../../shared/team-fielding.mjs";
 
 /* ---------------- Damage values: estimate + actuals ---------------- */
 

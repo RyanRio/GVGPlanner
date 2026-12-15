@@ -2,6 +2,7 @@
 import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import type { MemberBuild } from "./battle-builds";
+import { fetchGearAccess, NO_GEAR_ACCESS, type GearAccess } from "./gear-sets-data";
 import type { MoveLevel, Superawakening } from "./battle-engine-bridge";
 
 type Row = {
@@ -26,7 +27,7 @@ type Row = {
   gym_roster_members: { member_slug: string } | null;
 };
 
-export interface BuildAccess {
+export interface BuildAccess extends GearAccess {
   builds: MemberBuild[];
   /** Roster member slug -> row id, for writes. */
   memberIds: Map<string, string>;
@@ -61,18 +62,19 @@ function mapRow(row: Row): MemberBuild {
 
 export async function fetchBuildAccess(): Promise<BuildAccess> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  if (guestSnapshot()) return { builds: [], memberIds: new Map(), mySlug: null };
-  const [builds, members, me] = await Promise.all([
+  if (guestSnapshot()) return { builds: [], memberIds: new Map(), mySlug: null, ...NO_GEAR_ACCESS };
+  const [builds, members, me, gear] = await Promise.all([
     supabase.from("gym_member_builds").select("*, gym_roster_members(member_slug)").order("updated_at", { ascending: false }),
     supabase.from("gym_roster_members").select("id, member_slug"),
     supabase.rpc("current_roster_member_id"),
+    fetchGearAccess(),
   ]);
   if (builds.error) throw builds.error;
   if (members.error) throw members.error;
   if (me.error) throw me.error;
   const memberIds = new Map((members.data as { id: string; member_slug: string }[]).map((m) => [m.member_slug, m.id]));
   const mySlug = [...memberIds].find(([, id]) => id === me.data)?.[0] ?? null;
-  return { builds: (builds.data as Row[]).map(mapRow), memberIds, mySlug };
+  return { builds: (builds.data as Row[]).map(mapRow), memberIds, mySlug, ...gear };
 }
 
 export async function saveMemberBuild(build: MemberBuild, memberIds: Map<string, string>) {

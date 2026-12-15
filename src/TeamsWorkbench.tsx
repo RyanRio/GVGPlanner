@@ -35,8 +35,9 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 const DamageCheck = lazy(() => import("./DamageCheck"));
 const BuildManager = lazy(() => import("./BuildManager"));
 const Simulator = lazy(() => import("./Simulator"));
+const GearManager = lazy(() => import("./GearManager"));
 
-type Step = "pairs" | "teams" | "fielding" | "damage" | "simulator" | "builds";
+type Step = "pairs" | "teams" | "fielding" | "damage" | "simulator" | "builds" | "gear";
 const steps: [Step, string, string][] = [
   ["pairs", "1", "Relevant pairs"],
   ["teams", "2", "Teams"],
@@ -44,8 +45,9 @@ const steps: [Step, string, string][] = [
   ["damage", "4", "Damage check"],
   ["simulator", "5", "Simulator"],
   ["builds", "6", "Builds"],
+  ["gear", "7", "Gear"],
 ];
-const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null };
+const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 export function TeamsWorkbench({
   challenge, plan, reports, members, catalog, isAdmin,
@@ -269,6 +271,13 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading builds…</p>}>
           <BuildManager pairIds={[...pairRows.map((p) => p.pairId), ...leaderTeams.flatMap((t) => t.slots.flatMap((s) => [s.pairId, ...s.alternates]))].filter(Boolean)}
             members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onChanged={reloadBuilds} />
+        </Suspense>
+      )}
+
+      {step === "gear" && (
+        <Suspense fallback={<p className="helper">Loading gear…</p>}>
+          <GearManager members={members} catalog={catalog} access={buildAccess} teams={templates} isAdmin={isAdmin}
+            leaderType={leader?.weaknessType ?? null} onChanged={reloadBuilds} />
         </Suspense>
       )}
 

@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) => {
       // Allow serving the BattlePlanner checkout's sources outside this repo.
       fs: { allow: [process.cwd(), ...(battlePlanner ? [battlePlanner] : [])] },
     },
+    // Two pages: the planner (index.html) and the Discord Activity (activity.html, docs/DISCORD-ACTIVITY.md).
+    build: { rollupOptions: { input: { index: resolve("index.html"), activity: resolve("activity.html") } } },
     preview: {
       host: "127.0.0.1",
       port: 4173,

@@ -27,7 +27,7 @@ if (!existsSync(join(bp, "src", "engine", "action-damage.ts"))) throw new Error(
 if (!existsSync(join(vendor, ".git"))) throw new Error("vendor/battleplanner isn't initialised: git submodule update --init vendor/battleplanner");
 
 // Paths the import pipeline and web build write; everything else counts as a code change.
-const GENERATED = ["data/normalized", "dist-web"];
+const GENERATED = ["data/normalized", "data/gear", "dist-web"];
 
 const run = (cmd, argv, cwd, opts = {}) => {
   console.log(`$ ${cmd} ${argv.join(" ")}${cwd === repo ? "" : `   (in ${cwd})`}`);

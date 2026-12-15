@@ -2,9 +2,10 @@
 // their own and copy gym-mates' builds onto their roster; admins edit any build and the gym's standard builds.
 import { useEffect, useMemo, useState } from "react";
 import { buildProblems, buildSummary, copyBuild, newBuild, rosterProgress, type MemberBuild } from "./lib/battle-builds";
-import { gridCellLabel, loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
+import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
 import type { MoveLevel, Superawakening } from "./lib/battle-engine-bridge";
 import { deleteMemberBuild, saveMemberBuild, setDefaultMemberBuild, type BuildAccess } from "./lib/member-builds-data";
+import SyncGridEditor from "./SyncGridEditor";
 import type { ImportedMember, PairCatalog } from "./types";
 
 export default function BuildManager({
@@ -128,7 +129,6 @@ function BuildEditor({
   const [kit, setKit] = useState<BattleKit | null>(null);
   const [pair, setPair] = useState<EnginePair | null>(null);
   const [kitError, setKitError] = useState("");
-  const [linkMessage, setLinkMessage] = useState("");
   useEffect(() => {
     let stale = false;
     loadBattleKit().then(async (k) => {
@@ -145,29 +145,7 @@ function BuildEditor({
   const roster = owner?.pairs.find((p) => p.pairId === b.pairId);
   const progress = roster ? rosterProgress(roster) : null;
   const effectiveMoveLevel = (b.moveLevel ?? progress?.moveLevel ?? 5) as MoveLevel;
-  const validation = kit && pair ? kit.engine.validateGridSelection(pair, b.gridCellIds, effectiveMoveLevel) : null;
   const problems = [...buildProblems(b), ...(!roster && b.moveLevel === null ? [`${owner?.displayName ?? "A standard build"} has no roster entry for this pair: set a move level.`] : [])];
-
-  function importLink() {
-    if (!kit || !pair) return;
-    try {
-      const snapshots = kit.engine.decodePomaToolsSnapshot(b.gridLink);
-      const snap = snapshots.find((s) => s.trainerId === pair.id);
-      if (!snap) throw new Error(`The link has ${snapshots.length} pair(s), none of them ${label}.`);
-      const cells = snap.selectedGridIndices.map((i) => {
-        const cell = pair.grid[i];
-        if (!cell) throw new Error(`${label} has no grid cell at PoMaTools index ${i}.`);
-        return cell.cellId;
-      });
-      setB((prev) => ({
-        ...prev, gridCellIds: cells,
-        moveLevel: Math.min(5, Math.max(1, snap.moveLevel)) as MoveLevel,
-        superawakening: Math.min(5, Math.max(0, snap.superawakeningLevel)) as Superawakening,
-        potential: snap.potential, level: snap.level, exRoleUnlocked: snap.exRoleEnabled, ...(snap.exRoleEnabled ? { isEx: true } : {}),
-      }));
-      setLinkMessage(`Imported ${cells.length} grid cells, move level ${snap.moveLevel}, superawakening ${snap.superawakeningLevel}, potential ${snap.potential}, level ${snap.level}${snap.exRoleEnabled ? ", EX role" : ""}. Gear and lucky skill are not read from links.`);
-    } catch (e) { setLinkMessage(e instanceof Error ? e.message : String(e)); }
-  }
 
   const tri = (value: boolean | null) => (value === null ? "" : value ? "yes" : "no");
   const fromTri = (v: string) => (v === "" ? null : v === "yes");
@@ -211,32 +189,26 @@ function BuildEditor({
             {(kit?.engine.LUCKY_SKILLS ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             {b.luckySkillId && !kit?.engine.LUCKY_SKILLS.some((s) => s.id === b.luckySkillId) && <option value={b.luckySkillId}>Lucky skill {b.luckySkillId}</option>}
           </select></label>
-        <label className="field"><span>Gear Attack</span><input type="number" min={0} max={999} value={b.gear.attack} onChange={(e) => set("gear", { ...b.gear, attack: Number(e.target.value) })} /></label>
-        <label className="field"><span>Gear Sp. Atk</span><input type="number" min={0} max={999} value={b.gear.specialAttack} onChange={(e) => set("gear", { ...b.gear, specialAttack: Number(e.target.value) })} /></label>
-        <label className="field"><span>Move damage gear %</span><input type="number" min={0} max={100} value={b.gear.moveDamagePercent} onChange={(e) => set("gear", { ...b.gear, moveDamagePercent: Number(e.target.value) })} /></label>
-        <label className="field"><span>Sync damage gear %</span><input type="number" min={0} max={100} value={b.gear.syncDamagePercent} onChange={(e) => set("gear", { ...b.gear, syncDamagePercent: Number(e.target.value) })} /></label>
+        <label className="field"><span>Manual gear Atk</span><input type="number" min={0} max={999} value={b.gear.attack} onChange={(e) => set("gear", { ...b.gear, attack: Number(e.target.value) })} /></label>
+        <label className="field"><span>Manual gear Sp. Atk</span><input type="number" min={0} max={999} value={b.gear.specialAttack} onChange={(e) => set("gear", { ...b.gear, specialAttack: Number(e.target.value) })} /></label>
+        <label className="field"><span>Manual move dmg %</span><input type="number" min={0} max={100} value={b.gear.moveDamagePercent} onChange={(e) => set("gear", { ...b.gear, moveDamagePercent: Number(e.target.value) })} /></label>
+        <label className="field"><span>Manual sync dmg %</span><input type="number" min={0} max={100} value={b.gear.syncDamagePercent} onChange={(e) => set("gear", { ...b.gear, syncDamagePercent: Number(e.target.value) })} /></label>
       </div>
       <label className="field"><span>Notes</span><input value={b.notes} maxLength={500} onChange={(e) => set("notes", e.target.value)} /></label>
+      <p className="helper">Manual gear numbers are used only where no gear set applies (Gear step: a member's set for the team, else their default set).</p>
 
       <h4>Sync grid</h4>
-      <div className="build-link">
-        <label className="field"><span>PoMaTools link</span><input value={b.gridLink} placeholder="https://pomatools.site/#/sync?data=…" onChange={(e) => set("gridLink", e.target.value)} /></label>
-        <button className="ghost-button" type="button" disabled={!kit || !b.gridLink.trim()} onClick={importLink}>Import link</button>
-      </div>
-      {linkMessage && <p className="helper">{linkMessage}</p>}
       {kitError && <p className="warning">{kitError}</p>}
       {!kit && !kitError && <p className="helper">Loading the grid…</p>}
       {kit && pair && (
-        <>
-          <p className={validation?.valid ? "helper" : "warning"}>
-            {validation?.energy ?? 0} / {kit.engine.gridEnergyLimit(effectiveMoveLevel)} energy at move level {effectiveMoveLevel} · {b.gridCellIds.length} cells selected
-            {validation && !validation.valid && ` — ${validation.errors.join(" ")}`}
-            {b.gridCellIds.length > 0 && <> · <button className="link-button" type="button" onClick={() => set("gridCellIds", [])}>Clear</button></>}
-          </p>
-          <GridMap kit={kit} pair={pair} moveLevel={effectiveMoveLevel} selected={b.gridCellIds}
-            onToggle={(id) => setB((prev) => ({ ...prev, gridCellIds: prev.gridCellIds.includes(id) ? prev.gridCellIds.filter((x) => x !== id) : [...prev.gridCellIds, id] }))} />
-          <div className="grid-legend"><span className="active">Selected</span><span className="automatic">Free (0 energy, always on)</span><span>Not selected</span></div>
-        </>
+        <SyncGridEditor key={`${b.id}:${pair.id}`} kit={kit} pair={pair} initialSelection={b.gridCellIds} moveLevel={effectiveMoveLevel}
+          linkBuild={{ level: b.level, potential: b.potential, superawakening: b.superawakening ?? progress?.superawakening ?? 0,
+            isEx: b.isEx ?? progress?.isEx ?? false, exRoleUnlocked: b.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: b.luckySkillId }}
+          onChange={(ids) => set("gridCellIds", ids)}
+          onImportLink={(slot, link) => setB((prev) => ({ ...prev, gridLink: link, gridCellIds: slot.cellIds,
+            moveLevel: Math.min(5, Math.max(1, slot.moveLevel)) as MoveLevel, superawakening: Math.min(5, slot.superawakeningLevel) as Superawakening,
+            potential: slot.potential, level: slot.level, ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}),
+            ...(slot.luckySkillId ? { luckySkillId: slot.luckySkillId } : {}) }))} />
       )}
 
       {problems.length > 0 && <p className="warning">{problems.join(" ")}</p>}
@@ -247,36 +219,5 @@ function BuildEditor({
         <button className="ghost-button" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
-  );
-}
-
-/** The sync grid as BattlePlanner lays it out (hex coordinates); tap a cell to select it. */
-function GridMap({ kit, pair, moveLevel, selected, onToggle }: {
-  kit: BattleKit; pair: EnginePair; moveLevel: MoveLevel; selected: number[]; onToggle: (cellId: number) => void;
-}) {
-  if (!pair.grid.length) return <p className="helper">This pair has no sync grid.</p>;
-  const points = pair.grid.map((cell) => ({ cell, left: cell.x * 44, top: (cell.z + cell.x / 2) * 50 }));
-  const minLeft = Math.min(...points.map((p) => p.left)), minTop = Math.min(...points.map((p) => p.top));
-  const width = Math.max(...points.map((p) => p.left)) - minLeft + 78, height = Math.max(...points.map((p) => p.top)) - minTop + 72;
-  const chosen = new Set(selected);
-  return (
-    <div className="grid-scroll">
-      <div className="grid-map" style={{ width, height }}>
-        {points.map(({ cell, left, top }) => {
-          const automatic = cell.energyCost === 0 && cell.requiredMoveLevel <= moveLevel;
-          const locked = cell.requiredMoveLevel > moveLevel;
-          const name = gridCellLabel(kit, pair, cell.abilityId);
-          return (
-            <button key={cell.cellId} type="button" disabled={automatic || (locked && !chosen.has(cell.cellId))}
-              className={`grid-node ${chosen.has(cell.cellId) ? "active" : ""} ${automatic ? "automatic" : ""} ${locked ? "locked" : ""}`}
-              style={{ left: left - minLeft + 8, top: top - minTop + 8 }}
-              title={`${name} · ${cell.energyCost} energy · move level ${cell.requiredMoveLevel}`}
-              aria-pressed={chosen.has(cell.cellId)} onClick={() => onToggle(cell.cellId)}>
-              <span>{name}</span><b>{cell.energyCost}</b>
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 }

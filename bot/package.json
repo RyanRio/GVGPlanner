@@ -12,7 +12,8 @@
     "configure": "node src/cli.mjs configure",
     "register": "node src/cli.mjs register",
     "start": "node src/index.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "register-activity": "node src/register-activity.mjs"
   },
   "dependencies": {
     "discord.js": "^14.25.1",

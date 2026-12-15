@@ -1,6 +1,6 @@
 # Rampardos Discord bot
 
-This is a separate server process for the GVG planner. It uses guild slash commands; it does not read ordinary messages, need the Message Content intent, broadcast messages, or register commands on startup. Planner replies are private with mentions disabled. The exceptions are `/gvg ping` (a public reminder that mentions only the selected user) and the officer-only plan posts below, including pings scheduled with `ping_online`, which the bot sends later (it checks for due ones every minute; nothing is sent at startup). Console output is also written to daily files in `bot/state/logs/rampardos-YYYY-MM-DD.log` (gitignored), including the reason for each failed command and ping. Logs never include credentials.
+This is a separate server process for the GVG planner. It uses guild slash commands; it does not read ordinary messages, need the Message Content intent, broadcast messages, or register commands on startup. Planner replies are private with mentions disabled. The exceptions are `/gvg ping` (a public reminder that mentions only the selected user), the **Share** button on a `/gvg build` card (posts that build, no mentions) and the officer-only plan posts below, including pings scheduled with `ping_online`, which the bot sends later (it checks for due ones every minute; nothing is sent at startup). Console output is also written to daily files in `bot/state/logs/rampardos-YYYY-MM-DD.log` (gitignored), including the reason for each failed command and ping. Logs never include credentials.
 
 Implemented commands:
 
@@ -20,6 +20,27 @@ Implemented commands:
 - `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. Display names are never treated as verified roster identities.
 - `/gvg status`: connectivity, current challenge and your roster link.
 - **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
+
+### Builds and the team library
+
+Both open a private card; nothing is posted publicly unless you press **Share**. Cards keep working after a bot restart and past Discord's 15-minute command window: every click reloads from the planner, and a build or team deleted meanwhile shows a short notice.
+
+- `/gvg build pair:<pair> [member:<player>]`: your saved builds of a sync pair (the same builds as the planner's Teams › Builds; the damage check uses the ★ default). `pair` autocompletes your roster first (with its tracker build, e.g. `8EXR`), then every pair. Officers can add `member:` to open anyone's builds. The card shows move level / EX / EX role / superawakening (marked `(roster)` when the build follows the imported roster), level, potential, lucky skill, grid cells with their energy check, the PoMaTools link, gear (the member's default gear set with this pair's computed totals, any other sets chosen for teams, and the build's manual gear numbers) and notes. With several builds a dropdown switches between them (first 25).
+  - **Progress** (modal): move level, EX, EX role, superawakening (blank = follow the roster) and level/potential.
+  - **Manual gear** (modal): the build's own gear numbers (Attack, Sp. Atk, move and sync damage %), used only where no gear set applies (a team set to "manual numbers", or a member with no default set). Gear sets are edited with `/gvg gear`.
+  - **Grid** (modal): paste a PoMaTools link. The bot decodes it with BattlePlanner's own decoder (as the planner's build editor does), sets the grid cells, move level, superawakening, potential, level and EX role, and checks the grid's energy and connections. Blank clears the grid. If the bot host can't run BattlePlanner (no `vendor/battleplanner` checkout, no `public/battle-data` from `npm.cmd run battle:data`, or Node older than 23.6), the link is stored without being read and the card says why.
+  - **Lucky skill** (dropdown), **Name & notes**, **Make default**, **New build**, **Delete** (asks first).
+  - **Copy from…**: pick a gym-mate (or one of the other builds of this pair, standard builds included). The grid, lucky skill, gear, level and potential are copied; move level, EX, EX role and superawakening follow the new owner's roster.
+  - **Share**: posts the build card publicly in the channel (no mentions).
+  Members change only their own builds; officers change anyone's. Gym standard builds can be copied but are edited on the website.
+- `/gvg gear [set|new] [slot kind type themes stats effects feather] [team] [default] [name] [member]`: your gear sets (the same as the planner's Teams › Gear). A gear set is the Bandana, Bracelet and Pin a team shares; the damage check uses the set chosen for the team, else your ★ default set, else the builds' manual numbers. Without `set`/`new` it lists your sets.
+  - Type gear is always 3★ Lv 15: pick its type, or "the team's attack type" (filled in with the battle's weakness type). Skill gear: `themes` (1–3, autocomplete), `stats` (e.g. `Atk 80, HP 10`, multiples of 5 in the slot's range), `effects` (up to 3, autocomplete; `-` clears), optional `feather` (special feathers fix the themes and effects). Everything is checked against BattlePlanner's gear catalog before saving.
+  - Examples: `/gvg gear new:Fire slot:Bracelet themes:Fire stats:Atk 80 effects:<pick> team:<team>`; `/gvg gear set:Fire slot:Bandana type:The team's attack type`; `/gvg gear set:Fire default:true`.
+  - The card: a type-gear dropdown per slot (empty, team's type, 18 types), **Stats** (modal, skill gear only), **Name & notes**, **Make default**, **Teams…** (pick a team, then use this set / the default set / manual numbers for it), **Delete** (asks first; teams that used it fall back to the default), **New set**, **All sets**. Members change only their own gear; officers anyone's (`member:`).
+  - `/gvg team` cards show the clicker's gear for that team and each pair's computed totals (Atk / Sp. Atk and the move / sync damage effects).
+- `/gvg team [team] [slot pair alternates]`: the team library. Without `team` it lists every team (25 a page); with it, the card shows the slots, alternates, notes and who can field it (active players owning every slot or an alternate, and who is missing one pair). Everyone can browse; only officers edit (the website allows only admins). Officers get **Edit slot N** / **Add slot** (modal: type the pair and comma-separated alternates by name; a blank pair removes the slot; ambiguous names are refused with the candidates) and **Name & notes**. Or use the options with autocomplete: `/gvg team team:<team> slot:2 pair:<pair> alternates:<a, b>` (`alternates:-` clears them) shows the change and saves only on **Save**. A team saved elsewhere since the card was drawn is not overwritten: refresh and redo the edit.
+
+The database enforces the same rules (migration `20261214040000_discord_builds_teams.sql`: `save_discord_member_build`, `set_default_discord_member_build`, `delete_discord_member_build`, `save_discord_team_template`, service-role only, each re-checking the Discord actor like the other bridge functions). Saves are recorded as the integration's reporting profile. Pair identity is always the SyncPairsTracker id; typed names are only matched to find it. Logic: `bot/src/builds.mjs`, `bot/src/teams.mjs`, `bot/src/pairs.mjs`, `bot/src/battle-data.mjs`, with the shared pure parts in `shared/member-builds.mjs` (builds, gear, PoMaTools import) and `shared/team-fielding.mjs` (who can field a team), which the planner uses too.
 
 ### Availability
 
@@ -67,7 +88,7 @@ If no event start is saved in the plan (Battle Plan → Event settings → *Use 
 
 ## Local setup
 
-1. Install Node 22.12 or newer, then run `npm --prefix bot install` from the repo root.
+1. Install Node 22.12 or newer (23.6 or newer for `/gvg build` to read PoMaTools links), then run `npm --prefix bot install` from the repo root. For grid checks, also run `npm.cmd run battle:data` once (and after BattlePlanner updates).
 2. Apply the planner and Discord bridge migrations: `npx supabase migration up --local`.
 3. Copy `bot/.env.example` to `bot/.env` (ignored by Git). Fill in the gym ID and delegated admin reporting profile ID. Set `RAMPARDOS_ALLOW_ALL_CHANNELS=true` to use every channel/thread in this server, or provide explicit reporting channel IDs for restricted mode. The discovered application/guild IDs are already shown in the example but must be copied to the ignored file before use.
 4. Provide `RAMPARDOS_TOKEN` as a process environment variable. On Windows the worker also reads the existing **User** environment variable directly, so newly created variables need no token copy into a file or frontend.
@@ -94,6 +115,8 @@ Every accepted write stores the Discord interaction ID, guild, channel, verified
 npm --prefix bot test
 Get-Content -Raw bot/test/discord-bridge.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
 Get-Content -Raw bot/test/availability.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-Content -Raw bot/test/builds-teams.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-Content -Raw bot/test/gear-sets.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
 ```
 
 Integration fixtures roll back. Tests cover income/accounting parity, report IDs, correction revisions, ambiguous/repeated assignments, impersonation rejection, private acknowledgements, guild/channel authorization, identity links, interaction idempotency, officer overrides, and both audit histories.

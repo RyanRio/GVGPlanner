@@ -2,6 +2,42 @@ import { createClient } from "@supabase/supabase-js";
 import { createScreenshotReader } from "./screenshot.mjs";
 import { createPurposeStore } from "./purpose.mjs";
 import { withEventStart } from "./domain.mjs";
+import { normalizeGear } from "../../shared/member-builds.mjs";
+import { normalizeGearSlots } from "../../shared/gear-sets.mjs";
+
+/** A gym_member_gear_sets row (or the bot functions' JSON) as shared/gear-sets.mjs sets. */
+export function mapGearSetRow(row) {
+  return {
+    id: row.id, memberSlug: row.gym_roster_members?.member_slug ?? row.memberSlug ?? null, name: row.name,
+    isDefault: Boolean(row.is_default ?? row.isDefault), slots: normalizeGearSlots(row.slots), notes: row.notes ?? "", updatedAt: row.updated_at ?? row.updatedAt,
+  };
+}
+
+/** A gym_member_builds row as shared/member-builds.mjs builds. */
+export function mapBuildRow(row) {
+  const n = (v) => (v === null || v === undefined ? null : Number(v));
+  return {
+    id: row.id, memberSlug: row.gym_roster_members?.member_slug ?? null, pairId: row.pair_id, name: row.name,
+    isDefault: row.is_default, moveLevel: n(row.move_level), isEx: row.is_ex, exRoleUnlocked: row.ex_role_unlocked,
+    superawakening: n(row.superawakening), potential: row.potential, level: row.level, luckySkillId: n(row.lucky_skill_id),
+    gridCellIds: (row.grid_cell_ids ?? []).map(Number), gridLink: row.grid_link ?? "", gear: normalizeGear(row.gear),
+    notes: row.notes ?? "", copiedFromId: row.copied_from, updatedAt: row.updated_at,
+  };
+}
+
+/** Memoize an async loader for `ms`; failures aren't kept. */
+function cached(ms, load) {
+  let value = null;
+  let at = 0;
+  return () => {
+    if (!value || Date.now() - at > ms) {
+      at = Date.now();
+      value = load();
+      value.catch(() => { value = null; });
+    }
+    return value;
+  };
+}
 
 export function createBackend(config) {
   const client = createClient(config.supabaseUrl, config.serviceKey, {
@@ -123,6 +159,82 @@ export function createBackend(config) {
       }
       return { scores: await scoresOf(currentChallengeId), earlier };
     },
+    /** Sync pair catalog [{ id, label }] (SyncPairsTracker canonical ids), cached for an hour. */
+    pairCatalog: cached(60 * 60_000, async () => {
+      const { data, error } = await client.from("sync_pairs").select("id,display_label").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Pair catalog unavailable.");
+      return data.map((p) => ({ id: p.id, label: p.display_label }));
+    }),
+    /** Roster players with their current pairs [{ id (slug), name, active, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
+    rosters: cached(2 * 60_000, async () => {
+      const { data, error } = await client.from("gym_roster_members")
+        .select("member_slug,display_name,is_active,member_current_roster(pair_id,sync_level,is_ex,raw_value:metadata->>raw_value)")
+        .eq("gym_id", config.gymId).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Rosters unavailable.");
+      return data.map((m) => ({
+        id: m.member_slug, name: m.display_name, active: m.is_active,
+        pairs: (m.member_current_roster ?? []).map((r) => ({ pairId: r.pair_id, syncLevel: r.sync_level, isEx: r.is_ex, rawValue: r.raw_value ?? "" })),
+      }));
+    }),
+    /** Every saved build of this pair in the gym (members' and standard builds). */
+    async buildsForPair(pairId) {
+      const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
+        .eq("gym_id", config.gymId).eq("pair_id", pairId).order("updated_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Builds unavailable. Apply the member builds migration first.");
+      return data.map(mapBuildRow);
+    },
+    async build(id) {
+      const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
+        .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Builds unavailable.");
+      return data ? mapBuildRow(data) : null;
+    },
+    /** Create/update a build; the database checks the actor may change that player's builds. */
+    saveBuild: (actor, build) => rpc("save_discord_member_build", { ...actor, p_build: build }),
+    setDefaultBuild: (actor, id) => rpc("set_default_discord_member_build", { ...actor, p_build_id: id }),
+    deleteBuild: (actor, id) => rpc("delete_discord_member_build", { ...actor, p_build_id: id }),
+    /** The team library with what /gvg team shows and edits. */
+    async teamLibrary() {
+      const { data, error } = await client.from("gym_team_templates")
+        .select("id,name,types,type,purpose,challenge_id,leader_slot,slots,notes,updated_at")
+        .eq("gym_id", config.gymId).order("name").abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Saved teams unavailable.");
+      return data.map((t) => ({
+        id: t.id, name: t.name, types: t.types ?? (t.type === "Off-type" ? [] : [t.type]), purpose: t.purpose,
+        challengeId: t.challenge_id, leaderSlot: t.leader_slot, notes: t.notes ?? "", updatedAt: t.updated_at,
+        slots: (t.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })),
+      }));
+    },
+    /** A member's gear sets and team gear choices: { sets, choices }. */
+    async gearFor(memberSlug) {
+      const [sets, choices] = await Promise.all([
+        client.from("gym_member_gear_sets").select("id,name,is_default,slots,notes,updated_at,gym_roster_members!inner(member_slug)")
+          .eq("gym_id", config.gymId).eq("gym_roster_members.member_slug", memberSlug).order("name").abortSignal(AbortSignal.timeout(15000)),
+        client.from("gym_member_team_gear").select("team_id,gear_set_id,gym_roster_members!inner(member_slug)")
+          .eq("gym_id", config.gymId).eq("gym_roster_members.member_slug", memberSlug).abortSignal(AbortSignal.timeout(15000)),
+      ]);
+      if (sets.error || choices.error) throw new Error("Gear sets unavailable. Apply the gear sets migration first.");
+      return {
+        sets: sets.data.map(mapGearSetRow),
+        choices: choices.data.map((c) => ({ memberSlug, teamId: c.team_id, gearSetId: c.gear_set_id })),
+      };
+    },
+    async gearSet(id) {
+      const { data, error } = await client.from("gym_member_gear_sets").select("id,name,is_default,slots,notes,updated_at,gym_roster_members(member_slug)")
+        .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Gear sets unavailable.");
+      return data ? mapGearSetRow(data) : null;
+    },
+    /** Gear set writes; the database checks the actor may change that player's gear (as for builds). */
+    saveGearSet: async (actor, set) => mapGearSetRow(await rpc("save_discord_gear_set", { ...actor, p_set: set })),
+    setDefaultGearSet: async (actor, id, isDefault) => mapGearSetRow(await rpc("set_default_discord_gear_set", { ...actor, p_set_id: id, p_default: isDefault })),
+    deleteGearSet: (actor, id) => rpc("delete_discord_gear_set", { ...actor, p_set_id: id }),
+    /** choice: "set" (with gearSetId), "manual" or "default". */
+    setTeamGear: (actor, memberSlug, teamId, choice, gearSetId = null) =>
+      rpc("set_discord_team_gear", { ...actor, p_member_slug: memberSlug, p_team_id: teamId, p_choice: choice, p_gear_set_id: gearSetId }),
+    /** Officers only (checked in the database); expectedUpdatedAt guards against overwriting a newer save. */
+    saveTeam: (actor, id, expectedUpdatedAt, changes) =>
+      rpc("save_discord_team_template", { ...actor, p_team_id: id, p_expected_updated_at: expectedUpdatedAt, p_changes: changes }),
     /** Download, keep locally and read a results screenshot (see screenshot.mjs). */
     readScreenshot: createScreenshotReader(config),
     /** /gvg purpose images and text, kept on the bot host (see purpose.mjs). */

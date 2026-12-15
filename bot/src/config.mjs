@@ -87,6 +87,10 @@ export async function loadConfig(
     tesseract: values.RAMPARDOS_TESSERACT?.trim() || "",
     screenshotDir: values.RAMPARDOS_SCREENSHOT_DIR?.trim() || "",
     purposeDir: values.RAMPARDOS_PURPOSE_DIR?.trim() || "",
+    // /gvg build grid checks: BattlePlanner's generated data (default public/battle-data, from npm.cmd run battle:data).
+    battleDataDir: values.RAMPARDOS_BATTLE_DATA_DIR?.trim() || "",
+    // "Open grid editor" on /gvg build cards: only once the Discord Activity is set up (docs/DISCORD-ACTIVITY.md).
+    gridActivity: values.RAMPARDOS_GRID_ACTIVITY?.trim() === "1",
   };
 }
 const snowflake = /^[0-9]{17,20}$/;

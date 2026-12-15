@@ -31,6 +31,11 @@ import {
 import { entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
 import { eventDayEnd, planPings } from "./pings.mjs";
 import { memberListChoices, resolveMembers } from "./purpose.mjs";
+import { createBattleData } from "./battle-data.mjs";
+import { createBuildFlow } from "./builds.mjs";
+import { createTeamFlow } from "./teams.mjs";
+import { createGearFlow } from "./gear.mjs";
+import { pairChoices, pairListChoices } from "./pairs.mjs";
 
 export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
@@ -164,7 +169,39 @@ export function rotationModal(draft) {
     );
 }
 
-export function createHandler(config, backend, drafts = createDraftStore()) {
+/** Card components of /gvg build, /gvg team and /gvg gear: `gvgb<version>:`, `gvgt<version>:`, `gvgg<version>:` custom ids. */
+const CARD_ID = /^gvg[btg]\d+:/;
+const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
+
+export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config) } = {}) {
+  const gear = createGearFlow({ backend, battle });
+  const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
+  const teams = createTeamFlow({ backend, gear });
+
+  /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
+  async function cardComponent(interaction) {
+    const flow = interaction.customId.startsWith("gvgb1:") ? builds : interaction.customId.startsWith("gvgt1:") ? teams
+      : interaction.customId.startsWith("gvgg1:") ? gear : null;
+    try {
+      if (!flow) throw new Error("This card is from an older version of the bot. Run the command again.");
+      requireGuildChannel(interaction, config);
+      const actor = actorArguments(interaction);
+      let context = null;
+      await flow.component(interaction, { actor, context: async () => (context ??= await backend.context(actor)) });
+    } catch (error) {
+      if (error?.code === 10062 || error?.code === 40060) {
+        console.warn(`Card ${interaction.customId} by ${interaction.user?.id ?? "?"}: interaction expired or already answered.`);
+        return;
+      }
+      const content = truncate(error?.message || "That didn't work.");
+      console.warn(`Card ${interaction.customId} by ${interaction.user?.id ?? "?"} failed: ${content}`);
+      try {
+        if (interaction.deferred || interaction.replied) await interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      } catch {}
+    }
+  }
+
   /** /gvg online | timezone | free | busy | tentative | schedule */
   async function availabilityReply(sub, interaction, context, options, actor) {
     const now = Date.now();
@@ -342,6 +379,10 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
   }
 
   return async (interaction) => {
+    if (isComponent(interaction) && CARD_ID.test(interaction.customId ?? "")) {
+      await cardComponent(interaction);
+      return;
+    }
     if ((interaction.isButton?.() || interaction.isStringSelectMenu?.() || interaction.isModalSubmit?.()) && interaction.customId?.startsWith(RUN_PREFIX)) {
       try {
         await runComponent(interaction);
@@ -387,6 +428,12 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
         const options = interactionOptions(interaction);
         const query = String(focus.value).toLowerCase();
         let values = [];
+        const autoSub = interaction.options.getSubcommand?.(false) ?? "";
+        if (autoSub === "build" && focus.name === "pair") values = await builds.autocomplete(interaction, context, focus, options);
+        if (autoSub === "team" && focus.name === "pair") values = pairChoices(await backend.pairCatalog(), [], focus.value);
+        if (autoSub === "team" && focus.name === "alternates") values = pairListChoices(await backend.pairCatalog(), focus.value);
+        if (autoSub === "team" && focus.name === "team") values = await teams.autocomplete(interaction, context, focus);
+        if (autoSub === "gear" && focus.name !== "member") values = await gear.autocomplete(interaction, context, focus, options);
         if (focus.name === "member" && context.actor.officer)
           values = context.members
             .filter(
@@ -416,6 +463,18 @@ export function createHandler(config, backend, drafts = createDraftStore()) {
       const context = await backend.context(actor);
       const options = interactionOptions(interaction);
       const sub = interaction.options.getSubcommand();
+      if (sub === "build") {
+        await builds.command(interaction, context, options, actor);
+        return;
+      }
+      if (sub === "team") {
+        await teams.command(interaction, context, options, actor);
+        return;
+      }
+      if (sub === "gear") {
+        await gear.command(interaction, context, options, actor);
+        return;
+      }
       if (sub === "run") {
         const shot = options.screenshot;
         if (shot && !String(shot.contentType ?? "").startsWith("image/"))

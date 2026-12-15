@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { buildOwners, buildSummary, defaultBuildFor } from "./lib/battle-builds";
-import type { DamageCheckSlot } from "./lib/battle-engine";
+import type { DamageCheckSlot, TeamGearInput } from "./lib/battle-engine";
+import { gearChoiceFor, gearChoiceText, gearTypeId } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import type { BuildAccess } from "./lib/member-builds-data";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -72,11 +73,16 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
   const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff }), [defRank, spDefRank, rebuff]);
+  // The member's gear for this team (Teams › Gear); "team's type" type gear takes the leader's weakness type.
+  const leaderType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? null;
+  const gear: TeamGearInput | undefined = useMemo(() => (team && memberSlug
+    ? { choice: gearChoiceFor({ sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug, teamId: team.id }), attackTypeId: gearTypeId(leaderType) }
+    : undefined), [team, memberSlug, access.gearSets, access.teamGear, leaderType]);
 
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
     circuit, setCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff,
-    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup,
+    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear,
   };
 }
 export type TeamSetup = ReturnType<typeof useTeamSetup>;
@@ -120,6 +126,7 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
         {extra}
       </div>
       <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>
+      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear step.</p>}
       <SlotPickers setup={s} />
     </>
   );
