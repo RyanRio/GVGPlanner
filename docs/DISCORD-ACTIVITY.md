@@ -87,49 +87,31 @@ The gym's Discord integration row (`gym_discord_integrations`) already lists the
    npm.cmd --prefix bot run register-activity              # preview
    npm.cmd --prefix bot run register-activity -- --apply   # edits the existing entry point (global command; sends no messages)
    ```
-   Your guild `/gvg` commands are not touched. To get the "Open grid editor" button on the build card, see the bot integration section below.
+   Your guild `/gvg` commands are not touched. For the "Open grid editor" button on the build card, see step 4.
 
 ### 3. Cloudflare (Worker secrets)
-From the repo root, run each command and paste the value when prompted. The values never go into files in the repo.
+The Worker's five secrets come from `bot/.env`. Add the application's OAuth2 client secret there once as `RAMPARDOS_CLIENT_SECRET` (the bot itself doesn't use it), then from the repo root:
 ```powershell
-npx wrangler secret put DISCORD_CLIENT_ID          # the Rampardos application id
-npx wrangler secret put DISCORD_CLIENT_SECRET      # OAuth2 client secret
-npx wrangler secret put DISCORD_GUILD_ID           # the gym server id (same as RAMPARDOS_GUILD_ID)
-npx wrangler secret put SUPABASE_URL               # hosted project URL
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY  # service-role / secret key (same kind the bot uses)
-npm.cmd run build
-npx wrangler deploy
+npm.cmd run activity:secrets             # preview: which secrets would be set, from which key (never values)
+npm.cmd run activity:secrets -- --apply  # uploads them with one `wrangler secret bulk` call
 ```
-If Cloudflare builds the site from Git, its deploy command already runs `wrangler deploy` with this `wrangler.jsonc`, so the Worker ships with the next deploy. The secrets still have to be set once.
+| Worker secret | From `bot/.env` |
+| --- | --- |
+| `DISCORD_CLIENT_ID` | `RAMPARDOS_APPLICATION_ID` |
+| `DISCORD_CLIENT_SECRET` | `RAMPARDOS_CLIENT_SECRET` |
+| `DISCORD_GUILD_ID` | `RAMPARDOS_GUILD_ID` |
+| `SUPABASE_URL` | `RAMPARDOS_SUPABASE_URL` (must be the hosted https URL) |
+| `SUPABASE_SERVICE_ROLE_KEY` | `RAMPARDOS_SUPABASE_SERVICE_ROLE_KEY` |
 
-## Integration points (not wired yet)
+Values go to wrangler over stdin only; they are never printed or written to disk. The script refuses an env file that targets local Supabase (`RAMPARDOS_USE_LOCAL_SUPABASE=true`); use `--env-file <path>` for another file. Secrets apply to the deployed Worker immediately. The Worker itself ships with every deploy (Cloudflare's Git build runs `wrangler deploy` with this `wrangler.jsonc`).
 
-### Website: `src/BuildManager.tsx` › `BuildEditor`
-Replace the `GridMap` block with the component. The block is the paragraph with the energy text, `<GridMap …/>` and the `grid-legend` div. The editor has its own PoMaTools import and export, so remove the old "PoMaTools link" input and "Import link" button as well. Otherwise, an import from the old input would not reach the editor, which keeps its own selection.
-```tsx
-import SyncGridEditor from "./SyncGridEditor";
-// …inside BuildEditor, where `kit && pair`:
-<SyncGridEditor key={`${b.id}:${pair.id}`} kit={kit} pair={pair} initialSelection={b.gridCellIds} moveLevel={effectiveMoveLevel}
-  linkBuild={{ level: b.level, potential: b.potential, superawakening: b.superawakening ?? progress?.superawakening ?? 0,
-    isEx: b.isEx ?? progress?.isEx ?? false, exRoleUnlocked: b.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: b.luckySkillId }}
-  onChange={(ids) => set("gridCellIds", ids)}
-  onImportLink={(slot, link) => setB((prev) => ({ ...prev, gridLink: link, gridCellIds: slot.cellIds,
-    moveLevel: Math.min(5, Math.max(1, slot.moveLevel)) as MoveLevel, superawakening: Math.min(5, slot.superawakeningLevel) as Superawakening,
-    potential: slot.potential, level: slot.level, ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}),
-    ...(slot.luckySkillId ? { luckySkillId: slot.luckySkillId } : {}) }))} />
-```
-The props are `kit`, `pair`, `initialSelection`, `moveLevel` and `onChange`, plus the optional `linkBuild`, `onImportLink` and `readOnly`. `initialSelection` is read only on mount, so change the `key` to reset the editor. The old `.grid-node` and `.grid-map` CSS can go once `GridMap` is removed.
+### 4. Bot button
+Set `RAMPARDOS_GRID_ACTIVITY=1` in `bot/.env` and restart the bot: `/gvg build` cards then show "Open grid editor" on the clicker's own builds. It answers the click with `LAUNCH_ACTIVITY` (interaction response type 12), which must be the first response, so the build flow handles it before anything is deferred. Discord passes no data to the launched activity: it opens on the user's default build, and they pick another build there.
 
-### Bot: "Open grid editor" button on the `/gvg build` card (`bot/src/builds.mjs`)
-A `LAUNCH_ACTIVITY` response (type 12) must be the interaction's first response, so don't defer or reply before it. Discord passes no data to the launched activity. The activity opens on the user's default build, and they can pick another build there.
-```js
-import { launchGridEditor, OPEN_GRID_EDITOR_LABEL } from "./activity-entry.mjs";
-// buildCard(): the edit row already has 5 buttons, so add a row of its own (after the edit row, before `last`):
-if (b) rows.push(new ActionRowBuilder().addComponents(button("act", b.id, OPEN_GRID_EDITOR_LABEL, ButtonStyle.Primary)));
-// component(): first thing after `const { action } = parsed;`
-if (action === "act") { await launchGridEditor(interaction); return; }
-```
-Restart the bot after that change. No command re-registration is needed for a button.
+## Where the editor is used
+- **Website:** `src/BuildManager.tsx` › `BuildEditor` renders `SyncGridEditor` (props `kit`, `pair`, `initialSelection`, `moveLevel`, `onChange`, optional `linkBuild`, `onImportLink`, `readOnly`). `initialSelection` is read only on mount; the `key` resets it. A PoMaTools import updates the build's grid, move level, superawakening, potential, level, EX role and lucky skill.
+- **Activity:** `src/activity/ActivityApp.tsx`.
+- **Bot:** `bot/src/builds.mjs` (`act` button, behind `RAMPARDOS_GRID_ACTIVITY`) via `bot/src/activity-entry.mjs`.
 
 ## Local testing
 - **Editor only, without Discord**: run `npm.cmd run build` and then `npx wrangler dev --port 8799`. Open `http://127.0.0.1:8799/activity?demo=<pair id>&ml=<1-5>`. The pair id can be a GVGPlanner or BattlePlanner id, for example `10091900000`. In this preview nothing is saved. `npm.cmd run dev` also serves `/activity.html?demo=…`, but without the API. `exports/sync-grid-check.cjs` runs the desktop and mobile checks against that URL.

@@ -8,6 +8,7 @@
     "build": "node scripts/build-battle-data.mjs && tsc -b && vite build",
     "battle:data": "node scripts/build-battle-data.mjs",
     "battleplanner:update": "node scripts/update-battleplanner.mjs",
+    "activity:secrets": "node scripts/activity-secrets.mjs",
     "preview": "vite preview",
     "seed:catalog": "node scripts/generate-sync-pairs-seed.mjs",
     "seed:auth-local": "node scripts/seed-local-auth.mjs",
