@@ -180,7 +180,7 @@ export function createBackend(config) {
     async buildsForPair(pairId) {
       const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
         .eq("gym_id", config.gymId).eq("pair_id", pairId).order("updated_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
-      if (error) throw new Error("Builds unavailable. Apply the member builds migration first.");
+      if (error) throw new Error(`Builds unavailable: ${error.message}`);
       return data.map(mapBuildRow);
     },
     async build(id) {
@@ -213,7 +213,7 @@ export function createBackend(config) {
         client.from("gym_member_team_gear").select("team_id,gear_set_id,gym_roster_members!inner(member_slug)")
           .eq("gym_id", config.gymId).eq("gym_roster_members.member_slug", memberSlug).abortSignal(AbortSignal.timeout(15000)),
       ]);
-      if (sets.error || choices.error) throw new Error("Gear sets unavailable. Apply the gear sets migration first.");
+      if (sets.error || choices.error) throw new Error(`Gear sets unavailable: ${(sets.error ?? choices.error).message}`);
       return {
         sets: sets.data.map(mapGearSetRow),
         choices: choices.data.map((c) => ({ memberSlug, teamId: c.team_id, gearSetId: c.gear_set_id })),
@@ -222,7 +222,7 @@ export function createBackend(config) {
     async gearSet(id) {
       const { data, error } = await client.from("gym_member_gear_sets").select("id,name,is_default,slots,notes,updated_at,gym_roster_members(member_slug)")
         .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
-      if (error) throw new Error("Gear sets unavailable.");
+      if (error) throw new Error(`Gear sets unavailable: ${error.message}`);
       return data ? mapGearSetRow(data) : null;
     },
     /** Gear set writes; the database checks the actor may change that player's gear (as for builds). */

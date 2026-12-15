@@ -46,7 +46,13 @@ export async function exchangeCode(code: unknown, env: ActivityEnv, deps: Activi
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, client_secret: env.DISCORD_CLIENT_SECRET!, grant_type: "authorization_code", code }).toString(),
   });
-  if (!response.ok) throw new HttpError(response.status === 400 || response.status === 401 ? 401 : 502, "Discord refused the sign-in; reopen the activity.");
+  if (!response.ok) {
+    // Discord's OAuth error code (invalid_client = wrong client id/secret, invalid_grant = code expired/used or no
+    // redirect URI in the portal) is safe to show and is what tells the admin which setting to fix.
+    const detail = await response.json().catch(() => null) as { error?: unknown } | null;
+    const code = typeof detail?.error === "string" && /^[a-z_]{1,40}$/.test(detail.error) ? detail.error : `HTTP ${response.status}`;
+    throw new HttpError(response.status === 400 || response.status === 401 ? 401 : 502, `Discord refused the sign-in (${code}); reopen the activity.`);
+  }
   const token = await response.json() as { access_token?: string; expires_in?: number; scope?: string };
   if (!token.access_token) throw new HttpError(502, "Discord returned no access token.");
   return { access_token: token.access_token, expires_in: token.expires_in ?? null, scope: token.scope ?? "" };

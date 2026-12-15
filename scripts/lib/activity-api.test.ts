@@ -63,6 +63,12 @@ test("token exchange sends the secret to Discord only and returns just the token
   const refused = mockFetch({ "https://discord.com/api/v10/oauth2/token": () => new Response("{}", { status: 400 }) });
   const r = await handleActivityApi(new Request("https://planner.example/api/activity/token", { method: "POST", body: JSON.stringify({ code: "x" }) }), env, deps(refused.fetch));
   assert.equal(r.status, 401);
+  assert.match((await r.json() as { error: string }).error, /\(HTTP 400\)/);
+  const badClient = mockFetch({ "https://discord.com/api/v10/oauth2/token": () => Response.json({ error: "invalid_client", error_description: "secret details" }, { status: 401 }) });
+  const c = await handleActivityApi(new Request("https://planner.example/api/activity/token", { method: "POST", body: JSON.stringify({ code: "x" }) }), env, deps(badClient.fetch));
+  const message = (await c.json() as { error: string }).error;
+  assert.match(message, /\(invalid_client\)/);
+  assert.doesNotMatch(message, /secret details/);
 });
 
 test("session: verified user and Discord roles go to the database function, never client claims", async () => {
