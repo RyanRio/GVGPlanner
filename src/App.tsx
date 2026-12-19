@@ -5,6 +5,7 @@ import { TypePairCatalog } from "./TypePairCatalog";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
+import { GauntletPlanner } from "./GauntletPlanner";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
@@ -32,7 +33,7 @@ import type {
   PairCatalog
 } from "./types";
 
-type AppView = "roster" | "challenge-admin" | "type-catalog" | BattleView;
+type AppView = "roster" | "gauntlet" | "challenge-admin" | "type-catalog" | BattleView;
 
 interface ChallengeDraft {
   id: string;
@@ -654,6 +655,7 @@ function App() {
               >
                 Roster
               </button>
+              <button className={`tab-button ${activeView === "gauntlet" ? "active" : ""}`} onClick={() => setActiveView("gauntlet")} type="button">Gauntlet</button>
               <button
                 className={`tab-button ${activeView === "challenge-admin" ? "active" : ""}`}
                 onClick={() => setActiveView("challenge-admin")}
@@ -672,6 +674,7 @@ function App() {
               >
                 Roster
               </button>
+              <button className={`tab-button ${activeView === "gauntlet" ? "active" : ""}`} onClick={() => setActiveView("gauntlet")} type="button">Gauntlet</button>
             </div>
           )}
 
@@ -754,6 +757,8 @@ function App() {
             </section>
             {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
+        ) : activeView === "gauntlet" ? (
+          catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} /> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
             onSave={async (entries) => { await saveTypePairCatalog(entries); await refreshTypeCatalogState(); }}

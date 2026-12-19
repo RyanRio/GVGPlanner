@@ -9,9 +9,13 @@ import { fileURLToPath } from "node:url";
 const root = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
-test("every table bot/src reads has a service_role select grant in a migration", () => {
+test("every table bot/src reads (directly or embedded) has a service_role select grant in a migration", () => {
   const sources = readdirSync(new URL("bot/src/", root)).filter((f) => f.endsWith(".mjs")).map((f) => read(`bot/src/${f}`)).join("\n");
   const tables = new Set([...sources.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]));
+  // Embedded resources in selects ("member_slug,member_current_roster(pair_id)", "gym_roster_members!inner(...)")
+  // are read with the same role, so they need the grant too.
+  for (const select of sources.matchAll(/\.select\((["`])([^"`]*)\1/g))
+    for (const m of select[2].matchAll(/([a-z_]+)(?:![a-z_]+)?\(/g)) tables.add(m[1]);
   assert.ok(tables.size > 5, "expected the bot to read tables via client.from(...)");
 
   const migrationsDir = fileURLToPath(new URL("supabase/migrations/", root));

@@ -77,7 +77,7 @@ export async function fetchCatalog() {
   const { data, error } = await supabase
     .from("sync_pairs")
     .select(
-      "id, display_label, trainer_name, trainer_alt, pokemon_name, pokemon_form, role_category, role_label, ex_role_category, ex_role_label, type, region, acquisition, premium_category, image_paths"
+      "id, display_label, trainer_name, trainer_alt, pokemon_name, pokemon_form, role_category, role_label, ex_role_category, ex_role_label, type, region, acquisition, premium_category, image_paths, tags"
     )
     .order("display_label");
 
@@ -103,7 +103,8 @@ export async function fetchCatalog() {
       premiumCategory: pair.premium_category,
       imagePaths: Array.isArray(pair.image_paths)
         ? pair.image_paths.filter((value): value is string => typeof value === "string")
-        : []
+        : [],
+      tags: Array.isArray(pair.tags) ? pair.tags.filter((value): value is string => typeof value === "string") : []
     });
   });
 

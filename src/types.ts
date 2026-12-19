@@ -25,6 +25,8 @@ export interface CatalogPair {
   acquisition: string;
   premiumCategory: PremiumCategory;
   imagePaths?: string[];
+  /** SyncPairsTracker tags ("Stat Drop: Defense: An Opponent", "Status: Burn", ...). */
+  tags?: string[];
 }
 
 export interface ImportedPair {

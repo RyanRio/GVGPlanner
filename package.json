@@ -40,6 +40,8 @@
     "test:availability": "node --test shared/availability.test.mjs",
     "test:challenge-export": "node --test shared/challenge-export.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",
+    "test:gauntlet": "tsx --test scripts/lib/gauntlet.test.ts scripts/lib/gauntlet-sheet.test.ts",
+    "gauntlet:sync": "tsx scripts/sync-gauntlet-sheet.ts",
     "test:agent": "tsx --test scripts/lib/agent-ops.test.ts",
     "engine:preview": "tsx scripts/battle-engine-preview.ts",
     "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts scripts/lib/damage-distribution.test.ts",

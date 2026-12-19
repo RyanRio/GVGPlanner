@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CatalogPair, PairCatalog } from "./types";
 
-function PairPortrait({ pair }: { pair: CatalogPair }) {
+export function PairPortrait({ pair }: { pair: CatalogPair }) {
   const [failed, setFailed] = useState(false);
   const path = pair.imagePaths?.find(
     (p) => p.startsWith("icons/") && !p.includes(".."),
