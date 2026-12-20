@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PairPortrait } from "./TeamPreview";
 import type { CatalogPair, ImportedMember, PairCatalog } from "./types";
 import {
-  buildEdges, DEFAULT_PREFS, DIFFICULTY_ICONS, difficultyIcons, pairEffects, planRounds, rosterView, summarisePlan,
+  buildEdges, DEFAULT_PREFS, needsDeluxeCookie, skillKey, DIFFICULTY_ICONS, difficultyIcons, pairEffects, planRounds, rosterView, summarisePlan,
   type BossIntel, type GauntletData, type PairEffect, type PlanAssignment, type PlanEdge, type PlanOptions, type SoloPrefs,
 } from "./lib/gauntlet";
 import { clearMark, fetchClears, fetchGauntletData, fetchMarkAccess, setMark, type GauntletClear, type MarkAccess } from "./lib/gauntlet-data";
@@ -92,6 +92,17 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
   const target = Math.max(0, Math.min(targetOverride ?? defaultTarget, summary.possibleRounds));
   const plan = useMemo(() => (target > 0 ? planRounds(options, target) : null), [options, target]);
 
+  const deluxeSkills = useMemo(() => {
+    const counts = new Map<string, [string, number]>();
+    for (const s of data?.solos ?? []) {
+      if (!needsDeluxeCookie(s, [])) continue;
+      const key = skillKey(s.lucky);
+      const prior = counts.get(key);
+      counts.set(key, [prior?.[0] ?? s.lucky.replace(/\(.*\)/, "").trim(), (prior?.[1] ?? 0) + 1]);
+    }
+    return [...counts].map(([key, [name, count]]) => [key, name, count] as const).sort((a, b) => b[2] - a[2]).slice(0, 24);
+  }, [data]);
+
   const soloPairs = useMemo(() => {
     const byBoss = new Map<number, Set<string>>();
     for (const s of data?.solos ?? []) (byBoss.get(s.b) ?? byBoss.set(s.b, new Set()).get(s.b)!).add(s.p);
@@ -135,7 +146,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
             <span className="tag">{solo.ml}</span>
             {planMode === "roster" && (edge.ready ? <span className="tag ok">ready</span> : edge.gap.missing.map((m) => <span key={m} className="tag warn">{m}</span>))}
             <DifficultyIcons text={solo.diff} />
-            {solo.lucky && <span className="tag muted" title="Lucky skill used in the run">{solo.lucky}</span>}
+            {solo.lucky && (needsDeluxeCookie(solo, prefs.avoidDeluxe ? prefs.deluxeOff : []) && prefs.avoidDeluxe ? <span className="tag warn" title="Lucky skill from a Deluxe Lucky Cookie">🍪 {solo.lucky}</span> : <span className="tag muted" title="Lucky skill used in the run">{solo.lucky}</span>)}
           </div>
           {(solo.note || solo.src) && (
             <details className="gauntlet-details">
@@ -369,8 +380,25 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         </div>
       </div>
       <label className="check gauntlet-cookie">
+        <input type="checkbox" checked={prefs.avoidDeluxe} onChange={(e) => { setPrefs({ ...prefs, avoidDeluxe: e.target.checked }); setTargetOverride(null); }} />
+        {" "}Avoid solos that need a Deluxe Lucky Cookie skill (Fast Track 2, Critical Strike 2, Stoic 2…); used only when the alternatives are worse
+      </label>
+      {prefs.avoidDeluxe && (
+        <details className="gauntlet-details">
+          <summary>Which skills count as deluxe?</summary>
+          <p className="helper">Level 2-3 lucky skills in the sheet. Highlighted ones count as hard to get; click one that's easy for your gym to turn it off.</p>
+          <div className="chip-row">
+            {deluxeSkills.map(([key, name, count]) => {
+              const on = !prefs.deluxeOff.includes(key);
+              return <button key={key} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} title={`${count} solos`}
+                onClick={() => { setPrefs({ ...prefs, deluxeOff: on ? [...prefs.deluxeOff, key] : prefs.deluxeOff.filter((k) => k !== key) }); setTargetOverride(null); }}>{name} · {count}</button>;
+            })}
+          </div>
+        </details>
+      )}
+      <label className="check gauntlet-cookie">
         <input type="checkbox" checked={prefs.avoidCookies} onChange={(e) => { setPrefs({ ...prefs, avoidCookies: e.target.checked }); setTargetOverride(null); }} />
-        {" "}Avoid solos that need a special lucky cookie (Personal, Tower or Event skills); only use them if nothing else fills the round
+        {" "}Avoid solos that need a personal Event, Tower or Gym cookie (🥠); used only if nothing else fills the round
       </label>
       <details className="gauntlet-details">
         <summary>Skip solos marked with…</summary>
@@ -389,7 +417,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>{label}</button>)}
       </div>
       {tab === "clears" && member ? (
-        <GauntletClears data={data} catalog={catalog} lgKey={lgKey} clears={clears} marks={access?.marks ?? []} memberIds={access?.memberIds ?? new Map()} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
+        <GauntletClears key={member.id} members={members} data={data} catalog={catalog} lgKey={lgKey} clears={clears} marks={access?.marks ?? []} memberIds={access?.memberIds ?? new Map()} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
       ) : !selected.length ? <div className="empty-state">Pick at least one boss.</div> : tab === "plan" ? planView : tab === "bosses" ? bossView : tab === "upgrades" ? upgradeView : effectsView}
     </section>
   );

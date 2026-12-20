@@ -196,14 +196,34 @@ export interface SoloPrefs {
   excludeIcons: string[];
   /** How much a difficulty point weighs against an upgrade cost point. */
   difficultyWeight: number;
-  /** Push solos that need a special (Personal / Tower / Event / deluxe) lucky cookie to the back. */
+  /** Push solos that need a personal Event / Tower / Gym cookie (the sheet's 🥠) to the back. */
   avoidCookies: boolean;
+  /** Push solos whose lucky skill comes from a Deluxe Lucky Cookie (Fast Track 2, Critical Strike 2, …) back a little. */
+  avoidDeluxe: boolean;
+  /** Level 2-3 skills (normalised names) that are easy to get and so don't count as deluxe. */
+  deluxeOff: string[];
 }
-export const DEFAULT_PREFS: SoloPrefs = { excludeIcons: DEFAULT_EXCLUDED_ICONS, difficultyWeight: 1, avoidCookies: true };
+export const DEFAULT_PREFS: SoloPrefs = { excludeIcons: DEFAULT_EXCLUDED_ICONS, difficultyWeight: 1, avoidCookies: true, avoidDeluxe: true, deluxeOff: ["critical strike 2", "critical strike 3"] };
 
 /** Cost of a solo that needs a hard-to-get lucky cookie: more than an EX role, so it only wins when nothing else does. */
 export const COOKIE_PENALTY = 4;
+/** Deluxe-cookie skills are common and gettable, just annoying: a smaller push than a personal cookie. */
+export const DELUXE_PENALTY = 2.5;
 const COOKIE_NOTE = /\b(tower|personal|event|deluxe|exclusive)\b[^.,]{0,20}\b(skill|cookie)|\bcookie\b/i;
+/** Lucky skill name without a "(recommended)" note, lowercased: the key for the deluxe on/off list. */
+export const skillKey = (lucky: string) => lucky.replace(/\(.*\)/, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Whether a lucky skill comes from a Deluxe Lucky Cookie: the upgraded tiers (level 2 or 3) of the common skills, e.g.
+ * "Fast Track 2", "Stoic 2". Plain skills (Vigilance, the Guards) and level 1 come from ordinary cookies; 4+ are
+ * personal/tower/event skills, which the special-cookie rule covers. `off` lists level 2-3 skills that are easy to get
+ * anyway (Critical Strike 2).
+ */
+export function needsDeluxeCookie(solo: Pick<GauntletSolo, "lucky">, off: string[] = DEFAULT_PREFS.deluxeOff) {
+  const lucky = (solo.lucky ?? "").trim();
+  return /\s[23]\s*(\(.*\))?$/.test(lucky) && !off.includes(skillKey(lucky));
+}
+
 /** Whether a solo needs a special lucky cookie: tagged 🥠, or the notes/source say a tower/event/personal skill is needed. */
 export function needsCookie(solo: Pick<GauntletSolo, "diff" | "note">) {
   return stripVariation(solo.diff ?? "").includes("🥠") || COOKIE_NOTE.test(solo.note ?? "");
@@ -246,7 +266,7 @@ export function buildEdges(data: Pick<GauntletData, "solos">, bosses: number[], 
     if (excluded.some((icon) => icon && (icon === "💦" ? /[💦💤🧊]/u.test(icons) : icons.includes(icon)))) return;
     const need = parseInvestment(solo.ml);
     const gap = roster ? investmentGap(have, need) : { cost: need.potential ? POTENTIAL_COST : 0, missing: [] };
-    const cost = gap.cost + prefs.difficultyWeight * difficultyPenalty(solo.diff) + (prefs.avoidCookies && needsCookie(solo) ? COOKIE_PENALTY : 0);
+    const cost = gap.cost + prefs.difficultyWeight * difficultyPenalty(solo.diff) + (prefs.avoidCookies && needsCookie(solo) ? COOKIE_PENALTY : prefs.avoidDeluxe && needsDeluxeCookie(solo, prefs.deluxeOff) ? DELUXE_PENALTY : 0);
     const key = `${solo.p}|${solo.b}`;
     const edge: PlanEdge = { pairId: solo.p, boss: solo.b, solo: index, ready: gap.missing.length === 0, cost, gap };
     const prior = best.get(key);

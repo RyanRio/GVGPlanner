@@ -158,3 +158,20 @@ test("unrated solos rank between known-easy and known-moderate", async () => {
   assert.ok(unrated > difficultyPenalty("🔰"));
   assert.ok(unrated < difficultyPenalty("⚠"));
 });
+
+test("deluxe cookie skills are the level 2-3 tiers and rank behind ordinary skills", async () => {
+  const { needsDeluxeCookie, buildEdges, DEFAULT_PREFS } = await import("../../src/lib/gauntlet");
+  for (const yes of ["Fast Track 2", "Stoic 2", "Mind Games 2 (reccomended)"]) assert.equal(needsDeluxeCookie({ lucky: yes }), true, yes);
+  for (const no of ["Critical Strike 2", "Critical Strike 3", "Vigilance", "Fast Track 1", "Enlightenment 9", "Grass Guard", "", "Rosa’s Focused Effort"]) assert.equal(needsDeluxeCookie({ lucky: no }), false, no);
+  const solo = (p: string, lucky: string) => ({ b: 0, p, ml: "5 EX", lv: 0, grid: null, lucky, src: "", vid: "", diff: "", note: "" });
+  const data = { solos: [solo("a", "Fast Track 2"), solo("b", "Vigilance")] };
+  const cost = (prefs: typeof DEFAULT_PREFS, id: string) => buildEdges(data, [0], null, prefs).find((e) => e.pairId === id)!.cost;
+  assert.ok(cost(DEFAULT_PREFS, "a") > cost(DEFAULT_PREFS, "b"));
+  assert.equal(cost({ ...DEFAULT_PREFS, avoidDeluxe: false }, "a"), cost(DEFAULT_PREFS, "b"));
+});
+
+test("the deluxe list can be switched per skill", async () => {
+  const { needsDeluxeCookie, DEFAULT_PREFS } = await import("../../src/lib/gauntlet");
+  assert.equal(needsDeluxeCookie({ lucky: "Stoic 2" }, [...DEFAULT_PREFS.deluxeOff, "stoic 2"]), false);
+  assert.equal(needsDeluxeCookie({ lucky: "Critical Strike 2" }, []), true);
+});
