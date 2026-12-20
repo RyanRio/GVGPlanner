@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { PairPortrait } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 import {
-  adjustGridLink, investmentGap, levelLabel, NEW_ROSTER_VALUE, parseInvestment, rosterInvestment, withInvestment,
+  adjustGridLink, investmentGap, isUnrated, levelLabel, NEW_ROSTER_VALUE, parseInvestment, rosterInvestment, withInvestment,
   type GauntletData, type Investment,
 } from "./lib/gauntlet";
 import { deleteClear, saveClear, updateRosterPair, type ClearDraft, type ClearSlot, type GauntletClear } from "./lib/gauntlet-data";
@@ -237,7 +237,7 @@ function SlotEditor({ index, slot, data, catalog, member, memberId, bossIndex, u
                   <option value="">Choose an example…</option>
                   {examples.map(({ s, i }) => {
                     const gap = investmentGap(have, parseInvestment(s.ml));
-                    return <option key={i} value={i}>{s.ml} · {s.src || "unknown"}{s.lucky ? ` · ${s.lucky}` : ""}{s.diff ? ` · ${s.diff}` : ""}{gap.missing.length ? ` · you lack: ${gap.missing.join(", ")}` : " · you meet this"}</option>;
+                    return <option key={i} value={i}>{s.ml} · {s.src || "unknown"}{s.lucky ? ` · ${s.lucky}` : ""}{isUnrated(s.diff) ? " · unrated (difficulty unknown)" : ` · ${s.diff}`}{gap.missing.length ? ` · you lack: ${gap.missing.join(", ")}` : " · you meet this"}</option>;
                   })}
                 </select>
               </label>

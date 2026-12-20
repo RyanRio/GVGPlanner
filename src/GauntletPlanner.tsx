@@ -21,9 +21,11 @@ const mitigationClass = (value: string) => {
   return n >= 8 ? "danger" : n >= 4 ? "warn" : "ok";
 };
 
+const UNRATED_HINT = "Nobody has rated this solo's difficulty in the sheet, so it could be hard, long or reset heavy. Check the video.";
 function DifficultyIcons({ text }: { text: string }) {
   const icons = difficultyIcons(text);
-  return icons.length ? <span className="gauntlet-icons">{icons.map((i) => <span key={i.icon} title={i.label} aria-label={i.label}>{i.icon}</span>)}</span> : null;
+  if (!icons.length) return <span className="tag warn" title={UNRATED_HINT}>unrated</span>;
+  return <span className="gauntlet-icons">{icons.map((i) => <span key={i.icon} title={i.label} aria-label={i.label}>{i.icon}</span>)}</span>;
 }
 
 export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: { members: ImportedMember[]; catalog: PairCatalog; isAdmin: boolean; onRosterChanged: () => Promise<void> }) {

@@ -148,3 +148,13 @@ test("adjustGridLink swaps only the move level", async () => {
   assert.equal(adjustGridLink(null, { level: 5 }), "");
   assert.equal(adjustGridLink(url, null), url);
 });
+
+test("unrated solos rank between known-easy and known-moderate", async () => {
+  const { difficultyPenalty, isUnrated } = await import("../../src/lib/gauntlet");
+  assert.equal(isUnrated(""), true);
+  assert.equal(isUnrated("✔️"), false);
+  const unrated = difficultyPenalty("");
+  assert.ok(unrated > difficultyPenalty("✔"));
+  assert.ok(unrated > difficultyPenalty("🔰"));
+  assert.ok(unrated < difficultyPenalty("⚠"));
+});

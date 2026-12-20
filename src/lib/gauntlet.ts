@@ -176,8 +176,17 @@ export function difficultyIcons(text: string): DifficultyIcon[] {
   return found;
 }
 
+/** Cost of a solo nobody has rated: worse than ✔/🔰 (known easy), better than ⚠ (known to take practice). */
+export const UNRATED_PENALTY = 0.5;
+
+/** No difficulty icon at all: the sheet doesn't say how hard the solo is, so it may be time consuming or reset heavy. */
+export function isUnrated(text: string) {
+  return difficultyIcons(text).length === 0;
+}
+
 export function difficultyPenalty(text: string) {
-  return difficultyIcons(text).reduce((sum, icon) => sum + icon.penalty, 0);
+  const icons = difficultyIcons(text);
+  return icons.length ? icons.reduce((sum, icon) => sum + icon.penalty, 0) : UNRATED_PENALTY;
 }
 
 export const DEFAULT_EXCLUDED_ICONS = ["🚫"];
