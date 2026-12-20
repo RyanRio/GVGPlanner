@@ -1066,7 +1066,29 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .gauntlet-mark-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .gauntlet .battle-team-strip .has-solo img { outline: 2px solid var(--ok); outline-offset: -2px; }
 .gauntlet-cookie { display: block; margin: 4px 0 8px; font-size: 0.88rem; }
-.gauntlet-clear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.gauntlet-board { container-type: inline-size; }
+.gauntlet-board-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; align-items: start; }
+.gauntlet-board-head { margin: 0; padding: 6px 2px; font-family: var(--font-serif); font-weight: 500; font-size: 1.1rem; border-bottom: 2px solid var(--line); }
+.gauntlet-board-round { grid-column: 1 / -1; margin: 6px 0 -4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.gauntlet-board .board-boss { display: none; font-weight: 700; }
+.gauntlet-clear-card.empty { display: grid; place-items: center; min-height: 64px; color: var(--muted); background: none; border-style: dashed; }
+.gauntlet-clear-card.empty .board-boss { display: none; }
+@container (max-width: 900px) { .gauntlet-board .detail { display: none; } }
+@container (max-width: 640px) {
+  .gauntlet-board .detail-2 { display: none; }
+  .gauntlet-clear-card { padding: 8px; gap: 6px; }
+  .gauntlet-clear-team li { grid-template-columns: 1fr; gap: 4px; }
+  .gauntlet-clear-team strong { font-size: 0.82rem; }
+  .gauntlet-clear-card .gauntlet-actions { grid-auto-flow: row; }
+}
+@container (max-width: 440px) {
+  .gauntlet-board-grid { grid-template-columns: 1fr; }
+  .gauntlet-board-head { display: none; }
+  .gauntlet-board .board-boss { display: block; }
+  .gauntlet-clear-card.empty { display: none; }
+  .gauntlet-clear-team li { grid-template-columns: auto 1fr; }
+  .gauntlet-clear-card .gauntlet-actions { grid-auto-flow: column; }
+}
 .gauntlet-clear-card { display: grid; gap: 8px; align-content: start; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .gauntlet-clear-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .gauntlet-clear-card h3 { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 1.1rem; }
@@ -1085,7 +1107,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .gauntlet-picker, .gauntlet-example, .gauntlet-roster-editor { display: grid; gap: 8px; }
 .gauntlet-roster-editor { padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); }
 @media (max-width: 720px) {
-  .gauntlet-rounds, .gauntlet-clear-grid { grid-template-columns: 1fr; }
+  .gauntlet-rounds { grid-template-columns: 1fr; }
   .gauntlet-intel-grid { grid-template-columns: 1fr; }
   .gauntlet-line { grid-template-columns: auto 1fr; }
   .gauntlet-actions { grid-column: 1 / -1; grid-auto-flow: column; justify-content: start; }

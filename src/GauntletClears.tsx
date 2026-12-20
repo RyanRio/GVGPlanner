@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PairPortrait } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 import {
@@ -7,6 +7,7 @@ import {
 } from "./lib/gauntlet";
 import { clearMark, deleteClear, saveClear, updateRosterPair, type ClearDraft, type ClearSlot, type GauntletClear, type GauntletMark } from "./lib/gauntlet-data";
 
+type Entry = { kind: "clear"; clear: GauntletClear } | { kind: "mark"; mark: GauntletMark };
 const MAX_TEAM = 3;
 const blankSlot = (): ClearSlot => ({ pairId: "", grid: "", lucky: "", note: "" });
 const labelOf = (catalog: PairCatalog, id: string) => catalog.byId.get(id)?.label ?? id;
@@ -67,6 +68,95 @@ export function GauntletClears(props: Props) {
 
   const startNew = () => setEditing({ draft: { boss: data.bosses.find((b) => b.inCurrentLG)?.name ?? data.bosses[0]?.name ?? "", team: [blankSlot()], note: "", video: "" } });
 
+  const columnSet = new Set([...data.bosses.flatMap((b, i) => (b.inCurrentLG ? [i] : [])).map((i) => data.bosses[i]!.name), ...visible.map((c) => c.boss), ...quick.map((m) => m.boss!)]);
+  const columns = data.bosses.map((b) => b.name).filter((name) => columnSet.has(name));
+  // One row per round: row N holds a person's Nth clear of each boss, so every boss appears once before any repeats.
+  // With the whole gym shown, each person gets their own set of rows.
+  const owners = [...new Set([...visible.map((c) => c.memberSlug), ...quick.map((m) => m.memberSlug)])]
+    .sort((a, b) => (displayNames.get(a) ?? a).localeCompare(displayNames.get(b) ?? b));
+  const rows = owners.flatMap((owner) => {
+    const mine = new Map<string, Entry[]>();
+    for (const c of visible) if (c.memberSlug === owner) mine.set(c.boss, [...(mine.get(c.boss) ?? []), { kind: "clear", clear: c }]);
+    for (const m of quick) if (m.memberSlug === owner) mine.set(m.boss!, [...(mine.get(m.boss!) ?? []), { kind: "mark", mark: m }]);
+    const count = Math.max(0, ...[...mine.values()].map((list) => list.length));
+    return Array.from({ length: count }, (_, r) => ({ key: `${owner}-${r}`, label: `${scope === "gym" ? `${displayNames.get(owner) ?? owner} · ` : ""}Round ${r + 1}`, cells: columns.map((b) => mine.get(b)?.[r]) }));
+  });
+  const bossTotals = new Map<string, number>();
+  for (const row of rows) row.cells.forEach((cell, i) => { if (cell) bossTotals.set(columns[i]!, (bossTotals.get(columns[i]!) ?? 0) + 1); });
+
+  const renderMark = (m: GauntletMark) => {
+    const pair = catalog.byId.get(m.pairId);
+    const mine = m.memberSlug === member.id;
+    const entry = rosterOf(m.memberSlug)?.pairs.find((p) => p.pairId === m.pairId);
+    const ownerId = memberIds.get(m.memberSlug);
+    return (
+      <article className="gauntlet-clear-card quick" key={`mark-${m.memberSlug}-${m.pairId}`}>
+        <header>
+          <span className="board-boss">{m.boss}</span>
+          <span className="muted">{scope === "gym" ? `${displayNames.get(m.memberSlug) ?? m.memberSlug} · ` : ""}marked cleared</span>
+        </header>
+        <ul className="gauntlet-clear-team">
+          <li>
+            {pair ? <PairPortrait pair={pair} /> : <span className="pair-portrait-fallback">?</span>}
+            <div>
+              <strong>{labelOf(catalog, m.pairId)}</strong>
+              <div className="gauntlet-tags detail-2">{rosterOf(m.memberSlug) && investmentTags(entry ? rosterInvestment(entry) : null).map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+            </div>
+          </li>
+        </ul>
+        <p className="helper detail">Quick mark, no team details yet.</p>
+        {canEdit && mine && ownerId && (
+          <div className="gauntlet-actions">
+            <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ draft: { boss: m.boss!, team: [{ ...blankSlot(), pairId: m.pairId }], note: "", video: "" }, replaceMarks: [m.pairId] })}>Add details</button>
+            <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => clearMark(ownerId, lgKey, m.pairId))}>Undo</button>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  const renderClear = (clear: GauntletClear) => {
+    const roster = rosterOf(clear.memberSlug);
+    const mine = clear.memberSlug === member.id;
+    return (
+      <article className="gauntlet-clear-card" key={clear.id}>
+        <header>
+          <span className="board-boss">{clear.boss}</span>
+          {scope === "gym" && <span className="muted">{displayNames.get(clear.memberSlug) ?? clear.memberSlug}</span>}
+        </header>
+        <ul className="gauntlet-clear-team">
+          {clear.team.map((slot, i) => {
+            const pair = catalog.byId.get(slot.pairId);
+            const entry = roster?.pairs.find((p) => p.pairId === slot.pairId);
+            return (
+              <li key={`${slot.pairId}-${i}`}>
+                {pair ? <PairPortrait pair={pair} /> : <span className="pair-portrait-fallback">?</span>}
+                <div>
+                  <strong>{labelOf(catalog, slot.pairId)}</strong>
+                  <div className="gauntlet-tags">
+                    {roster && <span className="gauntlet-tags detail-2">{investmentTags(entry ? rosterInvestment(entry) : null).map((t) => <span className="tag" key={t}>{t}</span>)}</span>}
+                    {slot.lucky && <span className="tag muted detail" title="Lucky skill">{slot.lucky}</span>}
+                    {slot.grid && <a className="tag detail" href={slot.grid} target="_blank" rel="noreferrer">Sync grid</a>}
+                  </div>
+                  {slot.note && <p className="helper detail">{slot.note}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {clear.note && <p className="gauntlet-summary detail">{clear.note}</p>}
+        {clear.video && <p className="helper detail"><a href={clear.video} target="_blank" rel="noreferrer">Video</a></p>}
+        {canEdit && mine && (
+          <div className="gauntlet-actions">
+            <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ id: clear.id, draft: { boss: clear.boss, team: clear.team.map((s) => ({ ...s })), note: clear.note, video: clear.video } })}>Edit</button>
+            <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => deleteClear(clear.id))}>Delete</button>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+
   return (
     <div className="gauntlet-clears">
       <div className="gauntlet-toolbar">
@@ -91,80 +181,21 @@ export function GauntletClears(props: Props) {
         />
       )}
 
-      {visible.length === 0 && quick.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="empty-state">{scope === "gym" ? `Nobody has recorded a ${lgKey} clear yet.` : `${displayNames.get(scope) ?? scope} hasn't recorded any ${lgKey} clears yet.`}</div>
       ) : (
-        <div className="gauntlet-clear-grid">
-          {quick.map((m) => {
-            const pair = catalog.byId.get(m.pairId);
-            const mine = m.memberSlug === member.id;
-            const entry = rosterOf(m.memberSlug)?.pairs.find((p) => p.pairId === m.pairId);
-            const ownerId = memberIds.get(m.memberSlug);
-            return (
-              <article className="gauntlet-clear-card quick" key={`mark-${m.memberSlug}-${m.pairId}`}>
-                <header>
-                  <h3>{m.boss}</h3>
-                  <span className="muted">{scope === "gym" ? `${displayNames.get(m.memberSlug) ?? m.memberSlug} · ` : ""}marked cleared</span>
-                </header>
-                <ul className="gauntlet-clear-team">
-                  <li>
-                    {pair ? <PairPortrait pair={pair} /> : <span className="pair-portrait-fallback">?</span>}
-                    <div>
-                      <strong>{labelOf(catalog, m.pairId)}</strong>
-                      <div className="gauntlet-tags">{rosterOf(m.memberSlug) && investmentTags(entry ? rosterInvestment(entry) : null).map((t) => <span className="tag" key={t}>{t}</span>)}</div>
-                    </div>
-                  </li>
-                </ul>
-                <p className="helper">Quick mark, no team details yet.</p>
-                {canEdit && mine && ownerId && (
-                  <div className="gauntlet-actions">
-                    <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ draft: { boss: m.boss!, team: [{ ...blankSlot(), pairId: m.pairId }], note: "", video: "" }, replaceMarks: [m.pairId] })}>Add details</button>
-                    <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => clearMark(ownerId, lgKey, m.pairId))}>Undo</button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-          {visible.map((clear) => {
-            const roster = rosterOf(clear.memberSlug);
-            const mine = clear.memberSlug === member.id;
-            return (
-              <article className="gauntlet-clear-card" key={clear.id}>
-                <header>
-                  <h3>{clear.boss}</h3>
-                  {scope === "gym" && <span className="muted">{displayNames.get(clear.memberSlug) ?? clear.memberSlug}</span>}
-                </header>
-                <ul className="gauntlet-clear-team">
-                  {clear.team.map((slot, i) => {
-                    const pair = catalog.byId.get(slot.pairId);
-                    const entry = roster?.pairs.find((p) => p.pairId === slot.pairId);
-                    return (
-                      <li key={`${slot.pairId}-${i}`}>
-                        {pair ? <PairPortrait pair={pair} /> : <span className="pair-portrait-fallback">?</span>}
-                        <div>
-                          <strong>{labelOf(catalog, slot.pairId)}</strong>
-                          <div className="gauntlet-tags">
-                            {roster && investmentTags(entry ? rosterInvestment(entry) : null).map((t) => <span className="tag" key={t}>{t}</span>)}
-                            {slot.lucky && <span className="tag muted" title="Lucky skill">{slot.lucky}</span>}
-                            {slot.grid && <a className="tag" href={slot.grid} target="_blank" rel="noreferrer">Sync grid</a>}
-                          </div>
-                          {slot.note && <p className="helper">{slot.note}</p>}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {clear.note && <p className="gauntlet-summary">{clear.note}</p>}
-                {clear.video && <p className="helper"><a href={clear.video} target="_blank" rel="noreferrer">Video</a></p>}
-                {canEdit && mine && (
-                  <div className="gauntlet-actions">
-                    <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ id: clear.id, draft: { boss: clear.boss, team: clear.team.map((s) => ({ ...s })), note: clear.note, video: clear.video } })}>Edit</button>
-                    <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => deleteClear(clear.id))}>Delete</button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
+        <div className="gauntlet-board" style={{ "--cols": columns.length } as React.CSSProperties}>
+          <div className="gauntlet-board-grid">
+            {columns.map((b) => <h3 className="gauntlet-board-head" key={`h-${b}`}>{b}<span className="muted"> · {bossTotals.get(b) ?? 0}</span></h3>)}
+            {rows.map((row) => (
+              <Fragment key={row.key}>
+                <p className="gauntlet-board-round">{row.label}</p>
+                {row.cells.map((entry, ci) => entry
+                  ? (entry.kind === "clear" ? renderClear(entry.clear) : renderMark(entry.mark))
+                  : <div className="gauntlet-clear-card empty" key={`${row.key}-${ci}`} aria-hidden="true">—</div>)}
+              </Fragment>
+            ))}
+          </div>
         </div>
       )}
     </div>
