@@ -13,6 +13,6 @@ The **Gauntlet** tab replaces the standalone GauntletPlanner app. One round clea
 ## Planning
 `src/lib/gauntlet.ts` solves round planning as a min-cost flow (pairs capacity 1, each boss needs T), so "rounds possible" and the cheapest set of pairs are exact. Cost is upgrade cost plus a weighted difficulty penalty from the sheet's icons. Solos that need a special lucky cookie (🥠 tag, or notes naming a Tower/Personal/Event/Deluxe skill or cookie) take a flat extra penalty while "Avoid special lucky cookie" is on, so they're used only when nothing else fills a round. Solos with no difficulty icon at all are "unrated": they take a small penalty (worse than ✔/🔰, better than ⚠) and show an "unrated" marker, because the sheet doesn't say how hard they are.
 
-Tabs: Plan, Bosses (sheet boss info and candidates), Clears (record and share teams; pick a sheet example to prefill lucky skill and grid, with your own move level), Upgrades & gaps, Debuffs & status (pairs that apply drops/statuses a boss doesn't resist, from SyncPairsTracker tags).
+Tabs: Plan, Bosses (sheet boss info and candidates), Clears (record and share teams; quick "Cleared" marks appear here too, with "Add details" to turn one into a full clear; pick a sheet example to prefill lucky skill and grid, with your own move level), Upgrades & gaps, Debuffs & status (pairs that apply drops/statuses a boss doesn't resist, from SyncPairsTracker tags).
 
 Tests: `npm.cmd run test:gauntlet`; RLS: `scripts/lib/gauntlet-marks.integration.sql`, `scripts/lib/gauntlet-clears.integration.sql`.

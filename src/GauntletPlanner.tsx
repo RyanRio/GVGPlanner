@@ -389,7 +389,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>{label}</button>)}
       </div>
       {tab === "clears" && member ? (
-        <GauntletClears data={data} catalog={catalog} lgKey={lgKey} clears={clears} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
+        <GauntletClears data={data} catalog={catalog} lgKey={lgKey} clears={clears} marks={access?.marks ?? []} memberIds={access?.memberIds ?? new Map()} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
       ) : !selected.length ? <div className="empty-state">Pick at least one boss.</div> : tab === "plan" ? planView : tab === "bosses" ? bossView : tab === "upgrades" ? upgradeView : effectsView}
     </section>
   );

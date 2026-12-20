@@ -5,7 +5,7 @@ import {
   adjustGridLink, investmentGap, isUnrated, levelLabel, NEW_ROSTER_VALUE, parseInvestment, rosterInvestment, withInvestment,
   type GauntletData, type Investment,
 } from "./lib/gauntlet";
-import { deleteClear, saveClear, updateRosterPair, type ClearDraft, type ClearSlot, type GauntletClear } from "./lib/gauntlet-data";
+import { clearMark, deleteClear, saveClear, updateRosterPair, type ClearDraft, type ClearSlot, type GauntletClear, type GauntletMark } from "./lib/gauntlet-data";
 
 const MAX_TEAM = 3;
 const blankSlot = (): ClearSlot => ({ pairId: "", grid: "", lucky: "", note: "" });
@@ -22,6 +22,9 @@ interface Props {
   lgKey: string;
   /** Everyone's clears for this gauntlet. */
   clears: GauntletClear[];
+  /** Quick "Cleared" marks (one pair, one boss); shown here until they're filled in as a clear. */
+  marks: GauntletMark[];
+  memberIds: Map<string, string>;
   member: ImportedMember;
   /** Row id of the member for writes; absent = read-only. */
   memberId: string | undefined;
@@ -35,14 +38,18 @@ interface Props {
 }
 
 export function GauntletClears(props: Props) {
-  const { data, catalog, lgKey, clears, member, memberId, canEdit, displayNames, onChanged, onError } = props;
+  const { data, catalog, lgKey, clears, marks, memberIds, member, memberId, canEdit, displayNames, onChanged, onError } = props;
   const [scope, setScope] = useState<"mine" | "gym">("mine");
-  const [editing, setEditing] = useState<{ id?: string; draft: ClearDraft } | null>(null);
+  const [editing, setEditing] = useState<{ id?: string; draft: ClearDraft; replaceMarks?: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const bossOrder = new Map(data.bosses.map((b, i) => [b.name, i]));
   const visible = clears
     .filter((c) => scope === "gym" || c.memberSlug === member.id)
     .sort((a, b) => (bossOrder.get(a.boss) ?? 99) - (bossOrder.get(b.boss) ?? 99) || a.memberSlug.localeCompare(b.memberSlug));
+  const clearedPairs = new Set(clears.flatMap((c) => c.team.map((t) => `${c.memberSlug}|${t.pairId}`)));
+  const quick = marks
+    .filter((m) => m.mark === "used" && m.boss && (scope === "gym" || m.memberSlug === member.id) && !clearedPairs.has(`${m.memberSlug}|${m.pairId}`))
+    .sort((a, b) => (bossOrder.get(a.boss!) ?? 99) - (bossOrder.get(b.boss!) ?? 99) || a.memberSlug.localeCompare(b.memberSlug));
   const rosterOf = (slug: string) => (slug === member.id ? member : null);
 
   async function run(action: () => Promise<void>) {
@@ -67,18 +74,49 @@ export function GauntletClears(props: Props) {
         <ClearEditor
           {...props}
           memberId={memberId}
+          usedElsewhere={new Map([...props.usedElsewhere].filter(([id]) => !editing.replaceMarks?.includes(id)))}
           initial={editing.draft}
           editingId={editing.id}
           busy={busy}
           onCancel={() => setEditing(null)}
-          onSave={(draft) => run(async () => { await saveClear(memberId, lgKey, draft, editing.id); setEditing(null); })}
+          onSave={(draft) => run(async () => { await saveClear(memberId, lgKey, draft, editing.id); for (const pairId of editing.replaceMarks ?? []) await clearMark(memberId, lgKey, pairId); setEditing(null); })}
         />
       )}
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && quick.length === 0 ? (
         <div className="empty-state">{scope === "mine" ? `${member.displayName} hasn't recorded any ${lgKey} clears yet.` : `Nobody has recorded a ${lgKey} clear yet.`}</div>
       ) : (
         <div className="gauntlet-clear-grid">
+          {quick.map((m) => {
+            const pair = catalog.byId.get(m.pairId);
+            const mine = m.memberSlug === member.id;
+            const entry = mine ? member.pairs.find((p) => p.pairId === m.pairId) : undefined;
+            const ownerId = memberIds.get(m.memberSlug);
+            return (
+              <article className="gauntlet-clear-card quick" key={`mark-${m.memberSlug}-${m.pairId}`}>
+                <header>
+                  <h3>{m.boss}</h3>
+                  <span className="muted">{scope === "gym" ? `${displayNames.get(m.memberSlug) ?? m.memberSlug} · ` : ""}marked cleared</span>
+                </header>
+                <ul className="gauntlet-clear-team">
+                  <li>
+                    {pair ? <PairPortrait pair={pair} /> : <span className="pair-portrait-fallback">?</span>}
+                    <div>
+                      <strong>{labelOf(catalog, m.pairId)}</strong>
+                      <div className="gauntlet-tags">{mine && investmentTags(entry ? rosterInvestment(entry) : null).map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+                    </div>
+                  </li>
+                </ul>
+                <p className="helper">Quick mark, no team details yet.</p>
+                {canEdit && mine && ownerId && (
+                  <div className="gauntlet-actions">
+                    <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ draft: { boss: m.boss!, team: [{ ...blankSlot(), pairId: m.pairId }], note: "", video: "" }, replaceMarks: [m.pairId] })}>Add details</button>
+                    <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => clearMark(ownerId, lgKey, m.pairId))}>Undo</button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
           {visible.map((clear) => {
             const roster = rosterOf(clear.memberSlug);
             const mine = clear.memberSlug === member.id;
