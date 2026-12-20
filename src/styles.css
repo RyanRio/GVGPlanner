@@ -1065,8 +1065,24 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .gauntlet-mark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .gauntlet-mark-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .gauntlet .battle-team-strip .has-solo img { outline: 2px solid var(--ok); outline-offset: -2px; }
+.gauntlet-cookie { display: block; margin: 4px 0 8px; font-size: 0.88rem; }
+.gauntlet-clear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.gauntlet-clear-card { display: grid; gap: 8px; align-content: start; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.gauntlet-clear-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gauntlet-clear-card h3 { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 1.1rem; }
+.gauntlet-clear-card .gauntlet-actions { grid-auto-flow: column; justify-content: start; }
+.gauntlet-clear-team { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gauntlet-clear-team li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+.gauntlet-clear-team img, .gauntlet-clear-team .pair-portrait-fallback { width: 40px; height: 40px; }
+.gauntlet .tag a, .gauntlet a.tag { color: inherit; text-decoration: none; }
+.gauntlet-clear-editor { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.gauntlet-clear-editor h3, .gauntlet-clear-editor h4 { margin: 0; }
+.gauntlet-clear-editor textarea, .gauntlet-clear-editor input:not([type="checkbox"]), .gauntlet-clear-editor select { width: 100%; box-sizing: border-box; }
+.gauntlet-slot-editor { display: grid; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.gauntlet-picker, .gauntlet-example, .gauntlet-roster-editor { display: grid; gap: 8px; }
+.gauntlet-roster-editor { padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); }
 @media (max-width: 720px) {
-  .gauntlet-rounds { grid-template-columns: 1fr; }
+  .gauntlet-rounds, .gauntlet-clear-grid { grid-template-columns: 1fr; }
   .gauntlet-intel-grid { grid-template-columns: 1fr; }
   .gauntlet-line { grid-template-columns: auto 1fr; }
   .gauntlet-actions { grid-column: 1 / -1; grid-auto-flow: column; justify-content: start; }

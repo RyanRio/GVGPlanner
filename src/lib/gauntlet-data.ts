@@ -65,3 +65,48 @@ export async function clearMark(memberId: string, lgKey: string, pairId: string)
   const { error } = await supabase.from("gym_gauntlet_marks").delete().eq("member_id", memberId).eq("lg_key", lgKey).eq("pair_id", pairId);
   if (error) throw error;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Clears: the team a member used to beat a boss, readable by the whole gym.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface ClearSlot { pairId: string; grid: string; lucky: string; note: string }
+export interface GauntletClear { id: string; memberSlug: string; lgKey: string; boss: string; team: ClearSlot[]; note: string; video: string; updatedAt: string }
+export type ClearDraft = Pick<GauntletClear, "boss" | "team" | "note" | "video">;
+
+type ClearRow = { id: string; lg_key: string; boss: string; team: unknown; note: string; video: string | null; updated_at: string; gym_roster_members: { member_slug: string } | null };
+
+const asText = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+export async function fetchClears(lgKey: string): Promise<GauntletClear[]> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  if (guestSnapshot()) return [];
+  const { data, error } = await supabase.from("gym_gauntlet_clears").select("id, lg_key, boss, team, note, video, updated_at, gym_roster_members(member_slug)").eq("lg_key", lgKey).order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data as unknown as ClearRow[]).filter((r) => r.gym_roster_members && Array.isArray(r.team)).map((r) => ({
+    id: r.id, memberSlug: r.gym_roster_members!.member_slug, lgKey: r.lg_key, boss: r.boss, note: r.note, video: r.video ?? "", updatedAt: r.updated_at,
+    team: (r.team as Array<Record<string, unknown>>).map((s) => ({ pairId: asText(s.pairId, 40), grid: asText(s.grid, 600), lucky: asText(s.lucky, 80), note: asText(s.note, 200) })).filter((s) => s.pairId),
+  }));
+}
+
+export async function saveClear(memberId: string, lgKey: string, draft: ClearDraft, id?: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const row = { boss: draft.boss, team: draft.team, note: draft.note.slice(0, 500), video: draft.video.trim().slice(0, 300) || null };
+  const { error } = id
+    ? await supabase.from("gym_gauntlet_clears").update(row).eq("id", id)
+    : await supabase.from("gym_gauntlet_clears").insert({ ...row, member_id: memberId, lg_key: lgKey });
+  if (error) throw error;
+}
+
+export async function deleteClear(id: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.from("gym_gauntlet_clears").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Updates one pair in a member's shared roster (also what the GVG planner reads). */
+export async function updateRosterPair(memberId: string, pairId: string, update: { rawValue: string; syncLevel: number; isEx: boolean }) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.rpc("update_member_roster_pair", { p_member_id: memberId, p_pair_id: pairId, p_raw_value: update.rawValue, p_sync_level: update.syncLevel, p_is_ex: update.isEx });
+  if (error) throw error;
+}

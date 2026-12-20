@@ -5,11 +5,12 @@ import {
   buildEdges, DEFAULT_PREFS, DIFFICULTY_ICONS, difficultyIcons, pairEffects, planRounds, rosterView, summarisePlan,
   type BossIntel, type GauntletData, type PairEffect, type PlanAssignment, type PlanEdge, type PlanOptions, type SoloPrefs,
 } from "./lib/gauntlet";
-import { clearMark, fetchGauntletData, fetchMarkAccess, setMark, type MarkAccess } from "./lib/gauntlet-data";
+import { clearMark, fetchClears, fetchGauntletData, fetchMarkAccess, setMark, type GauntletClear, type MarkAccess } from "./lib/gauntlet-data";
+import { GauntletClears } from "./GauntletClears";
 
-type Tab = "plan" | "bosses" | "upgrades" | "effects";
+type Tab = "plan" | "bosses" | "clears" | "upgrades" | "effects";
 type Mode = "roster" | "sheet";
-const TABS: Array<[Tab, string]> = [["plan", "Plan"], ["bosses", "Bosses"], ["upgrades", "Upgrades & gaps"], ["effects", "Debuffs & status"]];
+const TABS: Array<[Tab, string]> = [["plan", "Plan"], ["bosses", "Bosses"], ["clears", "Clears"], ["upgrades", "Upgrades & gaps"], ["effects", "Debuffs & status"]];
 const EFFORT: Array<[string, number]> = [["Lowest investment", 0.4], ["Balanced", 1], ["Easiest solos", 2.5]];
 
 const labelOf = (catalog: PairCatalog, id: string) => catalog.byId.get(id)?.label ?? id;
@@ -25,10 +26,11 @@ function DifficultyIcons({ text }: { text: string }) {
   return icons.length ? <span className="gauntlet-icons">{icons.map((i) => <span key={i.icon} title={i.label} aria-label={i.label}>{i.icon}</span>)}</span> : null;
 }
 
-export function GauntletPlanner({ members, catalog, isAdmin }: { members: ImportedMember[]; catalog: PairCatalog; isAdmin: boolean }) {
+export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: { members: ImportedMember[]; catalog: PairCatalog; isAdmin: boolean; onRosterChanged: () => Promise<void> }) {
   const [data, setData] = useState<GauntletData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [access, setAccess] = useState<MarkAccess | null>(null);
+  const [clears, setClears] = useState<GauntletClear[]>([]);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("plan");
   const [memberSlug, setMemberSlug] = useState("");
@@ -42,7 +44,7 @@ export function GauntletPlanner({ members, catalog, isAdmin }: { members: Import
   const lgKey = data?.source.lgName ?? "";
   const reloadMarks = useCallback(async () => {
     if (!lgKey) return;
-    try { setAccess(await fetchMarkAccess(lgKey)); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't load your gauntlet progress."); }
+    try { const [next, nextClears] = await Promise.all([fetchMarkAccess(lgKey), fetchClears(lgKey)]); setAccess(next); setClears(nextClears); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't load your gauntlet progress."); }
   }, [lgKey]);
   useEffect(() => { void reloadMarks(); }, [reloadMarks]);
 
@@ -62,12 +64,22 @@ export function GauntletPlanner({ members, catalog, isAdmin }: { members: Import
   const bossIndex = useMemo(() => new Map(bosses.map((b, i) => [b.name, i])), [bosses]);
   const used = useMemo(() => memberMarks.filter((m) => m.mark === "used"), [memberMarks]);
   const reserved = useMemo(() => memberMarks.filter((m) => m.mark === "reserved"), [memberMarks]);
-  const blocked = useMemo(() => new Set(memberMarks.map((m) => m.pairId)), [memberMarks]);
+  const memberClears = useMemo(() => (member ? clears.filter((c) => c.memberSlug === member.id) : []), [clears, member]);
+  const clearedPairs = useMemo(() => new Set(memberClears.flatMap((c) => c.team.map((s) => s.pairId))), [memberClears]);
+  const blocked = useMemo(() => new Set([...memberMarks.map((m) => m.pairId), ...clearedPairs]), [memberMarks, clearedPairs]);
   const done = useMemo(() => {
     const counts = new Map<number, number>();
-    for (const m of used) { const b = m.boss === null ? undefined : bossIndex.get(m.boss); if (b !== undefined) counts.set(b, (counts.get(b) ?? 0) + 1); }
+    const add = (name: string | null) => { const b = name === null ? undefined : bossIndex.get(name); if (b !== undefined) counts.set(b, (counts.get(b) ?? 0) + 1); };
+    for (const m of used) add(m.boss);
+    for (const c of memberClears) add(c.boss);
     return counts;
-  }, [used, bossIndex]);
+  }, [used, memberClears, bossIndex]);
+  const usedElsewhere = useMemo(() => {
+    const where = new Map<string, string>();
+    for (const m of memberMarks) where.set(m.pairId, m.mark === "used" ? `a ${m.boss ?? ""} mark` : "your reserved list");
+    return where;
+  }, [memberMarks]);
+  const displayNames = useMemo(() => new Map(members.map((m) => [m.id, m.displayName])), [members]);
 
   const planMode: Mode = roster ? mode : "sheet";
   const edges = useMemo(() => (data ? buildEdges(data, selected, planMode === "roster" ? roster : null, prefs, { ownedOnly: planMode === "roster" }) : []), [data, selected, planMode, roster, prefs]);
@@ -157,7 +169,7 @@ export function GauntletPlanner({ members, catalog, isAdmin }: { members: Import
       <div className="gauntlet-tiles">
         <div className="tile"><strong>{summary.readyRounds}</strong><span>rounds ready now</span></div>
         <div className="tile"><strong>{summary.possibleRounds}</strong><span>rounds possible with upgrades</span></div>
-        <div className="tile"><strong>{used.length}</strong><span>pairs cleared so far</span></div>
+        <div className="tile"><strong>{used.length + clearedPairs.size}</strong><span>pairs cleared so far</span></div>
         <div className="tile"><strong>{reserved.length}</strong><span>pairs reserved</span></div>
       </div>
       {summary.bottleneck && summary.possibleRounds < Math.max(...summary.pools.values()) && (
@@ -354,6 +366,10 @@ export function GauntletPlanner({ members, catalog, isAdmin }: { members: Import
           <button className="ghost-button" type="button" onClick={() => { setBossSel(bosses.map((_, i) => i)); setTargetOverride(null); }}>All</button>
         </div>
       </div>
+      <label className="check gauntlet-cookie">
+        <input type="checkbox" checked={prefs.avoidCookies} onChange={(e) => { setPrefs({ ...prefs, avoidCookies: e.target.checked }); setTargetOverride(null); }} />
+        {" "}Avoid solos that need a special lucky cookie (Personal, Tower or Event skills); only use them if nothing else fills the round
+      </label>
       <details className="gauntlet-details">
         <summary>Skip solos marked with…</summary>
         <div className="chip-row">
@@ -370,7 +386,9 @@ export function GauntletPlanner({ members, catalog, isAdmin }: { members: Import
       <div className="tab-row gauntlet-tabs" role="tablist">
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>{label}</button>)}
       </div>
-      {!selected.length ? <div className="empty-state">Pick at least one boss.</div> : tab === "plan" ? planView : tab === "bosses" ? bossView : tab === "upgrades" ? upgradeView : effectsView}
+      {tab === "clears" && member ? (
+        <GauntletClears data={data} catalog={catalog} lgKey={lgKey} clears={clears} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
+      ) : !selected.length ? <div className="empty-state">Pick at least one boss.</div> : tab === "plan" ? planView : tab === "bosses" ? bossView : tab === "upgrades" ? upgradeView : effectsView}
     </section>
   );
 }

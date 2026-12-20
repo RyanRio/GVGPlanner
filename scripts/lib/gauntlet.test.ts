@@ -106,3 +106,45 @@ test("pairEffects reads the opponent debuffs and statuses from tracker tags", ()
   const intel = { stats: [{ stat: "Defense", bars: [], mitigation: "5" }, { stat: "Sp. Defense", bars: [], mitigation: "0" }], statuses: [{ status: "(Bad) Poison", mitigation: "10" }, { status: "Flinch", mitigation: "Immune" }], syncMove: null, special: "", bars: [], weakness: [] };
   assert.deepEqual(effects.map((e) => effectMitigation(intel, e)), [5, 0, 10, null]);
 });
+
+test("needsCookie spots tagged and described special-cookie solos", async () => {
+  const { needsCookie } = await import("../../src/lib/gauntlet");
+  assert.equal(needsCookie({ diff: "⛔🥠", note: "" }), true);
+  assert.equal(needsCookie({ diff: "", note: "Tower skill needed" }), true);
+  assert.equal(needsCookie({ diff: "✔", note: "Easy, spam move 2" }), false);
+});
+
+test("avoidCookies pushes a cookie solo behind an alternative but still allows it", async () => {
+  const { buildEdges, DEFAULT_PREFS } = await import("../../src/lib/gauntlet");
+  const solo = (p: string, note: string) => ({ b: 0, p, ml: "5 EX", lv: 0, grid: null, lucky: "", src: "", vid: "", diff: "", note });
+  const data = { solos: [solo("a", "Tower skill needed"), solo("b", "")] };
+  const on = buildEdges(data, [0], null, DEFAULT_PREFS);
+  assert.equal(on.length, 2);
+  assert.ok(on.find((e) => e.pairId === "a")!.cost > on.find((e) => e.pairId === "b")!.cost);
+  const off = buildEdges(data, [0], null, { ...DEFAULT_PREFS, avoidCookies: false });
+  assert.equal(off.find((e) => e.pairId === "a")!.cost, off.find((e) => e.pairId === "b")!.cost);
+});
+
+test("withInvestment rewrites level, role, energy and EX image but keeps the rest", async () => {
+  const { withInvestment, rosterInvestment } = await import("../../src/lib/gauntlet");
+  const images = ["a.png", "a_EX.png"];
+  const next = withInvestment("2|0|1|010|0|0", { level: 8, ex: true, role: true, energy: 6 }, images);
+  assert.equal(next.rawValue, "7|1|1|010|1|3");
+  assert.equal(next.syncLevel, 5);
+  assert.equal(next.isEx, true);
+  const inv = rosterInvestment({ rawValue: next.rawValue, syncLevel: next.syncLevel, isEx: next.isEx });
+  assert.deepEqual([inv.level, inv.ex, inv.role, inv.energy], [8, true, true, 6]);
+  assert.equal(withInvestment("9|1|0|000|1|3", { level: 9, ex: false, role: false, energy: 0 }, images).rawValue, "8|0|0|000|0|0");
+  assert.equal(withInvestment(undefined, { level: 1, ex: false, role: false, energy: 0 }).rawValue, "0|0|0|000|0|0");
+});
+
+test("adjustGridLink swaps only the move level", async () => {
+  const { adjustGridLink } = await import("../../src/lib/gauntlet");
+  const url = "https://pomatools.github.io/#/pairs/9901/21400?s=3&l=150&r=6&p=0&a=12021901&g=AAEC%3D";
+  const out = adjustGridLink(url, { level: 5 });
+  assert.match(out, /[?&]s=5/);
+  assert.match(out, /l=150/);
+  assert.match(out, /g=AAEC/);
+  assert.equal(adjustGridLink(null, { level: 5 }), "");
+  assert.equal(adjustGridLink(url, null), url);
+});

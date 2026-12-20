@@ -180,15 +180,25 @@ export function difficultyPenalty(text: string) {
   return difficultyIcons(text).reduce((sum, icon) => sum + icon.penalty, 0);
 }
 
-export const DEFAULT_EXCLUDED_ICONS = ["🚫", "🥠"];
+export const DEFAULT_EXCLUDED_ICONS = ["🚫"];
 
 export interface SoloPrefs {
   /** Icons that disqualify a solo (e.g. 🚫 not recommended). */
   excludeIcons: string[];
   /** How much a difficulty point weighs against an upgrade cost point. */
   difficultyWeight: number;
+  /** Push solos that need a special (Personal / Tower / Event / deluxe) lucky cookie to the back. */
+  avoidCookies: boolean;
 }
-export const DEFAULT_PREFS: SoloPrefs = { excludeIcons: DEFAULT_EXCLUDED_ICONS, difficultyWeight: 1 };
+export const DEFAULT_PREFS: SoloPrefs = { excludeIcons: DEFAULT_EXCLUDED_ICONS, difficultyWeight: 1, avoidCookies: true };
+
+/** Cost of a solo that needs a hard-to-get lucky cookie: more than an EX role, so it only wins when nothing else does. */
+export const COOKIE_PENALTY = 4;
+const COOKIE_NOTE = /\b(tower|personal|event|deluxe|exclusive)\b[^.,]{0,20}\b(skill|cookie)|\bcookie\b/i;
+/** Whether a solo needs a special lucky cookie: tagged 🥠, or the notes/source say a tower/event/personal skill is needed. */
+export function needsCookie(solo: Pick<GauntletSolo, "diff" | "note">) {
+  return stripVariation(solo.diff ?? "").includes("🥠") || COOKIE_NOTE.test(solo.note ?? "");
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Candidate edges: the best solo per (pair, boss)
@@ -227,7 +237,7 @@ export function buildEdges(data: Pick<GauntletData, "solos">, bosses: number[], 
     if (excluded.some((icon) => icon && (icon === "💦" ? /[💦💤🧊]/u.test(icons) : icons.includes(icon)))) return;
     const need = parseInvestment(solo.ml);
     const gap = roster ? investmentGap(have, need) : { cost: need.potential ? POTENTIAL_COST : 0, missing: [] };
-    const cost = gap.cost + prefs.difficultyWeight * difficultyPenalty(solo.diff);
+    const cost = gap.cost + prefs.difficultyWeight * difficultyPenalty(solo.diff) + (prefs.avoidCookies && needsCookie(solo) ? COOKIE_PENALTY : 0);
     const key = `${solo.p}|${solo.b}`;
     const edge: PlanEdge = { pairId: solo.p, boss: solo.b, solo: index, ready: gap.missing.length === 0, cost, gap };
     const prior = best.get(key);
@@ -422,4 +432,45 @@ export function effectMitigation(intel: BossIntel | null, effect: PairEffect): n
   const row = intel.statuses.find((s) => norm(s.status) === norm(effect.key) || (norm(effect.key) === "poison" && norm(s.status) === "badpoison"));
   const value = row ? Number(row.mitigation) : NaN;
   return Number.isFinite(value) ? value : null;
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Editing a roster entry / reusing a sheet grid
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const NEW_ROSTER_VALUE = "0|0|0|000|0|0";
+
+/**
+ * A SyncPairsTracker raw value ("level|image|star|fav|exRole|grid") with the investment replaced. Everything else (the
+ * image chosen, star, favourite) is kept; EX picks the pair's first EX image, un-EX picks the first normal one.
+ */
+export function withInvestment(rawValue: string | null | undefined, inv: Pick<Investment, "level" | "ex" | "role" | "energy">, imagePaths: string[] = []) {
+  const parts = String(rawValue || NEW_ROSTER_VALUE).split("|");
+  while (parts.length < 6) parts.push(NEW_ROSTER_VALUE.split("|")[parts.length]!);
+  const isEx = (i: number) => (imagePaths[i] ?? "").includes("_EX");
+  const image = Number.parseInt(parts[1]!, 10);
+  const current = Number.isFinite(image) && image >= 0 ? image : 0;
+  if (inv.ex && !isEx(current)) { const first = imagePaths.findIndex((_, i) => isEx(i)); if (first >= 0) parts[1] = String(first); }
+  if (!inv.ex && isEx(current)) { const first = imagePaths.findIndex((_, i) => !isEx(i)); parts[1] = String(Math.max(0, first)); }
+  parts[0] = String(Math.max(0, Math.min(9, inv.level - 1)));
+  parts[4] = inv.role ? "1" : "0";
+  parts[5] = String(Math.max(0, Math.min(5, Math.round(inv.energy / 2))));
+  return { rawValue: parts.slice(0, 6).join("|"), syncLevel: Math.min(5, inv.level), isEx: inv.ex && (imagePaths.length === 0 || isEx(Number(parts[1]))) };
+}
+
+/** A sheet PoMa grid link with the move level (`s`) swapped for the member's own; the rest of the grid is the example's. */
+export function adjustGridLink(url: string | null | undefined, have: Pick<Investment, "level"> | null) {
+  if (!url) return "";
+  if (!have) return url;
+  try {
+    const u = new URL(url);
+    const hash = u.hash;
+    const q = hash.indexOf("?");
+    if (q < 0) return url;
+    const params = new URLSearchParams(hash.slice(q + 1));
+    params.set("s", String(Math.min(5, have.level)));
+    u.hash = `${hash.slice(0, q)}?${params.toString()}`;
+    return u.toString();
+  } catch { return url; }
 }

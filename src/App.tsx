@@ -298,6 +298,11 @@ function App() {
     }
   }
 
+  async function reloadMembers() {
+    if (!catalog) return;
+    setMembers(await fetchImportedMembers(catalog));
+  }
+
   /** Guests read a copy of the gym data, so refreshing means downloading a new one. */
   async function refreshGuestData() {
     if (!catalog) return;
@@ -758,7 +763,7 @@ function App() {
             {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
         ) : activeView === "gauntlet" ? (
-          catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} /> : null
+          catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
             onSave={async (entries) => { await saveTypePairCatalog(entries); await refreshTypeCatalogState(); }}

@@ -7,10 +7,12 @@ The **Gauntlet** tab replaces the standalone GauntletPlanner app. One round clea
 - Sheet labels ("Cynthia (SSA)") are tied to SyncPairsTracker canonical pair ids using the PoMa Tools grid links in the sheet plus costume/acquisition codes. Anything left over is printed by the sync and can be fixed in `scripts/lib/gauntlet-overrides.json` (`"label": "pairId"`).
 - Rosters come from `member_current_roster`: move level (+ superawakening), EX, EX role and grid energy are compared against each solo's requirement ("5 EX R +10E").
 - Progress lives in `gym_gauntlet_marks` (pair `used` for a boss, or `reserved`), writable by the linked member or an admin.
+- Clears live in `gym_gauntlet_clears`: the team (1-3 pairs, each with its grid link and lucky skill) that beat a boss. Every pair in a clear counts as used. The whole gym can read them; only the owner or an admin writes. Investment isn't stored; it is read from the roster.
+- The roster can be corrected per pair from the Clears tab (`update_member_roster_pair`). It writes `member_current_roster`, so the GVG planner sees it; a full re-import replaces it.
 
 ## Planning
-`src/lib/gauntlet.ts` solves round planning as a min-cost flow (pairs capacity 1, each boss needs T), so "rounds possible" and the cheapest set of pairs are exact. Cost is upgrade cost plus a weighted difficulty penalty from the sheet's icons.
+`src/lib/gauntlet.ts` solves round planning as a min-cost flow (pairs capacity 1, each boss needs T), so "rounds possible" and the cheapest set of pairs are exact. Cost is upgrade cost plus a weighted difficulty penalty from the sheet's icons. Solos that need a special lucky cookie (🥠 tag, or notes naming a Tower/Personal/Event/Deluxe skill or cookie) take a flat extra penalty while "Avoid special lucky cookie" is on, so they're used only when nothing else fills a round. Untagged solos carry no penalty.
 
-Tabs: Plan, Bosses (sheet boss info and candidates), Upgrades & gaps, Debuffs & status (pairs that apply drops/statuses a boss doesn't resist, from SyncPairsTracker tags).
+Tabs: Plan, Bosses (sheet boss info and candidates), Clears (record and share teams; pick a sheet example to prefill lucky skill and grid, with your own move level), Upgrades & gaps, Debuffs & status (pairs that apply drops/statuses a boss doesn't resist, from SyncPairsTracker tags).
 
-Tests: `npm.cmd run test:gauntlet`; marks RLS: `scripts/lib/gauntlet-marks.integration.sql`.
+Tests: `npm.cmd run test:gauntlet`; RLS: `scripts/lib/gauntlet-marks.integration.sql`, `scripts/lib/gauntlet-clears.integration.sql`.
