@@ -6,7 +6,7 @@ import {
   type BossIntel, type GauntletData, type PairEffect, type PlanAssignment, type PlanEdge, type PlanOptions, type SoloPrefs,
 } from "./lib/gauntlet";
 import { clearMark, fetchClears, fetchGauntletData, fetchMarkAccess, setMark, type GauntletClear, type MarkAccess } from "./lib/gauntlet-data";
-import { GauntletClears } from "./GauntletClears";
+import { ClearDialog, GauntletClears } from "./GauntletClears";
 
 type Tab = "plan" | "bosses" | "clears" | "upgrades" | "effects";
 type Mode = "roster" | "sheet";
@@ -41,6 +41,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
   const [prefs, setPrefs] = useState<SoloPrefs>(DEFAULT_PREFS);
   const [targetOverride, setTargetOverride] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [teamClear, setTeamClear] = useState<{ boss: string; pairId: string } | null>(null);
 
   useEffect(() => { fetchGauntletData().then(setData, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't load the gauntlet data.")); }, []);
   const lgKey = data?.source.lgName ?? "";
@@ -168,6 +169,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
   const lineActions = (edge: PlanEdge) => canEdit ? (
     <>
       <button className="ghost-button" type="button" disabled={busy} onClick={() => void markUsed(edge.pairId, edge.boss)}>Cleared</button>
+      <button className="ghost-button" type="button" disabled={busy} onClick={() => setTeamClear({ boss: bosses[edge.boss]!.name, pairId: edge.pairId })} title="Cleared with a team that includes other pairs">With others…</button>
       <button className="ghost-button" type="button" disabled={busy} onClick={() => void markReserved(edge.pairId)} title="Keep this pair out of the plan">Reserve</button>
     </>
   ) : null;
@@ -416,6 +418,10 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
       <div className="tab-row gauntlet-tabs" role="tablist">
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>{label}</button>)}
       </div>
+      {teamClear && member && memberId && (
+        <ClearDialog data={data} catalog={catalog} lgKey={lgKey} member={member} memberId={memberId} usedElsewhere={usedElsewhere}
+          boss={teamClear.boss} pairId={teamClear.pairId} onSaved={reloadMarks} onClose={() => setTeamClear(null)} onRosterChanged={onRosterChanged} />
+      )}
       {tab === "clears" && member ? (
         <GauntletClears key={member.id} members={members} data={data} catalog={catalog} lgKey={lgKey} clears={clears} marks={access?.marks ?? []} memberIds={access?.memberIds ?? new Map()} member={member} memberId={memberId} canEdit={canEdit} usedElsewhere={usedElsewhere} displayNames={displayNames} onChanged={reloadMarks} onRosterChanged={onRosterChanged} onError={setError} />
       ) : !selected.length ? <div className="empty-state">Pick at least one boss.</div> : tab === "plan" ? planView : tab === "bosses" ? bossView : tab === "upgrades" ? upgradeView : effectsView}

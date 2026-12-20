@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PairPortrait } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 import {
@@ -171,7 +171,32 @@ export function GauntletClears(props: Props) {
   );
 }
 
-function ClearEditor({ data, catalog, member, memberId, usedElsewhere, initial, editingId, busy, onCancel, onSave, onRosterChanged, onError }: Props & {
+/** A modal for recording a clear straight from the plan: the boss and first pair are filled in, add the others used. */
+export function ClearDialog({ data, catalog, lgKey, member, memberId, usedElsewhere, boss, pairId, onSaved, onClose, onRosterChanged }: Pick<Props, "data" | "catalog" | "lgKey" | "member" | "usedElsewhere" | "onRosterChanged"> & {
+  memberId: string; boss: string; pairId: string; onSaved: () => Promise<void>; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { ref.current?.showModal(); }, []);
+  async function save(draft: ClearDraft) {
+    setBusy(true); setError("");
+    try { await saveClear(memberId, lgKey, draft); await onSaved(); onClose(); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't save."); } finally { setBusy(false); }
+  }
+  return (
+    <dialog ref={ref} className="gauntlet-dialog" aria-label="Record a clear" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      <p className="helper">Record the team that cleared {boss}. Every pair you add counts as used for {lgKey}.</p>
+      {error && <p className="warning">{error}</p>}
+      <ClearEditor
+        data={data} catalog={catalog} member={member} memberId={memberId} usedElsewhere={usedElsewhere}
+        initial={{ boss, team: [{ ...blankSlot(), pairId }], note: "", video: "" }} busy={busy}
+        onCancel={onClose} onSave={(draft) => void save(draft)} onRosterChanged={onRosterChanged} onError={setError}
+      />
+    </dialog>
+  );
+}
+
+function ClearEditor({ data, catalog, member, memberId, usedElsewhere, initial, editingId, busy, onCancel, onSave, onRosterChanged, onError }: Pick<Props, "data" | "catalog" | "member" | "usedElsewhere" | "onRosterChanged" | "onError"> & {
   memberId: string; initial: ClearDraft; editingId?: string; busy: boolean; onCancel: () => void; onSave: (draft: ClearDraft) => void;
 }) {
   const [draft, setDraft] = useState<ClearDraft>(initial);

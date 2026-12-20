@@ -1079,6 +1079,9 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .gauntlet-clear-editor h3, .gauntlet-clear-editor h4 { margin: 0; }
 .gauntlet-clear-editor textarea, .gauntlet-clear-editor input:not([type="checkbox"]), .gauntlet-clear-editor select { width: 100%; box-sizing: border-box; }
 .gauntlet-slot-editor { display: grid; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.gauntlet-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.gauntlet-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.gauntlet-dialog .gauntlet-clear-editor { margin: 0; padding: 0; background: none; border: 0; }
 .gauntlet-picker, .gauntlet-example, .gauntlet-roster-editor { display: grid; gap: 8px; }
 .gauntlet-roster-editor { padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); }
 @media (max-width: 720px) {
