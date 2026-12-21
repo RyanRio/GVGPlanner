@@ -304,6 +304,8 @@ function SlotEditor({ index, slot, data, catalog, member, memberId, bossIndex, u
           <input type="search" placeholder="Search pairs…" aria-label={`Search pair ${index + 1}`} value={filter} onChange={(e) => setFilter(e.target.value)} />
           <label className="check"><input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> only pairs in the roster</label>
           <select aria-label={`Pair ${index + 1}`} size={6} value="" onChange={(e) => e.target.value && onChange({ pairId: e.target.value })}>
+            {/* A placeholder keeps the first real pair unselected, otherwise clicking it fires no change event. */}
+            <option value="" disabled>{options.length ? "Choose a pair…" : "No pairs match"}</option>
             {options.map((p) => <option key={p.pairId} value={p.pairId}>{p.label}</option>)}
           </select>
           {onRemove && <button type="button" className="ghost-button" onClick={onRemove}>Remove</button>}
