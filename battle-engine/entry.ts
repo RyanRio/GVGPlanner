@@ -5,6 +5,7 @@
 export { actionsForBuilds, evaluateActionDamage, enemyStatRanks } from "@battleplanner-src/engine/action-damage.ts";
 export { applyTeamEntryMechanics, initialBattleState } from "@battleplanner-src/engine/battle-state.ts";
 export { mechanicsByTeam } from "@battleplanner-src/engine/pair-mechanics.ts";
+export { TERRAIN_TYPE_IDS } from "@battleplanner-src/engine/terrain.ts";
 export { resolvePassiveMechanics } from "@battleplanner-src/engine/resolve-passives.ts";
 export { gridEnergyLimit, validateGridSelection } from "@battleplanner-src/engine/grid.ts";
 export { decodePomaToolsSnapshot } from "@battleplanner-src/importers/pomatools-link.ts";

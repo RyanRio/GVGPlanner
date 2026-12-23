@@ -117,7 +117,7 @@ export const featherName = (catalog, id) => catalog?.skillGear?.feathers?.find((
 /** One slot as text: "Bracelet: skill — Fire, Grass · Atk 80 · Physical Moves ↑ 3%", "Pin: 3★ Fire type gear", "Pin: empty". */
 export function gearPieceText(slot, piece, catalog) {
   if (!piece) return `${slot}: empty`;
-  if (piece.kind === "type") return `${slot}: 3★ ${piece.typeId ? gearTypeName(piece.typeId) : "team's type"} type gear`;
+  if (piece.kind === "type") return `${slot}: 3★ ${piece.typeId ? `${gearTypeName(piece.typeId)} type gear` : "type gear of the team's type"}`;
   return `${slot}: skill — ${piece.themeIds.map((id) => themeName(catalog, id)).join(", ") || "no theme"}${piece.stats.length ? ` · ${gearStatsText(piece.stats)}` : ""}${piece.effectIds.length ? ` · ${piece.effectIds.map((id) => effectName(catalog, id)).join(", ")}` : ""}${piece.featherId ? ` (${featherName(catalog, piece.featherId)})` : ""}`;
 }
 export const gearSetLines = (set, catalog) => GEAR_SLOTS.map((slot) => gearPieceText(slot, set.slots?.[slot] ?? null, catalog));

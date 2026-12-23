@@ -1059,6 +1059,34 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .gear-preview h4 { margin: 8px 0; }
 .gear-team-table select { max-width: 100%; }
 
+/* Gear comparison (Teams › Gear and the Discord Activity) */
+.gear-compare { display: grid; gap: 12px; margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--line); min-width: 0; }
+.gear-compare h3, .gear-compare h4 { margin: 0; }
+.gear-compare-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px 12px; align-items: end; }
+.gear-compare-controls .wide { grid-column: span 2; }
+.gear-compare-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gear-side { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.gear-side .gear-slots { grid-template-columns: minmax(0, 1fr); margin: 8px 0 0; }
+.gear-side-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gear-side-save input { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.gear-verdict { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); font-size: 1rem; }
+.gear-compare-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 12px; }
+.gear-compare-pair { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.gear-compare-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.gear-compare-table th, .gear-compare-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.gear-compare-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gear-compare-table td small { display: block; color: var(--muted); font-size: 0.76rem; }
+.gear-compare-table .win { font-weight: 600; color: var(--ink); }
+.gear-compare-table .change { font-weight: 600; }
+.gear-compare-table .change.b { color: var(--ok); }
+.gear-compare-table .change.a { color: var(--accent-hover); }
+.activity-tabs { display: flex; gap: 8px; }
+.activity-tabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+@media (max-width: 640px) {
+  .gear-compare-sides { grid-template-columns: minmax(0, 1fr); }
+  .gear-compare-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Legendary Gauntlet planner */
 .gauntlet-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0 10px; }
 .gauntlet-chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }

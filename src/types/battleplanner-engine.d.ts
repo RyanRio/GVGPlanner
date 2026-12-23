@@ -2,7 +2,11 @@
 // Only the surface GVGPlanner calls, written structurally so GVGPlanner's tsc never compiles BattlePlanner sources.
 // Keep in step with BattlePlanner's src/engine/action-damage.ts, battle-state.ts, grid.ts and domain/scenario.ts.
 declare module "@battleplanner/engine" {
-  export interface EnginePlannerAction { id: string; actorPairId: string; label: string; moveName?: string; damageCategory?: string }
+  export interface EnginePlannerAction {
+    id: string; actorPairId: string; label: string; moveName?: string; damageCategory?: string; kind?: string; buddyMove?: boolean; guaranteedCritical?: boolean;
+  }
+  /** Terrains the engine calculates, by field id. */
+  export const TERRAIN_TYPE_IDS: Readonly<Record<string, number>>;
   export interface EngineDamageTraceStep { label: string; operation: string; input: number; output: number }
   export interface EngineAttackEvaluation {
     exact: boolean;

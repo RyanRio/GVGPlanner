@@ -109,8 +109,8 @@ export function gridCellLabel(kit: BattleKit, pair: EnginePair, abilityId: strin
 
 export interface DamageCheckSlot { pairId: string; label: string; roster: ImportedPair | null; build: MemberBuild | null }
 export interface ProtectionCheck extends MappedEffect { bypassedBy: string[] }
-type GearedBuild = BridgedBuild<EnginePair> & { resolvedGear?: EngineResolvedGear };
-interface PreparedTeam {
+export type GearedBuild = BridgedBuild<EnginePair> & { resolvedGear?: EngineResolvedGear };
+export interface PreparedTeam {
   kit: BattleKit;
   builds: GearedBuild[];
   labels: string[];
@@ -126,8 +126,8 @@ interface PreparedTeam {
 export interface TeamGearInput { choice: GearChoice; attackTypeId: number | null }
 
 /** Resolve three slots to engine builds (crosswalk, saved builds, roster, gear set), with every assumption. */
-async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: TeamGearInput): Promise<PreparedTeam> {
-  const kit = await loadBattleKit();
+export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: TeamGearInput, loadedKit?: BattleKit): Promise<PreparedTeam> {
+  const kit = loadedKit ?? await loadBattleKit();
   if (slots.length !== 3) throw new Error("A team needs three pairs.");
   const walk = kit.crosswalk(slots.map((s) => s.pairId));
   const missing = slots.filter((s) => !walk.byGvgId.has(s.pairId));
