@@ -1,410 +1,503 @@
-// Teams tab › Simulator: a turn-by-turn battle on BattlePlanner's pure session module (engine/battle-session.ts),
-// started from a saved team, a member's roster/builds and the circuit's enemies. Every member can use it; saving a
-// simulation is for gym members, turning one into a team's calculated estimate is admin-only and preview-first.
+// The simulator: build a rotation move by move on BattlePlanner's pure session module, save it for the gym, and see what each
+// player's investment, builds and gear make of it (RotationCompare). Every step can be changed afterwards: the whole rotation is
+// then played again (lib/rotation-replay.ts). Saving is for gym members, turning one into a team's calculated estimate is
+// admin-only and preview-first. How the numbers were worked out shows in developer mode only.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
+import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { damageDealt, loadBattleKit, sessionFromReference, startSimulation, type BattleKit, type SimulationStart } from "./lib/battle-engine";
-import { startingSyncBuffs } from "./lib/battle-engine-bridge";
+import { startingSyncBuffs, type EnemySetupState } from "./lib/battle-engine-bridge";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
+import { rotationOf } from "./lib/rotation-compare";
+import { readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
+import { useDeveloperMode } from "./lib/settings";
 import { dealtAverage, estimateChange, simulationUnitDamage, type EnemyDealt } from "./lib/simulation-estimates";
-import { damageDistribution, rollStats } from "./lib/damage-distribution";
 import { DamageFigure } from "./DamageFigure";
 import {
-  deleteSimulation, fetchSimulationReference, fetchSimulations, saveCalculatedEstimate, saveSimulation,
+  deleteSimulation, fetchSimulation, fetchSimulations, saveCalculatedEstimate, saveSimulation,
   type CalculatedEstimate, type SavedSimulation,
 } from "./lib/simulations-data";
-import { teamDamage, type EarlierDamage } from "./lib/team-planning";
+import { teamDamage, type EarlierDamage, type TicketCount } from "./lib/team-planning";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
+import { RotationCompare } from "./RotationCompare";
+import { TeamPreview } from "./TeamPreview";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
-const range = (r: readonly [number, number] | null | undefined) => (r ? `${fmt(r[0])}–${fmt(r[1])}` : "—");
-/** A turn's average damage over all enemies it hit (sum of each enemy's mean roll; no HP cap). */
-const turnAverage = (turn: BattleSession["history"][number]) => turn.perEnemy.reduce((sum, hit) =>
-  sum + (hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2), 0);
+const sum = (values: Record<string, number>) => Object.values(values).reduce((s, v) => s + v, 0);
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
 
-type Started = Omit<SimulationStart, "session"> | { imported: true; labels: Record<string, string>; data: SimulationStart["data"] };
+/** What the open rotation is, apart from its battle. */
+interface Origin {
+  slot: number; circuit: number; teamId: string | null; tickets: TicketCount;
+  /** gym_roster_members id of the player it was started with. */
+  memberId: string | null;
+  /** The enemy after setup, as it was entered; null for rotations saved before it was stored. */
+  enemySetup: EnemySetupState | null;
+  /** A battle file that isn't known to be from this Gym Battle: it can't be started again with other builds. */
+  imported: boolean;
+}
+type Details = Omit<SimulationStart, "session">;
+
+/* ---------- shared links: ?rotation=<id> ---------- */
+const linkedRotation = () => new URLSearchParams(window.location.search).get("rotation");
+function rotationLink(id: string | null, extra: Record<string, string> = {}): string {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("rotation", id); else url.searchParams.delete("rotation");
+  for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
+  return url.toString();
+}
+const showRotationInUrl = (id: string | null) => window.history.replaceState(null, "", rotationLink(id));
 
 export default function Simulator(props: TeamSetupProps & {
   cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; onEstimatesChanged: () => Promise<void>;
 }) {
+  const developer = useDeveloperMode();
   const setup = useTeamSetup(props);
+  const { challenge, catalog } = props;
   const [opponents, setOpponents] = useState<1 | 2 | 3>(3);
   const [session, setSession] = useState<BattleSession | null>(null);
-  const [started, setStarted] = useState<Started | null>(null);
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [details, setDetails] = useState<Details | null>(null);
   const [kit, setKit] = useState<BattleKit | null>(null);
-  const [preview, setPreview] = useState<ActionPreview | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [observed, setObserved] = useState("");
-  const [duration, setDuration] = useState("");
-  const [note, setNote] = useState("");
+  const [tab, setTab] = useState<"moves" | "players">("moves");
+  const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<SavedSimulation[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [simName, setSimName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [name, setName] = useState("");
   const [estimatePlan, setEstimatePlan] = useState<{ text: string; changed: boolean } | null>(null);
+  const [linked] = useState(linkedRotation);
   const fileInput = useRef<HTMLInputElement>(null);
-  const { team, slots, battle, center, side, tickets, ticketTable, enemySetup, circuit, gear } = setup;
-  // The selected circuit can change elsewhere on the page while a battle runs; the battle keeps the one it started with.
-  const [startedCircuit, setStartedCircuit] = useState<number | null>(null);
-  const battleCircuit = session && startedCircuit !== null ? startedCircuit : circuit;
 
   async function reloadSaved() {
-    try { setSaved(await fetchSimulations(props.challenge.id, props.slot)); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    try { setSaved(await fetchSimulations(challenge.id, props.slot)); } catch (e) { setError(message(e)); }
   }
-  useEffect(() => { void reloadSaved(); }, [props.challenge.id, props.slot]);
+  useEffect(() => { void reloadSaved(); }, [challenge.id, props.slot]);
+  useEffect(() => {
+    if (linked) void openSaved(linked);
+    // Leaving the simulator (or changing the leader) closes the rotation, so the address shouldn't name it any more.
+    return () => showRotationInUrl(null);
+  }, []);
 
   const run = async (work: () => Promise<void> | void) => {
     setBusy(true);
-    try { await work(); setError(""); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    try { await work(); setError(""); } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
-  const change = (next: (s: BattleSession) => BattleSession) => run(() => { if (session) { setSession(next(session)); setPreview(null); setSavedId(null); setEstimatePlan(null); } });
+  /** Show a battle; `id` = the saved rotation it is. */
+  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null }) {
+    setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
+    setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setTab("moves");
+  }
+  function update(next: BattleSession, select: number | null) {
+    setSession(next); setSelected(select); setSavedId(null); showRotationInUrl(null); setEstimatePlan(null); setError("");
+  }
 
   async function start() {
     await run(async () => {
+      const { slots, center, side, battle, tickets, ticketTable, enemySetup, gear, circuit, team } = setup;
       if (!slots || !center || !battle) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
-      const [result, k] = await Promise.all([
-        startSimulation({ slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }),
-        loadBattleKit(),
-      ]);
+      const [result, k] = await Promise.all([startSimulation({ slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }), loadBattleKit()]);
       const { session: s, ...rest } = result;
-      setKit(k); setSession(s); setStartedCircuit(circuit); setStarted(rest); setPreview(null); setSavedId(null); setEstimatePlan(null);
-      setSimName(`${team?.name ?? "Team"} · C${circuit} · ${tickets} tkt`);
+      show({ session: s, kit: k, details: rest, id: null, name: `${team?.name ?? "Team"} · C${circuit}`.slice(0, 80),
+        origin: { slot: props.slot, circuit, teamId: team?.id ?? null, tickets, enemySetup, imported: false, memberId: props.access.memberIds.get(setup.memberSlug) ?? null } });
     });
   }
-  async function importReference(file: File) {
+  async function openSaved(id: string) {
     await run(async () => {
-      const [s, k] = await Promise.all([sessionFromReference(JSON.parse(await file.text())), loadBattleKit()]);
-      setKit(k); setSession(s);
-      setStarted({ imported: true, labels: Object.fromEntries(s.builds.map((b) => [b.pair.id, b.pair.displayName])), data: k.manifest });
-      setStartedCircuit(circuit); setPreview(null); setSavedId(null); setEstimatePlan(null); setSimName(file.name.replace(/\.json$/i, "").slice(0, 80));
+      const sim = await fetchSimulation(id);
+      if (!sim) throw new Error("This rotation was deleted, or your account can't open saved rotations.");
+      if (sim.challengeId !== challenge.id) throw new Error("This rotation belongs to another Gym Battle.");
+      const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
+      show({ session: s, kit: k, details: null, id: sim.id, name: sim.name,
+        origin: { slot: sim.leaderSlot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
     });
   }
-  async function openSaved(sim: SavedSimulation) {
+  async function importFile(file: File) {
     await run(async () => {
-      const [s, k] = await Promise.all([fetchSimulationReference(sim.id).then(sessionFromReference), loadBattleKit()]);
-      setKit(k); setSession(s);
-      setStarted({ imported: true, labels: Object.fromEntries(s.builds.map((b) => [b.pair.id, b.pair.displayName])), data: k.manifest });
-      setStartedCircuit(sim.circuit); setPreview(null); setSavedId(sim.id); setEstimatePlan(null); setSimName(sim.name);
+      const raw: unknown = JSON.parse(await file.text());
+      const [s, k] = await Promise.all([sessionFromReference(raw), loadBattleKit()]);
+      const stored = readRotationStart(raw);
+      show({ session: s, kit: k, details: null, id: null, name: file.name.replace(/\.json$/i, "").slice(0, 80),
+        origin: { slot: props.slot, circuit: setup.circuit, teamId: setup.team?.id ?? null, tickets: setup.tickets, memberId: null, enemySetup: stored?.enemySetup ?? null, imported: !stored } });
     });
   }
 
-  const labelOf = (pairId: string) => started?.labels[pairId] ?? session?.builds.find((b) => b.pair.id === pairId)?.pair.displayName ?? pairId;
-  // Average of the rolls (quartiles on demand), capped at each enemy's max HP; see damage-distribution.ts.
+  const label = (pairId: string) => catalog.byId.get(pairId)?.label ?? pairId;
+  const steps = useMemo(() => (session ? rotationSteps(session) : []), [session]);
+  // Battle files can hold events this page can't play again; their steps stay as they are.
+  const editable = steps.every((s) => s.kind !== "unsupported");
   const dealt = useMemo(() => (session ? damageDealt(session) : null), [session]);
   const perEnemy: EnemyDealt[] = session ? session.enemies.map((e) => {
     const d = dealt?.perEnemy[e.id];
     return { enemyId: e.id, label: e.label, min: d?.min ?? 0, max: d?.max ?? 0, maxHp: e.maxHp ?? null, mean: d?.mean ?? 0, p25: d?.p25 ?? 0, p50: d?.p50 ?? 0, p75: d?.p75 ?? 0 };
   }) : [];
   const unitDamage = simulationUnitDamage(perEnemy);
-  const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;
-  const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === battleCircuit && c.tickets === tickets) : undefined;
-  const imported = started && "imported" in started;
-  // The engine targets the selected enemy, or the first one still on the field.
-  const targetId = session && kit ? (() => { try { return kit.engine.selectedEnemy(session).id; } catch { return null; } })() : null;
-  const actorLabel = (id: string) => session?.enemies.find((e) => e.id === id) ? "" : labelOf(id);
+  const team = origin ? props.teams.find((t) => t.id === origin.teamId) ?? null : null;
+  const exported = useMemo(() => {
+    try { return buildChallengeExport({ challenge, circuitCount: props.circuitCount, exportedAt: "", source: "local" }); } catch { return null; }
+  }, [challenge, props.circuitCount]);
+  const battle = origin ? exported?.battles.find((b) => b.circuit === origin.circuit && b.slot === origin.slot) ?? null : null;
+  const leader = challenge.leaders.find((l) => l.slotNumber === (origin?.slot ?? props.slot));
+  const rotation = useMemo(() => (session ? rotationOf(session, label) : null), [session, catalog]);
 
-  function choose(action: SessionAction) {
+  /** Play the whole rotation again with changed steps. Refused when a step would stop working. */
+  function edit(next: RotationStep[], select: number | null) {
+    if (!kit || !session) return;
+    const result = replayRotation(kit.engine, rewindSession(session), next);
+    const broken = result.steps.findIndex((s) => s.status === "skipped");
+    if (broken >= 0) { setError(`Not changed, because step ${broken + 1} (${next[broken]!.label}) wouldn't work: ${result.steps[broken]!.notes.at(-1)}`); return; }
+    update(result.session, select);
+  }
+  function act(action: SessionAction) {
     void run(() => {
-      if (!session || !kit) return;
-      const p = kit.engine.previewAction(session, action);
-      setPreview(p); setPicked(kit.engine.defaultSelection(p)); setObserved(""); setDuration(""); setNote("");
+      if (!kit || !session) return;
+      const ready = withGauge(kit.engine, session, action);
+      const next = kit.engine.commitAction(ready.session, ready.preview, { selected: kit.engine.defaultSelection(ready.preview) });
+      update(next, next.history.length - 1);
     });
   }
-  function toggleOutcome(id: string, group: string | undefined, on: boolean) {
-    if (!preview) return;
-    const sameGroup = group ? new Set(preview.outcomes.filter((o) => o.group === group).map((o) => o.id)) : new Set<string>();
-    setPicked((prev) => on ? [...prev.filter((x) => !sameGroup.has(x)), id] : prev.filter((x) => x !== id));
-  }
-  function commit() {
-    if (!kit || !preview) return;
-    change((s) => kit.engine.commitAction(s, preview, {
-      selected: picked, observedDamage: observed === "" ? null : Number(observed), durationSeconds: duration === "" ? 0 : Number(duration), note,
-    }));
-  }
-  function exportReference() {
-    if (!kit || !session) return;
-    const blob = new Blob([JSON.stringify(kit.engine.toReference(session), null, 2)], { type: "application/json" });
+  const event = (change: (s: BattleSession) => BattleSession) => void run(() => { if (session) { const next = change(session); update(next, next.history.length > session.history.length ? next.history.length - 1 : selected); } });
+  const exportJson = () => ({ ...kit!.engine.toReference(session!), ...(origin?.enemySetup ? { gvgplanner: { enemySetup: origin.enemySetup } } : {}) });
+  function download() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${(simName || "battle").replace(/[^\w.-]+/g, "_")}.battle-reference.json`;
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(exportJson(), null, 2)], { type: "application/json" }));
+    a.download = `${(name || "rotation").replace(/[^\w.-]+/g, "_")}.battle-reference.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
   async function save() {
     await run(async () => {
-      if (!kit || !session || !team) throw new Error("Start a battle from a team first.");
+      if (!kit || !session || !origin) return;
       const id = await saveSimulation({
-        challengeId: props.challenge.id, leaderSlot: props.slot, circuit: battleCircuit, teamId: team.id,
-        memberId: setup.memberSlug ? props.access.memberIds.get(setup.memberSlug) ?? null : null, pairIds: setup.pairChoice, tickets,
-        name: simName.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((sum, e) => sum + e.max, 0),
-        battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: kit.engine.toReference(session),
+        challengeId: challenge.id, leaderSlot: origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId,
+        pairIds: session.builds.map((b) => b.pair.trackerPairId), tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy,
+        totalMax: perEnemy.reduce((s, e) => s + e.max, 0), battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: exportJson(),
       });
-      setSavedId(id);
+      setSavedId(id); showRotationInUrl(id);
       await reloadSaved();
     });
   }
-  function planEstimate() {
-    if (!team) return;
-    setEstimatePlan(estimateChange(`${team.name}, C${battleCircuit}, ${tickets} ticket${tickets > 1 ? "s" : ""}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage));
-  }
-  async function applyEstimate() {
+  async function copyLink(id: string) {
     await run(async () => {
-      if (!team) return;
-      await saveCalculatedEstimate({ teamId: team.id, challengeId: props.challenge.id, leaderSlot: props.slot, circuit: battleCircuit, tickets }, unitDamage, savedId);
-      setEstimatePlan(null);
-      await props.onEstimatesChanged();
+      await navigator.clipboard.writeText(rotationLink(id, { plan: challenge.id, tool: "simulator" }));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     });
   }
 
-  const memberName = (rosterMemberId: string | null) => props.members.find((m) => props.access.memberIds.get(m.id) === rosterMemberId)?.displayName;
+  if (!setup.attackTeams.length && !linked) return <p className="empty-state">Save a three-pair team first. Rotations start from a saved team.</p>;
+  const hidden = <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />;
 
-  if (!setup.attackTeams.length) return <p className="empty-state">Save a three-pair team first; the simulator starts from a saved team.</p>;
+  if (!session || !kit || !origin || !rotation) {
+    return (
+      <div className="step-body simulator">
+        {error && <p className="warning" role="alert">{error}</p>}
+        {saved.length > 0 && (
+          <section>
+            <h3 className="rot-heading">Saved rotations</h3>
+            <ul className="rot-cards">
+              {saved.map((sim) => (
+                <li key={sim.id} className="rot-card">
+                  <button type="button" className="rot-open" disabled={busy} onClick={() => void openSaved(sim.id)}>
+                    <TeamPreview team={sim.pairIds} catalog={catalog} />
+                    <strong>{sim.name || "Untitled"}</strong>
+                    <span>{formatDamage(sim.perEnemy.reduce((s, e) => s + dealtAverage(e), 0))} damage</span>
+                    <small>C{sim.circuit} · {count(sim.tickets, "ticket")} · {new Date(sim.createdAt).toLocaleDateString()}{developer ? ` · data ${sim.dataVersion}` : ""}</small>
+                  </button>
+                  {props.isAdmin && <button className="link-button" type="button" aria-label={`Delete ${sim.name || "Untitled"}`}
+                    onClick={() => { if (window.confirm(`Delete "${sim.name}"?`)) void run(async () => { await deleteSimulation(sim.id); await reloadSaved(); }); }}>Delete</button>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {setup.attackTeams.length > 0 && (
+          <section>
+            {saved.length > 0 && <h3 className="rot-heading">New rotation</h3>}
+            <TeamSetupControls setup={setup} showUnit={false} extra={
+              <label className="field"><span>Enemies</span>
+                <select value={opponents} onChange={(e) => setOpponents(Number(e.target.value) as 1 | 2 | 3)}>
+                  <option value={3}>Center + 2 sides</option><option value={2}>Center + 1 side</option><option value={1}>Center only</option>
+                </select></label>} />
+            {!setup.center && <p className="warning">C{setup.circuit} has no enemy stats for this leader yet.</p>}
+            <div className="button-row">
+              <button className="primary-button" type="button" disabled={busy || !setup.slots || !setup.center} onClick={() => void start()}>{busy ? "Loading…" : "Start rotation"}</button>
+              {developer && <button className="ghost-button" type="button" onClick={() => fileInput.current?.click()}>Import battle file</button>}
+              {hidden}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  const recorded = team ? teamDamage(team, props.cells, props.earlier)[origin.tickets] : undefined;
+  const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === origin.slot && c.circuit === origin.circuit && c.tickets === origin.tickets) : undefined;
+  const unaccounted = details?.unmodelled.length ?? 0;
 
   return (
     <div className="step-body simulator">
-      <p className="helper">
-        Play a battle turn by turn with BattlePlanner's engine: pick each action, tick the procs that happened, and the next action uses the resulting state.
-        Damage is calculated per enemy; recorded runs (Damage Log) stay the source of truth.
-      </p>
-      {!session && (
-        <>
-          <TeamSetupControls setup={setup} showUnit={false} extra={
-            <label className="field"><span>Enemies</span>
-              <select value={opponents} onChange={(e) => setOpponents(Number(e.target.value) as 1 | 2 | 3)}>
-                <option value={3}>Center + 2 sides</option><option value={2}>Center + 1 side</option><option value={1}>Center only</option>
-              </select></label>} />
-          <div className="button-row">
-            <button className="primary-button" type="button" disabled={busy || !slots || !center} onClick={() => void start()}>Start battle</button>
-            <button className="ghost-button" type="button" onClick={() => fileInput.current?.click()}>Import battle reference…</button>
-            <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importReference(f); e.target.value = ""; }} />
-          </div>
-          {!center && <p className="warning">C{circuit} has no enemy stats for this leader yet.</p>}
-          {saved.length > 0 && (
-            <section className="saved-simulations">
-              <h3>Saved simulations for this leader</h3>
-              <ul>
-                {saved.map((sim) => (
-                  <li key={sim.id}>
-                    <button className="link-button inline" type="button" onClick={() => void openSaved(sim)}>{sim.name || "Untitled"}</button>
-                    <small> C{sim.circuit} · {sim.tickets} tkt · {sim.perEnemy.map((e) => `${e.label} ${formatDamage(dealtAverage(e))}${e.mean === undefined ? " (max roll)" : " avg"}`).join(" · ")} · {new Date(sim.createdAt).toLocaleDateString()}
-                      {memberName(sim.memberId) ? ` · ${memberName(sim.memberId)}'s roster` : ""} · data {sim.dataVersion}</small>
-                    {(props.isAdmin) && <button className="link-button" type="button" onClick={() => { if (window.confirm(`Delete "${sim.name}"?`)) void run(async () => { await deleteSimulation(sim.id); await reloadSaved(); }); }}>Delete</button>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
+      <header className="rot-head">
+        <TeamPreview team={rotation.pairIds} catalog={catalog} />
+        <div className="rot-title">
+          <input aria-label="Rotation name" value={name} maxLength={80} onChange={(e) => { setName(e.target.value); if (savedId) { setSavedId(null); showRotationInUrl(null); } }} />
+          <span>
+            {leader?.leaderName} C{origin.circuit} ·{" "}
+            <select aria-label="Tickets" value={origin.tickets} onChange={(e) => {
+              const tickets = Number(e.target.value) as TicketCount;
+              void run(() => { const next = kit.engine.changeStartingSyncBuffs(session, startingSyncBuffs(exported?.tickets ?? [], tickets)); update(next, selected); setOrigin({ ...origin, tickets }); });
+            }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{count(t, "ticket")}</option>)}</select>
+          </span>
+        </div>
+        <div className="button-row">
+          {!props.isGuest && (savedId
+            ? <button className="primary-button" type="button" disabled={busy} onClick={() => void copyLink(savedId)}>{copied ? "Link copied" : "Copy link"}</button>
+            : <button className="primary-button" type="button" disabled={busy || !session.history.length} onClick={() => void save()}>Save to share</button>)}
+          {developer && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
+          <button className="ghost-button" type="button" onClick={() => {
+            if (session.history.length && !savedId && !window.confirm("Close this rotation without saving it?")) return;
+            setSession(null); setOrigin(null); setDetails(null); setSavedId(null); setError(""); showRotationInUrl(null);
+          }}>Close</button>
+        </div>
+      </header>
       {error && <p className="warning" role="alert">{error}</p>}
 
-      {session && kit && (
-        <>
-          <div className="sim-toolbar">
-            <div className="sim-state">
-              <strong>Action {session.battle.actionIndex + 1}</strong>
-              <span>Countdown {session.battle.syncCountdown}</span>
-              <span>{session.battle.syncBuffRanks} sync buffs</span>
-              <span>Gauge {session.battle.moveGauge}</span>
-              <span>{session.battle.elapsedSeconds}s</span>
-              {session.battle.fields.filter((f) => f.remainingActions === null || f.remainingActions > 0).map((f) => <span key={f.kind + f.id} className="badge muted-badge">{f.id}</span>)}
-            </div>
-            <div className="button-row">
-              <label className="field inline-field"><span>Tickets</span>
-                <select value={setup.tickets} onChange={(e) => {
-                  const t = Number(e.target.value) as 1 | 2 | 3;
-                  void run(() => { setSession(kit.engine.changeStartingSyncBuffs(session, startingSyncBuffs(ticketTable, t))); setup.setTickets(t); setPreview(null); setSavedId(null); });
-                }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-              <button className="ghost-button" type="button" disabled={!session.history.length} onClick={() => change((s) => kit.engine.undo(s))}>Undo</button>
-              <button className="ghost-button" type="button" onClick={exportReference}>Export reference</button>
-              <button className="ghost-button" type="button" onClick={() => { setSession(null); setStarted(null); setPreview(null); }}>New battle</button>
-            </div>
-          </div>
-          {imported && <p className="helper">Imported battle: saved and compared as {team?.name ?? "the selected team"}, C{battleCircuit}, {tickets} tickets (the selection above the battle).</p>}
+      <EnemyBars session={session} kit={kit} dealt={dealt} developer={developer} onTarget={(id) => setSession(kit.engine.setTarget(session, id))} onEvent={event} />
 
-          <div className="sim-enemies">
-            {session.enemies.map((e) => {
-              const targeted = !e.fainted && targetId === e.id;
-              const d = dealt?.perEnemy[e.id];
-              const pct = e.maxHp && d ? Math.min(100, (d.mean / e.maxHp) * 100) : 0;
-              return (
-                <article key={e.id} className={`sim-card enemy ${e.fainted ? "fainted" : ""} ${targeted ? "targeted" : ""}`}>
-                  <header>
-                    <label className="inline-check"><input type="radio" name="sim-target" checked={targeted} disabled={e.fainted}
-                      onChange={() => change((s) => kit.engine.setTarget(s, e.id))} />{e.label}</label>
-                    <button className="link-button" type="button" onClick={() => change((s) => kit.engine.toggleFainted(s, e.id))}>{e.fainted ? "Back on field" : "Fainted"}</button>
-                  </header>
-                  <div className="sim-dealt">Dealt {d ? <DamageFigure stats={d} format={fmt} /> : "—"}{e.maxHp ? <span> / {fmt(e.maxHp)} HP</span> : null}</div>
-                  {e.maxHp ? <div className="hp-bar" title="Average roll" aria-label={`${Math.round(pct)}% of max HP (average roll)`}><span style={{ width: `${pct}%` }} /></div> : null}
-                  <small>Def {e.defenseRank} · Sp. Def {e.specialDefenseRank}{Object.entries(e.typeRebuffRanks).filter(([, v]) => v).map(([, v]) => ` · rebuff ${v}`).join("")}</small>
-                  {e.conditions.length > 0 && (
-                    <div className="chip-row">{e.conditions.map((c) => (
-                      <span key={c} className="badge">{c} <button className="chip-x" type="button" aria-label={`Clear ${c}`} onClick={() => change((s) => kit.engine.clearEnemyCondition(s, e.id, c))}>×</button></span>
-                    ))}</div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+      <div className="tab-row" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "moves"} className={`tab-button ${tab === "moves" ? "active" : ""}`} onClick={() => setTab("moves")}>Rotation</button>
+        <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
+      </div>
 
-          <div className="sim-allies">
-            {session.builds.map(({ pair }) => {
-              const ps = session.battle.pairStates[pair.id];
-              const forms = [...new Set([pair.baseForm, ...(pair.forms ?? []).map((f) => f.name)].filter((f): f is string => Boolean(f)))];
-              const actions = session.actions.filter((a) => a.actorPairId === pair.id);
-              return (
-                <article key={pair.id} className="sim-card ally">
-                  <header><strong>{labelOf(pair.id)}</strong></header>
-                  <small>
-                    Atk {ps?.attackRank ?? 0} · Sp. Atk {ps?.specialAttackRank ?? 0} · Crit {ps?.criticalRateRank ?? 0}
-                    {ps?.physicalMovesUpNext ? ` · Phys Next +${ps.physicalMovesUpNext}%` : ""}{ps?.specialMovesUpNext ? ` · Spec Next +${ps.specialMovesUpNext}%` : ""}
-                    {ps?.syncMoveUpNext ? ` · Sync Next +${ps.syncMoveUpNext}%` : ""}{ps?.superEffectiveUpNext ? " · SE Next" : ""}
-                    {ps?.statusConditions?.length ? ` · ${ps.statusConditions.join(", ")}` : ""}
-                  </small>
-                  <div className="sim-ally-events">
-                    <label className="field inline-field"><span>HP %</span>
-                      <input type="number" min={1} max={100} defaultValue={ps?.currentHPPercent ?? 100} key={`${pair.id}-${session.history.length}`}
-                        onBlur={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= 100 && v !== (ps?.currentHPPercent ?? 100)) change((s) => kit.engine.recordHp(s, pair.id, v)); }} /></label>
-                    {forms.length > 1 && (
-                      <label className="field inline-field"><span>Form</span>
-                        <select value={ps?.form ?? pair.baseForm ?? forms[0]} onChange={(e) => change((s) => kit.engine.recordForm(s, pair.id, e.target.value))}>
-                          {forms.map((f) => <option key={f} value={f}>{f}</option>)}
-                        </select></label>
+      {tab === "moves" ? (
+        <div className="rot-editor">
+          <MovePicker session={session} kit={kit} label={label} catalog={catalog} busy={busy} onAct={act} onEvent={event} />
+          <section className="rot-steps" aria-label="Steps">
+            <div className="rot-steps-head">
+              <h3 className="rot-heading">Steps</h3>
+              <button className="ghost-button" type="button" disabled={!steps.length} onClick={() => {
+                if (editable) edit(steps.slice(0, -1), null); else update(kit.engine.undo(session), null);
+              }}>Undo</button>
+            </div>
+            {!steps.length && <p className="helper">Pick a move to start.</p>}
+            <ol>
+              {steps.map((step, i) => {
+                const damage = sum(turnDamage(session.history[i]!));
+                const pair = session.builds.find((b) => b.pair.id === step.actorId)?.pair;
+                const target = step.kind === "action" && session.enemies.length > 1 && session.history[i]!.perEnemy.length === 1 ? session.enemies.find((e) => e.id === step.targetId)?.label : null;
+                return (
+                  <li key={i} className={selected === i ? "selected" : ""}>
+                    <button type="button" className="rot-step" aria-expanded={selected === i} onClick={() => setSelected(selected === i ? null : i)}>
+                      <span className="rot-n">{i + 1}</span>
+                      {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
+                      <span className="rot-step-name">{step.label}{target && damage > 0 && <small>{target}</small>}{step.note && <small>{step.note}</small>}</span>
+                      <span className="num">{damage > 0 ? formatDamage(damage) : ""}</span>
+                    </button>
+                    {selected === i && editable && (
+                      <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} />
                     )}
-                  </div>
-                  <div className="sim-actions">
-                    {actions.map((a) => {
-                      const left = a.maximumUses ? ps?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses : null;
-                      return (
-                        <button key={a.id} type="button" className={`ghost-button ${preview?.action.id === a.id && preview.action.actorPairId === a.actorPairId ? "active" : ""}`}
-                          disabled={busy} onClick={() => choose(a)}>
-                          {a.label}<small>{a.gaugeCost ? ` ${a.gaugeCost}▮` : ""}{left !== null ? ` · ${left}/${a.maximumUses} MP` : ""}</small>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {preview && (
-            <section className="sim-preview">
-              <h3>{labelOf(preview.action.actorPairId)}: {preview.action.label}</h3>
-              {preview.across ? (
-                <table className="data-table compact">
-                  <thead><tr><th>Enemy</th><th className="num">Damage (avg)</th><th>Result</th></tr></thead>
-                  <tbody>
-                    {preview.across.perEnemy.map((hit) => {
-                      const exact = hit.evaluation.exact && !(started && "unmodelled" in started && started.unmodelled.length);
-                      return (
-                        <tr key={hit.targetId}>
-                          <td>{session.enemies.find((e) => e.id === hit.targetId)?.label ?? hit.targetId}</td>
-                          <td className="num"><DamageFigure stats={rollStats(hit.rolls.map((r) => r.damage))} format={fmt} /></td>
-                          <td><span className={`exact-badge ${exact ? "exact" : hit.evaluation.exact ? "partial" : "inexact"}`}>{exact ? "exact" : hit.evaluation.exact ? "enemy effects not modelled" : "not exact"}</span></td>
-                        </tr>
-                      );
-                    })}
-                    {preview.across.perEnemy.length > 1 && <tr><th>Total</th><td className="num"><DamageFigure format={fmt}
-                      stats={damageDistribution(preview.across.perEnemy.map((h) => ({ enemyId: h.targetId, rolls: h.rolls.map((r) => r.damage) }))).total} /></td><td></td></tr>}
-                  </tbody>
-                </table>
-              ) : <p className="helper">No damage: {preview.hitIds.length ? `reaches ${preview.hitIds.map((id) => session.enemies.find((e) => e.id === id)?.label ?? id).join(", ")}` : "affects the team"}.</p>}
-              {preview.damage && (
-                <details>
-                  <summary>Assumptions and trace (selected target)</summary>
-                  <div className="damage-details">
-                    <ul>{preview.damage.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul>
-                    {preview.damage.warnings.length > 0 && <ul>{preview.damage.warnings.map((w, i) => <li key={i} className="warning">{w.message}</li>)}</ul>}
-                    <ol className="trace">{preview.damage.damage.trace.map((t, i) => <li key={i}><span>{t.label}</span> <code>{t.operation}</code> {t.input.toLocaleString()} → {t.output.toLocaleString()}</li>)}</ol>
-                  </div>
-                </details>
-              )}
-              {preview.outcomes.length > 0 && (
-                <fieldset className="sim-outcomes">
-                  <legend>What happened</legend>
-                  {preview.outcomes.map((o) => (
-                    <label key={o.id} className="inline-check">
-                      <input type="checkbox" checked={!o.optional || picked.includes(o.id)} disabled={!o.optional}
-                        onChange={(e) => toggleOutcome(o.id, o.group, e.target.checked)} />
-                      {o.label}{o.group ? <small className="muted-text"> (one of a random pick)</small> : null}{!o.optional ? <small className="muted-text"> (certain)</small> : null}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              <div className="sim-commit">
-                <label className="field"><span>Observed damage (optional)</span><input type="number" min={0} value={observed} onChange={(e) => setObserved(e.target.value)} /></label>
-                <label className="field"><span>Duration s (optional)</span><input type="number" min={0} step={0.1} value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
-                <label className="field"><span>Note</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
-              </div>
-              <div className="button-row">
-                <button className="primary-button" type="button" disabled={busy} onClick={commit}>Commit action</button>
-                <button className="ghost-button" type="button" onClick={() => setPreview(null)}>Cancel</button>
-              </div>
-            </section>
-          )}
-
-          <section className="sim-log">
-            <h3>Battle log</h3>
-            {session.history.length ? (
-              <ol>
-                {session.history.map((turn, i) => (
-                  <li key={i}>
-                    <strong>{actorLabel(turn.action.actorPairId)}</strong> {turn.action.label}
-                    {turn.targetId ? ` → ${session.enemies.find((e) => e.id === turn.targetId)?.label ?? turn.targetId}` : ""}
-                    {turn.range ? ` · avg ${fmt(turnAverage(turn))} (${range(turn.range)})` : ""}
-                    {turn.perEnemy.length > 1 ? ` (${turn.perEnemy.map((p) => `${session.enemies.find((e) => e.id === p.targetId)?.label ?? p.targetId} ${range(p.range)}`).join(", ")})` : ""}
-                    {turn.observedDamage !== null ? ` · observed ${fmt(turn.observedDamage)}` : ""}
-                    {turn.outcomes.length ? <small> · {turn.outcomes.join("; ")}</small> : null}
-                    {turn.note ? <small> · {turn.note}</small> : null}
                   </li>
-                ))}
-              </ol>
-            ) : <p className="helper">No actions yet: pick a move above.</p>}
+                );
+              })}
+            </ol>
           </section>
+        </div>
+      ) : steps.length === 0 ? <p className="empty-state">Add some moves first.</p>
+        : origin.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
+        : <RotationCompare kit={kit} rotation={rotation} battle={battle} opponentCount={session.context.opponentCount} enemySetup={origin.enemySetup} tickets={origin.tickets}
+            ticketTable={exported?.tickets ?? []} team={team} leaderType={leader?.weaknessType ?? null} members={props.members} access={props.access} catalog={catalog} developer={developer} />}
 
-          <div className="damage-compare">
-            <div>
-              <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated} />
-              <div className="helper sim-so-far">This simulation so far (average of the damage rolls, capped at each enemy's HP): center {formatDamage(unitDamage.center)}{perEnemy.length > 1 ? ` · per side ${formatDamage(unitDamage.side)}` : ""}
-                {dealt && dealt.total.max > 0 ? <> · all enemies <DamageFigure stats={dealt.total} format={formatDamage} /></> : null}</div>
-              {!props.isGuest && (
-                <div className="sim-save">
-                  <label className="field"><span>Name</span><input value={simName} maxLength={80} onChange={(e) => setSimName(e.target.value)} /></label>
-                  <button className="ghost-button" type="button" disabled={busy || !session.history.length || Boolean(savedId) || !team} onClick={() => void save()}>{savedId ? "Saved" : "Save simulation"}</button>
+      {unaccounted > 0 && !developer && <p className="helper">Some enemy effects aren't counted, so real damage may be lower.</p>}
+      {details && details.gridProblems.length > 0 && <p className="warning">{details.gridProblems.join(" ")}</p>}
+      {(developer || recorded || calculated) && team && (
+        <details className="rot-more">
+          <summary>Recorded damage</summary>
+          <RecordedVsCalculated tickets={origin.tickets} recorded={recorded} calculated={calculated} />
+          {props.isAdmin && (!estimatePlan
+            ? <button className="ghost-button" type="button" disabled={!savedId || busy} title={savedId ? "" : "Save the rotation first"} onClick={() =>
+                setEstimatePlan(estimateChange(`${team.name}, C${origin.circuit}, ${count(origin.tickets, "ticket")}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage))}>Use as calculated estimate…</button>
+            : <>
+                <p className="helper">{estimatePlan.text}</p>
+                <div className="button-row">
+                  <button className="primary-button" type="button" disabled={!estimatePlan.changed || busy} onClick={() => void run(async () => {
+                    await saveCalculatedEstimate({ teamId: team.id, challengeId: challenge.id, leaderSlot: origin.slot, circuit: origin.circuit, tickets: origin.tickets }, unitDamage, savedId);
+                    setEstimatePlan(null);
+                    await props.onEstimatesChanged();
+                  })}>Apply</button>
+                  <button className="ghost-button" type="button" onClick={() => setEstimatePlan(null)}>Cancel</button>
                 </div>
-              )}
-              {props.isAdmin && team && (
-                <div className="sim-estimate">
-                  {!estimatePlan ? (
-                    <button className="ghost-button" type="button" disabled={!savedId || busy} title={savedId ? "" : "Save the simulation first"} onClick={planEstimate}>Use as calculated estimate…</button>
-                  ) : (
-                    <>
-                      <p className="helper">Preview: {estimatePlan.text} Recorded runs and the manual estimate are not changed.</p>
-                      <div className="button-row">
-                        <button className="primary-button" type="button" disabled={!estimatePlan.changed || busy} onClick={() => void applyEstimate()}>Apply</button>
-                        <button className="ghost-button" type="button" onClick={() => setEstimatePlan(null)}>Cancel</button>
-                      </div>
-                    </>
-                  )}
-                </div>
+              </>)}
+        </details>
+      )}
+      {developer && (
+        <details className="rot-more">
+          <summary>How this was calculated</summary>
+          {details && <ProtectionList protections={details.protections} />}
+          <ul>{details ? details.assumptions.map((a, i) => <li key={i}>{a}</li>) : <li>Opened battle: builds and the starting state come from the saved rotation.</li>}</ul>
+          <small className="muted-text">BattlePlanner data {kit.manifest.dataVersion}{kit.manifest.battlePlannerCommit ? ` (${kit.manifest.battlePlannerCommit})` : ""}, game data {kit.manifest.gameDataVersion ?? "?"}.</small>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const rank = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+
+/** The enemies: damage so far against HP, and which one the next move aims at. */
+function EnemyBars({ session, kit, dealt, developer, onTarget, onEvent }: {
+  session: BattleSession; kit: BattleKit; dealt: ReturnType<typeof damageDealt> | null; developer: boolean;
+  onTarget: (id: string) => void; onEvent: (change: (s: BattleSession) => BattleSession) => void;
+}) {
+  const { battle, enemies } = session;
+  const targetId = (() => { try { return kit.engine.selectedEnemy(session).id; } catch { return null; } })();
+  return (
+    <div className="rot-enemies">
+      {enemies.map((e) => {
+        const d = dealt?.perEnemy[e.id];
+        const share = e.maxHp && d ? Math.min(100, (d.mean / e.maxHp) * 100) : 0;
+        const marks = [e.defenseRank && `Def ${rank(e.defenseRank)}`, e.specialDefenseRank && `Sp. Def ${rank(e.specialDefenseRank)}`,
+          ...Object.values(e.typeRebuffRanks).filter(Boolean).map((v) => `Rebuff ${rank(v!)}`)].filter(Boolean);
+        return (
+          <article key={e.id} className={`rot-enemy ${e.fainted ? "fainted" : ""} ${targetId === e.id && !e.fainted ? "targeted" : ""}`}>
+            <button type="button" className="rot-target" aria-pressed={targetId === e.id} disabled={e.fainted} title="Aim the next moves at this enemy" onClick={() => onTarget(e.id)}>
+              <strong>{e.label}</strong>
+              <span>{d ? formatDamage(d.mean) : "0"}{e.maxHp ? <small> of {formatDamage(e.maxHp)}</small> : null}</span>
+              {e.maxHp ? <span className="hp-bar" aria-label={`${Math.round(share)}% of its HP`}><span style={{ width: `${share}%` }} /></span> : null}
+            </button>
+            <div className="rot-marks">
+              {marks.map((m) => <small key={String(m)}>{m}</small>)}
+              {e.conditions.map((c) => <span key={c} className="badge">{c}<button className="chip-x" type="button" aria-label={`Clear ${c}`} onClick={() => onEvent((s) => kit.engine.clearEnemyCondition(s, e.id, c))}>×</button></span>)}
+              {(enemies.length > 1 || e.fainted) && <button className="link-button" type="button" onClick={() => onEvent((s) => kit.engine.toggleFainted(s, e.id))}>{e.fainted ? "Back on field" : "Mark fainted"}</button>}
+            </div>
+            {developer && d && <DamageFigure stats={d} format={fmt} />}
+          </article>
+        );
+      })}
+      <div className="rot-state">
+        <span><small>Sync in</small><strong>{battle.syncCountdown || "Ready"}</strong></span>
+        <span><small>Sync buffs</small><strong>{battle.syncBuffRanks}</strong></span>
+        <span><small>Gauge</small><strong>{battle.moveGauge}/6</strong></span>
+        {battle.fields.filter((f) => f.remainingActions === null || f.remainingActions > 0).map((f) => <span key={f.kind + f.id} className="badge muted-badge">{f.id}</span>)}
+      </div>
+    </div>
+  );
+}
+
+/** Every move of the three pairs with the damage it would do next. One press adds it. */
+function MovePicker({ session, kit, label, catalog, busy, onAct, onEvent }: {
+  session: BattleSession; kit: BattleKit; label: (pairId: string) => string; catalog: TeamSetupProps["catalog"]; busy: boolean;
+  onAct: (action: SessionAction) => void; onEvent: (change: (s: BattleSession) => BattleSession) => void;
+}) {
+  const next = useMemo(() => new Map<SessionAction, { damage: number; waited: number; why: string }>(session.actions.map((action) => {
+    try {
+      const { preview, waited } = withGauge(kit.engine, session, action);
+      const damage = (preview.across?.perEnemy ?? []).reduce((s, hit) => s + hit.rolls.reduce((t, r) => t + r.damage, 0) / hit.rolls.length, 0);
+      return [action, { damage, waited, why: "" }] as const;
+    } catch (e) {
+      return [action, { damage: 0, waited: 0, why: message(e) }] as const;
+    }
+  })), [session, kit]);
+  return (
+    <div className="rot-pairs">
+      {session.builds.map(({ pair }) => {
+        const state = session.battle.pairStates[pair.id];
+        const forms = [...new Set([pair.baseForm, ...(pair.forms ?? []).map((f) => f.name)].filter((f): f is string => Boolean(f)))];
+        const hp = state?.currentHPPercent ?? 100;
+        const boosts = state ? [state.attackRank && `Atk ${rank(state.attackRank)}`, state.specialAttackRank && `Sp. Atk ${rank(state.specialAttackRank)}`, state.criticalRateRank && `Crit ${rank(state.criticalRateRank)}`,
+          state.physicalMovesUpNext && `Physical next ${rank(state.physicalMovesUpNext)}`, state.specialMovesUpNext && `Special next ${rank(state.specialMovesUpNext)}`,
+          state.syncMoveUpNext && `Sync next ${rank(state.syncMoveUpNext)}`, state.superEffectiveUpNext && "Supereffective next", ...state.statusConditions].filter(Boolean) : [];
+        return (
+          <article key={pair.id} className="rot-pair">
+            <header><TeamPreview team={[pair.trackerPairId]} catalog={catalog} /><strong>{label(pair.trackerPairId)}</strong></header>
+            <div className="rot-marks">{boosts.map((b) => <small key={String(b)}>{b}</small>)}</div>
+            <div className="rot-moves">
+              {session.actions.filter((a) => a.actorPairId === pair.id).map((a) => {
+                const n = next.get(a)!;
+                const left = a.maximumUses ? state?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses : null;
+                const facts = [a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");
+                return (
+                  <button key={a.id} type="button" className={`rot-move ${a.kind === "sync" ? "sync" : ""}`} disabled={busy || Boolean(n.why)} title={n.why || (n.waited ? `Waits for ${n.waited} more gauge` : "")} onClick={() => onAct(a)}>
+                    <span>{a.label}{facts && <small>{facts}</small>}</span>
+                    {n.damage > 0 && <strong>{formatDamage(n.damage)}</strong>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="rot-pair-state">
+              <label>HP <input type="number" min={1} max={100} defaultValue={hp} key={`${hp}-${session.history.length}`} aria-label={`${label(pair.trackerPairId)} HP percent`}
+                onBlur={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= 100 && v !== hp) onEvent((s) => kit.engine.recordHp(s, pair.id, v)); }} />%</label>
+              {forms.length > 1 && (
+                <label>Form <select value={state?.form ?? pair.baseForm ?? forms[0]} onChange={(e) => onEvent((s) => kit.engine.recordForm(s, pair.id, e.target.value))}>
+                  {forms.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select></label>
               )}
             </div>
-            <div>
-              {started && !("imported" in started) && <ProtectionList protections={started.protections} />}
-              <strong>Assumptions</strong>
-              <ul>
-                {started && !("imported" in started) ? started.assumptions.map((a, i) => <li key={i}>{a}</li>)
-                  : <li>Imported battle: builds and starting state come from the reference; enemy passives are not re-read from the challenge.</li>}
-                {started && !("imported" in started) && started.gridProblems.map((g, i) => <li key={`g${i}`} className="warning">Grid: {g}</li>)}
-              </ul>
-              <small className="muted-text">BattlePlanner data {started?.data.dataVersion}{started?.data.battlePlannerCommit ? ` (${started.data.battlePlannerCommit})` : ""}, game data {started?.data.gameDataVersion ?? "?"}.</small>
-            </div>
-          </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One step opened: what happened by chance, its place in the rotation and a note. Any change plays the rotation again. */
+function StepDetails({ session, kit, steps, index, developer, onEdit }: {
+  session: BattleSession; kit: BattleKit; steps: RotationStep[]; index: number; developer: boolean; onEdit: (steps: RotationStep[], select: number | null) => void;
+}) {
+  const step = steps[index]!;
+  const preview = useMemo((): ActionPreview | null => {
+    if (step.kind !== "action") return null;
+    let before = replayRotation(kit.engine, rewindSession(session), steps.slice(0, index)).session;
+    const action = before.actions.find((a) => a.id === step.actionId && a.actorPairId === step.actorId);
+    if (step.targetId && before.enemies.some((e) => e.id === step.targetId && !e.fainted)) before = kit.engine.setTarget(before, step.targetId);
+    return action ? withGauge(kit.engine, before, action).preview : null;
+  }, [session, index]);
+  const change = (patch: Partial<RotationStep>) => onEdit(steps.map((s, i) => (i === index ? { ...s, ...patch } as RotationStep : s)), index);
+  const move = (to: number) => { const next = [...steps]; next.splice(index, 1); next.splice(to, 0, step); onEdit(next, to); };
+  const chances = preview?.outcomes.filter((o) => o.optional) ?? [];
+  const toggle = (id: string, group: string | undefined, on: boolean) => {
+    if (step.kind !== "action") return;
+    const sameGroup = new Set(group ? chances.filter((o) => o.group === group).map((o) => o.id) : []);
+    change({ selected: on ? [...step.selected.filter((x) => !sameGroup.has(x)), id] : step.selected.filter((x) => x !== id) });
+  };
+  return (
+    <div className="rot-details">
+      {step.kind === "action" && chances.length > 0 && (
+        <fieldset>
+          <legend>Did these happen?</legend>
+          {chances.map((o) => (
+            <label key={o.id} className="inline-check">
+              <input type="checkbox" checked={step.selected.includes(o.id)} onChange={(e) => toggle(o.id, o.group, e.target.checked)} />{o.label.replace(/^(Proc|Passive) /, "")}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="field"><span>Note</span><input defaultValue={step.note} maxLength={200} onBlur={(e) => { if (e.target.value !== step.note) change({ note: e.target.value }); }} /></label>
+      {developer && step.kind === "action" && (
+        <>
+          <label className="field"><span>Observed damage</span><input type="number" min={0} defaultValue={step.observed ?? ""} onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== step.observed) change({ observed: v }); }} /></label>
+          <label className="field"><span>Seconds</span><input type="number" min={0} step={0.1} defaultValue={step.durationSeconds || ""} onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== step.durationSeconds) change({ durationSeconds: v }); }} /></label>
+          {session.history[index]!.outcomes.length > 0 && <small>Applied: {session.history[index]!.outcomes.join("; ")}</small>}
+          {preview?.damage && (
+            <details>
+              <summary>Calculation</summary>
+              <div className="damage-details">
+                <span className={`exact-badge ${preview.damage.exact ? "exact" : "inexact"}`}>{preview.damage.exact ? "engine: exact" : "engine: not exact"}</span>
+                <ul>{preview.damage.assumptions.map((a, i) => <li key={i}>{a}</li>)}{preview.damage.warnings.map((w, i) => <li key={`w${i}`} className="warning">{w.message}</li>)}</ul>
+                <ol className="trace">{preview.damage.damage.trace.map((t, i) => <li key={i}><span>{t.label}</span> <code>{t.operation}</code> {t.input.toLocaleString()} → {t.output.toLocaleString()}</li>)}</ol>
+              </div>
+            </details>
+          )}
         </>
       )}
+      <div className="button-row">
+        <button className="ghost-button" type="button" disabled={index === 0} onClick={() => move(index - 1)}>Earlier</button>
+        <button className="ghost-button" type="button" disabled={index === steps.length - 1} onClick={() => move(index + 1)}>Later</button>
+        <button className="ghost-button danger" type="button" onClick={() => onEdit(steps.filter((_, i) => i !== index), null)}>Remove</button>
+      </div>
     </div>
   );
 }

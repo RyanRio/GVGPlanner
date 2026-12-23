@@ -90,14 +90,19 @@ declare module "@battleplanner/engine" {
     defense: number; specialDefense: number; defenseRank: number; specialDefenseRank: number; attackRank: number; specialAttackRank: number;
     typeRebuffRanks: Partial<Record<number, number>>;
   }
-  export interface SessionBuildPair { id: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
+  export interface SessionBuildPair { id: string; trackerPairId: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
   export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; maximumUses?: number; targetPairId?: string }
   export interface SessionTurn {
     action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number]; rolls?: Array<{ roll: number; damage: number }> }>;
-    calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[];
+    calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[]; selectedOutcomeIds: string[];
+  }
+  export interface SessionBuild {
+    pair: SessionBuildPair; level?: number; potential?: number; moveLevel: 1 | 2 | 3 | 4 | 5; superawakeningLevel?: 0 | 1 | 2 | 3 | 4 | 5; luckySkillId?: number | null;
+    isEx?: boolean; exRoleUnlocked?: boolean; selectedGridCellIds: number[]; resolvedGear?: EngineResolvedGear;
+    gear: { attack: number; specialAttack: number; moveDamagePercent?: number; syncDamagePercent?: number };
   }
   export interface BattleSession {
-    builds: Array<{ pair: SessionBuildPair }>; actions: SessionAction[]; battle: SessionBattle; enemies: SessionEnemy[]; target: string;
+    builds: SessionBuild[]; actions: SessionAction[]; battle: SessionBattle; enemies: SessionEnemy[]; target: string;
     initialBattle: SessionBattle; initialEnemies: SessionEnemy[]; history: SessionTurn[]; context: { weaknessTypeId: number; opponentCount: 1 | 2 | 3 };
   }
   export interface OutcomeOption { id: string; label: string; optional: boolean; group?: string; enemyId?: string }
