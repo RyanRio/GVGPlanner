@@ -37,6 +37,18 @@ test("early circuits end where the rules begin, and the usual early group can do
   assert.equal(defaultEarlyPlayers(challenge, plan({ attacksPerDay: 1 }), 3), 1); // a clearer per leader is left
 });
 
+test("a draft's supereffective-only rule at C7 instead of C4 changes nobody's role", () => {
+  const draft = (from: number) => ({ ...challenge, notes: "[Preparation draft] x", datamine: undefined,
+    modifiers: { modifier1: `Rules pending datamine; zero damage when not super effective from circuit ${from}`, modifier2: "", modifier3: "" } }) as unknown as GymChallenge;
+  const members = [member("ann", "abc5"), member("bob", "abc4", "def3"), member("cat", "def5"), member("dan", "abc3", "xyz5")];
+  const roles = (from: number) => {
+    const p = propose(input(members, { challenge: draft(from), plan: { ...plan(), circuitCount: 15 } }));
+    return { early: p.earlyThrough, clearers: p.clearers.map((c) => [c.memberId, c.leaderSlot, c.tickets]), setups: p.setups.map((x) => [x.memberId, x.leaderSlot, x.tickets]), first: p.early.map((e) => e.memberId) };
+  };
+  assert.equal(earlyCircuits(draft(7), 15), 3);
+  assert.deepEqual(roles(7), roles(4));
+});
+
 test("clearers need a team of the leader's type; off-type teams only open the event", () => {
   const i = input([member("ann", "abc5"), member("bob", "def5"), member("cat", "xyz5")]);
   assert.deepEqual([...new Set(forecastQueries(i).map((q) => q.weaknessType))], ["Grass", "Steel"]);

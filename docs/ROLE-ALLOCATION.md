@@ -6,7 +6,7 @@ The rules are in `src/lib/role-allocation.ts`, the engine's part is in `shared/t
 
 ## Late and early circuits
 
-Early circuits are the ones before the first battle with a rule (C1-C3 in every Gym Battle so far). Clearers are for the circuits after them, up to the
+Early circuits are the ones before the first battle with a rule (C1-C3 in every Gym Battle so far, and always in a preparation draft, whose C4-C6 rules are not known yet). Clearers are for the circuits after them, up to the
 goal circuit. Only attack teams of the leader's weakness type count for a clearer (Ryan, 2026-12-23), and only if they fit the circuit's rule.
 With several rules on one leader, a member's figure is the average over those circuits.
 
