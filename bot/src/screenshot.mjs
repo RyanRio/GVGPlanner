@@ -7,11 +7,12 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { STATE_DIR } from "./state-dir.mjs";
 
 const ALLOWED_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-export const DEFAULT_SCREENSHOT_DIR = fileURLToPath(new URL("../state/screenshots", import.meta.url));
+export const DEFAULT_SCREENSHOT_DIR = path.join(STATE_DIR, "screenshots");
 export const READER_SCRIPT = fileURLToPath(new URL("../screenshot_reader.py", import.meta.url));
 
 /** Download a Discord attachment, checking host, type and size. gif: also accept GIFs. */

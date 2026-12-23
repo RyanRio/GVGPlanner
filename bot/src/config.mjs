@@ -33,7 +33,8 @@ export async function loadConfig(
   { windowsToken = true } = {},
 ) {
   const values = {
-    ...(await readOptional(new URL("../.env", import.meta.url))),
+    // RAMPARDOS_ENV_FILE: the updater's copy of the bot reads the original bot/.env.
+    ...(await readOptional(env.RAMPARDOS_ENV_FILE || new URL("../.env", import.meta.url))),
     ...env,
   };
   let token = values.RAMPARDOS_TOKEN?.trim();

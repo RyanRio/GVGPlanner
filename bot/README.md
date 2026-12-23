@@ -120,10 +120,30 @@ If no event start is saved in the plan (Battle Plan → Event settings → *Use 
 6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
 7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
 8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg`, `/datamine`, `/samuel` and `/summon` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
-9. Start with `npm --prefix bot start`. Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
+9. Start with `npm --prefix bot start`, or let Windows keep it running (see "Automatic start and updates"). Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
 10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
 
 `configure` without `--enable` saves a disabled integration. Disabling the backend integration stops all bot data access even while the worker is connected. Changes to the local channel list require matching backend reconfiguration before startup. A configured guild is always required. Restricted mode requires a channel allowlist; server-wide mode must be explicitly enabled in both the worker configuration and backend integration.
+
+## Automatic start and updates (Windows)
+
+A scheduled task, **Rampardos bot**, runs at sign-in and every 15 minutes under your own account. It starts the bot if it isn't running and puts new commits on `main` live. **Anything merged to `main` goes live by itself**, usually within 20 minutes.
+
+```powershell
+npm.cmd --prefix bot run auto -- install     # stop a bot you started by hand first
+npm.cmd --prefix bot run auto -- status
+npm.cmd --prefix bot run auto -- stop        # turn the bot off; it stays off, also after a reboot
+npm.cmd --prefix bot run auto -- start
+npm.cmd --prefix bot run auto -- run         # check now
+npm.cmd --prefix bot run auto -- uninstall   # remove the task; a running bot keeps running
+```
+
+- It never changes the folder you work in. The code runs from two copies in `bot/state/auto/` (`a` and `b`), cloned from GitHub. Settings still come from `bot/.env`, and purposes, Samuel's entries, the datamine date and logs stay in `bot/state/`.
+- A new version is downloaded, built and tested (`npm test`) in the idle copy while the bot keeps running. Then the bot is switched over, which takes a few seconds. If the new version doesn't connect within a minute, the previous one is started again. A failing commit is tried 3 times.
+- Commands are registered with Discord only when their definitions changed.
+- Database migrations are never applied. A version that adds one is held until you apply it to the hosted project and use `run --migrations-applied`.
+- Only one bot runs per computer: a second copy stops itself at startup. (Bots from before this feature don't take part in that check, so stop an older one before installing.) While a bot you started by hand is running, the task leaves it alone and doesn't update.
+- What it did is in `bot/state/auto/auto.log`. Code: `bot/src/auto-update.mjs`, `bot/src/instance.mjs`.
 
 ## Backend trust boundary
 
@@ -157,4 +177,4 @@ Ping implementation completes the private deferred acknowledgement before sendin
 
 `RAMPARDOS_ALLOW_ALL_CHANNELS=true` is enabled for the current server. It applies to all `/gvg` subcommands and autocomplete, including channels/threads outside the old reporting-channel list. The backend integration stores the matching `allow_all_channels` policy. Guild identity, integration enablement, player ownership, officer permissions and audit rules still apply. To return to a channel allowlist, set the flag false, configure the intended channel IDs, apply configuration, and restart the worker.
 
-Runtime ownership: the user runs the worker. Coding-agent updates must not start/restart the bot or stop user-started workers.
+Runtime ownership: the user runs the worker. Coding-agent updates must not start/restart the bot or stop user-started workers. The scheduled task above is the exception: the user installs it and it restarts only its own copies.

@@ -5,10 +5,10 @@
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { STATE_DIR } from "./state-dir.mjs";
 import { downloadAttachment } from "./screenshot.mjs";
 
-export const DEFAULT_PURPOSE_DIR = fileURLToPath(new URL("../state/purposes", import.meta.url));
+export const DEFAULT_PURPOSE_DIR = path.join(STATE_DIR, "purposes");
 const INDEX = "purposes.json";
 
 const squash = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");

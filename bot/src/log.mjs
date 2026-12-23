@@ -1,11 +1,11 @@
 // Mirror the bot's console output into daily files under bot/state/logs (gitignored), one
 // timestamped line per call. Log text never includes credentials; keep it that way.
 import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { format } from "node:util";
+import { STATE_DIR } from "./state-dir.mjs";
 
-export const LOG_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "state", "logs");
+export const LOG_DIR = join(STATE_DIR, "logs");
 
 export function installFileLog(dir = LOG_DIR) {
   mkdirSync(dir, { recursive: true });

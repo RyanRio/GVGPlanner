@@ -4,15 +4,15 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { MessageFlags } from "discord.js";
+import { STATE_DIR } from "./state-dir.mjs";
 import { postPublicly } from "./fun.mjs";
 import { downloadAttachment } from "./screenshot.mjs";
 
 /** Samuel's roster id. Whoever is linked to it (/gvg link) is the one who can add entries. */
 export const SAMUEL_MEMBER_ID = "samuelhm";
 export const MAX_ENTRIES = 100;
-export const DEFAULT_SAMUEL_DIR = fileURLToPath(new URL("../state/samuel", import.meta.url));
+export const DEFAULT_SAMUEL_DIR = path.join(STATE_DIR, "samuel");
 const INDEX = "samuel.json";
 
 export function createSamuelStore({ dir = DEFAULT_SAMUEL_DIR, fetchImpl = fetch } = {}) {
