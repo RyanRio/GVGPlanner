@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIELD_DR_FRACTION, buildPairCrosswalk, engineBuild, enemyFromUnit, mapEnemyPassive, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
+import { FIELD_DR_FRACTION, buildPairCrosswalk, engineBuild, enemyFromUnit, mapBattleRule, mapEnemyPassive, needsAffectedTarget, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 
 const pair = (id: string, trackerPairId: string, extra: Partial<EnginePairRef> = {}): EnginePairRef & { grid: EngineGridCell[] } => ({
@@ -37,14 +37,14 @@ test("engine build carries every setting and refuses what the engine would ignor
 
 const unit: ExportUnit = {
   position: "center", hp: 500500, attack: 960, defense: 83, specialAttack: 960, specialDefense: 83, speed: 67,
-  weakness: "Fighting", focus: "Physical Moves", passives: ["Unbending"], adjustments: ["Trained Body (Remove)"], damageReduction: null,
+  weakness: "Fighting", focus: "Physical Moves", passives: ["Chase Down 5"], adjustments: ["Trained Body (Remove)"], damageReduction: null,
 };
 
 test("enemy maps defenses, weakness and stated setup; passives are reported, not modelled", () => {
   const { enemy, weaknessTypeId, unmodelled } = enemyFromUnit(unit, { defenseRank: -2, rebuffRanks: 3 });
   assert.equal(weaknessTypeId, 7);
   assert.deepEqual(enemy, { defense: 83, specialDefense: 83, defenseRank: -2, specialDefenseRank: 0, typeRebuffRanks: { 7: -3 } });
-  assert.deepEqual(unmodelled, ["passive: Unbending", "adjustment: Trained Body (Remove)"]);
+  assert.deepEqual(unmodelled, ["passive: Chase Down 5", "adjustment: Trained Body (Remove)"]);
   assert.throws(() => enemyFromUnit({ ...unit, defense: null }), /no Def/);
   assert.throws(() => enemyFromUnit(unit, { rebuffRanks: 4 }), /outside 0..3/);
 });
@@ -59,15 +59,58 @@ test("enemy passives: only unambiguous texts are modelled; the rest keep their t
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 3")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.3 }] });
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 9")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.7 }] });
   assert.equal(mapEnemyPassive("Survivor Mentality"), null); // only while in a pinch: conditional
-  assert.deepEqual(mapEnemyPassive("Debut: Continuous Physical DR on Field")?.enemy, { damageReductions: [{ category: "physical", fraction: FIELD_DR_FRACTION }] });
-  assert.deepEqual(mapEnemyPassive("Debut: Continuous Special DR on Field")?.enemy, { damageReductions: [{ category: "special", fraction: FIELD_DR_FRACTION }] });
+  assert.deepEqual(mapEnemyPassive("Debut: Continuous Physical DR on Field")?.enemy, { damageReductions: [{ category: "physical", fraction: FIELD_DR_FRACTION, source: "field" }] });
+  assert.deepEqual(mapEnemyPassive("Debut: Continuous Special DR on Field")?.enemy, { damageReductions: [{ category: "special", fraction: FIELD_DR_FRACTION, source: "field" }] });
   assert.match(mapEnemyPassive("Debut: Continuous Special DR on Field")!.effect.modelled, /placeholder/);
   assert.equal(mapEnemyPassive("Debut: Continuous Ghost Zone"), null);
   assert.deepEqual(mapEnemyPassive("Debut: Continuous Sun")?.field, { kind: "weather", id: "Sun", side: "opponents", remainingActions: null });
-  const r = enemyFromUnit({ ...unit, passives: ["Sterner Stuff 2", "Debut: Endure", "Debut: Continuous Sandstorm", "Unbending"], adjustments: [], damageReduction: "All Enemy - Level 4" });
+  const r = enemyFromUnit({ ...unit, passives: ["Sterner Stuff 2", "Debut: Endure", "Debut: Continuous Sandstorm", "Sunscreen 5"], adjustments: [], damageReduction: "All Enemy - Level 4" });
   assert.deepEqual(r.enemy.damageReductions, [{ category: "physical", fraction: 0.2 }]);
   assert.equal(r.enemy.enduring, true);
   assert.deepEqual(r.fields.map((f) => f.id), ["Sandstorm"]);
   assert.deepEqual(r.modelled.map((m) => m.protection ?? null), ["damage-reduction-passives", "enduring", null]);
-  assert.deepEqual(r.unmodelled, ["passive: Unbending", "damage reduction: All Enemy - Level 4"]);
+  assert.deepEqual(r.unmodelled, ["passive: Sunscreen 5", "damage reduction: All Enemy - Level 4"]);
+});
+
+test("immunities: Def that cannot be lowered is calculated at 0, whatever rank was entered", () => {
+  const r = enemyFromUnit({ ...unit, passives: ["Unbending"], adjustments: [] }, { defenseRank: -6, specialDefenseRank: -6 });
+  assert.deepEqual([r.enemy.defenseRank, r.enemy.specialDefenseRank], [0, -6]);
+  assert.deepEqual(r.enemy.statDropImmunities, ["defense"]);
+  assert.ok(r.assumptions.some((a) => /Def -6 was entered but this enemy's Def cannot be lowered/.test(a)));
+  assert.deepEqual(r.unmodelled, []);
+  assert.deepEqual(enemyFromUnit({ ...unit, passives: ["Antitoxin", "Lithe"] }).enemy.conditionImmunities, ["poisoned", "badly poisoned", "paralyzed"]);
+});
+
+test("battle rules: each clause of the rule label maps, and an unknown clause stays unmodelled", () => {
+  const rules = (rule: string | null, setup = {}) => enemyFromUnit({ ...unit, passives: [], adjustments: [] }, setup, { rule, units: [] });
+  assert.equal(rules("No rules").enemy.damageRules, undefined);
+  assert.equal(rules(null).enemy.damageRules, undefined);
+  assert.deepEqual(rules("Zero special damage; Normal or supereffective only; ally supereffective power ↑5").enemy.damageRules, [
+    { kind: "no-damage-from-category", category: "special" }, { kind: "super-effective-only", exceptTypeIds: [1] }, { kind: "super-effective-damage-bonus", fraction: 0.5 }]);
+  assert.deepEqual(rules("Zero physical damage").enemy.damageRules, [{ kind: "no-damage-from-category", category: "physical" }]);
+  assert.deepEqual(rules("Zero damage when not super effective").enemy.damageRules, [{ kind: "super-effective-only" }]);
+  const gauge = rules("Ally move gauge max -2");
+  assert.deepEqual([gauge.enemy.damageRules, gauge.unmodelled], [undefined, []]);
+  assert.deepEqual(rules("Something new; Zero special damage").unmodelled, ["rule: Something new"]);
+  assert.equal(mapBattleRule("Zero damage"), null);
+});
+
+test("the unaffected rule zeroes damage until the user states the enemy is affected", () => {
+  const rule = "Zero damage when unaffected; Normal or supereffective only";
+  const run = (affected: boolean) => enemyFromUnit({ ...unit, passives: [] }, { affected }, { rule, units: [] });
+  assert.deepEqual(run(false).enemy.damageRules?.map((r) => r.kind), ["no-damage-unless-affected", "super-effective-only"]);
+  assert.deepEqual(run(true).enemy.damageRules?.map((r) => r.kind), ["super-effective-only"]);
+  assert.ok(run(true).assumptions.some((a) => /is stated to have a status condition/.test(a)));
+  assert.deepEqual([needsAffectedTarget(rule), needsAffectedTarget("Zero special damage"), needsAffectedTarget(null)], [true, false, false]);
+});
+
+test("the center's field effects reach the sides once; its own passives do not", () => {
+  const center: ExportUnit = { ...unit, passives: ["Debut: Continuous Physical DR on Field", "Debut: Continuous Sun", "Sterner Stuff 2", "Lithe"], adjustments: [] };
+  const side: ExportUnit = { ...unit, position: "sides", passives: ["Flameproof"], adjustments: [] };
+  const battle = { rule: null, units: [center, side] };
+  const s = enemyFromUnit(side, {}, battle);
+  assert.deepEqual(s.enemy.damageReductions, [{ category: "physical", fraction: FIELD_DR_FRACTION, source: "field" }]);
+  assert.deepEqual(s.fields.map((f) => f.id), ["Sun"]);
+  assert.deepEqual(s.enemy.conditionImmunities, ["burned"]);
+  assert.equal(enemyFromUnit(center, {}, battle).enemy.damageReductions?.length, 2);
 });

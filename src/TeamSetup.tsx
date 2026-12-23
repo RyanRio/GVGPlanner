@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { buildOwners, buildSummary, defaultBuildFor } from "./lib/battle-builds";
 import type { DamageCheckSlot, TeamGearInput } from "./lib/battle-engine";
+import { needsAffectedTarget } from "./lib/battle-engine-bridge";
 import { gearChoiceFor, gearChoiceText, gearTypeId } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import type { BuildAccess } from "./lib/member-builds-data";
@@ -35,6 +36,7 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
   const [defRank, setDefRank] = useState(0);
   const [spDefRank, setSpDefRank] = useState(0);
   const [rebuff, setRebuff] = useState(0);
+  const [affected, setAffected] = useState(false);
   const [pairChoice, setPairChoice] = useState<string[]>([]);
   const [buildChoice, setBuildChoice] = useState<string[]>([]);
 
@@ -72,7 +74,7 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
       build: buildChoice[i] ? buildById.get(buildChoice[i]!) ?? null : null,
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
-  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff }), [defRank, spDefRank, rebuff]);
+  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected }), [defRank, spDefRank, rebuff, affected]);
   // The member's gear for this team (Teams › Gear); "team's type" type gear takes the leader's weakness type.
   const leaderType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? null;
   const gear: TeamGearInput | undefined = useMemo(() => (team && memberSlug
@@ -81,7 +83,7 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
 
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
-    circuit, setCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff,
+    circuit, setCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected,
     pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear,
   };
 }
@@ -123,8 +125,15 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
           <select value={s.spDefRank} onChange={(e) => s.setSpDefRank(Number(e.target.value))}>{rankOptions}</select></label>
         <label className="field"><span>{leader?.weaknessType ?? "Type"} rebuff</span>
           <select value={s.rebuff} onChange={(e) => s.setRebuff(Number(e.target.value))}>{[0, 1, 2, 3].map((r) => <option key={r} value={r}>{r ? `−${r}` : "none"}</option>)}</select></label>
+        {needsAffectedTarget(s.battle?.rule) && (
+          <label className="field"><span>Status / interference</span>
+            <select value={s.affected ? "1" : "0"} onChange={(e) => s.setAffected(e.target.value === "1")}>
+              <option value="0">None</option><option value="1">Affected</option>
+            </select></label>
+        )}
         {extra}
       </div>
+      {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
       <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>
       {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear step.</p>}
       <SlotPickers setup={s} />
@@ -175,7 +184,7 @@ export function ProtectionList({ protections }: { protections: Array<{ text: str
   if (!protections.length) return null;
   return (
     <div className="protection-list">
-      <strong>Enemy passives modelled</strong>
+      <strong>Enemy passives and battle rules modelled</strong>
       <ul>
         {protections.map((p) => (
           <li key={p.text}>

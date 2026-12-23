@@ -28,7 +28,8 @@ declare module "@battleplanner/engine" {
   export function enemyStatRanks(enemy: unknown): Record<string, number>;
   export function initialBattleState(pairIds?: string[]): EngineBattleState;
   export function applyTeamEntryMechanics(current: EngineBattleState, team: Array<{ pairId: string; themes: string[]; mechanics: unknown[] }>,
-    opponents?: ReadonlyArray<{ targetId: string; weaknessTypeId: number; typeRebuffRanks: Partial<Record<number, number>>; statRanks: Record<string, number>; conditions: string[] }>): EngineBattleState;
+    opponents?: ReadonlyArray<{ targetId: string; weaknessTypeId: number; typeRebuffRanks: Partial<Record<number, number>>; statRanks: Record<string, number>; conditions: string[];
+      statDropImmunities?: string[]; conditionImmunities?: string[] }>): EngineBattleState;
   export function mechanicsByTeam(builds: readonly unknown[], lookup: EngineMechanicsLookup): ReadonlyMap<string, readonly unknown[]>;
   export function resolvePassiveMechanics(passives: unknown[]): Map<number, unknown[]>;
   export function gridEnergyLimit(moveLevel: 1 | 2 | 3 | 4 | 5): number;
@@ -38,7 +39,7 @@ declare module "@battleplanner/engine" {
     exRoleEnabled: boolean; gear: { attack: number; specialAttack: number }; selectedGridIndices: number[];
   }>;
   export const LUCKY_SKILLS: ReadonlyArray<{ id: number; name: string }>;
-  export function targetProtectionBypasses(mechanics: readonly unknown[]): Set<"damage-reduction-passives" | "critical-protection" | "enduring" | "miss">;
+  export function targetProtectionBypasses(mechanics: readonly unknown[]): Set<"damage-reduction-passives" | "damage-reduction-fields" | "critical-protection" | "enduring" | "miss">;
 
   /* ---------- gear (domain/gear.ts, engine/gear.ts; see BattlePlanner docs/GEAR.md) ---------- */
   export type EngineGearSlot = "Bandana" | "Bracelet" | "Pin";
@@ -105,7 +106,7 @@ declare module "@battleplanner/engine" {
   }
   export interface BattleReference { schemaVersion: 1 | 2; app: string; builds: Array<{ pairId: string; pairName: string }>; totals: { calculatedDamage: number; observedDamage: number | null; elapsedSeconds: number }; turns: unknown[]; [key: string]: unknown }
   export function startSession(setup: {
-    builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
+    builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[];
   }): BattleSession;
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;

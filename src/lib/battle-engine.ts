@@ -9,7 +9,7 @@ import { resolveBuild, type MemberBuild } from "./battle-builds";
 import { DISTRIBUTION_ASSUMPTION, damageDistribution, rollStats, rollsFromRange, type DamageStats, type RollHit } from "./damage-distribution";
 import {
   buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
-  type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
+  type BattleContext, type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
   type ProtectionKey,
 } from "./battle-engine-bridge";
 
@@ -178,6 +178,8 @@ const fieldsWith = <T extends { kind: string }>(fields: readonly T[], added: rea
 export interface DamageCheckInput {
   slots: DamageCheckSlot[];
   unit: ExportUnit;
+  /** The battle the unit is in: its rule and the other enemies' field effects apply to the unit. */
+  battle: BattleContext;
   setup: EnemySetupState;
   tickets: 1 | 2 | 3;
   ticketTable: readonly TicketRow[];
@@ -215,7 +217,7 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
   const team = await prepareTeam(input.slots, input.gear);
   const { kit, builds } = team;
   const { engine } = kit;
-  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, input.setup);
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, input.setup, input.battle);
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
   const assumptions = [...team.assumptions, ...enemyAssumptions,
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table).`,
@@ -226,7 +228,8 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
   let state: EngineBattleState = { ...engine.initialBattleState(builds.map((b) => b.pair.id)), opponentsOnField: 3, syncBuffRanks };
   state = engine.applyTeamEntryMechanics(state,
     builds.map((b) => ({ pairId: b.pair.id, themes: b.pair.teamSkills.map((s) => s.theme), mechanics: [...(byPair.get(b.pair.id) ?? [])] })),
-    [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: engine.enemyStatRanks(enemy), conditions: [] }]);
+    [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: engine.enemyStatRanks(enemy), conditions: [],
+      statDropImmunities: enemy.statDropImmunities, conditionImmunities: enemy.conditionImmunities }]);
   if (fields.length) state = { ...state, fields: fieldsWith((state.fields ?? []) as Array<{ kind: string }>, fields) };
   const context = { builds: builds as [unknown, unknown, unknown], mechanics: kit.mechanics, enemy, weaknessTypeId, opponentCount: 3 as const, targetId: "enemy" };
 
@@ -270,28 +273,36 @@ const ENEMY_LABELS = ["Center", "Left side", "Right side"];
  * (the engine's model; a differing side is called out), each with its own max HP from the circuit.
  */
 export async function startSimulation(input: {
-  slots: DamageCheckSlot[]; center: ExportUnit; side: ExportUnit | null; opponentCount: 1 | 2 | 3;
+  slots: DamageCheckSlot[]; center: ExportUnit; side: ExportUnit | null; battle: BattleContext; opponentCount: 1 | 2 | 3;
   setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[]; gear?: TeamGearInput;
 }): Promise<SimulationStart> {
   const team = await prepareTeam(input.slots, input.gear);
   const { kit, builds } = team;
-  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup);
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup, input.battle);
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
   const assumptions = [...team.assumptions, ...enemyAssumptions,
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
     DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP."];
   const side = input.side;
+  let sideEnemy: BridgedEnemy | null = null;
   if (input.opponentCount > 1 && side) {
     if (side.defense !== input.center.defense || side.specialDefense !== input.center.specialDefense || side.weakness !== input.center.weakness)
       assumptions.push(`Sides use the center's Def ${input.center.defense} / Sp. Def ${input.center.specialDefense} / ${input.center.weakness} (the simulator shares them); the sides' own are Def ${side.defense} / Sp. Def ${side.specialDefense} / ${side.weakness}.`);
-    const sideMapped = enemyFromUnit(side, input.setup);
+    const sideMapped = enemyFromUnit(side, input.setup, input.battle);
+    sideEnemy = sideMapped.enemy;
     for (const u of sideMapped.unmodelled) if (!unmodelled.includes(u)) unmodelled.push(u);
-    for (const m of sideMapped.modelled) if (!modelled.some((x) => x.text === m.text)) { modelled.push(m); assumptions.push(`Side passive ${m.text} applied to every enemy (enemies share one state).`); }
+    for (const m of sideMapped.modelled) if (!modelled.some((x) => x.text === m.text)) { modelled.push(m); assumptions.push(`Side passive ${m.text} (sides only) = ${m.modelled}.`); }
   }
   const hp = [input.center.hp ?? 0, side?.hp ?? 0, side?.hp ?? 0].slice(0, input.opponentCount);
   if (hp.some((h) => !h)) assumptions.push("Some enemy max HP is unknown in the challenge; HP dealt is shown without a max.");
+  // The sides' own passives; Def / Sp. Def stay the center's (see above).
+  const sideOverrides = sideEnemy ? {
+    defenseRank: sideEnemy.defenseRank, specialDefenseRank: sideEnemy.specialDefenseRank, damageReductions: sideEnemy.damageReductions,
+    statDropImmunities: sideEnemy.statDropImmunities, conditionImmunities: sideEnemy.conditionImmunities,
+    criticalProtection: sideEnemy.criticalProtection, enduring: sideEnemy.enduring, canMakeMovesMiss: sideEnemy.canMakeMovesMiss,
+  } : undefined;
   let session = kit.engine.startSession({
-    builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
+    builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyOverrides: [undefined, sideOverrides, sideOverrides], enemyHp: hp,
     opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
     initialFields: fields,
   });
