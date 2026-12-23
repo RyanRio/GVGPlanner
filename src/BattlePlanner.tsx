@@ -1256,7 +1256,7 @@ export default function BattlePlanner({
           <p className="projection-line">
             {formatDamage(selectedDamage.remainingTotal)} HP left · {formatDamage(selectedDamage.attackPerTicket)} per attack ticket so far ·{" "}
             {selectedDamage.projectedTickets === null
-              ? "record HP on every attempt to estimate tickets"
+              ? "not enough recorded damage on every enemy to estimate tickets"
               : `≈ ${selectedDamage.projectedTickets} more tickets to clear`}
           </p>
         )}

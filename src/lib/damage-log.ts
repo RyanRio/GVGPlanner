@@ -41,8 +41,8 @@ export interface CellSummary {
   ticketsSpent: number;
   attackPerTicket: number | null;
   /**
-   * Estimated attack tickets to clear: the center's remaining HP at the observed center damage per attack ticket (the
-   * center limits clears); null when unknown.
+   * Estimated attack tickets until the center and both sides are down: each enemy's remaining HP at the damage per attack
+   * ticket seen on it so far, for the enemy that takes longest. null when any of them is unknown.
    */
   projectedTickets: number | null;
   entries: DamageEntry[];
@@ -103,10 +103,16 @@ export function summarizeCell(
   const measured = entries.filter((e) => e.complete && !e.tentative && e.report.purpose === "attack" && e.report.tickets > 0);
   const measuredTickets = measured.reduce((s, e) => s + e.report.tickets, 0);
   const attackPerTicket = measuredTickets ? measured.reduce((s, e) => s + e.total, 0) / measuredTickets : null;
-  // Center damage stays exact when a side dies (only a center kill caps it), so use every attack the center survived.
-  const centerRuns = entries.filter((e) => e.report.purpose === "attack" && e.report.tickets > 0 && !e.tentative && e.exact.center);
-  const centerTickets = centerRuns.reduce((s, e) => s + e.report.tickets, 0);
-  const centerPerTicket = centerTickets ? centerRuns.reduce((s, e) => s + e.damage.center!, 0) / centerTickets : null;
+  // A clear needs every enemy at 0 HP, so the enemy that takes longest sets the estimate. Each rate uses only the
+  // attacks that enemy survived (a kill caps just that enemy); both sides share one per-side rate.
+  const rates = enemySummary(entries.filter((e) => e.report.purpose === "attack"), { perTicket: true });
+  const ticketsFor = (p: Position) => {
+    if (before[p] === null) return null;
+    if (before[p] === 0) return 0;
+    const rate = p === "center" ? rates.center : rates.side;
+    return rate.value && !rate.atLeast ? Math.ceil(before[p]! / rate.value) : null;
+  };
+  const needed = positions.map(ticketsFor);
   return {
     leaderSlot: slot,
     circuit,
@@ -116,8 +122,7 @@ export function summarizeCell(
     remainingTotal: cleared ? 0 : remainingTotal,
     ticketsSpent: entries.reduce((s, e) => s + e.report.tickets, 0),
     attackPerTicket,
-    projectedTickets:
-      cleared ? 0 : before.center !== null && centerPerTicket ? Math.ceil(before.center / centerPerTicket) : null,
+    projectedTickets: cleared ? 0 : needed.some((n) => n === null) ? null : Math.max(...(needed as number[])),
     entries,
   };
 }
