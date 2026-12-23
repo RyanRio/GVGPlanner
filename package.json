@@ -51,6 +51,7 @@
     "test:agent": "tsx --test scripts/lib/agent-ops.test.ts scripts/lib/challenge-draft.test.ts",
     "engine:preview": "tsx scripts/battle-engine-preview.ts",
     "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts scripts/lib/damage-distribution.test.ts",
+    "test:build-picker": "tsx --test scripts/lib/build-picker.test.ts",
     "test:sync-grid": "tsx --test scripts/lib/sync-grid.test.ts",
     "test:gear-compare": "tsx --test scripts/lib/gear-compare.test.ts",
     "test:activity": "tsx --test scripts/lib/activity-api.test.ts"

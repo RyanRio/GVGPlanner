@@ -41,7 +41,7 @@ export const newBuild = sharedNewBuild as (pairId: string, memberSlug: string | 
  * level carry over; move level / EX / EX role / superawakening follow the new owner's roster unless `keepProgress`.
  */
 export const copyBuild = sharedCopyBuild as (source: MemberBuild, memberSlug: string | null, sourceOwner: string, keepProgress?: boolean) => MemberBuild;
-export { applyPomaSnapshot, buildProblems, buildSummary, rosterProgress };
+export { applyPomaSnapshot, buildProblems, buildSummary, gearText, hasGear, rosterProgress };
 
 type Field = "moveLevel" | "isEx" | "exRoleUnlocked" | "superawakening";
 export type SettingSource = "build" | "roster";
@@ -103,6 +103,34 @@ export function defaultBuildFor(builds: readonly MemberBuild[], memberSlug: stri
   return own.find((b) => b.isDefault) ?? newest(own) ?? preset.find((b) => b.isDefault) ?? null;
 }
 const newest = (list: MemberBuild[]) => [...list].sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0];
+
+/** A new build; the first one its owner (null = the gym) has for the pair starts as their default. */
+export function startBuild(builds: readonly MemberBuild[], pairId: string, memberSlug: string | null): MemberBuild {
+  return {
+    ...newBuild(pairId, memberSlug, memberSlug ? "My build" : "Gym build"),
+    isDefault: !builds.some((b) => b.pairId === pairId && b.memberSlug === memberSlug),
+  };
+}
+
+/**
+ * Per slot after the builds were reloaded: the build picked before if it still exists, else the default. "Roster only"
+ * ("") stays when it was picked over a default build, and gives way when the pair had none.
+ */
+export const keepBuildChoices = (choices: readonly string[], pairIds: readonly string[], before: readonly MemberBuild[], builds: readonly MemberBuild[], memberSlug: string | null): string[] =>
+  pairIds.map((pairId, i) => {
+    const choice = choices[i] ?? "";
+    const keep = choice ? builds.some((b) => b.id === choice && b.pairId === pairId) : defaultBuildFor(before, memberSlug, pairId) !== null;
+    return keep ? choice : defaultBuildFor(builds, memberSlug, pairId)?.id ?? "";
+  });
+
+/** Opens the build window for a pair: its saved builds, a new gym or own build, or one build to edit. */
+export interface BuildRequest {
+  pairId: string;
+  start: "list" | "gym" | "mine" | MemberBuild;
+  /** After a save, once the saved builds are reloaded. */
+  onSaved?: (build: MemberBuild) => void;
+}
+export type OpenBuild = (request: BuildRequest) => void;
 
 /** Members (by slug) with at least one saved build for the pair, for "who has a build" hints. */
 export function buildOwners(builds: readonly MemberBuild[], pairId: string): string[] {
