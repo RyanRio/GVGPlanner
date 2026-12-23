@@ -1,5 +1,6 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder } from "discord.js";
 import { DAY_CHOICES } from "../../shared/availability.mjs";
+import { datamineCommand } from "./datamine.mjs";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -411,7 +412,7 @@ export const summonCommand = new SlashCommandBuilder()
   .addUserOption((o) => o.setName("user").setDescription("Who to summon").setRequired(true))
   .addIntegerOption((o) => o.setName("times").setDescription("Most pings to send, one a minute (default 5)").setMinValue(1).setMaxValue(10))
   .addStringOption((o) => o.setName("reason").setDescription("Why they are needed").setMaxLength(200));
-export const allCommands = [command, runMenu, samuelCommand, summonCommand];
+export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand];
 
 export function interactionOptions(interaction) {
   const result = {};

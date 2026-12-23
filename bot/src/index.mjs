@@ -3,6 +3,7 @@ import { loadConfig, configProblems } from "./config.mjs";
 import { createBackend } from "./backend.mjs";
 import { createHandler } from "./handler.mjs";
 import { deliverDuePings } from "./pings.mjs";
+import { deliverDatamineReminder } from "./datamine.mjs";
 import { createFun } from "./fun.mjs";
 import { installFileLog, LOG_DIR } from "./log.mjs";
 
@@ -42,20 +43,27 @@ if (problems.length) {
     console.log(
       `Rampardos connected as ${ready.user.tag}; guild ${config.guildId}. No commands registered or messages sent at startup.`,
     );
-    // Scheduled pings (/gvg plan ping_online): check for due ones every minute.
+    const post = async (channelId, message) => {
+      const channel = await client.channels.fetch(channelId);
+      await channel.send(message);
+    };
+    // Scheduled pings (/gvg plan ping_online) and the /datamine reminder: check for due ones every minute.
     let busy = false;
     const tick = async () => {
       if (busy) return;
       busy = true;
       try {
-        const done = await deliverDuePings(backend, async (channelId, message) => {
-          const channel = await client.channels.fetch(channelId);
-          await channel.send(message);
-        });
+        const done = await deliverDuePings(backend, post);
         for (const d of done)
           (d.status === "failed" ? console.error : console.log)(`Scheduled ping ${d.id} (${d.member}): ${d.status}${d.error ? ` — ${d.error}` : ""}`);
       } catch (error) {
         console.error(`Scheduled ping check failed; will retry. ${error?.message ?? ""}`);
+      }
+      try {
+        const r = await deliverDatamineReminder(backend.datamine, post);
+        if (r) (r.status === "failed" ? console.error : console.log)(`Datamine reminder: ${r.status}${r.error ? ` — ${r.error}` : ""}`);
+      } catch (error) {
+        console.error(`Datamine reminder check failed; will retry. ${error?.message ?? ""}`);
       } finally {
         busy = false;
       }
