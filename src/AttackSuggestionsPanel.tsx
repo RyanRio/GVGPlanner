@@ -61,7 +61,7 @@ export function AttackSuggestionsPanel({ input, slot, circuit, catalog, memberNa
         <p className="helper">
           Each member's best saved team for what this battle still needs. Damage is a rough average, so close figures count as equal and the
           member with more unplanned tickets comes first. Weaker rosters move up on early circuits and stronger ones on late circuits (roster 1 is the
-          strongest, by move level, EX and EX role of the Pair Catalog pairs for this challenge).
+          strongest, by how many leaders they have a saved team for at useful move levels).
           {copies.length > 0 && ` Filling later circuits would copy this battle to C${copies.join(", C")}.`}
         </p>
         {!result.members.length && !result.unknown.length && <p className="helper">No member with tickets left can field a saved attack team that fits this battle.</p>}

@@ -73,7 +73,7 @@ export interface LeftoverInput {
 
 export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
   const { challenge, plan, reports, members, checker, availableDays, fromDay = 1 } = input;
-  const ranks = rosterRanks(challenge, members, input.typeCatalog);
+  const ranks = rosterRanks(input);
   const rows = members.map((member) => {
     const unplanned = Math.max(0, playerBudget(plan, reports, member.id, 7).afterTentative);
     const days = availableDays?.get(member.id);
@@ -95,7 +95,7 @@ export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
     if (list) return list;
     const byPairs = new Map<string, Lineup>();
     for (const team of attackTeamsFor(input, slot, circuit)) for (const row of players) {
-      const fit = lineupFor(team, row.member);
+      const fit = lineupFor(team, row.member, input.catalog);
       if (!fit) continue;
       const pairs = [...fit.pairIds].sort().join(",");
       let entry = byPairs.get(pairs);

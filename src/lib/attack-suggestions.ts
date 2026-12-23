@@ -15,7 +15,7 @@ import {
   buildLabel, damageProfile, fieldTeam, teamDamage, teamFitsBattle, teamsForLeader,
   type DamageValue, type EarlierDamage, type TeamTemplate, type TicketCount, type UnitDamage,
 } from "./team-planning";
-import { circuitPreference, pairInvestment, rosterRanks, type RosterRank } from "./roster-strength";
+import { circuitPreference, pairReadiness, rosterRanks, type RosterRank } from "./roster-strength";
 import type { TypePairEntry } from "./type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../types";
 
@@ -32,7 +32,7 @@ export interface AttackSuggestion {
   pairIds: string[];
   /** Build of each pair, in pairIds order ("5EXR"). */
   builds: string[];
-  /** Move levels plus one per EX and EX role over the lineup: only a last tie-break, since damage is per team. */
+  /** How ready the lineup's move levels are (see pairReadiness), added up: only a last tie-break, since damage is per team. */
   investment: number;
   tickets: TicketCount;
   damage: DamageValue;
@@ -128,13 +128,13 @@ export function chooseTickets(units: Parameters<typeof effect>[0], figure: (tick
 }
 
 /** A member's pairs for a team, with builds; null when they can't field it. */
-export function lineupFor(team: TeamTemplate, member: ImportedMember) {
+export function lineupFor(team: TeamTemplate, member: ImportedMember, catalog: Map<string, CatalogPair>) {
   const fit = fieldTeam(team, member);
   if (fit.status !== "full") return null;
   const pairs = fit.pairIds.map((id) => member.pairs.find((p) => p.pairId === id)!);
   return {
     pairIds: fit.pairIds, builds: pairs.map(buildLabel),
-    investment: pairs.reduce((sum, p) => sum + pairInvestment(p), 0),
+    investment: pairs.reduce((sum, p) => sum + pairReadiness(p, catalog.get(p.pairId)?.acquisition), 0),
   };
 }
 
@@ -181,7 +181,7 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
   if (base.status === "likely") return { ...none, state: "covered" };
 
   const teams = attackTeamsFor(input, slot, circuit);
-  const ranks = rosterRanks(challenge, members, input.typeCatalog);
+  const ranks = rosterRanks(input);
 
   // The check's own figure for a lineup, so the answer after adding the attack matches what was suggested.
   const figures = new Map<string, DamageValue | null>();
@@ -203,7 +203,7 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
   for (const team of teams) {
     const without: UnknownTeam["members"] = [];
     for (const { member, unplanned, cells: ownCells, earlier: ownEarlier } of budgets) {
-      const fit = lineupFor(team, member);
+      const fit = lineupFor(team, member, input.catalog);
       if (!fit) continue;
       // Two saved teams can come down to the same pairs for one member.
       const key = `${member.id}:${[...fit.pairIds].sort().join(",")}`;

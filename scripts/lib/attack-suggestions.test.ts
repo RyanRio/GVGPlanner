@@ -4,7 +4,7 @@ import { suggestAttacks, suggestedAttempt, type AttackSuggestionInput } from "..
 import { emptyBattlePlan, replaceCell, getCell, type BattleAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import { clearChecker } from "../../src/lib/clear-check";
 import { summarizeChallenge } from "../../src/lib/damage-log";
-import { circuitPreference, rosterRanks } from "../../src/lib/roster-strength";
+import { circuitPreference, pairReadiness, rosterRanks } from "../../src/lib/roster-strength";
 import { linearEstimates, type TeamTemplate } from "../../src/lib/team-planning";
 import type { TypePairEntry } from "../../src/lib/type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
@@ -150,13 +150,27 @@ test("copies are the later circuits with the same rule that filling would touch"
 
 const useful = (...entries: [string, string][]) => entries.map(([usefulType, pairId]) => ({ usefulType, pairId })) as TypePairEntry[];
 
-test("roster rank counts each catalog pair for the challenge once, by level, EX and EX role", () => {
-  const typeCatalog = useful(["Fighting", "a"], ["Off-type", "a"], ["Off-type", "b"], ["Water", "c"]);
-  // ann 7 + 7; bob and cat 4 (pair c is for another challenge's type).
-  const members = [member("ann", ["a", "b"]), member("bob", ["a", "c"], 1), member("cat", ["b"], 1)];
-  const ranks = rosterRanks(challenge, members, typeCatalog);
-  assert.deepEqual([...ranks.values()], [{ rank: 1, of: 3, standing: 1 }, { rank: 2, of: 3, standing: -0.5 }, { rank: 2, of: 3, standing: -0.5 }]);
-  assert.ok([...rosterRanks(challenge, members, []).values()].every((r) => r.standing === 0), "no catalog: no preference");
+const own = (id: string, levels: Record<string, number>) => {
+  const m = member(id, Object.keys(levels));
+  return { ...m, pairs: m.pairs.map((p) => ({ ...p, rawValue: `${levels[p.pairId]! - 1}|0|0|0|0`, isEx: false })) };
+};
+
+test("pair readiness: the level each scout type needs, whatever the EX and EX role say", () => {
+  const at = (acquisition: string, ...levels: number[]) => levels.map((l) => Math.round(100 * pairReadiness(own("x", { a: l }).pairs[0]!, acquisition)));
+  assert.deepEqual(at("Variety Scout", 1, 2, 3, 5), [0, 0, 100, 100]);
+  assert.deepEqual(at("EX Fair Scout", 1, 3, 5, 10), [10, 30, 50, 100]);
+  for (const fair of ["Master Fair Scout", "EX Master Fair Scout", "Arc Suit Fair Scout", "Poké Fair Scout"]) assert.deepEqual(at(fair, 1, 2, 3, 5), [33, 67, 100, 100]);
+});
+
+test("roster rank: leaders with a ready team first, then owned pairs; off-type teams don't count", () => {
+  const templates = [team("Fight", ["a", "b"]), team("Zap", ["c"], undefined, { types: ["Electric"] }), team("Any", ["d"], undefined, { types: [] })];
+  const typeCatalog = useful(["Off-type", "d"]);
+  const members = [
+    own("two", { a: 3, b: 3, c: 3 }), own("one", { a: 3, b: 3 }), own("low", { a: 5, b: 2, d: 5 }), own("offtype", { d: 3 }), own("nothing", {}),
+  ];
+  const ranks = rosterRanks({ challenge, members, templates, typeCatalog, catalog });
+  assert.deepEqual([...ranks.values()].map((r) => [r.rank, r.standing]), [[1, 1], [2, 0.5], [3, -0.25], [3, -0.25], [5, -1]]);
+  assert.ok([...rosterRanks({ challenge, members: [members[0]!, { ...members[0]!, id: "same" }], templates, typeCatalog, catalog }).values()].every((r) => r.standing === 0));
   assert.deepEqual([circuitPreference(-1, 1, 5), circuitPreference(-1, 3, 5), circuitPreference(-1, 5, 5), circuitPreference(1, 5, 5), circuitPreference(1, 1, 1)], [1.25, 1, 0.75, 1.25, 1]);
 });
 
