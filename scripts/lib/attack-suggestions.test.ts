@@ -4,7 +4,9 @@ import { suggestAttacks, suggestedAttempt, type AttackSuggestionInput } from "..
 import { emptyBattlePlan, replaceCell, getCell, type BattleAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import { clearChecker } from "../../src/lib/clear-check";
 import { summarizeChallenge } from "../../src/lib/damage-log";
+import { circuitPreference, pairReadiness, rosterRanks } from "../../src/lib/roster-strength";
 import { linearEstimates, type TeamTemplate } from "../../src/lib/team-planning";
+import type { TypePairEntry } from "../../src/lib/type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
 
 // Center 10M × circuit, sides 5M × circuit. C3 is special only; the other circuits share one rule. C5 has no stats.
@@ -144,4 +146,41 @@ test("copies are the later circuits with the same rule that filling would touch"
   const plan = planOf([1, 4, [attempt()]]);
   assert.deepEqual(suggest({ plan }).copies, [2, 4, 5]);
   assert.deepEqual(suggest({ plan: replaceCell(plan, { ...getCell(plan, 1, 4), overridden: true }) }).copies, [2, 5]);
+});
+
+const useful = (...entries: [string, string][]) => entries.map(([usefulType, pairId]) => ({ usefulType, pairId })) as TypePairEntry[];
+
+const own = (id: string, levels: Record<string, number>) => {
+  const m = member(id, Object.keys(levels));
+  return { ...m, pairs: m.pairs.map((p) => ({ ...p, rawValue: `${levels[p.pairId]! - 1}|0|0|0|0`, isEx: false })) };
+};
+
+test("pair readiness: the level each scout type needs, whatever the EX and EX role say", () => {
+  const at = (acquisition: string, ...levels: number[]) => levels.map((l) => Math.round(100 * pairReadiness(own("x", { a: l }).pairs[0]!, acquisition)));
+  assert.deepEqual(at("Variety Scout", 1, 2, 3, 5), [0, 0, 100, 100]);
+  assert.deepEqual(at("EX Fair Scout", 1, 3, 5, 10), [10, 30, 50, 100]);
+  for (const fair of ["Master Fair Scout", "EX Master Fair Scout", "Arc Suit Fair Scout", "Poké Fair Scout"]) assert.deepEqual(at(fair, 1, 2, 3, 5), [33, 67, 100, 100]);
+});
+
+test("roster rank: leaders with a ready team first, then owned pairs; off-type teams don't count", () => {
+  const templates = [team("Fight", ["a", "b"]), team("Zap", ["c"], undefined, { types: ["Electric"] }), team("Any", ["d"], undefined, { types: [] })];
+  const typeCatalog = useful(["Off-type", "d"]);
+  const members = [
+    own("two", { a: 3, b: 3, c: 3 }), own("one", { a: 3, b: 3 }), own("low", { a: 5, b: 2, d: 5 }), own("offtype", { d: 3 }), own("nothing", {}),
+  ];
+  const ranks = rosterRanks({ challenge, members, templates, typeCatalog, catalog });
+  assert.deepEqual([...ranks.values()].map((r) => [r.rank, r.standing]), [[1, 1], [2, 0.5], [3, -0.25], [3, -0.25], [5, -1]]);
+  assert.ok([...rosterRanks({ challenge, members: [members[0]!, { ...members[0]!, id: "same" }], templates, typeCatalog, catalog }).values()].every((r) => r.standing === 0));
+  assert.deepEqual([circuitPreference(-1, 1, 5), circuitPreference(-1, 3, 5), circuitPreference(-1, 5, 5), circuitPreference(1, 5, 5), circuitPreference(1, 1, 1)], [1.25, 1, 0.75, 1.25, 1]);
+});
+
+test("weaker rosters come first on early circuits and stronger ones on late circuits, as a preference only", () => {
+  const typeCatalog = useful(["Fighting", "a"], ["Off-type", "b"]);
+  const members = [member("strong", ["a", "b"]), member("weak", ["a", "b"], 1)];
+  const order = (circuit: number, patch: Partial<AttackSuggestionInput> = {}) => suggest({ members, typeCatalog, ...patch }, 1, circuit).members.map((m) => m.best.memberId);
+  assert.deepEqual([order(1), order(4)], [["weak", "strong"], ["strong", "weak"]]);
+  // A far better attack still wins early on, and tickets left still decide close calls.
+  const templates = [team("Good", ["a", "b"], [2e6, 1e6]), team("Poor", ["a", "d"], [0.8e6, 0.4e6])];
+  assert.deepEqual(order(1, { templates, members: [members[0]!, member("weak", ["a", "d"], 1)] }), ["strong", "weak"]);
+  assert.deepEqual(order(4, { plan: planOf([2, 1, spend("strong", 20)]) }), ["weak", "strong"]);
 });

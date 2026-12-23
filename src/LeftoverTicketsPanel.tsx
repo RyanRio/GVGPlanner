@@ -64,12 +64,13 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
       <p className="helper">
         The best remaining use for each member's unplanned tickets, lowest circuit first. Suggestions count on each other, so two members aren't sent
         to finish the same battle; a "finishes" tag relies on the others too. They are worked out again after each Add. Damage is a rough average. Opening-lineup battles are left to their crew.
+        Weaker rosters are preferred on early circuits and stronger ones on late circuits (roster 1 is the strongest, by how many leaders they have a saved team for at useful move levels).
       </p>
       {open && !members.length && <p className="helper">No unplanned tickets.</p>}
       <div className="suggestion-list">
         {members.map((m) => (
           <div key={m.memberId} className="leftover-member">
-            <p><strong>{memberName(m.memberId)}</strong> · {tickets(m.unplanned)} unplanned</p>
+            <p><strong>{memberName(m.memberId)}</strong> · {tickets(m.unplanned)} unplanned{m.uses[0] && ` · roster ${m.uses[0].roster.rank} of ${m.uses[0].roster.of}`}</p>
             {m.uses[0] && row(m.uses[0], true)}
             {m.uses.length > 1 && (
               <details className="suggestion-others">

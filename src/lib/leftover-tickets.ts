@@ -4,6 +4,7 @@
 // - Circuits are worked in order, because no leader's next circuit opens until every leader has cleared this one.
 // - Within a circuit: attacks that finish a battle first, then useful damage per ticket, with close figures going to the
 //   member with the most tickets left (same order as "Suggest an attack").
+// - Weaker rosters are preferred on early circuits and stronger ones on late circuits (see roster-strength.ts).
 // - Suggestions are worked out together: each one counts on the ones before it, so two members aren't sent to finish the
 //   same battle. An inefficient attack is still suggested when it is the only use for a member's tickets.
 // - Only known damage is used. What a member could try with an unmeasured team is mentioned, never counted.
@@ -12,6 +13,7 @@ import { attackTeamsFor, chooseTickets, lineupFor, rankClose, suggestedAttempt, 
 import { battleRuleKey, getCell, planSchedule, playerBudget, replaceCell, type BattlePlan, type BattleReport, type ScheduledDay } from "./battle-plan";
 import { TIGHT_MARGIN, type ClearChecker } from "./clear-check";
 import { positions } from "./damage-log";
+import { circuitPreference, rosterRanks, type RosterRank } from "./roster-strength";
 import type { DamageValue, TeamTemplate, TicketCount } from "./team-planning";
 import type { TypePairEntry } from "./type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../types";
@@ -31,6 +33,9 @@ export interface LeftoverUse {
   group: SuggestionGroup;
   tight: boolean;
   usefulPerTicket: number;
+  /** The member's roster among the gym's, and the resulting multiplier on usefulPerTicket for the order. */
+  roster: RosterRank;
+  preference: number;
   /** The member's tickets without a use before this one. */
   unplanned: number;
   /** The battle already has a planned attack with no damage figure, so it may need less than this counts on. */
@@ -68,6 +73,7 @@ export interface LeftoverInput {
 
 export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
   const { challenge, plan, reports, members, checker, availableDays, fromDay = 1 } = input;
+  const ranks = rosterRanks(input);
   const rows = members.map((member) => {
     const unplanned = Math.max(0, playerBudget(plan, reports, member.id, 7).afterTentative);
     const days = availableDays?.get(member.id);
@@ -89,7 +95,7 @@ export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
     if (list) return list;
     const byPairs = new Map<string, Lineup>();
     for (const team of attackTeamsFor(input, slot, circuit)) for (const row of players) {
-      const fit = lineupFor(team, row.member);
+      const fit = lineupFor(team, row.member, input.catalog);
       if (!fit) continue;
       const pairs = [...fit.pairIds].sort().join(",");
       let entry = byPairs.get(pairs);
@@ -126,7 +132,7 @@ export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
           if (!pick || pick.usefulPerTicket <= 0) return [];
           return able.map((m) => ({ battle, row: m.row, use: {
             leaderSlot: battle.slot, circuit, memberId: m.row.member.id, team: lineup.team, pairIds: lineup.pairIds, builds: m.builds, investment: m.investment,
-            ...pick, unplanned: m.row.left, uncertain: battle.uncertain, scheduled: null,
+            ...pick, roster: ranks.get(m.row.member.id)!, preference: circuitPreference(ranks.get(m.row.member.id)!.standing, circuit, plan.circuitCount), unplanned: m.row.left, uncertain: battle.uncertain, scheduled: null,
           } satisfies LeftoverUse as LeftoverUse }));
         })));
       const finishing = options.filter((o) => o.use.group === "finishes");
