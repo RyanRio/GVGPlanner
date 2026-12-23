@@ -50,6 +50,10 @@ Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, 
 and a 50% cheer on, 1602 Atk) gives up to 12,000,178 for the first sync and 9,352,479 to 10,391,644 for the next one at 9 buffs. The engine gives exactly
 the same for that build: no lucky skill, no partner grids, and 40 Atk less than a full build, which is what the EX role adds.
 
+Ryan's calculation for Arc Suit Kieran (same day: Sygna Suit Ball Guy and Red (1996), EX Grassy Terrain, rebuff −3, a 50% cheer, no gear Atk) gives 7,045,154
+to 7,827,948 at 5 buffs and 8,051,604 to 8,946,227 at 6, and the engine gives the same. It has Paldea Circle on for the first sync, and Supereffective ↑ Next,
+which none of those three pairs sets.
+
 The card leaves the cheer out by default (Ryan's choice; the `cheer` option adds it), and gives everyone the lucky skill, the EX role and partner grids.
 
 Break raises ordinary moves (×1.5), not syncs.
@@ -59,7 +63,6 @@ Break raises ordinary moves (×1.5), not syncs.
 - Several circles multiply each other (from PoMaTools).
 - What a sync sets up (Kieran's Paldea Circle, a Break, a field) comes after its own damage, so it only helps later hits. If Kieran's circle came first,
   the first sync would equal the later ones.
-- Kieran's Grassy Terrain grid skill is 30% (10% per rank).
 - A Field EX sets the normal, not the EX, field; a Multi EX lowers its type's rebuff by one after its first sync.
 
 Passives the engine can't calculate are listed on the card as "Not counted".

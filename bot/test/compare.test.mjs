@@ -118,7 +118,7 @@ test("engine: Kieran's Big Attack Snack counts, and moves are best after the own
   const pairs = [{ id: "234|1019|2", partners: ["165|0101", "149|0818"] }];
   const [sync] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, syncBuffs: 8 } });
   assert.deepEqual(sync.boosts[0], { name: "Big Attack Snack (while Sitrus Berry has MP, 3 at the start)", percent: 200 });
-  assert.deepEqual([sync.first.min, sync.first.max, sync.first.buffsToCap, sync.later.buffsToCap], [9_201_536, 10_223_929, 9, 8]);
+  assert.deepEqual([sync.first.min, sync.first.max, sync.first.buffsToCap, sync.later.buffsToCap], [9_722_378, 10_802_642, 9, 7]);
   const [move] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, attack: "move" } });
   assert.deepEqual([move.attack.name, ...move.others.map((o) => o.attack.name)], ["Almighty Syrup Bomb", "Almighty Energy Ball"]);
   assert.ok(move.later.max > move.first.max && move.conditions.includes("Special Move Break"));
@@ -135,4 +135,20 @@ test("engine: Ryan's PoMaTools calculation for Sabi (2026-12-23)", { skip: !root
   const range = (syncBuffs, afterFirstSync) => { const r = evaluateIdeal(kit, builds, builds[0].pair.syncMove, setup, { syncBuffs, afterFirstSync }); return [r.min, r.max]; };
   assert.equal(range(8, false)[1], 12_000_178);
   assert.deepEqual(range(9, true), [9_352_479, 10_391_644]);
+});
+test("engine: Ryan's PoMaTools calculation for Arc Suit Kieran (2026-12-23)", { skip: !root && "no BattlePlanner checkout" }, async () => {
+  const real = await loadKit(root);
+  const setup = { ...DEFAULT_SETUP, cheer: 50, gearStat: 0 };
+  const builds = ["234|1019|2", "165|0101", "084|0025|2"].map((id) => maxedBuild(real.pairs.find((p) => p.trackerPairId === id), setup));
+  const grid = (pair, wanted) => real.engine.optimizeGridForScore(pair, 5, (cells) => 1 + cells.filter((c) => wanted.includes(c)).length - cells.filter((c) => [1035790025, 1035790038, 1035790041].includes(c)).length).selection;
+  // Both sync power tiles, Syrup Bomb +250 and the Grassy Terrain skill, without Brainpower or paid Sp. Atk; Red's "Circle: Team S-Moves ↑ 2".
+  builds[0].selectedGridCellIds = grid(builds[0].pair, [1035790018, 1035790049, 1035790050, 1035790051]);
+  builds[2].selectedGridCellIds = grid(builds[2].pair, [1036500063]);
+  // His calculation has Paldea Circle and Supereffective ↑ Next on, which this team doesn't have before Kieran's sync.
+  const circles = ["Kanto Circle (Physical)", "Kanto Circle (Special)", "Kanto Circle (Defensive)", "Paldea Circle (Special)"];
+  const circleDamageBoost = real.engine.circleMultiplier(circles, "special", builds.map((b) => b.pair)) - 1;
+  const kit = { ...real, engine: { ...real.engine, evaluateAttack: (s, m) => real.engine.evaluateAttack({ ...s, state: { ...s.state, superEffectiveUpNext: true, circleDamageBoost, alliedCircleIds: circles } }, m) } };
+  const range = (syncBuffs) => { const r = evaluateIdeal(kit, builds, builds[0].pair.syncMove, setup, { syncBuffs }); return [r.min, r.max]; };
+  assert.deepEqual(range(5), [7_045_154, 7_827_948]);
+  assert.deepEqual(range(6), [8_051_604, 8_946_227]);
 });
