@@ -660,6 +660,31 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .fit.full { background: var(--ok-soft); color: var(--ok); }
 .fit.partial { background: var(--warn-soft); color: var(--warn); }
 
+/* A player's teams: one colour per investment tier, always next to its name or the move level. */
+.tier-max { --tier: var(--ok); --tier-soft: var(--ok); --tier-ink: var(--surface); }
+.tier-ready { --tier: var(--ok); --tier-soft: var(--ok-soft); --tier-ink: var(--ok); }
+.tier-partial { --tier: var(--warn); --tier-soft: var(--warn-soft); --tier-ink: var(--warn); }
+.tier-low { --tier: var(--danger); --tier-soft: var(--danger-soft); --tier-ink: var(--danger); }
+.tier-missing { --tier: var(--line-strong); --tier-soft: var(--surface-3); --tier-ink: var(--ink-2); }
+.tier-badge { padding: 1px 7px; border-radius: 999px; background: var(--tier-soft); color: var(--tier-ink); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.tier-dot { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 2px solid var(--tier); border-radius: 50%; background: var(--tier-soft); vertical-align: -1px; }
+.player-teams-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; }
+.player-teams-bar .field { min-width: 200px; }
+.player-teams-bar .chip { padding: 5px 11px; }
+.player-teams-bar .inline-check { margin: 0 0 6px; }
+.tier-chip:not(.on) { opacity: 0.65; }
+.player-type { display: grid; gap: 8px; }
+.player-type h3 { margin: 0; }
+.player-type h3 small { margin-left: 8px; color: var(--muted); font-family: var(--font-sans); font-size: 0.8rem; font-weight: 400; }
+.player-type .helper { margin: 0; }
+.player-team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.player-team { display: grid; gap: 8px; align-content: start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tier); border-radius: var(--radius-sm); }
+.player-team.tier-missing { border-style: dashed; border-left-style: dashed; }
+.player-team header { display: flex; align-items: center; gap: 8px; }
+.player-team header strong { flex: 1; min-width: 0; font-weight: 600; font-size: 0.88rem; overflow-wrap: anywhere; }
+.player-team .slot-chip { flex: 1 1 0; min-width: 0; align-content: start; text-align: center; }
+.player-team .not-owned img { opacity: 0.4; filter: grayscale(1); }
+
 .exclude-picker { align-self: end; padding: 8px 0; }
 .exclude-picker[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; }
 .exclude-picker summary { grid-column: 1 / -1; }

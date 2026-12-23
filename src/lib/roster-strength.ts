@@ -24,7 +24,7 @@ export interface RosterRank {
 }
 
 /** Pairs whose sync grid keeps growing at 4/5 and 5/5. Every other scout's grid is complete at 3/5. */
-const GROWS_PAST_3 = ["Master Fair Scout", "EX Master Fair Scout", "Arc Suit Fair Scout", "Poké Fair Scout"];
+export const GROWS_PAST_3 = ["Master Fair Scout", "EX Master Fair Scout", "Arc Suit Fair Scout", "Poké Fair Scout"];
 
 /**
  * 0 (no use) to 1 (what the gym wants), from the move level: 10/5 for EX Fair, 3/5 for the rest. Below 3/5, pairs that
