@@ -5,10 +5,10 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { localToUtc, parseDateSpec, parseDiscordTimestamp, parseTime, zonedParts } from "../../shared/availability.mjs";
 import { parseDatamineStart } from "../../shared/event-start.mjs";
+import { STATE_DIR } from "./state-dir.mjs";
 import { timeZoneOf } from "./availability.mjs";
 
 export const DATAMINE_COMMAND = "datamine";
@@ -16,7 +16,7 @@ export const DATAMINE_URL = "https://github.com/absolutelypm/pokemas-datamine";
 /** Brybry's event calendar: linked with credit, not read. */
 export const BRYBRY_URL = "https://pokemon.brybry.ch/masters/programme.html";
 const API = "https://api.github.com/repos/absolutelypm/pokemas-datamine/contents";
-const DEFAULT_FILE = fileURLToPath(new URL("../state/datamine.json", import.meta.url));
+const DEFAULT_FILE = path.join(STATE_DIR, "datamine.json");
 /** Game versions 2.62-2.75 all released at 05:00 UTC, and the datamine starts then, so that is the time for a date alone. */
 const USUAL_MINUTES = 5 * 60;
 /** A reminder more than this late (the bot was offline) is dropped rather than sent. */

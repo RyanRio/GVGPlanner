@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "127.0.0.1",
       port: 5173,
+      // The bot updater keeps its own copies of this repo there (bot/README.md).
+      watch: { ignored: ["**/bot/state/**"] },
       // In dev the app reaches Supabase through this origin (/supabase/...), so
       // embedded browsers and LAN devices that block cross-port calls still work.
       // Set VITE_SUPABASE_DIRECT=true to call VITE_SUPABASE_URL directly instead.

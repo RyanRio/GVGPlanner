@@ -6,6 +6,7 @@ import { deliverDuePings } from "./pings.mjs";
 import { deliverDatamineReminder } from "./datamine.mjs";
 import { createFun } from "./fun.mjs";
 import { installFileLog, LOG_DIR } from "./log.mjs";
+import { claimInstance } from "./instance.mjs";
 
 installFileLog();
 console.log(`Rampardos starting; logging to ${LOG_DIR}.`);
@@ -32,17 +33,31 @@ if (problems.length) {
     throw new Error(
       "Local and backend channel policies differ. Reconfigure before starting.",
     );
+  // One copy at a time, however it was started: two would answer every command twice.
+  let stop = () => {};
+  const instance = await claimInstance({ onStop: () => stop() });
+  if (!instance)
+    throw new Error("Rampardos is already running on this computer; this copy is stopping.");
   const client = new Client({
     intents: [GatewayIntentBits.Guilds],
     allowedMentions: { parse: [] },
   });
   let pingTimer = null;
   let summonTimer = null;
+  stop = () => {
+    if (pingTimer) clearInterval(pingTimer);
+    if (summonTimer) clearInterval(summonTimer);
+    client.destroy();
+    instance.close();
+    process.exitCode = 0;
+    setTimeout(() => process.exit(), 3000).unref();
+  };
   const fun = createFun();
   client.once(Events.ClientReady, (ready) => {
     console.log(
       `Rampardos connected as ${ready.user.tag}; guild ${config.guildId}. No commands registered or messages sent at startup.`,
     );
+    instance.ready();
     const post = async (channelId, message) => {
       const channel = await client.channels.fetch(channelId);
       await channel.send(message);
@@ -91,13 +106,7 @@ if (problems.length) {
   client.on(Events.Warn, () =>
     console.warn("Discord client warning; inspect connectivity/configuration."),
   );
-  for (const signal of ["SIGINT", "SIGTERM"])
-    process.on(signal, () => {
-      if (pingTimer) clearInterval(pingTimer);
-      if (summonTimer) clearInterval(summonTimer);
-      client.destroy();
-      process.exitCode = 0;
-    });
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop());
   try {
     await client.login(config.token);
   } catch {
@@ -105,6 +114,7 @@ if (problems.length) {
       "Discord login failed. Check the token and network; credentials omitted.",
     );
     client.destroy();
+    instance.close();
     process.exitCode = 1;
   }
 }
