@@ -8,10 +8,11 @@ import { pathToFileURL } from "node:url";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, maxedBuild } from "../../shared/ideal-damage.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
-import { gridCutText, runIdealCheck, type BattleKit, type DamageCheckSlot, type EngineIndexPair, type EnginePair } from "../../src/lib/battle-engine";
+import { gridCutText, runIdealCheck, runTeamScore, type BattleKit, type DamageCheckSlot, type EngineIndexPair, type EnginePair } from "../../src/lib/battle-engine";
 import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
+import { differences, playerInput, slotLevels } from "../../src/lib/player-damage";
 import { atLevel } from "../../src/lib/rotation-compare";
-import type { ImportedPair } from "../../src/types";
+import type { ImportedMember, ImportedPair, PairCatalog } from "../../src/types";
 import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
 
 const root = findBattlePlannerRoot();
@@ -79,4 +80,30 @@ test("levels come from the roster", { skip }, async () => {
   assert.equal(gridCutText({ label: "Florian & Ogerpon", build: null, owner: "Ryan" }, { settings: { moveLevel: 1 }, sources: { moveLevel: "roster" } } as never, 8),
     "Florian & Ogerpon is 1/5 on Ryan's roster, so 8 grid cells of the build can't be used.");
   assert.match(gridCutText({ label: "A", build: { name: "Mine" } as never }, { settings: { moveLevel: 2 }, sources: { moveLevel: "build" } } as never, 1), /in the build "Mine", so 1 grid cell /);
+});
+
+test("the ranking figure is one sync and two of the best move, average rolls", { skip }, async () => {
+  const input = { slots: slots(), unit: unit(), battle: { rule: null, units: [unit()] }, syncBuffs: 5 };
+  const score = await runTeamScore(input, kit!), attacks = sabi(await runIdealCheck(input, kit!));
+  const average = (r: { min: number; max: number }) => (Math.min(r.min, DAMAGE_CAP) + Math.min(r.max, DAMAGE_CAP)) / 2;
+  assert.equal(score.index, 0);
+  assert.equal(score.sync, average(attacks[0]!.first!));
+  assert.equal(score.move, Math.max(...attacks.slice(1).map((a) => average(a.later ?? a.first!))));
+  assert.equal(score.damage, score.sync + 2 * score.move);
+});
+
+const team = { id: "t", name: "T", types: [], purpose: "attack", slots: IDS.map((pairId) => ({ pairId, alternates: [] })) } as never;
+const catalog = { byId: new Map(IDS.map((id, i) => [id, { label: id, trainerAlt: "", trainerName: ["Sabi", "Rika", "Red"][i] }])), totalPairs: 3 } as unknown as PairCatalog;
+const player = (id: string, levels: number[]) => ({ id, displayName: id, pairs: IDS.slice(0, levels.length).map((pairId, i) => atLevel(null, pairId, levels[i]!)) }) as unknown as ImportedMember;
+test("players: who has the team, and what makes the difference", () => {
+  const gym = { ...newBuild(IDS[0]!, null), isDefault: true }, mine = { ...newBuild(IDS[1]!, "b"), isDefault: true };
+  const access = { builds: [gym, mine], memberIds: new Map(), mySlug: null } as never;
+  const input = (m: ImportedMember) => playerInput(team, m, access, catalog, "Ground");
+  assert.equal(input(player("c", [5, 5])), null);
+  const a = input(player("a", [5, 3, 3]))!, b = input(player("b", [3, 3, 3]))!;
+  assert.deepEqual(slotLevels(a.slots), ["5", "3", "3"]);
+  assert.equal(a.slots[0]!.build, gym);
+  assert.deepEqual(differences(b, a, catalog), ["3/5 instead of 5/5 on Sabi", "another build on Rika"]);
+  assert.deepEqual(differences(a, b, catalog), ["5/5 instead of 3/5 on Sabi", "no build on Rika"]);
+  assert.deepEqual(differences(a, a, catalog), []);
 });

@@ -1,5 +1,5 @@
-// The "Builds & Damage" page's address: ?tool=damage|simulator|builds|gear, next to ?plan=. Other parameters are left alone.
-export const TOOLS = ["damage", "simulator", "builds", "gear"] as const;
+// The "Builds & Damage" page's address: ?tool=damage|grid|simulator|builds|gear, next to ?plan=. Other parameters are left alone.
+export const TOOLS = ["damage", "grid", "simulator", "builds", "gear"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export function toolFromUrl(search = window.location.search): Tool | null {

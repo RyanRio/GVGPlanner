@@ -78,4 +78,8 @@ Builds & Damage › Damage check opens on the same prepared state (`runIdealChec
 - Attacks of another type than the weakness aren't supereffective, and the baseline rebuff doesn't apply to them.
 - Every attack of all three pairs. "Always caps from" is shown up to 20 sync buffs.
 
+Everyone who has all three pairs is ranked beside it (`src/PlayerRanking.tsx`) by one figure (`teamScore` in `shared/team-forecast.mjs`): one sync plus two of
+the best move, by the team's best attacker, at average rolls. Up to three players can be pinned and compared attack by attack. "Team by player" (`?tool=grid`,
+`src/TeamPlayerGrid.tsx`) shows the same figure for all of a leader's attack teams. Each player gets their own default build and gear, else the gym's.
+
 "Conditions: Battle start" shows the first action of the battle instead, with the enemy state entered by hand.

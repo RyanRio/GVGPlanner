@@ -55,3 +55,18 @@ export function forecastTeam(kit, members, battle) {
   cache.set(key, best);
   return best;
 }
+
+/**
+ * What a team as it is (levels, grids and gear of `builds`) does to `setup.target` with everything prepared: one sync move plus MOVES_PER_SYNC of the
+ * best move, by its best attacker. Average rolls, each hit cut to the cap. A move counts at the moment it is best prepared.
+ */
+export function teamScore(kit, builds, given = {}) {
+  const scores = builds.map((focal, index) => {
+    const team = [focal, ...builds.filter((_, i) => i !== index)];
+    const best = (attack) => Math.max(0, ...attacksOf(focal.pair, attack).map((move) =>
+      average(evaluateIdeal(kit, team, move, { ...SETUP, ...given, attack }, { afterFirstSync: attack === "move" && moveTiming(move).after }))));
+    const sync = best("sync"), move = best("move");
+    return { index, sync, move, damage: sync + MOVES_PER_SYNC * move };
+  });
+  return scores.reduce((a, b) => (b.damage > a.damage ? b : a));
+}
