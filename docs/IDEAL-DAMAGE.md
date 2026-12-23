@@ -5,8 +5,10 @@ Compares pairs with everything prepared instead of at the start of a battle: "wh
 
 ## What every pair gets
 
-- 5/5, EX and EX role, level 200, and the grid (up to 60 energy) that gives this attack the most damage.
-- 5 sync buffs, ↑ Next 10, rebuff −2 on the target, 20% gear and no superawakening. These are the command's options.
+- 5/5, EX and EX role, level 200, and the grid (within the energy limit) that gives this attack the most damage.
+- Lucky skill Super Powered 3.
+- 5 sync buffs, ↑ Next 10, rebuff −2 on the target, gear with +20% damage and +100 Atk/Sp. Atk, and superawakening 5 where the pair has it. These are the
+  command's options.
 - Own stats +6, the target's Def and Sp. Def −6, a critical and supereffective hit, full HP.
 - One gym boss: Def and Sp. Def 83, half of a lowered stat undone. No battle rules (`no physical damage` and so on).
 - One hit does at most 9,999,999. Results show both the capped number and what it would be without the cap.
@@ -17,11 +19,22 @@ A field, circle, status, rebuff or Supereffective ↑ Next counts only if the pa
 move and passive texts. Of several weathers, terrains and zones, or several statuses, the best one is used.
 
 The partners are the ones given in the command, else the usual team (`KNOWN_TEAMS`: Sabi with Red (1996) and Rika & Great Tusk, Arc Suit Kieran with
-Sygna Suit Ball Guy and Red (1996)), else the best found: every pair is tried alone, the best 16 in twos, and the best 3 teams with their grids. The
+Sygna Suit Ball Guy and Bede & Inteleon), else the best found: every pair is tried alone, the best 16 in twos, and the best 3 teams with their grids. The
 search looks only at this one hit, not at whether the team survives or has the turns to set everything up.
+
+Supereffective ↑ Next often comes from a move with a single use. Both rows assume it is active, so a team may only get it for one of them.
 
 "First sync" is the pair's first sync move of the battle. "Later syncs" come after it, with whatever the first one set up, at the same sync buffs and the same grid.
 "Always caps from N buffs" means even the lowest damage roll reaches the cap.
+
+## Checked against PoMaTools
+
+Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, target Def 83 at −6 with Enlightenment 5, Physical Break on, 1557 Atk)
+gives 10,496,785 to 11,663,095 for the first sync and 9,089,769 to 10,099,744 for the next one at 9 buffs. The engine gives exactly the same at the same
+Atk. Ryan's gear there is +100 Atk, but a fully invested Sabi with it has 1674 Atk, so the card shows more than that calculation. Why the build there
+has less is open.
+
+Break raises ordinary moves (×1.5), not syncs.
 
 ## Not confirmed in game
 

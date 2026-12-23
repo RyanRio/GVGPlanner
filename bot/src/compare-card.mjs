@@ -57,7 +57,7 @@ export function compareSvg(rows, icons = new Map()) {
       out.push(`<circle cx="${PAD + 32}" cy="${cy}" r="31" fill="${GRID}"/>`, text(PAD + 32, cy + 8, 22, INK, initials, `text-anchor="middle" ${bold}`));
     }
     out.push(text(PAD + 80, y + 28, 24, INK, tidy(row.name), bold));
-    out.push(text(PAD + 80, y + 54, 17, MUTED, `${row.attack.name} · ${typeName(row.attack.typeId)} ${row.attack.category}`));
+    out.push(text(PAD + 80, y + 54, 17, MUTED, `${row.attack.name} · ${typeName(row.attack.typeId)} ${row.attack.category} · ${row.awakening ? `superawakening ${row.awakening}` : "no superawakening"}`));
     y += 84;
     const labels = barLabels(row), start = y;
     [row.first, row.later].forEach((result, i) => {
