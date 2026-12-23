@@ -5,15 +5,17 @@
 //   never hidden, and close calls go to the member with the most unplanned tickets.
 // - Damage figures are rough (reports can name the wrong team or miss damage), so figures within CLOSE of the best one
 //   count as equal.
+// - Weaker rosters are preferred on early circuits and stronger ones on late circuits (see roster-strength.ts).
 // - A clear needs the center and both sides at 0 HP. Damage past what an enemy still needs isn't useful.
 // - A team with no figure is listed as unknown, with related teams for context. It is never counted as 0 or guessed.
 import { applyBulk, battleRuleKey, getCell, isTentativeCircuit, newAttempt, playerBudget, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
 import { TIGHT_MARGIN, type ClearChecker, type ClearUnit } from "./clear-check";
 import { positions, type CellSummary, type Position } from "./damage-log";
 import {
-  buildLabel, damageProfile, fieldTeam, hasExRole, moveLevel, teamDamage, teamFitsBattle, teamsForLeader,
+  buildLabel, damageProfile, fieldTeam, teamDamage, teamFitsBattle, teamsForLeader,
   type DamageValue, type EarlierDamage, type TeamTemplate, type TicketCount, type UnitDamage,
 } from "./team-planning";
+import { circuitPreference, pairInvestment, rosterRanks, type RosterRank } from "./roster-strength";
 import type { TypePairEntry } from "./type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../types";
 
@@ -41,6 +43,9 @@ export interface AttackSuggestion {
   tight: boolean;
   /** Damage the battle still needs that this attack would do, per ticket. */
   usefulPerTicket: number;
+  /** The member's roster among the gym's, and the resulting multiplier on usefulPerTicket for the order. */
+  roster: RosterRank;
+  preference: number;
   /** The member's tickets with no planned use, before this attack. */
   unplanned: number;
 }
@@ -129,7 +134,7 @@ export function lineupFor(team: TeamTemplate, member: ImportedMember) {
   const pairs = fit.pairIds.map((id) => member.pairs.find((p) => p.pairId === id)!);
   return {
     pairIds: fit.pairIds, builds: pairs.map(buildLabel),
-    investment: pairs.reduce((sum, p) => sum + moveLevel(p) + Number(p.isEx) + Number(hasExRole(p)), 0),
+    investment: pairs.reduce((sum, p) => sum + pairInvestment(p), 0),
   };
 }
 
@@ -142,15 +147,16 @@ export function attackTeamsFor(input: Pick<AttackSuggestionInput, "challenge" | 
     t.purpose === "attack" && t.slots.length > 0 && teamFitsBattle(t, damageProfile(t, typeCatalog, catalog), rule, weakness));
 }
 
-/** Best first; figures within CLOSE of a band's best are equal, and there more unplanned tickets come first. */
-export function rankClose<T extends Pick<AttackSuggestion, "usefulPerTicket" | "unplanned" | "investment" | "memberId" | "team">>(list: T[]): T[] {
-  const sorted = [...list].sort((a, b) => b.usefulPerTicket - a.usefulPerTicket);
+/** Best first after the roster preference; figures within CLOSE of a band's best are equal, and there more unplanned tickets come first. */
+export function rankClose<T extends Pick<AttackSuggestion, "usefulPerTicket" | "preference" | "unplanned" | "investment" | "memberId" | "team">>(list: T[]): T[] {
+  const score = (s: T) => s.usefulPerTicket * s.preference;
+  const sorted = [...list].sort((a, b) => score(b) - score(a));
   const out: T[] = [];
   while (sorted.length) {
-    const floor = sorted[0]!.usefulPerTicket * (1 - CLOSE);
-    const size = sorted.findIndex((s) => s.usefulPerTicket < floor);
+    const floor = score(sorted[0]!) * (1 - CLOSE);
+    const size = sorted.findIndex((s) => score(s) < floor);
     out.push(...sorted.splice(0, size < 0 ? sorted.length : size).sort((a, b) =>
-      b.unplanned - a.unplanned || b.usefulPerTicket - a.usefulPerTicket || b.investment - a.investment || a.memberId.localeCompare(b.memberId) || a.team.name.localeCompare(b.team.name)));
+      b.unplanned - a.unplanned || score(b) - score(a) || b.investment - a.investment || a.memberId.localeCompare(b.memberId) || a.team.name.localeCompare(b.team.name)));
   }
   return out;
 }
@@ -175,6 +181,7 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
   if (base.status === "likely") return { ...none, state: "covered" };
 
   const teams = attackTeamsFor(input, slot, circuit);
+  const ranks = rosterRanks(challenge, members, input.typeCatalog);
 
   // The check's own figure for a lineup, so the answer after adding the attack matches what was suggested.
   const figures = new Map<string, DamageValue | null>();
@@ -210,6 +217,7 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
       const own = teamDamage({ ...team, estimates: {} }, ownCells, ownEarlier)[pick.tickets];
       rows.push({
         memberId: member.id, team, ...fit, ...pick, unplanned,
+        roster: ranks.get(member.id)!, preference: circuitPreference(ranks.get(member.id)!.standing, circuit, plan.circuitCount),
         own: own?.source === "measured" ? { center: own.center, side: own.side, runs: own.samples } : null,
       });
     }

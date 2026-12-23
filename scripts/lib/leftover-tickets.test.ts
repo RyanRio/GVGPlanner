@@ -4,6 +4,7 @@ import { emptyBattlePlan, type BattleAttempt, type BattlePlan, type BattleReport
 import { clearChecker } from "../../src/lib/clear-check";
 import { leftoverTickets, type LeftoverInput } from "../../src/lib/leftover-tickets";
 import { linearEstimates, type TeamTemplate } from "../../src/lib/team-planning";
+import type { TypePairEntry } from "../../src/lib/type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../../src/types";
 
 // Center 10M × circuit, sides 5M × circuit, two leaders, two circuits.
@@ -100,4 +101,14 @@ test("a full gym with 18 circuits is worked out quickly", () => {
   const rows = run({ challenge: big, plan: planOf(18), templates, members: Array.from({ length: 20 }, (_, i) => member(`m${i}`, ["a", "b", "c"])) });
   assert.equal(rows.reduce((s, r) => s + r.idle, 0), 0);
   assert.ok(performance.now() - start < 3000);
+});
+
+test("the weaker roster takes the early battle and the stronger one starts the late one, with no more tickets idle", () => {
+  const typeCatalog = [{ usefulType: "Off-type", pairId: "c" }] as TypePairEntry[];
+  const input = { plan: planOf(2), members: [member("ann", ["a", "b", "c"]), member("bob", ["a", "b"])] };
+  const rows = run({ ...input, typeCatalog });
+  const circuits = (id: string) => rows.find((r) => r.memberId === id)!.uses.map((u) => u.circuit);
+  assert.deepEqual([circuits("ann")[0], circuits("bob")[0]], [2, 1]);
+  const idle = (list: typeof rows) => list.reduce((sum, r) => sum + r.idle, 0);
+  assert.equal(idle(rows), idle(run(input)));
 });
