@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_SETUP } from "../../shared/ideal-damage.mjs";
+import { DEFAULT_SETUP, evaluateIdeal, maxedBuild } from "../../shared/ideal-damage.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { compareSvg, compareText, loadIcons, renderPng, resultText, wrapText } from "../src/compare-card.mjs";
 import { compareCommand, compareRequest, runComparison } from "../src/compare.mjs";
 import { createHandler } from "../src/handler.mjs";
+import { loadKit } from "../src/ideal-kit.mjs";
 
 const catalog = [
   { id: "247|0464", label: "Sabi & Rhyperior", image: "icons/Sabi_0464_5.png" },
@@ -101,9 +102,17 @@ test("engine: Sabi and Arc Suit Kieran with their usual teams", { skip: !root &&
   assert.ok(sabi.first.max > kieran.first.max, "Sabi's first sync is doubled");
   assert.ok(kieran.later.max > kieran.first.max, "Kieran sets a second circle with the first sync");
   assert.ok(sabi.first.max > sabi.later.max && sabi.awakening === 5 && kieran.awakening === 0);
-  const at = async (syncBuffs) => (await runComparison({ pairs: [{ id: "247|0464", partners: null }], setup: { ...DEFAULT_SETUP, syncBuffs, gearStat: 35 } }))[0]; // the same total Atk, 1557
-  const [eight, nine] = await Promise.all([at(8), at(9)]);
-  assert.deepEqual([eight.first.min, eight.first.max, nine.later.min, nine.later.max], [10_496_785, 11_663_095, 9_089_769, 10_099_744], "PoMaTools, 2026-12-23");
   assert.deepEqual([sabi.incomplete, kieran.incomplete], [[], []]);
   await assert.rejects(runComparison({ pairs: [{ id: "0|0", partners: null }], setup: DEFAULT_SETUP }), /No battle data/);
+});
+test("engine: Ryan's PoMaTools calculation for Sabi (2026-12-23)", { skip: !root && "no BattlePlanner checkout" }, async () => {
+  const kit = await loadKit(root);
+  const setup = { ...DEFAULT_SETUP, cheer: 50 };
+  const builds = ["247|0464", "084|0025|2", "201|0984"].map((id) => maxedBuild(kit.pairs.find((p) => p.trackerPairId === id), setup));
+  // That build: cheered, no lucky skill, partners without grids, 1602 Atk (40 below a full build's, the EX role's share), and these paid tiles.
+  const cells = [9, 11, 12, 14, 24, 25, 28, 41, 47, 50, 52, 53].map((n) => 1031500000 + n);
+  builds[0] = { ...builds[0], luckySkillId: null, exRoleUnlocked: false, selectedGridCellIds: cells };
+  const range = (syncBuffs, afterFirstSync) => { const r = evaluateIdeal(kit, builds, builds[0].pair.syncMove, setup, { syncBuffs, afterFirstSync }); return [r.min, r.max]; };
+  assert.equal(range(8, false)[1], 12_000_178);
+  assert.deepEqual(range(9, true), [9_352_479, 10_391_644]);
 });

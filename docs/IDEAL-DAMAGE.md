@@ -29,10 +29,11 @@ Supereffective ↑ Next often comes from a move with a single use. Both rows ass
 
 ## Checked against PoMaTools
 
-Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, target Def 83 at −6 with Enlightenment 5, Physical Break on, 1557 Atk)
-gives 10,496,785 to 11,663,095 for the first sync and 9,089,769 to 10,099,744 for the next one at 9 buffs. The engine gives exactly the same at the same
-Atk. Ryan's gear there is +100 Atk, but a fully invested Sabi with it has 1674 Atk, so the card shows more than that calculation. Why the build there
-has less is open.
+Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, +100 Atk gear, target Def 83 at −6 with Enlightenment 5, Physical Break
+and a 50% cheer on, 1602 Atk) gives up to 12,000,178 for the first sync and 9,352,479 to 10,391,644 for the next one at 9 buffs. The engine gives exactly
+the same for that build: no lucky skill, no partner grids, and 40 Atk less than a full build, which is what the EX role adds.
+
+The card leaves the cheer out by default (Ryan's choice; the `cheer` option adds it), and gives everyone the lucky skill, the EX role and partner grids.
 
 Break raises ordinary moves (×1.5), not syncs.
 
