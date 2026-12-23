@@ -9,14 +9,14 @@ export const DAMAGE_CAP = 9_999_999;
 /** Gym bosses: Def and Sp. Def 83, and Trained Body 5 / Trained Mind 5 undo half of a lowered stat (docs of the clear check). */
 export const BOSS = { defense: 83, specialDefense: 83, undone: 0.5 };
 /** The baseline Ryan described (2026-12-23) for a prepared sync, with the investment of the Sabi calculation Ryan checks against. */
-export const DEFAULT_SETUP = Object.freeze({ syncBuffs: 5, next: 10, rebuff: 2, gear: 20, gearStat: 35, awakening: 5, attack: "sync" });
+export const DEFAULT_SETUP = Object.freeze({ syncBuffs: 5, next: 10, rebuff: 2, gear: 20, gearStat: 100, awakening: 5, attack: "sync" });
 /** The lucky skill everyone gets, Super Powered 3 (moves and sync +30%): critical hits are assumed anyway, and no other lucky skill adds damage. */
 const LUCKY_SKILL_ID = 13016403;
 export const SETUP_LIMITS = Object.freeze({ syncBuffs: [0, 30], next: [0, 10], rebuff: [0, 3], gear: [0, 50], gearStat: [0, 300], awakening: [0, 5] });
-/** Teams named by Ryan, by SyncPairsTracker id. Every other pair gets the best team the search finds. */
+/** Usual teams, by SyncPairsTracker id: Sabi's is Ryan's, Kieran's is the best the search finds. Every other pair gets its own search. */
 export const KNOWN_TEAMS = Object.freeze({
   "247|0464": ["084|0025|2", "201|0984"], // Sabi & Rhyperior: Red (1996), Rika & Great Tusk (EX Ground Zone)
-  "234|1019|2": ["165|0101", "084|0025|2"], // Arc Suit Kieran & Hydrapple: Sygna Suit Ball Guy (EX Grassy Terrain), Red (1996)
+  "234|1019|2": ["165|0101", "149|0818"], // Arc Suit Kieran & Hydrapple: Sygna Suit Ball Guy (EX Grassy Terrain), Bede & Inteleon (Supereffective ↑ Next)
 });
 
 const TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"];
