@@ -9,8 +9,8 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
 } from "discord.js";
 import {
-  GEAR_SLOTS, GEAR_TYPE_NAMES, emptyGearSlots, gearChoiceFor, gearChoiceText, gearSetLines, gearSetProblems, gearStatsText, gearTypeId,
-  newGearSet, parseGearStats, resolvedGearText, teamAttackTypeId,
+  GEAR_SLOTS, GEAR_TYPE_NAMES, emptyGearSlots, gearChoiceText, gearSetLines, gearSetProblems, gearStatsText, gearTypeId,
+  newGearSet, parseGearStats, resolvedGearText, teamAttackTypeId, teamGearChoice,
 } from "../../shared/gear-sets.mjs";
 import { gearText, hasGear } from "../../shared/member-builds.mjs";
 import { targetMember } from "./builds.mjs";
@@ -146,13 +146,17 @@ export function buildGearLines({ tools, sets, choices, pairId, build }) {
   }
   const manual = build && hasGear(build.gear) ? gearText(build.gear) : "none";
   lines.push(`Manual gear numbers (used where no gear set applies${def ? ": teams set to manual" : ""}): ${manual}`);
-  if (sets.length && !def) lines.push("No default gear set: teams without their own choice use the manual numbers.");
+  if (sets.length && !def) lines.push("No default gear set: teams without their own choice use the manual numbers, else the gym's default gear for the team.");
   return lines;
 }
 
+/** The member's gear for a team, the gym's default included. Manual numbers in their builds aren't read here. */
+const choiceForTeam = ({ tools, sets, choices, memberSlug }, team) =>
+  teamGearChoice({ team, sets, choices, memberSlug, pairTypeId: (id) => (tools && !(tools instanceof Error) ? tools.pairRef(id)?.typeId ?? null : null) });
+
 /** Team card lines: which gear the member uses for this team and what each pair gets. */
 export function teamGearLines({ tools, sets, choices, memberSlug, memberName, team, catalog }) {
-  const choice = gearChoiceFor({ sets, choices, memberSlug, teamId: team.id });
+  const choice = choiceForTeam({ tools, sets, choices, memberSlug }, team);
   const lines = [`**${memberName}'s gear:** ${gearChoiceText(choice)}`];
   if (choice.kind === "set") {
     const type = teamAttackTypeId(team);
@@ -230,7 +234,7 @@ export function gearListCard(view, notice = "") {
   if (view.canEdit) rows.push(new ActionRowBuilder().addComponents(button("new", view.memberSlug, "New set", ButtonStyle.Primary)));
   const text = view.sets.length
     ? `**${view.memberName}'s gear sets** (${view.sets.length}). ★ = default for teams without their own choice.`
-    : `${view.memberName} has no gear sets yet; damage checks use the builds' manual gear numbers.`;
+    : `${view.memberName} has no gear sets yet; damage checks use the builds' manual gear numbers, else the gym's default gear for each team.`;
   return { content: [notice, text].filter(Boolean).join("\n").slice(0, 1900), embeds: [], components: rows, allowedMentions: { parse: [] } };
 }
 
@@ -240,7 +244,7 @@ export function teamPickCard(view, page = 0) {
   const p = Math.min(Math.max(0, page), pages - 1);
   const shown = view.teams.slice(p * PAGE, p * PAGE + PAGE);
   const rows = [];
-  const describe = (t) => gearChoiceText(gearChoiceFor({ sets: view.sets, choices: view.choices, memberSlug: view.memberSlug, teamId: t.id }));
+  const describe = (t) => gearChoiceText(choiceForTeam(view, t));
   if (shown.length)
     rows.push(new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder().setCustomId(gearCustomId("team", view.set.id)).setPlaceholder("Pick a team")
@@ -255,13 +259,13 @@ export function teamPickCard(view, page = 0) {
 export function teamChoiceCard(view, team) {
   const def = view.sets.find((s) => s.isDefault);
   return {
-    content: `**${team.name}** for ${view.memberName}: now ${gearChoiceText(gearChoiceFor({ sets: view.sets, choices: view.choices, memberSlug: view.memberSlug, teamId: team.id }))}.`,
+    content: `**${team.name}** for ${view.memberName}: now ${gearChoiceText(choiceForTeam(view, team))}.`,
     embeds: [], allowedMentions: { parse: [] },
     components: [
       new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(gearCustomId("tch", view.set.id, team.id)).setPlaceholder("Gear for this team")
         .addOptions([
           { label: `Use ${view.set.name}`.slice(0, 100), value: "set" },
-          { label: `Default set${def ? ` (${def.name})` : " (none: manual numbers)"}`.slice(0, 100), value: "default" },
+          { label: `Automatic (${def ? `${def.name} if it suits, else ` : ""}the gym's default)`.slice(0, 100), value: "default" },
           { label: "Manual numbers from the builds", value: "manual" },
         ])),
       new ActionRowBuilder().addComponents(button("teams", view.set.id, "Back", ButtonStyle.Secondary, false, "0")),

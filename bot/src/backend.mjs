@@ -198,12 +198,13 @@ export function createBackend(config) {
     /** The team library with what /gvg team shows and edits. */
     async teamLibrary() {
       const { data, error } = await client.from("gym_team_templates")
-        .select("id,name,types,type,purpose,challenge_id,leader_slot,slots,notes,updated_at")
+        // "*" so this also works on a database without the default_gear column (migration 20261223120000).
+        .select("*")
         .eq("gym_id", config.gymId).order("name").abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved teams unavailable.");
       return data.map((t) => ({
         id: t.id, name: t.name, types: t.types ?? (t.type === "Off-type" ? [] : [t.type]), purpose: t.purpose,
-        challengeId: t.challenge_id, leaderSlot: t.leader_slot, notes: t.notes ?? "", updatedAt: t.updated_at,
+        challengeId: t.challenge_id, leaderSlot: t.leader_slot, notes: t.notes ?? "", defaultGear: t.default_gear ?? "moves", updatedAt: t.updated_at,
         slots: (t.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })),
       }));
     },

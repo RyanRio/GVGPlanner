@@ -20,7 +20,7 @@ import {
   type EarlierDamage,
   type TeamTemplate,
 } from "./lib/team-planning";
-import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
+import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate, setTeamDefaultGear } from "./lib/team-templates-data";
 import type { BuildRequest, OpenBuild } from "./lib/battle-builds";
 import { fetchBuildAccess, type BuildAccess } from "./lib/member-builds-data";
 import { supabaseGearStore } from "./lib/gear-sets-data";
@@ -306,8 +306,8 @@ export function TeamsWorkbench({
 
       {step === "gear" && (
         <Suspense fallback={<p className="helper">Loading gear…</p>}>
-          <GearManager members={members} catalog={catalog} access={buildAccess} store={supabaseGearStore(buildAccess.memberIds)} teams={templates} isAdmin={isAdmin}
-            leaderType={leader?.weaknessType ?? null} onChanged={reloadBuilds} />
+          <GearManager members={members} catalog={catalog} access={buildAccess} store={{ ...supabaseGearStore(buildAccess.memberIds), setTeamDefault: setTeamDefaultGear }} teams={templates} isAdmin={isAdmin}
+            leaderType={leader?.weaknessType ?? null} onChanged={reload} />
         </Suspense>
       )}
 

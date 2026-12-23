@@ -158,13 +158,13 @@ test("gear: reads this guild's gym only, after the bot's context check", async (
     [`${REST}gym_discord_integrations`]: () => Response.json([{ gym_id: GYM }]),
     [`${REST}gym_member_gear_sets`]: () => Response.json([{ id: SET, name: "Fire", is_default: true, slots, notes: "", updated_at: "t", gym_roster_members: { member_slug: "ryan" } }]),
     [`${REST}gym_member_team_gear`]: () => Response.json([{ team_id: TEAM, gear_set_id: null, gym_roster_members: { member_slug: "ryan" } }]),
-    [`${REST}gym_team_templates`]: () => Response.json([{ id: TEAM, name: "Fire team", types: ["Fire"], slots: [{ pairId: "1|1" }] }]),
+    [`${REST}gym_team_templates`]: () => Response.json([{ id: TEAM, name: "Fire team", types: ["Fire"], default_gear: "sync", notes: "private", slots: [{ pairId: "1|1" }] }]),
   });
   const res = await handleActivityApi(authed("/api/activity/gear"), env, deps(fetch));
   assert.deepEqual(await res.json(), {
     gearSets: [{ id: SET, memberSlug: "ryan", name: "Fire", isDefault: true, slots, notes: "", updatedAt: "t" }],
     teamGear: [{ memberSlug: "ryan", teamId: TEAM, gearSetId: null }],
-    teams: [{ id: TEAM, name: "Fire team", types: ["Fire"], slots: [{ pairId: "1|1", alternates: [] }] }],
+    teams: [{ id: TEAM, name: "Fire team", types: ["Fire"], defaultGear: "sync", slots: [{ pairId: "1|1", alternates: [] }] }],
   });
   const reads = calls.filter((c) => c.url.startsWith(REST));
   assert.ok(reads[0]!.url.endsWith("rpc/read_discord_activity_context"), "context check first");

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { MemberBuild, OpenBuild } from "./lib/battle-builds";
 import type { GymChallenge, PairCatalog } from "./types";
+import { GYM_GEAR_KINDS, GYM_GEAR_KIND_LABELS, type GymGearKind } from "../shared/gear-sets.mjs";
 import { shortLabel } from "./lib/pair-label";
 import { filterPairs, NO_FILTER } from "./lib/roster-edit";
 import { PairTile } from "./PairTile";
@@ -221,6 +222,12 @@ export function TeamEditor({
         <label className="field span-2">
           <span>Name (optional)</span>
           <input value={team.name} maxLength={80} placeholder={autoName || "Named after its pairs"} onChange={(e) => setTeam((t) => ({ ...t, name: e.target.value }))} />
+        </label>
+        <label className="field span-2">
+          <span>Gym default gear</span>
+          <select value={team.defaultGear ?? "moves"} onChange={(e) => setTeam((t) => ({ ...t, defaultGear: e.target.value as GymGearKind }))}>
+            {GYM_GEAR_KINDS.map((k) => <option key={k} value={k}>{GYM_GEAR_KIND_LABELS[k]}</option>)}
+          </select>
         </label>
         <label className="field span-2">
           <span>Notes</span>

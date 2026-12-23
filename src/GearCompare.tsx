@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EngineGearCatalog, EngineGearPiece, EngineGearSlot, EngineResolvedGear } from "@battleplanner/engine";
 import {
-  GEAR_SLOTS, GEAR_TYPE_NAMES, emptyGearSlots, gearSetLines, gearSetProblems, gearStatLabel, gearTypeId, newGearSet, resolvedGearText, teamAttackTypeId,
+  GEAR_SLOTS, GEAR_TYPE_NAMES, emptyGearSlots, gearSetLines, gearSetProblems, gearStatLabel, gearTypeId, gymGearSet, newGearSet, resolvedGearText, teamAttackTypeId,
   type GearSet, type GearSlots,
 } from "../shared/gear-sets.mjs";
 import { fieldTeam } from "../shared/team-fielding.mjs";
@@ -17,7 +17,7 @@ import {
 } from "./lib/gear-compare";
 import type { ImportedPair } from "./types";
 
-const TYPE_GEAR = "type", NO_GEAR = "none", OWN_PAIRS = "";
+const TYPE_GEAR = "type", NO_GEAR = "none", GYM_MOVES = "gym-moves", GYM_SYNC = "gym-sync", OWN_PAIRS = "";
 const typeGear = (): GearSlots => ({ Bandana: { kind: "type", typeId: null }, Bracelet: { kind: "type", typeId: null }, Pin: { kind: "type", typeId: null } });
 
 interface Side { source: string; slots: GearSlots; edited: boolean }
@@ -41,7 +41,9 @@ interface Props {
 }
 
 export default function GearCompare({ kit, gc, memberSlug, memberName, sets, teams, roster, builds, label, leaderType, onSave }: Props) {
-  const slotsOf = (source: string): GearSlots => (source === TYPE_GEAR ? typeGear() : source === NO_GEAR ? emptyGearSlots()
+  const slotsOf = (source: string): GearSlots => (source === GYM_MOVES || source === GYM_SYNC
+    ? structuredClone(gymGearSet(attackTypeId, source === GYM_SYNC ? "sync" : "moves")?.slots ?? emptyGearSlots())
+    : source === TYPE_GEAR ? typeGear() : source === NO_GEAR ? emptyGearSlots()
     : structuredClone({ ...emptyGearSlots(), ...sets.find((s) => s.id === source)?.slots }));
   const pick = (source: string): Side => ({ source, slots: slotsOf(source), edited: false });
   const [sides, setSides] = useState<Record<SideKey, Side>>(() => {
@@ -69,6 +71,14 @@ export default function GearCompare({ kit, gc, memberSlug, memberName, sets, tea
     return kit.index.find((p) => p.id === id)?.typeId ?? null;
   }, [kit, pairIds]);
   const attackTypeId = situation.attackTypeId ?? teamAttackTypeId(team) ?? (team ? gearTypeId(leaderType) : null) ?? firstPairType;
+
+  // An unedited gym default follows the type the team attacks with.
+  useEffect(() => {
+    setSides((prev) => {
+      const follow = (s: Side) => (!s.edited && (s.source === GYM_MOVES || s.source === GYM_SYNC) ? pick(s.source) : s);
+      return { a: follow(prev.a), b: follow(prev.b) };
+    });
+  }, [attackTypeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setProblems = (s: Side) => [...gearSetProblems({ ...newGearSet(memberSlug), slots: s.slots }),
     ...kit.engine.teamGearSetProblems(gc, s.slots as Record<EngineGearSlot, EngineGearPiece | null>)].filter((t, i, all) => all.indexOf(t) === i);
@@ -176,6 +186,8 @@ function SidePanel({ name, side, sets, kit, gc, problems, memberSlug, onPick, on
       <label className="field"><span>{name}</span>
         <select value={side.source} onChange={(e) => onPick(e.target.value)}>
           {sets.map((s) => <option key={s.id} value={s.id}>{s.isDefault ? "★ " : ""}{s.name}</option>)}
+          <option value={GYM_MOVES}>Gym default: moves ↑ 30%</option>
+          <option value={GYM_SYNC}>Gym default: sync moves ↑ 30%</option>
           <option value={TYPE_GEAR}>3★ type gear of the team's type</option>
           <option value={NO_GEAR}>No gear</option>
         </select></label>
