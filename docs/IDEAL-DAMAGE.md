@@ -66,3 +66,16 @@ Break raises ordinary moves (×1.5), not syncs.
 - A Field EX sets the normal, not the EX, field; a Multi EX lowers its type's rebuff by one after its first sync.
 
 Passives the engine can't calculate are listed on the card as "Not counted".
+
+## The website's Damage check
+
+Builds & Damage › Damage check opens on the same prepared state (`runIdealCheck` in `src/lib/battle-engine.ts`, `teamIdealDamage` in
+`shared/ideal-damage.mjs`), with these differences from the card:
+
+- The saved team with one member's levels, builds and gear, instead of 5/5 and the best grid. The three pairs are the only ones that set anything up.
+- A unit of the chosen circuit: its Def and Sp. Def, passives, weather, immunities and the battle's rule. "Zero damage when unaffected" is taken as met.
+- Three opponents on the field, so attacks that hit all of them have their multi-target decay. Damage is per target.
+- Attacks of another type than the weakness aren't supereffective, and the baseline rebuff doesn't apply to them.
+- Every attack of all three pairs. "Always caps from" is shown up to 20 sync buffs.
+
+"Conditions: Battle start" shows the first action of the battle instead, with the enemy state entered by hand.

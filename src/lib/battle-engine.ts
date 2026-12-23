@@ -3,10 +3,11 @@
 // or build editor opens, so the engine and its data stay out of the main bundle.
 import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
+import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
-import { resolveBuild, type MemberBuild } from "./battle-builds";
+import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
 import { DISTRIBUTION_ASSUMPTION, damageDistribution, rollStats, rollsFromRange, type DamageStats, type RollHit } from "./damage-distribution";
 import {
   buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
@@ -111,7 +112,7 @@ export function gridCellLabel(kit: BattleKit, pair: EnginePair, abilityId: strin
 
 /* ---------------- Team preparation (damage check and simulator) ---------------- */
 
-export interface DamageCheckSlot { pairId: string; label: string; roster: ImportedPair | null; build: MemberBuild | null }
+export interface DamageCheckSlot { pairId: string; label: string; roster: ImportedPair | null; build: MemberBuild | null; /** Whose roster it is, for messages. */ owner?: string }
 export interface ProtectionCheck extends MappedEffect { bypassedBy: string[] }
 export type GearedBuild = BridgedBuild<EnginePair> & { resolvedGear?: EngineResolvedGear };
 export interface PreparedTeam {
@@ -128,6 +129,12 @@ export interface PreparedTeam {
  * build's manual gear numbers are used. Omitted = manual numbers.
  */
 export interface TeamGearInput { choice: GearChoice; attackTypeId: number | null }
+
+/** Why part of a build's grid is off: the pair's level, and where that level comes from. */
+export function gridCutText(slot: Pick<DamageCheckSlot, "label" | "build" | "owner">, { settings, sources }: Pick<ResolvedBuild, "settings" | "sources">, cells: number): string {
+  const where = sources.moveLevel === "build" ? `in the build "${slot.build?.name}"` : `on ${slot.owner ? `${slot.owner}'s` : "the selected"} roster`;
+  return `${slot.label} is ${settings.moveLevel}/5 ${where}, so ${cells} grid cell${cells > 1 ? "s" : ""} of the build can't be used.`;
+}
 
 /** Resolve three slots to engine builds (crosswalk, saved builds, roster, gear set), with every assumption. */
 export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: TeamGearInput, loadedKit?: BattleKit): Promise<PreparedTeam> {
@@ -156,7 +163,7 @@ export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: Team
     assumptions.push(...resolved.assumptions);
     // A grid made for a higher move level is cut to what this player can turn on; the engine refuses it otherwise.
     const { selection, removed } = pruneSelection(pair as unknown as Parameters<typeof pruneSelection>[0], resolved.settings.gridCellIds, resolved.settings.moveLevel);
-    if (removed.length) gridProblems.push(`${slot.label}: ${removed.length} grid cell${removed.length > 1 ? "s" : ""} left out at move level ${resolved.settings.moveLevel}.`);
+    if (removed.length) gridProblems.push(gridCutText(slot, resolved, removed.length));
     const build: GearedBuild = engineBuild(pair, { ...resolved.settings, gridCellIds: selection });
     if (gearSet && catalog) {
       build.resolvedGear = kit.engine.resolvePairGear(catalog, gearSet.slots, pair, { attackTypeId: gear!.attackTypeId });
@@ -254,6 +261,37 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
     });
   }
   return { rows, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), syncBuffRanks, gridProblems: team.gridProblems, data: kit.manifest };
+}
+
+/* ---------------- Damage with everything prepared ---------------- */
+
+export interface IdealCheckResult {
+  /** The team's pairs, strongest first, with their attacks (sync move first). */
+  pairs: Array<{ pairId: string; label: string; attacks: IdealAttack[] }>;
+  assumptions: string[];
+  unmodelled: string[];
+  protections: ProtectionCheck[];
+  gridProblems: string[];
+  data: BattleDataManifest;
+}
+
+/**
+ * Every attack of the team with everything prepared, as on the bot's /compare card (shared/ideal-damage.mjs), but with this member's builds and gear
+ * and against a unit of the circuit with its passives and the battle's rule. Three opponents on the field, damage per target.
+ */
+export async function runIdealCheck(input: Pick<DamageCheckInput, "slots" | "unit" | "battle" | "gear"> & { syncBuffs: number }, loadedKit?: BattleKit): Promise<IdealCheckResult> {
+  const team = await prepareTeam(input.slots, input.gear, loadedKit);
+  const { kit, builds } = team;
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, { affected: true }, input.battle);
+  const weather = fields.find((f) => f.kind === "weather")?.id.toLowerCase();
+  const pairs = teamIdealDamage(kit, builds, { syncBuffs: input.syncBuffs, target: { enemy, weaknessTypeId, weather, count: 3 } });
+  return {
+    pairs: pairs.map(({ index, attacks }) => ({ pairId: input.slots[index]!.pairId, label: team.labels[index]!, attacks })),
+    // The enemy's own line states the ranks entered for the battle start; here they are the prepared ones.
+    assumptions: [...team.assumptions, ...enemyAssumptions.slice(1),
+      `Prepared: ${input.syncBuffs} sync buffs, ↑ Next ${DEFAULT_SETUP.next}, own stats +6, Def and Sp. Def −6 where they can be lowered, weakness rebuff −${DEFAULT_SETUP.rebuff} before the team's own, critical hit, full HP. Fields, circles, statuses and Supereffective ↑ Next only when the team sets them.`],
+    unmodelled, protections: protectionChecks(team, kit.engine.mechanicsByTeam(builds, kit.mechanics), modelled), gridProblems: team.gridProblems, data: kit.manifest,
+  };
 }
 
 /* ---------------- Simulator ---------------- */

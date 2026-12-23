@@ -1,0 +1,82 @@
+// The damage check with everything prepared (runIdealCheck), against BattlePlanner's engine and the bot's /compare numbers.
+//   npm.cmd run test:ideal-damage
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { pathToFileURL } from "node:url";
+import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import { DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, maxedBuild } from "../../shared/ideal-damage.mjs";
+import { newBuild } from "../../src/lib/battle-builds";
+import { gridCutText, runIdealCheck, type BattleKit, type DamageCheckSlot, type EngineIndexPair, type EnginePair } from "../../src/lib/battle-engine";
+import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
+import { atLevel } from "../../src/lib/rotation-compare";
+import type { ImportedPair } from "../../src/types";
+import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
+
+const root = findBattlePlannerRoot();
+const dataDir = join("public", "battle-data");
+const skip = root && existsSync(join(dataDir, "manifest.json")) ? false : "needs a BattlePlanner checkout and npm.cmd run battle:data";
+const json = (file: string) => JSON.parse(readFileSync(join(dataDir, file), "utf8"));
+
+async function testKit(): Promise<BattleKit> {
+  const files = ["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "proc-chance", "scenario", "optimize-grid", "forms", "multistrike"];
+  const parts = await Promise.all(files.map((f) => import(pathToFileURL(join(root!, "src", "engine", `${f}.ts`)).href)));
+  const engine = Object.assign({ available: true }, ...parts.map((p) => ({ ...p })));
+  const index = json("index.json") as EngineIndexPair[];
+  const raw = json("mechanics.json");
+  return {
+    engine, index, manifest: json("manifest.json"),
+    mechanics: { passives: engine.resolvePassiveMechanics(raw.passives), gridAbilities: new Map(raw.gridAbilities.map((g: { abilityId: string; mechanic: unknown }) => [g.abilityId, g.mechanic])) },
+    passiveNames: new Map(), passiveTexts: new Map(raw.passives.map((p: { id: number }) => [p.id, p])), gridMechanics: new Map(),
+    crosswalk: (ids) => buildPairCrosswalk(ids, index),
+    loadPair: async (id) => json(`pairs/${id}.json`) as EnginePair,
+    gearCatalog: async () => null,
+  };
+}
+const kit = skip ? null : await testKit();
+
+// Sabi & Rhyperior attacks (physical Ground), with Rika & Great Tusk and Red (1996).
+const IDS = ["247|0464", "201|0984", "084|0025|2"];
+const unit = (over: Partial<ExportUnit> = {}): ExportUnit => ({ position: "center", hp: 9_000_000, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300,
+  weakness: "Ground", focus: null, passives: [], adjustments: [], damageReduction: null, ...over });
+// Only Sabi has superawakening.
+const slots = (level = 10): DamageCheckSlot[] => IDS.map((pairId) => ({ pairId, label: pairId, owner: "Ryan", roster: atLevel(null, pairId, pairId === IDS[0] ? level : Math.min(5, level)) as ImportedPair,
+  build: { ...newBuild(pairId, null), potential: 20, luckySkillId: 13016403, gear: { attack: 100, specialAttack: 100, moveDamagePercent: 20, syncDamagePercent: 20 } } }));
+const check = (over: Partial<ExportUnit> = {}, rule: string | null = null, level = 10) =>
+  runIdealCheck({ slots: slots(level), unit: unit(over), battle: { rule, units: [unit(over)] }, syncBuffs: 5 }, kit!);
+const sabi = (r: Awaited<ReturnType<typeof check>>) => r.pairs.find((p) => p.pairId === IDS[0])!.attacks;
+
+test("the same builds and boss give the number of the bot's card", { skip }, async () => {
+  const [sync] = sabi(await check());
+  const pairs = await Promise.all(IDS.map((id) => kit!.loadPair(kit!.crosswalk(IDS).byGvgId.get(id)!)));
+  const card = evaluateIdeal(kit as never, pairs.map((p) => maxedBuild(p as never)) as never, pairs[0]!.syncMove as never, { ...DEFAULT_SETUP });
+  assert.equal(sync!.attack.kind, "sync");
+  assert.equal(sync!.first!.max, card.max);
+  assert.ok(sync!.conditions.includes("EX Ground Zone"));
+});
+test("buffs to cap is the first count at which the lowest roll caps", { skip }, async () => {
+  const [sync] = sabi(await check());
+  const at = async (syncBuffs: number) => sabi(await runIdealCheck({ slots: slots(), unit: unit(), battle: { rule: null, units: [unit()] }, syncBuffs }, kit!))[0]!.first!.min;
+  const n = sync!.first!.buffsToCap!;
+  assert.ok(await at(n) >= DAMAGE_CAP && await at(n - 1) < DAMAGE_CAP);
+});
+test("the opponent's rule, protections and defense count", { skip }, async () => {
+  const plain = sabi(await check()), blocked = sabi(await check({}, "Zero physical damage"));
+  assert.equal(blocked[0]!.first!.max, 0);
+  assert.ok(sabi(await check({ defense: 166 }))[0]!.first!.max < plain[0]!.first!.max);
+  assert.ok(sabi(await check({ passives: ["Unbending"] }))[0]!.first!.max < plain[0]!.first!.max);
+  // The team is taken to have met "zero damage when unaffected".
+  assert.equal(sabi(await check({}, "Zero damage when unaffected"))[0]!.first!.max, plain[0]!.first!.max);
+});
+test("attacks of another type aren't supereffective", { skip }, async () => {
+  const ground = sabi(await check()), water = sabi(await check({ weakness: "Water" }));
+  assert.ok(water[0]!.first!.max < ground[0]!.first!.max / 2);
+  assert.equal(sabi(await check({ weakness: "Water" }, "Zero damage when not super effective"))[0]!.first!.max, 0);
+});
+test("levels come from the roster", { skip }, async () => {
+  assert.ok(sabi(await check({}, null, 1))[0]!.first!.max < sabi(await check())[0]!.first!.max);
+  assert.equal(gridCutText({ label: "Florian & Ogerpon", build: null, owner: "Ryan" }, { settings: { moveLevel: 1 }, sources: { moveLevel: "roster" } } as never, 8),
+    "Florian & Ogerpon is 1/5 on Ryan's roster, so 8 grid cells of the build can't be used.");
+  assert.match(gridCutText({ label: "A", build: { name: "Mine" } as never }, { settings: { moveLevel: 2 }, sources: { moveLevel: "build" } } as never, 1), /in the build "Mine", so 1 grid cell /);
+});

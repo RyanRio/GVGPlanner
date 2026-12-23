@@ -65,7 +65,7 @@ export function playerTeam(rotation: Rotation, member: ImportedMember, mode: Bui
     if (build && choice.level !== null) build = { ...build, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null };
     const progress = roster ? resolveBuild(rotation.labels[i]!, roster, build).settings : null;
     return {
-      slot: { pairId, label: rotation.labels[i]!, roster, build },
+      slot: { pairId, label: rotation.labels[i]!, roster, build, owner: member.displayName },
       investment: progress ? `${progress.moveLevel + progress.superawakening}${progress.isEx ? "EX" : ""}${progress.exRoleUnlocked ? "R" : ""}` : roster ? buildLabel(roster) : "–",
       buildName: build ? (build.id === "rotation" ? build.name : build.memberSlug === member.id ? build.name : build.memberSlug === null ? `Gym: ${build.name}` : `${build.memberSlug}: ${build.name}`) : "No build",
     };

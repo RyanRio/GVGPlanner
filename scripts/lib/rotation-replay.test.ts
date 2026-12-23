@@ -125,7 +125,7 @@ test("a player at the recorded levels and builds matches; less investment does l
   assert.equal((await play([5, 3, 5], "same")).total, recorded.total);
   const low = await play([1, 3, 5], "own");
   assert.ok(low.total < recorded.total * 0.95, `${low.total} vs ${recorded.total}`);
-  assert.ok(low.notes.some((n) => /left out at move level 1/.test(n)), low.notes.join(" "));
+  assert.ok(low.notes.some((n) => /is 1\/5 on p.s roster/.test(n)), low.notes.join(" "));
   // Trying a 5/5 on that roster gives the recorded damage again; superawakening adds more.
   const tried = await play([1, 3, 5], "own", [{ level: 5, buildId: null }, { level: null, buildId: null }, { level: null, buildId: null }]);
   assert.equal(tried.total, recorded.total);

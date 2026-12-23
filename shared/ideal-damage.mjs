@@ -152,13 +152,23 @@ export function moveTiming(move) {
 const isDamaging = (move) => move && (move.category === "Physical" || move.category === "Special") && move.basePower > 0;
 export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group) && moveTiming(m).usable) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
 
+/** Conditions and lowered stats an enemy can't get are left out of what a team sets up. */
+const immuneTo = (enemy, kind) => new Set((kind === "stat" ? enemy.statDropImmunities : enemy.conditionImmunities) ?? []);
+
 /**
  * Best evaluation of one attack over the team's field and status choices (only one weather, terrain or zone, and one status, at a time).
  * `only` = { field, status } of an earlier result: just that choice, for searches that evaluate an attack many times.
+ * `setup.target` = { enemy, weaknessTypeId, weather, count }: a real opponent of a battle instead of the plain boss, with its own Def, protections,
+ * battle rules and weather, `count` of them on the field. Results are per target.
  */
 export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false, syncBuffs = setup.syncBuffs, only = null } = {}) {
   const { engine, mechanics } = kit;
   const cond = teamConditions(builds, kit, { afterFirstSync });
+  const target = setup.target ?? null, foe = target?.enemy ?? {};
+  const noDrop = immuneTo(foe, "stat"), noCondition = immuneTo(foe, "condition");
+  cond.statuses = cond.statuses.filter((x) => !noCondition.has(x));
+  cond.interference = cond.interference.filter((x) => !noCondition.has(x));
+  cond.lowered = cond.lowered.filter((key) => !noDrop.has(key.replace(/Rank$/, "")));
   const isSync = builds[0].pair.syncMove?.id === move.id;
   let pairs = builds.map((b) => b.pair);
   // A pair that Mega Evolves with its sync move attacks in its Mega form, and stays in it.
@@ -167,7 +177,9 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
   const team = builds.map((b, i) => ({ ...b, pair: pairs[i] }));
   const type = move.typeId;
   const category = move.category === "Physical" ? "physical" : "special";
-  const rebuff = Math.min(3, setup.rebuff + (cond.rebuffs[type] ?? 0));
+  const superEffective = !target || type === target.weaknessTypeId;
+  // Whoever went before lowers the rebuff of the type the opponent is weak to.
+  const rebuff = Math.min(3, (superEffective ? setup.rebuff : 0) + (cond.rebuffs[type] ?? 0));
   // The engine adds the attacker's own entry rebuffs by itself; the enemy's rank is stated so that the sum is `rebuff`.
   const byEngine = pairs[0].passiveSkillIds.concat(passiveIds(team[0], kit).filter((id) => !pairs[0].passiveSkillIds.includes(id)))
     .flatMap((id) => mechanics.passives.get(id) ?? []).filter((m) => m.kind === "type-rebuff-change" && m.target === "opponents" && m.type === typeName(type)).reduce((sum, m) => sum - m.ranks, 0);
@@ -177,17 +189,17 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
   const run = (field, status) => engine.evaluateAttack({
     focal: team[0], partners: [team[1], team[2]], moveId: move.id,
     enemy: {
-      defense: BOSS.defense, specialDefense: BOSS.specialDefense, defenseRank: -6, specialDefenseRank: -6,
-      statReductionMitigations: { defense: BOSS.undone, specialDefense: BOSS.undone }, typeRebuffRanks: { [type]: byEngine - rebuff },
+      defense: BOSS.defense, specialDefense: BOSS.specialDefense, statReductionMitigations: { defense: BOSS.undone, specialDefense: BOSS.undone }, ...foe,
+      defenseRank: noDrop.has("defense") ? 0 : -6, specialDefenseRank: noDrop.has("specialDefense") ? 0 : -6, typeRebuffRanks: { [type]: byEngine - rebuff },
       // A cheer from a player who went before (PoMaTools's "GvG Cheer Up", +50%): added to the same sum as the passives' boosts, as the engine does with this battle rule.
-      ...(setup.cheer ? { damageRules: [{ kind: "super-effective-power-bonus", additive: setup.cheer / 100 }] } : {}),
+      ...(setup.cheer ? { damageRules: [...(foe.damageRules ?? []), { kind: "super-effective-power-bonus", additive: setup.cheer / 100 }] } : {}),
       ...Object.fromEntries(cond.lowered.map((key) => [key, -6])), conditions: [...(status ? [status] : []), ...cond.interference],
     },
     state: {
       currentHPPercent: 100, attackRank: 6, specialAttackRank: 6, defenseRank: 6, specialDefenseRank: 6, speedRank: 6, accuracyRank: 6, evasivenessRank: 6, criticalRateRank: 3,
-      critical: true, syncBuffRanks: syncBuffs, superEffective: true, weaknessTypeId: type, superEffectiveUpNext: Boolean(cond.superEffectiveNext),
-      physicalMovesUpNext: setup.next, specialMovesUpNext: setup.next, syncMoveUpNext: setup.next, moveGaugeUsed: 6, targetCount: 1, ignoreAoeDecay: false,
-      weather: field?.kind === "weather" ? field.weather : "none", ...(field?.kind === "weather" ? { weatherVariant: field.ex ? "ex" : "normal" } : {}),
+      critical: true, syncBuffRanks: syncBuffs, superEffective, weaknessTypeId: target?.weaknessTypeId ?? type, superEffectiveUpNext: Boolean(cond.superEffectiveNext),
+      physicalMovesUpNext: setup.next, specialMovesUpNext: setup.next, syncMoveUpNext: setup.next, moveGaugeUsed: 6, targetCount: target?.count ?? 1, ignoreAoeDecay: false,
+      weather: field?.kind === "weather" ? field.weather : target?.weather ?? "none", ...(field?.kind === "weather" ? { weatherVariant: field.ex ? "ex" : "normal" } : {}),
       terrainTypeId: field?.kind === "terrain" ? field.typeId : null, ...(field?.kind === "terrain" ? { terrainVariant: field.ex ? "ex" : "normal" } : {}),
       zoneTypeId: field?.kind === "zone" ? field.typeId : null, ...(field?.kind === "zone" ? { zoneVariant: field.ex ? "ex" : "normal" } : {}),
       circleDamageBoost: engine.circleMultiplier(circleIds, category, pairs) - 1, alliedCircleActive: circleIds.length > 0, alliedCircleIds: circleIds,
@@ -200,10 +212,10 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
   // A field that boosts nothing leaves the damage alone, so ties keep the earlier choice: none.
   for (const field of only ? [only.field] : [null, ...cond.fields]) for (const status of only ? [only.status] : [null, ...cond.statuses]) {
     const evaluation = run(field, status);
-    const max = evaluation.scoreRolls.at(-1).damage;
-    if (!best || max > best.max) best = { max, min: evaluation.scoreRolls[0].damage, evaluation, field, status };
+    const max = evaluation.scoreRolls.at(-1).damage / evaluation.targetsHit;
+    if (!best || max > best.max) best = { max, min: evaluation.scoreRolls[0].damage / evaluation.targetsHit, evaluation, field, status };
   }
-  return { ...best, conditions: cond, rebuff, circles: circleIds.filter((id) => engine.circleMultiplier([id], category, pairs) > 1), category };
+  return { ...best, conditions: cond, rebuff, superEffective, circles: circleIds.filter((id) => engine.circleMultiplier([id], category, pairs) > 1), category };
 }
 
 /** Grids that serve this attack: first the partners' team-wide boosts, then the attacker's own. */
@@ -297,7 +309,13 @@ function attackRow(kit, builds, move, setup) {
   const isMove = setup.attack === "move", timing = isMove ? moveTiming(move) : { before: true, after: true };
   const at = (afterFirstSync) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync });
   // Sync buffs until even the lowest roll reaches the cap; the engine multiplies by 1 + buffs / 2, so every step only adds damage.
-  const buffsToCap = (afterFirstSync) => { for (let n = 0; n <= 60; n++) if (evaluateIdeal(kit, builds, move, setup, { afterFirstSync, syncBuffs: n }).min >= DAMAGE_CAP) return n; return null; };
+  const buffsToCap = ({ field, status }, afterFirstSync) => {
+    const caps = (syncBuffs) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync, syncBuffs, only: { field, status } }).min >= DAMAGE_CAP;
+    let low = 0, high = 60;
+    if (!caps(high)) return null;
+    while (low < high) { const middle = (low + high) >> 1; if (caps(middle)) high = middle; else low = middle + 1; }
+    return low;
+  };
   const first = timing.before ? at(false) : null, later = timing.after ? at(true) : null;
   // The conditions on the card: a sync's are the first one's, a move's those of its best moment.
   const shown = isMove ? later ?? first : first;
@@ -305,12 +323,12 @@ function attackRow(kit, builds, move, setup) {
     shown,
     row: {
       attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(move) : [] },
-      first: first && { ...summary(first), buffsToCap: buffsToCap(false) },
-      later: later && { ...summary(later), buffsToCap: buffsToCap(true) },
+      first: first && { ...summary(first), buffsToCap: buffsToCap(first, false) },
+      later: later && { ...summary(later), buffsToCap: buffsToCap(later, true) },
       conditions: [
-        ...(shown.field ? [shown.field.label] : []), ...shown.circles, `rebuff −${shown.rebuff}`,
+        ...(shown.field ? [shown.field.label] : []), ...shown.circles, ...(shown.rebuff || !setup.target ? [`rebuff −${shown.rebuff}`] : []),
         ...(isMove && shown.conditions.breaks.includes(shown.category) ? [`${shown.category === "physical" ? "Physical" : "Special"} Move Break`] : []),
-        ...(shown.conditions.superEffectiveNext ? ["Supereffective ↑ Next"] : []), ...(shown.status ? [`target ${shown.status}`] : []),
+        ...(shown.superEffective && shown.conditions.superEffectiveNext ? ["Supereffective ↑ Next"] : []), ...(shown.status ? [`target ${shown.status}`] : []),
       ],
       boosts: powerBoosts(kit, builds, shown.evaluation),
       grid: gridSkills(kit, builds[0]),
@@ -319,7 +337,7 @@ function attackRow(kit, builds, move, setup) {
     },
   };
 }
-const strongest = (row) => Math.max(row.first?.max ?? 0, row.later?.max ?? 0);
+export const strongest = (row) => Math.max(row.first?.max ?? 0, row.later?.max ?? 0);
 
 /**
  * One row of the comparison: the sync move, or the strongest attack move with the pair's `others` behind it (same team, each with its own best
@@ -358,6 +376,21 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
     awakening: builds[0].superawakeningLevel,
     others: others.map((o) => o.row),
   };
+}
+
+/**
+ * Every attack of a team as it is: the given builds with their own levels, grids and gear, against `setup.target`. One entry for each pair, strongest
+ * first, with its attacks: the sync move, then the moves from strongest to weakest.
+ */
+export function teamIdealDamage(kit, builds, given = {}) {
+  return builds.map((focal, index) => {
+    const team = [focal, ...builds.filter((_, i) => i !== index)];
+    const rows = (attack) => attacksOf(focal.pair, attack).map((move) => {
+      const { row, shown } = attackRow(kit, team, move, { ...DEFAULT_SETUP, ...given, attack });
+      return { ...row, targetsHit: shown.evaluation.targetsHit };
+    });
+    return { index, attacks: [...rows("sync"), ...rows("move").sort((a, b) => strongest(b) - strongest(a))] };
+  }).sort((a, b) => Math.max(0, ...b.attacks.map(strongest)) - Math.max(0, ...a.attacks.map(strongest)));
 }
 
 /** Names of the selected grid passives that change damage (stat and power cells are left out). */
