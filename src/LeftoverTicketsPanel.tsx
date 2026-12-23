@@ -45,7 +45,7 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
           </p>
           <small>{damageValueText(use.damage, formatDamage)} · {damageValueTitle(use.damage)}</small>
           <small>
-            Builds {use.builds.join(" / ")}
+            Builds {use.builds.join(" / ")}{use.role && ` · ${use.role.text}`}
             {use.scheduled && (use.scheduled.day === null
               ? <span className="suggestion-over"> · {describeUnfit(use.scheduled)}</span>
               : ` · day ${use.scheduled.day}`)}
@@ -64,7 +64,7 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
       <p className="helper">
         The best remaining use for each member's unplanned tickets, lowest circuit first. Suggestions count on each other, so two members aren't sent
         to finish the same battle; a "finishes" tag relies on the others too. They are worked out again after each Add. Damage is a rough average. Opening-lineup battles are left to their crew.
-        Weaker rosters are preferred on early circuits and stronger ones on late circuits (roster 1 is the strongest, by how many leaders they have a saved team for at useful move levels).
+        Players are preferred where their role fits. For players without one, weaker rosters are preferred on early circuits and stronger ones on late circuits (roster 1 is the strongest).
       </p>
       {open && !members.length && <p className="helper">No unplanned tickets.</p>}
       <div className="suggestion-list">

@@ -42,7 +42,7 @@ export function AttackSuggestionsPanel({ input, slot, circuit, catalog, memberNa
           <small>{damageValueText(s.damage, formatDamage)} · {damageValueTitle(s.damage)}</small>
           {s.own && <small>Own runs ({s.own.runs}): {formatDamage(s.own.center)} center · {formatDamage(s.own.side)} sides</small>}
           <small>
-            Builds {s.builds.join(" / ")} · {tickets(s.unplanned)} unplanned · roster {s.roster.rank} of {s.roster.of}
+            Builds {s.builds.join(" / ")} · {tickets(s.unplanned)} unplanned · {s.role ? s.role.text : `roster ${s.roster.rank} of ${s.roster.of}`}
             {copies.length > 0 && <span className={total > s.unplanned ? "suggestion-over" : undefined}> · {total} if also copied to later circuits</span>}
           </small>
         </div>
@@ -60,8 +60,8 @@ export function AttackSuggestionsPanel({ input, slot, circuit, catalog, memberNa
       {result?.state === "open" && (<>
         <p className="helper">
           Each member's best saved team for what this battle still needs. Damage is a rough average, so close figures count as equal and the
-          member with more unplanned tickets comes first. Weaker rosters move up on early circuits and stronger ones on late circuits (roster 1 is the
-          strongest, by how many leaders they have a saved team for at useful move levels).
+          member with more unplanned tickets comes first. Players move up where their role fits and down elsewhere. For players without one, weaker rosters move up on
+          early circuits and stronger ones on late circuits (roster 1 is the strongest).
           {copies.length > 0 && ` Filling later circuits would copy this battle to C${copies.join(", C")}.`}
         </p>
         {!result.members.length && !result.unknown.length && <p className="helper">No member with tickets left can field a saved attack team that fits this battle.</p>}

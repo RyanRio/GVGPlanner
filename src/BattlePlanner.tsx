@@ -1,4 +1,4 @@
-import { ChallengeStrategyEditor } from "./ChallengeStrategyEditor";
+import { PlayerRoles } from "./PlayerRoles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 import type {
@@ -424,6 +424,9 @@ export default function BattlePlanner({
     challenge, plan, reports, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, checker,
     availableDays, fromDay: currentDay && currentDay > 0 ? currentDay : 1,
   } : null, [checker, isAdmin, challenge, plan, reports, members, teamLibrary, availableDays, currentDay]);
+  const roleInput = useMemo(() => suggestionInput && {
+    challenge, plan, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, cells: suggestionInput.cells, earlier: earlierDamage, availableDays,
+  }, [suggestionInput, challenge, plan, members, teamLibrary, earlierDamage, availableDays]);
   const playerRows = useMemo(
     () =>
       budgetPlayers.map((m) => ({
@@ -811,13 +814,16 @@ export default function BattlePlanner({
       </section>
 
       {view === "battle-plan" && (
-        <ChallengeStrategyEditor
+        <PlayerRoles
+          key={challenge.id}
           strategy={plan.strategy ?? emptyStrategy()}
           challenge={challenge}
+          circuitCount={plan.circuitCount}
           members={members}
           catalog={catalog}
+          input={roleInput}
           readOnly={!isAdmin || busy}
-          onChange={(strategy) => change({ ...plan, strategy })}
+          onChange={(strategy, summary) => { change({ ...plan, strategy }); if (summary) setMessage(summary); }}
         />
       )}
       {view === "teams" ? (

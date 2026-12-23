@@ -242,7 +242,7 @@ Use **Challenge Admin** on the development frontend (for example `http://127.0.0
 
 The gym's No. 5 assignment outline is saved as a preparation draft with eight type-labelled battles, 23 high-level allocations and a six-member day-one pool. **Planning challenge** selects upcoming events without changing the gym's current challenge; `?plan=<challenge UUID>` links directly to one. Save/close any unsaved plan/report before switching.
 
-Ticket targets in **Player allocations & day-one pool** are event budgets, not additional spent/reserved tickets. Exact attempts remain in the rotation editor. Conditional helpers and instructions preserve unresolved availability and pair variants. Workbook exports include an Allocations sheet.
+Ticket targets in **Player roles** (formerly Player allocations & day-one pool; docs/ROLE-ALLOCATION.md) are event budgets, not additional spent/reserved tickets. Exact attempts remain in the rotation editor. Conditional helpers and instructions preserve unresolved availability and pair variants. Workbook exports include an Allocations sheet.
 
 No. 5 was absent from the checked upstream datamine revision, so this preparation draft deliberately has no imported HP/stat rows or asserted leader identities/rule rotation. Its notes begin `[Preparation draft]`; the board displays pending battle details until authoritative metadata is supplied. `npx tsx scripts/prepare-no5-assignments.ts` creates a preview; `--apply` imports allocations idempotently without changing the current challenge or inventing attempts. `scripts/lib/live-catalog.integration.sql` covers live catalog propagation, manual override protection, and allocation round trips in a rolled-back transaction.
 
