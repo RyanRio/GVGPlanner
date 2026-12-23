@@ -44,6 +44,7 @@
     "test:roster-edit": "tsx --test scripts/lib/roster-edit.test.ts",
     "test:roster-import": "node --test scripts/lib/roster-import.test.mjs",
     "test:availability": "node --test shared/availability.test.mjs",
+    "test:ideal-damage": "node --test shared/ideal-damage.test.mjs",
     "test:challenge-export": "node --test shared/challenge-export.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",
     "test:gauntlet": "tsx --test scripts/lib/gauntlet.test.ts scripts/lib/gauntlet-sheet.test.ts",
