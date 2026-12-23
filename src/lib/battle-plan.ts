@@ -3,6 +3,7 @@ import type {
   GymChallengeLeader,
   ImportedMember,
 } from "../types";
+import { draftKnownRule } from "../../shared/battle-rule.mjs";
 import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
@@ -176,8 +177,10 @@ export function battleRule(
   circuit: number,
   slot: number,
 ) {
-  if (challenge.notes?.startsWith("[Preparation draft]"))
-    return "Battle details pending — preparation draft";
+  if (challenge.notes?.startsWith("[Preparation draft]")) {
+    const known = draftKnownRule(Object.values(challenge.modifiers), circuit);
+    return `Battle details pending — preparation draft${known ? `; ${parameterLabel(known)}` : ""}`;
+  }
   try {
     return parameterLabel(
       roundParameter(
@@ -196,7 +199,7 @@ export function battleRuleKey(
   circuit: number,
   slot: number,
 ) {
-  if (challenge.notes?.startsWith("[Preparation draft]")) return "";
+  if (challenge.notes?.startsWith("[Preparation draft]")) return draftKnownRule(Object.values(challenge.modifiers), circuit);
   try {
     return roundParameter(
       challenge.datamine,

@@ -210,6 +210,8 @@ export function mapBattleRule(clause: string): { damage: BridgedDamageRule | nul
   // In-game text: "Increases the damage allies deal with supereffective attacks by 50%."; additive: user-confirmed 2026-12-22.
   if (/^ally super ?effective power ↑5$/i.test(t))
     return { damage: { kind: "super-effective-power-bonus", additive: 0.5 }, modelled: "super-effective attacks get +50% power, added to their other boosts" };
+  // In-game text: "Increases the damage opponents deal with moves by 50%."
+  if (/^P-move power ↑ ?5$/i.test(t)) return { damage: null, modelled: "the enemy's moves hit harder; no effect on the damage we deal" };
   if (/^Ally move gauge max -2$/i.test(t)) return { damage: null, modelled: "no effect on damage per hit; the simulator keeps the normal move gauge" };
   return null;
 }

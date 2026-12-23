@@ -72,6 +72,8 @@ npm run browser:data
 
 The roster importer defaults to the same `mastersofdiscord` folder as the browser; pass another directory as a positional argument if needed. Catalog updates alone do not recover pairs previously recorded as unmatched. Reimporting preserves import history and refreshes ownership without altering challenge pair selections.
 
+Pairs that are datamined but not in SyncPairsTracker yet go in `scripts/data/early-sync-pairs.json`, in the tracker's format and with the id its numbering gives (`trainer number|Pokédex number`, plus `|2` when that trainer already has a pair with the same Pokémon). The catalog scripts add them until the tracker lists them; its own entry then replaces the early one under the same id. If the tracker uses another id, the scripts stop before writing anything. Rosters can only contain these pairs once the tracker has them.
+
 To update a hosted catalog, set `SUPABASE_ACCESS_TOKEN` in your shell to a [Supabase personal access token](https://supabase.com/docs/guides/platform/personal-access-tokens) scoped to the target project with **Database → Read and write** access. Then run:
 
 ```sh
@@ -96,7 +98,7 @@ npm run import:gvg-local
 npm run import:gvg-local -- --apply
 ```
 
-The default source is `2.73/🥊 Pasio Gym Battle No. 4.txt`. Override it with `--source "2.74/…txt"`. Commit the updated submodule pointer with any reviewed source update. Imports read the pinned Git blob, so working-tree edits cannot silently change source provenance.
+The default source is the newest Gym Battle file in the pinned datamine commit. Override it with `--source "2.74/…txt"`. Commit the updated submodule pointer with any reviewed source update. Imports read the pinned Git blob, so working-tree edits cannot silently change source provenance.
 
 Without `--apply`, this only writes `exports/gvg-datamine-preview.json`; no credentials or database connection are needed. `--output` changes that path. Applying uses the existing `.env.seed.local` / `.env.local` settings and requires `SUPABASE_SERVICE_ROLE_KEY`. Supply `--gym-id UUID` when multiple gyms exist. `apply:gvg-meta-local` now invokes this same importer rather than overwriting the current challenge with hard-coded Johto metadata.
 
@@ -110,7 +112,7 @@ Validation rejects incomplete files and stats that the current shared-round sche
 
 ## Pasio Gym Battle No. 5 import (attach to the preparation draft)
 
-The No. 5 datamine is `2.75/🥊 Pasio Gym Battle No. 5 (Details).txt` (now the importer's default source). Its Kanto leader order (Brock, Misty, Lt. Surge, Erika, Koga, Sabrina, Blaine, Blue) matches the preparation draft's weakness slots (Fighting, Electric, Ground, Fire, Psychic, Ghost, Rock, Bug), so it is attached to that draft instead of creating a duplicate challenge:
+The No. 5 datamine is `2.75/🥊 Pasio Gym Battle No. 5 (Details).txt`. Its Kanto leader order (Brock, Misty, Lt. Surge, Erika, Koga, Sabrina, Blaine, Blue) matches the preparation draft's weakness slots (Fighting, Electric, Ground, Fire, Psychic, Ghost, Rock, Bug), so it is attached to that draft instead of creating a duplicate challenge:
 
 ```powershell
 npm.cmd run datamine:sync -- --latest
@@ -121,6 +123,17 @@ npm.cmd run import:gvg-local -- --apply --into auto
 ```
 
 `--into auto` picks the single same-named challenge without a datamine; pass `--into <challenge UUID>` otherwise. `adopt_gvg_datamine` (service role only) aborts on any weakness mismatch, keeps leader IDs, allocations, rotations, reports and notes, removes the `[Preparation draft]` marker so rules show on the board, then runs the normal importer. Later reimports use the regular path. Integration check: `scripts/lib/gvg-datamine-adopt.integration.sql` (rolled back; needs No. 4 imported as a fixture).
+
+## Pasio Gym Battle No. 6 (draft from the in-game notice)
+
+The 2.76 notice gives the eight weakness types, the dates and the Extra Battle rules, but not the leaders, HP or which battle gets which rule. `scripts/data/no6-draft.json` holds what it says; the draft names leaders by weakness ("Ice-Weak"), takes HP and stats from No. 5 as an assumption (`statsFrom`), applies the supereffective-only rule from the circuit in `superEffectiveFrom`, and leaves the other rules pending. No. 5's +50% supereffective power is assumed to be gone; to add it back, set `superEffectiveBonusFrom` to its first circuit:
+
+```powershell
+npm.cmd run agent -- challenge-draft scripts/data/no6-draft.json --remote           # preview
+npm.cmd run agent -- challenge-draft scripts/data/no6-draft.json --remote --apply   # save (does not change the current challenge)
+```
+
+When the No. 6 datamine file appears, attach it with the No. 5 steps above. The notice's type order is not the leader order, and plans are stored by slot, so the importer renumbers the datamine's leaders to the draft's slots by weakness type. Each leader keeps its own rules, stats and passives; the slot numbers then differ from the in-game order.
 
 ## Live board, discussion, damage log and Discord posts
 

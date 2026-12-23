@@ -91,6 +91,13 @@ test("battle rules: each clause of the rule label maps, and an unknown clause st
   assert.deepEqual(rules("Zero damage when not super effective").enemy.damageRules, [{ kind: "super-effective-only" }]);
   const gauge = rules("Ally move gauge max -2");
   assert.deepEqual([gauge.enemy.damageRules, gauge.unmodelled], [undefined, []]);
+  // No. 6 (in-game notice) combines these; the labels are the ones No. 3 and No. 4 used for the same rules.
+  const no6 = rules("P-move power ↑ 5; zero damage when not super effective");
+  assert.deepEqual([no6.enemy.damageRules, no6.unmodelled], [[{ kind: "super-effective-only" }], []]);
+  assert.deepEqual(rules("Zero physical damage; zero damage when not super effective").enemy.damageRules,
+    [{ kind: "no-damage-from-category", category: "physical" }, { kind: "super-effective-only" }]);
+  assert.deepEqual(rules("Zero damage when unaffected; zero damage when not super effective").enemy.damageRules,
+    [{ kind: "no-damage-unless-affected" }, { kind: "super-effective-only" }]);
   assert.deepEqual(rules("Something new; Zero special damage").unmodelled, ["rule: Something new"]);
   assert.equal(mapBattleRule("Zero damage"), null);
 });

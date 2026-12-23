@@ -68,3 +68,30 @@ export function parseGvgDatamine(text, source) {
     leaders, rounds, modifiers: tiers[3].leaders.slice(0, 3).map((l) => l.rules[0].text),
     schedule, tickets, tiers, rawText: text };
 }
+
+/** The newest Gym Battle file among a datamine commit's paths: highest version folder, then highest battle number. */
+export function latestGymBattlePath(paths) {
+  const key = (p) => {
+    const m = p.match(/^(\d+)\.(\d+)\/.*Pasio Gym Battle No\. (\d+)/);
+    return m && [Number(m[1]), Number(m[2]), Number(m[3])];
+  };
+  const found = paths.map((p) => ({ p, k: key(p) })).filter((x) => x.k)
+    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2]);
+  requireValue(found.length, 'No Gym Battle file in the datamine');
+  return found[0].p;
+}
+
+/**
+ * Renumber the datamine's leaders to the slots an existing challenge already uses, matched by weakness type. A preparation
+ * draft is made from the in-game notice, which lists the types in another order than the leaders, and plans are stored by slot.
+ * Each leader keeps its own rules, stats and passives. Weaknesses that do not match one to one are an error.
+ */
+export function alignLeadersToSlots(metadata, slots) {
+  const slotByWeakness = new Map(slots.map((s) => [s.weakness_type.toLowerCase(), s.slot_number]));
+  const target = new Map(metadata.leaders.map((l) => [l.slot_number, slotByWeakness.get(l.weakness_type.toLowerCase())]));
+  requireValue(slots.length === metadata.leaders.length && slotByWeakness.size === slots.length
+    && new Set(target.values()).size === target.size && ![...target.values()].includes(undefined),
+  `Leader weakness mismatch: challenge has ${slots.map((s) => s.weakness_type).join(', ')}; datamine has ${metadata.leaders.map((l) => l.weakness_type).join(', ')}`);
+  const renumber = (leaders) => leaders.map((l) => ({ ...l, slot_number: target.get(l.slot_number) })).sort((a, b) => a.slot_number - b.slot_number);
+  return { ...metadata, leaders: renumber(metadata.leaders), tiers: metadata.tiers.map((t) => ({ ...t, leaders: renumber(t.leaders) })) };
+}

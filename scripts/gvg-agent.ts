@@ -37,6 +37,13 @@ READ
                                          data) for BattlePlanner. Default file: exports/gvg-challenge.json
                                          (--json prints it instead)
 
+NEXT BATTLE  (preview; add --apply to save)
+  challenge-draft <file.json>            create a preparation draft for the next Gym Battle from its in-game
+                                         notice (types, start, notes; e.g. scripts/data/no6-draft.json). Leaders
+                                         are named by weakness ("Ice-Weak") and HP is assumed from the battle in
+                                         statsFrom until the datamine is imported. The current challenge stays
+                                         current.
+
 PLAN WRITES  (preview; add --apply to save)
   tickets [--release all|daily|auto] [--per-day N | --no-per-day]
                                          when tickets arrive (all 30 on day 1, 12 then 3 a day, or by event
@@ -745,6 +752,30 @@ try {
         if (r.error) throw new Error(`Saving entries failed (re-run to retry; it is idempotent): ${r.error.message}`);
       }
       console.log(`\nSaved to ${target}.`);
+      break;
+    }
+    case "challenge-draft": {
+      const file = positional[0];
+      if (!file) throw new Error("Usage: challenge-draft <file.json> [--apply]");
+      const { parseChallengeDraft, draftSaveArgs, draftPlan } = await import("./lib/challenge-draft");
+      const draft = parseChallengeDraft(JSON.parse(await readFile(path.resolve(file), "utf8")));
+      const { execFileSync } = await import("node:child_process");
+      const { parseGvgDatamine } = await import("./lib/gvg-datamine.mjs");
+      const text = execFileSync("git", ["-C", path.join(root, "vendor/pokemas-datamine"), "show", `HEAD:${draft.statsFrom}`], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+      const { rounds } = parseGvgDatamine(text, { path: draft.statsFrom });
+      const existing = await supabase.from("gym_challenges").select("id").eq("name", draft.name);
+      if (existing.error) throw existing.error;
+      if (existing.data.length) throw new Error(`${draft.name} already exists in ${target}; edit it in the app instead.`);
+      console.log(`${draft.name}: starts ${draft.startAt}\n${draft.weaknessTypes.map((t, i) => `  ${i + 1}. ${t}-Weak`).join("\n")}\n${draft.notes.map((n) => `  - ${n}`).join("\n")}\nAssumed center/side HP from ${draft.statsFrom}: ${[1, 7, 15].map((c) => `C${c} ${rounds[c - 1].middle_hp}/${rounds[c - 1].side_hp}`).join(", ")}\nSupereffective only from circuit ${draft.superEffectiveFrom}${draft.superEffectiveBonusFrom ? `; +50% supereffective power from circuit ${draft.superEffectiveBonusFrom}` : ""}`);
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      const saved = await supabase.rpc("save_gym_challenge", draftSaveArgs(draft, rounds));
+      if (saved.error) throw new Error(saved.error.message);
+      const fresh = await planData.fetchBattleWorkspace(saved.data);
+      await planData.saveBattlePlan(saved.data, draftPlan(fresh.plan, draft));
+      console.log(`\nSaved to ${target} (${saved.data}). The current challenge is unchanged; pick this one in the app when ready.`);
       break;
     }
     default:
