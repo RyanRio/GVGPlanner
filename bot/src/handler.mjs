@@ -39,6 +39,7 @@ import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
 import { pairChoices, pairListChoices } from "./pairs.mjs";
 import { createFun, FUN_COMMANDS, PINEAPPLE_MESSAGE, postPublicly, SUMMON_PREFIX } from "./fun.mjs";
+import { samuelReply } from "./samuel.mjs";
 
 export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
@@ -394,8 +395,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       requireGuildChannel(interaction, config);
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       // Same enabled-integration check as every /gvg command.
-      await backend.context(actorArguments(interaction));
-      await fun.command(interaction);
+      const context = await backend.context(actorArguments(interaction));
+      if (interaction.commandName === "samuel") await samuelReply(interaction, context, backend.samuel);
+      else await fun.command(interaction);
     } catch (error) {
       const content = truncate(error?.message || "That didn't work.");
       console.warn(`${button ? "Summoning circle button" : `/${interaction.commandName}`} by ${interaction.user?.id ?? "?"} failed: ${content}`);

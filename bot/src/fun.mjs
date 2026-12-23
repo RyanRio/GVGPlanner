@@ -1,4 +1,4 @@
-// Just-for-fun commands: /samuel, /summon (summoning circle channels) and /gvg pineapple.
+// Just-for-fun commands: /summon (summoning circle channels) and /gvg pineapple. /samuel is in samuel.mjs.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, OverwriteType } from "discord.js";
 import { BOT_ALLOW, channelName, grantable, MEMBER_ALLOW, requirePermissions } from "./channels.mjs";
 
@@ -8,25 +8,6 @@ export const FUN_COMMANDS = ["samuel", "summon"];
 
 export const PINEAPPLE_URL = "https://www.reddit.com/r/PokemonMasters/comments/1seyl9v/red96_clear_c8_with_3_tickets_good_gears_required/";
 export const PINEAPPLE_MESSAGE = `🍍 **The conga rotation** 🍍\nRed96 clears C8 with 3 tickets (good gear required):\n${PINEAPPLE_URL}`;
-
-/* ---------- /samuel ---------- */
-
-export const SAMUEL_SCREAMS = [
-  "KILL!!!",
-  "KILL THE CENTER! KILL THE LEFT! KILL THE RIGHT! KILL!!!",
-  "THE BOSS? KILL. THE SIDES? KILL. THE HP BAR? **KILL!!!**",
-  "WHAT DO WE DO WITH 3 TICKETS? **KILL!** WHAT DO WE DO WITH 1 TICKET? **KILL!!!**",
-  "SETUP? NO. HEAL? NO. **KILL!!!**",
-  "SYNC MOVE? KILL. MAX MOVE? KILL. POTION? *ALSO KILL!!!*",
-  "C1? KILL! C8? KILL! C15? **KIIIIIIILL!!!**",
-  "GOOD MORNING! **KILL!!!**",
-  "I LOOKED AT THE PLAN. THE PLAN SAYS **KILL!!!**",
-  "1% LEFT?! **KILL IT! KILL IT! KILL IT!!!**",
-  "KILL KILL KILL KILL KILL KILL KILL KILL **KILL!!!**",
-  "THE GEAR IS BAD? KILL ANYWAY! THE GEAR IS GOOD? **KILL HARDER!!!**",
-];
-const pick = (list, random) => list[Math.floor(random() * list.length)];
-export const samuelMessage = (random = Math.random) => `🗣️ **SAMUEL:** ${pick(SAMUEL_SCREAMS, random)}`;
 
 /* ---------- /summon ---------- */
 
@@ -202,21 +183,17 @@ export function createFun({ now = Date.now, random = Math.random } = {}) {
     }
   }
 
-  /** /samuel and /summon. The caller has already checked the server, channel and integration. */
+  /** /summon. The caller has already checked the server, channel and integration. */
   async function command(interaction) {
-    if (interaction.commandName === "summon") {
-      await interaction.editReply({ content: await openCircle(interaction), allowedMentions: { parse: [] } });
-      return;
-    }
-    await postPublicly(interaction, samuelMessage(random), "Samuel has been unleashed.");
+    await interaction.editReply({ content: await openCircle(interaction), allowedMentions: { parse: [] } });
   }
 
   return { command, component, tick };
 }
 
 /** Finish the private deferred reply first, so the follow-up is a new public message (as /gvg ping does). */
-export async function postPublicly(interaction, content, done) {
+export async function postPublicly(interaction, content, done, files = []) {
   await interaction.editReply({ content: "One moment…", allowedMentions: { parse: [] } });
-  await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [] } });
+  await interaction.followUp({ content, files, flags: 0, allowedMentions: { parse: [] } });
   await interaction.editReply({ content: done, allowedMentions: { parse: [] } });
 }

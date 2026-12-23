@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ChannelType } from "discord.js";
 import { allCommands } from "../src/commands.mjs";
-import { CLOSE_AFTER_MS, COOLDOWN_MS, createFun, ORPHAN_CLOSE_MS, PINEAPPLE_URL, RITES, SAMUEL_SCREAMS, SUMMON_CATEGORY, SUMMON_TOPIC, UNANSWERED_CLOSE_MS } from "../src/fun.mjs";
+import { CLOSE_AFTER_MS, COOLDOWN_MS, createFun, ORPHAN_CLOSE_MS, PINEAPPLE_URL, RITES, SUMMON_CATEGORY, SUMMON_TOPIC, UNANSWERED_CLOSE_MS } from "../src/fun.mjs";
 import { createHandler } from "../src/handler.mjs";
 
 const GUILD = "111111111111111111";
@@ -72,15 +72,11 @@ test("commands fit Discord's limits", () => {
   for (const name of ["samuel", "summon"]) assert.ok(allCommands.some((c) => c.name === name));
 });
 
-test("samuel and pineapple post publicly without mentions", async () => {
+test("pineapple posts publicly without mentions", async () => {
   const { run } = setup();
-  const samuel = await run("samuel");
-  assert.equal(samuel.followUps.length, 1);
-  assert.match(samuel.followUps[0].content, /KI+LL/);
-  assert.deepEqual(samuel.followUps[0].allowedMentions, { parse: [] });
-  assert.ok(SAMUEL_SCREAMS.every((s) => /KI+LL/.test(s)));
   const pineapple = await run("gvg", { sub: "pineapple" });
   assert.ok(pineapple.followUps[0].content.includes(PINEAPPLE_URL));
+  assert.deepEqual(pineapple.followUps[0].allowedMentions, { parse: [] });
 });
 
 test("fun commands respect the channel allowlist and the integration switch", async () => {

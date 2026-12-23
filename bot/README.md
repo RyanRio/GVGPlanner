@@ -5,7 +5,10 @@ This is a separate server process for the GVG planner. It uses guild slash comma
 Implemented commands:
 
 - `/gvg ping user:<Discord member>`: post `@member *head smash* stop slacking` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
-- `/samuel`: posts Samuel screaming KILL at something (random line, no mentions).
+- `/samuel`: posts a random line and/or image that Samuel added (no mentions). Until Samuel adds something, it says so privately.
+  - Samuel adds with `/samuel line:<text>` and/or `image:<file>` (PNG, JPEG, WebP or GIF, up to 10 MB; 100 entries at most). "Samuel" is whoever is linked to the roster id `samuelhm` with `/gvg link`.
+  - `/samuel list:True` privately lists the entries with their numbers and `/samuel remove:<number>` deletes one; Samuel and officers can use both.
+  - Entries are kept on the bot host in `bot/state/samuel/` (ignored by Git).
 - `/gvg pineapple`: posts the conga rotation video link.
 - `/summon user:<Discord member> [times] [reason]`: draws a summoning circle, a temporary `#summoning-<name>` channel under the `summoning-circles` category that pings the player once a minute, each time with a different rite from folklore or mythology. Anyone can use it, and anyone who can see the server's channels can watch.
   - It stops after `times` pings (default 5, at most 10), when the player presses **I have arrived**, or when the summoner, the player or an officer presses **Break the circle**.

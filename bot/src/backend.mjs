@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createScreenshotReader } from "./screenshot.mjs";
+import { createSamuelStore } from "./samuel.mjs";
 import { createPurposeStore } from "./purpose.mjs";
 import { createDatamineStore, fetchSchedule } from "./datamine.mjs";
 import { withEventStart } from "./domain.mjs";
@@ -240,6 +241,8 @@ export function createBackend(config) {
     readScreenshot: createScreenshotReader(config),
     /** /gvg purpose images and text, kept on the bot host (see purpose.mjs). */
     purposes: createPurposeStore(config),
+    /** /samuel lines and images, kept on the bot host (see samuel.mjs). */
+    samuel: createSamuelStore(),
     /** /datamine: the expected date and reminder list, kept on the bot host (see datamine.mjs). */
     datamine: createDatamineStore(),
     /** The newest datamined version and its event dates, from GitHub (up to 7 requests per refresh). */
