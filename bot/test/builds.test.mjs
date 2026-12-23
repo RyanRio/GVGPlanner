@@ -164,6 +164,14 @@ function component(customId, { values, fields, userId = "111111111111111111" } =
   };
 }
 
+test("card: an EX pair is always shown at 20 potential, from the build or else the roster", () => {
+  const text = (b, r) => buildCard(view({ build: build({ potential: 5, ...b }), roster: r })).embeds[0].toJSON().description;
+  assert.match(text({}, roster), /Potential 20/);
+  assert.match(text({ isEx: true }, null), /Potential 20/);
+  assert.match(text({ isEx: false }, roster), /Potential 5/);
+  assert.match(text({}, { ...roster, isEx: false }), /Potential 5/);
+});
+
 test("flow: gear modal saves through the backend and re-renders the card", async () => {
   const mine = build();
   const backend = fakeBackend([mine]);

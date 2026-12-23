@@ -1,6 +1,6 @@
 // /gvg build: a member's saved builds for one sync pair, as a private card with buttons, selects and modals.
 // Same data and rules as the planner's Teams › Builds (gym_member_builds): members change their own builds,
-// officers anyone's (enforced again in the database, migration 20261214040000). Gym standard builds can be copied
+// officers anyone's (enforced again in the database, migration 20261214040000). Gym builds can be copied
 // here but are edited on the website.
 //
 // Every component custom id is `gvgb1:<action>:<ref>`, where ref is a build id or `<member slug>~<pair id>`, so a
@@ -13,10 +13,15 @@ import {
 import {
   GEAR_FIELDS, applyPomaSnapshot, buildProblems, copyBuild, gearText, newBuild, normalizeGear, parseGearInput, rosterProgress,
 } from "../../shared/member-builds.mjs";
+import { pomaToolsLinkFor } from "../../shared/sync-grid.mjs";
 import { buildLabel } from "../../shared/team-fielding.mjs";
 import { pairChoices, pairLabel, resolvePairRef } from "./pairs.mjs";
 import { buildGearLines } from "./gear.mjs";
 import { launchGridEditor, OPEN_GRID_EDITOR_LABEL } from "./activity-entry.mjs";
+import { renderPng } from "./card-kit.mjs";
+import { gridSvg } from "./grid-card.mjs";
+import { playedGrid } from "./pair-tiles.mjs";
+import { fitGrid, playedMoveLevel, readyBuild } from "./ready-build.mjs";
 
 export const BUILD_PREFIX = "gvgb1:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,13 +128,16 @@ function gridLine(build, grid) {
   return line;
 }
 
+/** Potential the pair is played at: reaching EX needs 20/20, so an EX pair always has it. */
+const playedPotential = (build, roster) => (build.isEx ?? roster?.isEx ? 20 : build.potential);
+
 /** The build's details as embed text (also used for the public Share card). */
 export function buildDescription(view) {
   const b = view.build;
   const lines = [
     `**${b.name}**${b.isDefault ? " ★ default" : ""} · ${view.memberName}${view.isMe ? " (you)" : ""}${view.builds.length > 1 ? ` · build ${view.builds.findIndex((x) => x.id === b.id) + 1} of ${view.builds.length}` : ""}`,
     progressParts(b, view.roster).join(" · "),
-    `Level ${b.level} · Potential ${b.potential} · Lucky skill: ${luckyName(view.luckySkills, b.luckySkillId)}`,
+    `Level ${b.level} · Potential ${playedPotential(b, view.roster)} · Lucky skill: ${luckyName(view.luckySkills, b.luckySkillId)}`,
     gridLine(b, view.grid),
     ...(view.gearLines?.length ? view.gearLines : [`Gear: ${gearText(b.gear)}`]),
   ];
@@ -139,8 +147,20 @@ export function buildDescription(view) {
   return lines.join("\n");
 }
 
+/** The gym's build, offered to a member whose own builds have no grid. */
+function gymDescription({ gym, memberName, roster, luckySkills }) {
+  const { build, grid } = gym;
+  const cells = grid ? `${grid.cellIds.length} grid cells · ${grid.energy}/${grid.limit} energy at move level ${grid.moveLevel}` : `${build.gridCellIds.length} grid cells`;
+  return [
+    `**Gym build: ${build.name}**${roster ? ` · fitted to ${memberName}'s roster` : ""}`,
+    `${cells}${grid?.removed ? ` (${grid.removed} cell${grid.removed === 1 ? "" : "s"} left out: they need a higher move level)` : ""} · Lucky skill: ${luckyName(luckySkills, build.luckySkillId)}`,
+    ...(build.notes ? [`Notes: ${build.notes}`] : []),
+  ].join("\n");
+}
+
 function emptyDescription(view) {
   const roster = view.roster ? `${view.memberName}'s roster: ${buildLabel(view.roster)}.` : `Not on ${view.memberName}'s imported roster.`;
+  if (view.gym) return `${roster} No own build yet, so this is the gym's.${view.canEdit ? " **Make it mine** saves a copy to change." : ""}`;
   return `No saved build of this pair for **${view.memberName}** yet. ${roster}\nUse **New build** (empty progress follows the roster) or **Copy from…** a gym-mate's build.`;
 }
 
@@ -157,11 +177,15 @@ function linkButton(link) {
 const button = (action, ref, label, style = ButtonStyle.Secondary, disabled = false) =>
   new ButtonBuilder().setCustomId(buildCustomId(action, ref)).setLabel(label).setStyle(style).setDisabled(disabled);
 
+/** The grid picture as a new attachment; `attachments: []` drops the one from the previous render. */
+const pictureOf = (view) => ({ files: view.picture ? [view.picture] : [], attachments: [] });
+
 /** The private build card: { content, embeds, components }. `notice` goes above it (what just happened). */
 export function buildCard(view, notice = "") {
   const ref = slotRef(view.memberSlug, view.pairId);
   const b = view.build;
-  const embed = new EmbedBuilder().setColor(COLOR).setTitle(view.pairLabel.slice(0, 256)).setDescription((b ? buildDescription(view) : emptyDescription(view)).slice(0, 4000));
+  const embed = new EmbedBuilder().setColor(COLOR).setTitle(view.pairLabel.slice(0, 256)).setDescription([b ? buildDescription(view) : emptyDescription(view), view.gym ? gymDescription(view) : ""].filter(Boolean).join("\n\n").slice(0, 4000));
+  if (view.picture) embed.setImage("attachment://grid.png");
   const rows = [];
   if (view.builds.length > 1) {
     const shown = view.builds.slice(0, 25);
@@ -190,27 +214,30 @@ export function buildCard(view, notice = "") {
     if (view.gridActivity && view.isMe) rows.push(new ActionRowBuilder().addComponents(button("act", b.id, OPEN_GRID_EDITOR_LABEL, ButtonStyle.Primary)));
   }
   const last = [];
-  if (view.canEdit) last.push(button("new", ref, "New build", ButtonStyle.Primary), button("copy", ref, "Copy from…"));
+  if (view.gym && view.canEdit) last.push(button("gym", ref, "Make it mine", ButtonStyle.Success));
+  if (view.canEdit) last.push(button("new", ref, "New build", view.gym ? ButtonStyle.Secondary : ButtonStyle.Primary), button("copy", ref, "Copy from…"));
   if (b) last.push(button("share", b.id, "Share"));
   if (b && view.canEdit) last.push(button("del", b.id, "Delete", ButtonStyle.Danger));
-  const link = b ? linkButton(b.gridLink) : null;
-  if (link) last.push(link);
+  const link = linkButton(view.link ?? view.build?.gridLink);
+  // With an own build and a gym build on offer the row can be full; Discord allows five.
+  if (link && last.length < 5) last.push(link);
   if (last.length) rows.push(new ActionRowBuilder().addComponents(...last.slice(0, 5)));
-  return { content: notice ? notice.slice(0, 1900) : "", embeds: [embed], components: rows.slice(0, 5), allowedMentions: { parse: [] } };
+  return { content: notice ? notice.slice(0, 1900) : "", embeds: [embed], components: rows.slice(0, 5), ...pictureOf(view), allowedMentions: { parse: [] } };
 }
 
 /** Public card for Share: the build only, no controls. */
 export function shareCard(view, userId) {
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(view.pairLabel.slice(0, 256)).setDescription(buildDescription({ ...view, isMe: false }).slice(0, 4000));
-  const link = linkButton(view.build.gridLink);
+  if (view.picture) embed.setImage("attachment://grid.png");
+  const link = linkButton(view.link ?? view.build?.gridLink);
   const components = link ? [new ActionRowBuilder().addComponents(link)] : [];
-  return { content: `Shared by <@${userId}>`, embeds: [embed], components, allowedMentions: { parse: [] } };
+  return { content: `Shared by <@${userId}>`, embeds: [embed], components, ...pictureOf(view), allowedMentions: { parse: [] } };
 }
 
 export function deleteConfirmCard(view) {
   return {
     content: `Delete **${view.build.name}** (${view.pairLabel}) for ${view.memberName}? This can't be undone.`,
-    embeds: [], allowedMentions: { parse: [] },
+    embeds: [], attachments: [], allowedMentions: { parse: [] },
     components: [new ActionRowBuilder().addComponents(
       button("delok", view.build.id, "Delete", ButtonStyle.Danger),
       button("show", view.build.id, "Keep it"),
@@ -232,7 +259,7 @@ export function copyCard(view, sources, notice = "") {
   rows.push(new ActionRowBuilder().addComponents(button("show", view.build?.id ?? ref, "Back")));
   return {
     content: [notice, `Copy a build of **${view.pairLabel}** to **${view.memberName}**. The grid, lucky skill, gear, level and potential are copied; move level, EX, EX role and superawakening follow ${view.memberName}'s roster.`].filter(Boolean).join("\n"),
-    embeds: [], components: rows, allowedMentions: { parse: [] },
+    embeds: [], attachments: [], components: rows, allowedMentions: { parse: [] },
   };
 }
 
@@ -297,9 +324,9 @@ export function targetMember(context, memberOption) {
 }
 
 const sortBuilds = (list) => [...list].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-const memberName = (context, slug) => (slug ? context.members.find((m) => m.id === slug)?.name ?? slug : "Standard build");
+const memberName = (context, slug) => (slug ? context.members.find((m) => m.id === slug)?.name ?? slug : "Gym build");
 
-export function createBuildFlow({ backend, battle, gear = null, gridActivity = false }) {
+export function createBuildFlow({ backend, battle, gear = null, gridActivity = false, render = renderPng }) {
   /** Everything a card shows, reloaded on every render. */
   async function loadView(context, { memberSlug, pairId, buildId }) {
     let build = buildId ? await backend.build(buildId) : null;
@@ -322,7 +349,13 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
         gearLines = [`Gear: ${gearText(build.gear)} (manual numbers; gear sets unavailable: ${error.message})`];
       }
     }
+    // The gym's build is offered when the member has no build with a grid of their own.
+    const ready = memberSlug ? readyBuild(all, memberSlug) : null;
+    const played = async (r) => { try { return await playedGrid(battle, r, roster); } catch { return null; } };
+    const gym = ready?.source === "gym" ? { build: ready.build, grid: await played(ready) } : null;
+    const shown = build?.gridCellIds.length ? { build, grid: await played({ build, source: "own" }) } : gym;
     return {
+      gym, picture: await gridPicture(shown, { title: pairLabel(catalog, pairId), gym: shown === gym }), link: shown === gym ? gridLinkOf(gym, roster) || gym?.build.gridLink : build.gridLink || gridLinkOf(shown, roster),
       memberSlug, pairId, build, builds, roster, grid, luckySkills, catalog, gearLines,
       others: all.filter((b) => b.memberSlug !== memberSlug),
       pairLabel: pairLabel(catalog, pairId),
@@ -330,8 +363,20 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
       isMe: memberSlug === context.actor.memberId,
       canEdit: Boolean(memberSlug) && (Boolean(context.actor.officer) || memberSlug === context.actor.memberId),
       gridActivity,
-      copiedFrom: source ? `${memberName(context, source.memberSlug)}'s "${source.name}"` : null,
+      copiedFrom: source && !source.memberSlug ? `the gym build "${source.name}"` : source ? `${memberName(context, source.memberSlug)}'s "${source.name}"` : null,
     };
+  }
+
+  async function gridPicture(shown, { title, gym }) {
+    const { build, grid } = shown ?? {};
+    if (!grid) return null;
+    const subtitle = `${gym ? "Gym build: " : ""}${build.name} · move level ${grid.moveLevel} · ${grid.cellIds.length} cells · ${grid.energy}/${grid.limit} energy`;
+    try {
+      return { attachment: await render(gridSvg({ ...grid, title, subtitle })), name: "grid.png", description: `Sync grid of ${title}. ${subtitle}` };
+    } catch (error) {
+      console.error(`Grid picture failed: ${error?.message ?? error}`);
+      return null;
+    }
   }
 
   async function save(actor, build) {
@@ -339,6 +384,12 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     if (problems.length) throw new Error(problems.join(" "));
     const saved = await backend.saveBuild(actor, { ...build, gear: normalizeGear(build.gear) });
     return { ...saved, gear: normalizeGear(saved.gear) };
+  }
+
+  /** The build card for a pair picked on another card (/gvg next, /gvg team). */
+  async function open(interaction, context, { memberSlug, pairId }) {
+    if (!context.members.some((m) => m.id === memberSlug) || !pairId) throw new Error("Pick a sync pair.");
+    await interaction.editReply(buildCard(await loadView(context, { memberSlug, pairId })));
   }
 
   /** /gvg build pair:<id or name> [member:<slug>] */
@@ -395,7 +446,7 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     const show = async (ref, notice = "") => {
       const view = await loadView(context, ref);
       if (!view) {
-        await interaction.editReply({ content: "That build no longer exists. Run /gvg build again.", embeds: [], components: [] });
+        await interaction.editReply({ content: "That build no longer exists. Run /gvg build again.", embeds: [], attachments: [], components: [] });
         return;
       }
       await interaction.editReply(buildCard(view, notice));
@@ -460,11 +511,23 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
       case "delok": {
         const view = await loadView(context, parsed);
         if (!view?.build) {
-          await interaction.editReply({ content: "Already deleted. Run /gvg build again.", embeds: [], components: [] });
+          await interaction.editReply({ content: "Already deleted. Run /gvg build again.", embeds: [], attachments: [], components: [] });
           return;
         }
         await backend.deleteBuild(actor, view.build.id);
         return show({ memberSlug: view.memberSlug, pairId: view.pairId }, `Deleted **${view.build.name}**.`);
+      }
+      case "gym": {
+        const view = await loadView(context, parsed);
+        if (!view.canEdit) throw new Error("You can only add builds for yourself (officers can add anyone's).");
+        if (!view.gym) throw new Error("There's no gym build to copy any more. Run /gvg build again.");
+        const { build: source } = view.gym;
+        const copy = copyBuild(source, view.memberSlug, "gym");
+        // Keep only the cells this member can use, so the copy is valid as it is.
+        const grid = await battle.grid(view.pairId).catch(() => null);
+        const fit = grid ? fitGrid(grid.pair, source.gridCellIds, playedMoveLevel(source, view.roster)) : null;
+        const saved = await save(actor, { ...copy, isDefault: view.builds.length === 0, ...(fit ? { gridCellIds: fit.cellIds, ...(fit.removed ? { gridLink: "" } : {}) } : {}) });
+        return show({ buildId: saved.id }, `**${saved.name}** is now ${view.isMe ? "your" : `${view.memberName}'s`} own build. ${fit && !fit.cellIds.length ? "None of its grid cells fit this move level, so the grid is empty. " : ""}Change anything with the buttons; the gym's build stays as it is.`);
       }
       case "copy": {
         const view = await loadView(context, parsed);
@@ -503,7 +566,20 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     }
   }
 
-  return { command, autocomplete, component, loadView };
+  return { command, autocomplete, component, loadView, open };
+}
+
+/** A PoMaTools link for the grid as the member plays it (empty progress follows their roster). */
+function gridLinkOf(shown, roster) {
+  if (!shown?.grid) return "";
+  try {
+    return pomaToolsLinkFor(shown.grid.kit.pair, shown.grid.cellIds, {
+      ...(roster ? rosterProgress(roster) : {}), ...Object.fromEntries(Object.entries(shown.build).filter(([, v]) => v !== null)), moveLevel: shown.grid.moveLevel,
+      potential: playedPotential(shown.build, roster),
+    });
+  } catch {
+    return "";
+  }
 }
 
 function copySources(context, view, builds) {

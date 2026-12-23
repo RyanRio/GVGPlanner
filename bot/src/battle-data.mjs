@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
+import { describeCell } from "../../shared/sync-grid.mjs";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -83,7 +84,27 @@ export function createBattleData({ battleDataDir = "", root = repoRoot, importer
     return gearKit;
   }
 
+  let gridTexts = null;
+  /** What each grid cell does (mechanics.json): { mechanics: abilityId → mechanic, passives: id → { name, description } }. */
+  function loadGridTexts() {
+    gridTexts ??= readFile(join(dataDir, "mechanics.json"), "utf8").then((raw) => {
+      const { gridAbilities, passives } = JSON.parse(raw);
+      return {
+        mechanics: new Map(gridAbilities.map((g) => [g.abilityId, g.mechanic])),
+        passives: new Map(passives.map((p) => [p.id, { name: p.name, description: p.description }])),
+      };
+    });
+    gridTexts.catch(() => { gridTexts = null; });
+    return gridTexts;
+  }
+
   return {
+    /** A pair's sync grid for pictures: { pair, cells: cellId → describeCell() }. Throws (with a reason) when unavailable. */
+    async grid(pairId) {
+      const [pair, texts] = await Promise.all([enginePair(pairId), loadGridTexts()]);
+      const moves = [...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])];
+      return { pair, cells: new Map(pair.grid.map((c) => [c.cellId, describeCell(texts.mechanics.get(c.abilityId), moves, texts.passives)])) };
+    },
     /**
      * Gear tools: { catalog, resolvePairGear, teamGearSetProblems, gearConditionText, allowedThemeIds, allowedEffectIds,
      * skillStatPool, pairRef(gvgId) → { typeId, teamSkills } | null }. Throws (with a reason) when unavailable.

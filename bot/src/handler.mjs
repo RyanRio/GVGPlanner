@@ -17,7 +17,6 @@ import { describeUnfit } from "../../shared/attempt-schedule.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
-import { reportMatchesTeam, savedTeamFor } from "../../shared/damage-chain.mjs";
 import { draftKnownRule, roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
 import {
   buildEntry,
@@ -34,6 +33,7 @@ import { eventDayEnd, planPings } from "./pings.mjs";
 import { memberListChoices, resolveMembers } from "./purpose.mjs";
 import { createBattleData } from "./battle-data.mjs";
 import { createBuildFlow } from "./builds.mjs";
+import { createJobsFlow, JOBS_PREFIX, jobsButton, teamNoteFor } from "./jobs.mjs";
 import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
@@ -174,21 +174,23 @@ export function rotationModal(draft) {
     );
 }
 
-/** Card components of /gvg build, /gvg team and /gvg gear: `gvgb<version>:`, `gvgt<version>:`, `gvgg<version>:` custom ids. */
-const CARD_ID = /^gvg[btg]\d+:/;
+/** Card components of /gvg build, /gvg team, /gvg gear and /gvg next: `gvgb<version>:`, `gvgt…`, `gvgg…`, `gvgj…` custom ids. */
+const CARD_ID = /^gvg[btgj]\d+:/;
 const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
 
 export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config), fun = createFun() } = {}) {
   const gear = createGearFlow({ backend, battle });
   const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
-  const teams = createTeamFlow({ backend, gear });
+  const teams = createTeamFlow({ backend, gear, battle });
+  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs });
   const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
 
   /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
   async function cardComponent(interaction) {
     const flow = interaction.customId.startsWith("gvgb1:") ? builds : interaction.customId.startsWith("gvgt1:") ? teams
-      : interaction.customId.startsWith("gvgg1:") ? gear : null;
+      : interaction.customId.startsWith("gvgg1:") ? gear
+        : interaction.customId.startsWith(JOBS_PREFIX) ? jobs : null;
     try {
       if (!flow) throw new Error("This card is from an older version of the bot. Run the command again.");
       requireGuildChannel(interaction, config);
@@ -207,6 +209,50 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       } catch {}
     }
+  }
+
+  function ticketsText(context, workspace, schedule, memberId, day) {
+    const budget = ticketBudget(workspace, memberId, day, schedule);
+    let reply = `**${playerName(context, memberId)} — day ${day}**\nReceived ${budget.received} · spent ${budget.spent} · available ${budget.available}\nPending by this day ${budget.scheduled} · unscheduled ${budget.unscheduled} · event committed ${budget.total}/30`;
+    if (budget.available - budget.scheduled < 0) reply += "\n⚠ Scheduled work exceeds available tickets.";
+    if (budget.total > 30) reply += "\n⚠ Event commitments exceed 30 tickets.";
+    return reply;
+  }
+
+  /** /gvg next, and the "My jobs & builds" button on posted plans: tickets, attacks in progress, and the open jobs with builds. */
+  async function showJobs(interaction, context, options = {}) {
+    if (!context.challenge || !context.workspace) throw new Error("Choose a current challenge in the planner first.");
+    const workspace = mapWorkspace(context.workspace);
+    const schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context));
+    const memberId = resolveMember(context, interaction.user.id, options.player);
+    const day = viewDay(workspace, options.day);
+    let head = ticketsText(context, workspace, schedule, memberId, day);
+    const timeZone = timeZoneOf(context, memberId);
+    if (timeZone) {
+      const now = Date.now();
+      const s = memberStatus({ timezone: timeZone }, entriesOf(context, memberId), now);
+      const label = { free: "available", tentative: "maybe available", busy: "away", off: "outside usual hours", unknown: "no schedule set" }[s.status];
+      head += `\nNow ${formatClock(zonedParts(now, timeZone).minutes)} their time · ${label}${s.until ? ` until ${formatLocal(s.until, timeZone, now)}` : ""}`;
+    }
+    const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
+    if (running.length) head += `\n**In progress**\n${running.map((r) => `${leaderName(context, r.leader_slot)} C${r.circuit} · ${r.tickets}t`).join("\n")}`;
+    const teamNames = new Set((context.challenge.teamNames ?? []).map((n) => n.trim().toLowerCase()));
+    const list = pendingAttempts(workspace, memberId)
+      .sort((a, b) => a.cell.circuit - b.cell.circuit || a.cell.leader_slot - b.cell.leader_slot || a.index - b.index)
+      .map(({ cell, attempt, index }) => {
+        const planned = schedule.days.get(attempt.id);
+        const onDay = scheduledDay(schedule, attempt);
+        return {
+          attempt, leader: leaderName(context, cell.leader_slot), weakness: context.challenge.leaders?.find((l) => l.slot === cell.leader_slot)?.weakness ?? "",
+          circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [],
+          rule: battleRuleText(context.challenge, cell.circuit, cell.leader_slot),
+          when: onDay ? `day ${onDay}${planned?.away ? " ⚠ not available that day" : ""}` : describeUnfit(planned),
+          warn: !onDay || Boolean(planned?.away),
+          // A note that only repeats the team's name says nothing the pairs don't.
+          notes: [cell.notes, attempt.notes].map((n) => String(n ?? "").replace(/\s+/g, " ").trim()).filter((n) => n && !teamNames.has(n.toLowerCase())),
+        };
+      });
+    await jobs.reply(interaction, { head, memberSlug: memberId, name: playerName(context, memberId), day, jobs: list });
   }
 
   /** /gvg online | timezone | free | busy | tentative | schedule */
@@ -620,55 +666,12 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         const workspace = mapWorkspace(context.workspace);
         const schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context));
         if (sub === "tickets" || sub === "next") {
-          const memberId = resolveMember(
-            context,
-            interaction.user.id,
-            options.player,
-          );
-          const day = viewDay(workspace, options.day);
-          const budget = ticketBudget(workspace, memberId, day, schedule);
-          reply = `**${playerName(context, memberId)} — day ${day}**\nReceived ${budget.received} · spent ${budget.spent} · available ${budget.available}\nPending by this day ${budget.scheduled} · unscheduled ${budget.unscheduled} · event committed ${budget.total}/30`;
-          if (budget.available - budget.scheduled < 0)
-            reply += "\n⚠ Scheduled work exceeds available tickets.";
-          if (budget.total > 30)
-            reply += "\n⚠ Event commitments exceed 30 tickets.";
           if (sub === "next") {
-            const timeZone = timeZoneOf(context, memberId);
-            if (timeZone) {
-              const now = Date.now();
-              const s = memberStatus({ timezone: timeZone }, entriesOf(context, memberId), now);
-              const label = { free: "available", tentative: "maybe available", busy: "away", off: "outside usual hours", unknown: "no schedule set" }[s.status];
-              reply += `\nNow ${formatClock(zonedParts(now, timeZone).minutes)} their time · ${label}${s.until ? ` until ${formatLocal(s.until, timeZone, now)}` : ""}`;
-            }
-            const running = workspace.reports.filter(
-              (r) => r.memberId === memberId && r.status === "in_progress",
-            );
-            if (running.length)
-              reply +=
-                "\n**In progress**\n" +
-                running
-                  .map(
-                    (r) =>
-                      `${leaderName(context, r.leader_slot)} C${r.circuit} · ${r.tickets}t · attempt \`${r.attemptId}\``,
-                  )
-                  .join("\n");
-            const pending = pendingAttempts(workspace, memberId)
-              .sort(
-                (a, b) =>
-                  a.cell.circuit - b.cell.circuit ||
-                  a.cell.leader_slot - b.cell.leader_slot ||
-                  a.index - b.index,
-              )
-              .slice(0, 8);
-            reply +=
-              "\n**Upcoming**\n" +
-              (pending
-                .map(
-                  ({ cell, attempt: a, index }) =>
-                    `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${scheduledDay(schedule, a) ? `day ${scheduledDay(schedule, a)}${schedule.days.get(a.id)?.away ? " ⚠ not available that day" : ""}` : describeUnfit(schedule.days.get(a.id))}\n\`${a.id}\``,
-                )
-                .join("\n") || "No pending attempts.");
+            await showJobs(interaction, context, options);
+            return;
           }
+          const memberId = resolveMember(context, interaction.user.id, options.player);
+          reply = ticketsText(context, workspace, schedule, memberId, viewDay(workspace, options.day));
         } else if (sub === "plan") {
           // A circuit range without a day shows every day (e.g. the C1–C3 opening lineup).
           const ranged = options.from != null || options.to != null;
@@ -738,10 +741,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             // Leader channel posts add each attempt's saved-team notes (order, sync timing…).
             // Without the team library the posts still go out, just without team notes.
             const templates = leaderChannels ? await Promise.resolve().then(() => backend.teams()).catch(() => []) ?? [] : [];
-            const teamNoteFor = (a) => {
-              const named = templates.find((t) => t.name.trim().toLowerCase() === String(a.notes ?? "").trim().toLowerCase() && reportMatchesTeam(t, a.team));
-              return (named ?? savedTeamFor(a.team ?? [], a.purpose, templates))?.notes ?? "";
-            };
+            const noteOf = (a) => teamNoteFor(a, templates);
+            // The last message of each post carries a button that shows whoever presses it their own jobs, privately.
+            const jobsRow = (channelId, last) => { const components = last ? jobsButton(config, channelId) : []; return components.length ? { components } : {}; };
             // Leader channels first: if Discord refuses (permissions), nothing is posted half-way.
             const sync = leaderChannels
               ? await syncLeaderChannels({
@@ -754,23 +756,23 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             if (target) {
               const category = categoryNameFor(context.challenge);
               const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
-              for (const content of plan.chunks) await channel.send({ content, allowedMentions: { parse: [], users } });
+              for (const [i, content] of plan.chunks.entries()) await channel.send({ content, ...jobsRow(channel.id, i === plan.chunks.length - 1), allowedMentions: { parse: [], users } });
               where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
               postedIn = channel.id;
             } else if (post)
-              for (const content of plan.chunks)
-                await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [], users } });
+              for (const [i, content] of plan.chunks.entries())
+                await interaction.followUp({ content, ...jobsRow(interaction.channelId, i === plan.chunks.length - 1), flags: 0, allowedMentions: { parse: [], users } });
             // Each leader channel gets that leader's assignments, mentioning its players.
             const leaderPosts = [];
             for (const l of sync?.leaders ?? []) {
               if (!l.channel || (onlyLeader !== null && l.slot !== onlyLeader)) continue;
-              const lp = postFor(mention, mine, [l.slot], teamNoteFor);
+              const lp = postFor(mention, mine, [l.slot], noteOf);
               if (!lp.attemptCount && !lp.stalledCount) continue;
               const pinged = linkedUsers(lp.memberIds);
               const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with /gvg run`;
               const [first, ...rest] = lp.chunks;
               const messages = `${intro}\n${first}`.length <= 2000 ? [`${intro}\n${first}`, ...rest] : [intro, ...lp.chunks];
-              for (const content of messages) await l.channel.send({ content, allowedMentions: { parse: [], users: pinged } });
+              for (const [i, content] of messages.entries()) await l.channel.send({ content, ...jobsRow(l.channel.id, i === messages.length - 1), allowedMentions: { parse: [], users: pinged } });
               leaderPosts.push({ slot: l.slot, channelId: l.channel.id, pinged: pinged.length });
             }
             let queued = "";
@@ -778,7 +780,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
               // Later pings go where this post pinged: the player's leader channels with leader_pings, else the plan channel.
               const rows = timing.later.flatMap(({ memberId, at }) => {
                 const targets = leaderPings
-                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot], teamNoteFor) })).filter((t) => t.own.attemptCount)
+                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot], noteOf) })).filter((t) => t.own.attemptCount)
                   : [{ channelId: postedIn, own: postFor(plain, [memberId]) }];
                 return targets.map(({ channelId, own }) => ({
                   guild_id: interaction.guildId,
