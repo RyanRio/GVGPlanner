@@ -404,7 +404,14 @@ export const runMenu = new ContextMenuCommandBuilder()
 
 // Just for fun (bot/src/fun.mjs). Their own commands because /gvg is near Discord's limits (25 subcommands, 8000 characters).
 command.addSubcommand((s) => s.setName("pineapple").setDescription("The conga rotation (video)"));
-export const samuelCommand = new SlashCommandBuilder().setName("samuel").setDescription("KILL!!!").setDMPermission(false);
+export const samuelCommand = new SlashCommandBuilder()
+  .setName("samuel")
+  .setDescription("Hear from Samuel (Samuel: add your own lines and images here)")
+  .setDMPermission(false)
+  .addStringOption((o) => o.setName("line").setDescription("Samuel: add a line").setMaxLength(1500))
+  .addAttachmentOption((o) => o.setName("image").setDescription("Samuel: add an image or GIF (up to 10 MB), alone or with a line"))
+  .addIntegerOption((o) => o.setName("remove").setDescription("Samuel or an officer: remove the entry with this number").setMinValue(1))
+  .addBooleanOption((o) => o.setName("list").setDescription("Samuel or an officer: show every entry and its number (private)"));
 export const summonCommand = new SlashCommandBuilder()
   .setName("summon")
   .setDescription("Draw a summoning circle: a temporary channel that pings a player until they arrive")

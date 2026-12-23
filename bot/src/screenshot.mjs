@@ -14,19 +14,20 @@ const TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 export const DEFAULT_SCREENSHOT_DIR = fileURLToPath(new URL("../state/screenshots", import.meta.url));
 export const READER_SCRIPT = fileURLToPath(new URL("../screenshot_reader.py", import.meta.url));
 
-/** Download a Discord attachment, checking host, type and size. */
-export async function downloadAttachment(url, fetchImpl = fetch) {
+/** Download a Discord attachment, checking host, type and size. gif: also accept GIFs. */
+export async function downloadAttachment(url, fetchImpl = fetch, { gif = false } = {}) {
   let parsed;
   try { parsed = new URL(url); } catch { throw new Error("That attachment link isn't valid."); }
   if (parsed.protocol !== "https:" || !ALLOWED_HOSTS.has(parsed.hostname))
     throw new Error("Only Discord attachments can be read.");
   const response = await fetchImpl(parsed, { redirect: "error", signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error(`Couldn't download the screenshot (${response.status}).`);
+  if (!response.ok) throw new Error(`Couldn't download the image (${response.status}).`);
   const type = String(response.headers.get("content-type") ?? "").split(";")[0].trim();
-  if (!TYPES[type]) throw new Error("Send a PNG, JPEG or WebP screenshot.");
+  const ext = TYPES[type] ?? (gif && type === "image/gif" ? "gif" : null);
+  if (!ext) throw new Error(gif ? "Send a PNG, JPEG, WebP or GIF image." : "Send a PNG, JPEG or WebP screenshot.");
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > MAX_BYTES) throw new Error("The screenshot is larger than 10 MB.");
-  return { bytes, type, ext: TYPES[type] };
+  if (bytes.length > MAX_BYTES) throw new Error("The image is larger than 10 MB.");
+  return { bytes, type, ext };
 }
 
 /** Save a copy as <dir>/<challenge>/<yyyy-mm-dd>/<uuid>.<ext>; returns the path relative to dir. */
