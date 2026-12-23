@@ -22,7 +22,9 @@ import {
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate, setTeamDefaultGear } from "./lib/team-templates-data";
 import type { BuildRequest, OpenBuild } from "./lib/battle-builds";
-import { fetchBuildAccess, type BuildAccess } from "./lib/member-builds-data";
+import { makeDefaultBuilds, pairsNeedingBuild } from "./lib/default-builds";
+import { showToolInUrl, toolFromUrl, TOOLS, type Tool } from "./lib/tool-link";
+import { fetchBuildAccess, saveMemberBuild, type BuildAccess } from "./lib/member-builds-data";
 import { supabaseGearStore } from "./lib/gear-sets-data";
 import { fetchCalculatedEstimates, type CalculatedEstimate } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
@@ -42,19 +44,27 @@ const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Simulator = lazy(() => import("./Simulator"));
 const GearManager = lazy(() => import("./GearManager"));
 
-type Step = "pairs" | "teams" | "fielding" | "player" | "damage" | "simulator" | "builds" | "gear";
-/** Only the first group is a sequence, so only it is numbered; the others are tools to open at any time. */
-const stepGroups: { label: string; numbered?: boolean; steps: [Step, string][] }[] = [
+type Step = "pairs" | "teams" | "fielding" | "player";
+type StepGroup = { label: string; numbered?: boolean; steps: [Step | Tool, string][] };
+/** Only the first group is a sequence, so only it is numbered; the others are to open at any time. */
+const teamSteps: StepGroup[] = [
   { label: "Plan teams", numbered: true, steps: [["pairs", "Relevant pairs"], ["teams", "Teams"], ["fielding", "Who can field"]] },
   { label: "Look up a player", steps: [["player", "Player's teams"]] },
+];
+/** The "Builds & Damage" page: not tied to one leader's team library. */
+const toolSteps: StepGroup[] = [
   { label: "Test a team", steps: [["damage", "Damage check"], ["simulator", "Simulator"]] },
   { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
+const toolTitles: Record<Tool, string> = { damage: "Damage check", simulator: "Simulator", builds: "Pair builds", gear: "Gear" };
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 export function TeamsWorkbench({
-  challenge, plan, reports, members, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
+  page, onPage, challenge, plan, reports, members, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
 }: {
+  /** The team library, or the build and damage tools that work across it. One component, so a team or build opened on one page is there on the other. */
+  page: "teams" | "tools";
+  onPage: (page: "teams" | "tools") => void;
   /** The selected battle, shared with the rest of the planner. */
   slot: number;
   circuit: number;
@@ -67,7 +77,20 @@ export function TeamsWorkbench({
   catalog: PairCatalog;
   isAdmin: boolean;
 }) {
-  const [step, setStep] = useState<Step>("teams");
+  const [teamStep, setTeamStep] = useState<Step>("teams");
+  const [tool, setTool] = useState<Tool>(() => toolFromUrl() ?? "damage");
+  const step = page === "teams" ? teamStep : tool;
+  const setStep = (next: Step | Tool) => {
+    const isTool = (TOOLS as readonly string[]).includes(next);
+    if (isTool) setTool(next as Tool); else setTeamStep(next as Step);
+    if (isTool !== (page === "tools")) onPage(isTool ? "tools" : "teams");
+  };
+  useEffect(() => {
+    showToolInUrl(page === "tools" ? tool : null);
+    return () => showToolInUrl(null);
+  }, [page, tool]);
+  /** Default gym builds being made, or what came of it. */
+  const [defaultBuilds, setDefaultBuilds] = useState<{ busy: boolean; text: string }>({ busy: false, text: "" });
   const [templates, setTemplates] = useState<TeamTemplate[]>([]);
   const [typeCatalog, setTypeCatalog] = useState<TypePairEntry[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -124,6 +147,24 @@ export function TeamsWorkbench({
     await saveTeamTemplate(team);
     await reload();
   }
+  /** Gives the teams' pairs a gym build with a full grid where the gym has none; builds people saved are never touched. */
+  async function addDefaultBuilds(teams: TeamTemplate[]) {
+    if (!isAdmin || defaultBuilds.busy) return;
+    setDefaultBuilds({ busy: true, text: "" });
+    try {
+      // Fresh from the database, so a build someone saved meanwhile counts.
+      const access = await fetchBuildAccess();
+      const pairIds = pairsNeedingBuild(teams, access.builds);
+      const progress = (done: number) => setDefaultBuilds({ busy: true, text: `Making default builds: ${done} of ${pairIds.length}…` });
+      if (pairIds.length) progress(0);
+      const without = await makeDefaultBuilds(pairIds, typeCatalog, access.builds, (b) => saveMemberBuild(b, access.memberIds), progress);
+      const names = without.map((id) => catalog.byId.get(id)?.label ?? id).join(", ");
+      setDefaultBuilds({ busy: false, text: without.length ? `No default build for ${names}: there's no battle data for them yet.` : "" });
+    } catch (e) {
+      setDefaultBuilds({ busy: false, text: `Default builds: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}` });
+    }
+    await reloadBuilds();
+  }
 
   useEffect(() => {
     // Screenshot scores mark runs whose score and HP drop disagree as tentative; optional.
@@ -151,6 +192,9 @@ export function TeamsWorkbench({
     return [...seen.entries()];
   }, [challenge, slot, plan.circuitCount]);
 
+  // Nothing is offered until the builds are known.
+  const needBuild = useMemo(() => (buildAccess.memberIds.size ? pairsNeedingBuild(templates, buildAccess.builds).length : 0), [templates, buildAccess]);
+
   const setupProps = {
     circuit, onCircuit: (next: number) => onSelectBattle(slot, next), circuitCount: plan.circuitCount, typeCatalog, onBuildsChanged: reloadBuilds, onRosterChanged,
   };
@@ -159,22 +203,20 @@ export function TeamsWorkbench({
     <section className="panel teams-workbench">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">Teams</p>
-          <h2>Team library</h2>
-          <p className="helper">
-            Save the teams your gym can run (attack, setup and cheer), with the weakness types they're for, and see who owns them. Rotations are built in Battle Plan.
-          </p>
+          <p className="section-kicker">{page === "teams" ? "Teams" : "Builds & Damage"}</p>
+          <h2>{page === "teams" ? "Team library" : toolTitles[tool]}</h2>
+          {page === "teams" && <p className="helper">Save the teams your gym can run, and see who owns them. Rotations are built in Battle Plan.</p>}
         </div>
-        {/* A player's teams cover every leader at once. */}
-        {step !== "player" && <label className="field">
+        {/* A player's teams cover every leader at once; builds and gear belong to pairs and players. */}
+        {step !== "player" && step !== "builds" && step !== "gear" && <label className="field">
           <span>Leader</span>
           <select value={slot} onChange={(e) => onSelectBattle(Number(e.target.value), circuit)}>
             {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
           </select>
         </label>}
       </div>
-      <nav className="stepper" aria-label="Team library views">
-        {stepGroups.map((group) => (
+      <nav className="stepper" aria-label={page === "teams" ? "Team library views" : "Builds and damage views"}>
+        {(page === "teams" ? teamSteps : toolSteps).map((group) => (
           <div key={group.label} className="step-group" role="group" aria-label={group.label}>
             {group.steps.map(([key, label], i) => (
               <Fragment key={key}>
@@ -188,6 +230,13 @@ export function TeamsWorkbench({
         ))}
       </nav>
       {loadError && <p className="warning">{loadError}</p>}
+      {defaultBuilds.text && <p className={defaultBuilds.busy ? "helper" : "warning"} role="status">{defaultBuilds.text}</p>}
+      {isAdmin && needBuild > 0 && !defaultBuilds.busy && (step === "teams" || step === "builds") && !editing && (
+        <p className="helper default-builds-offer">
+          {needBuild} {needBuild === 1 ? "pair" : "pairs"} in saved teams {needBuild === 1 ? "has" : "have"} no gym build with a sync grid.
+          {" "}<button type="button" className="ghost-button" onClick={() => void addDefaultBuilds(templates)}>Add default builds</button>
+        </p>
+      )}
 
       {step === "pairs" && (
         <div className="step-body">
@@ -237,7 +286,7 @@ export function TeamsWorkbench({
               canBuild={isAdmin}
               onOpenBuild={openBuild}
               onCancel={() => setEditing(null)}
-              onSave={async (team) => { await save(team); setEditing(null); }}
+              onSave={async (team) => { await save(team); setEditing(null); void addDefaultBuilds([team]); }}
             />
           ) : (
             <>

@@ -86,6 +86,11 @@ test("removing a cell also removes cells only connected through it", () => {
   assert.match(toggleCell(pair, s, 5, 4).reason ?? "", /Needs 70 energy; 66 left/);
   assert.equal(toggleCell(pair, s, 2, 5).reason, "Unlocks at move level 3");
   assert.equal(toggleCell(pair, s, 5, 1).reason, "Free cell: always on");
+  // A free cell far from everything is on without a neighbour, and only its move level can lock it.
+  const island: GridPair = { id: "2", grid: [...pair.grid, { cellId: 9, abilityId: "a", energyCost: 0, requiredMoveLevel: 4, x: 5, y: -5, z: 0 }] };
+  assert.ok(gridState(island, [], 4).active.has(9));
+  assert.ok(!gridState(island, [], 3).active.has(9));
+  assert.equal(toggleCell(island, [], 3, 9).reason, "Free, but unlocks at move level 4");
   const removed = toggleCell(pair, s, 5, 2);
   assert.deepEqual(removed.selection, []);
   assert.deepEqual(removed.removed, [2, 3]);
@@ -120,11 +125,16 @@ test("PoMaTools: a build's link round-trips through both decoders", { skip }, ()
   assert.equal(back.superawakeningLevel, 5);
   assert.equal(back.potential, 20);
   assert.equal(back.exRoleEnabled, true);
-  assert.deepEqual(back.selectedGridIndices, cellIdsToPomaIndices(pair, imported.cellIds));
+  // The link lists the free cells too (PoMaTools shows only listed cells as on); a build keeps just the paid ones.
+  const free = pair.grid.filter((c) => c.energyCost === 0).map((c) => c.cellId);
+  assert.ok(free.length > 0 && !imported.cellIds.some((id) => free.includes(id)));
+  assert.deepEqual([...back.selectedGridIndices].sort(), [...enginePoma.decodePomaToolsSnapshot(BALL_GUY)[0].selectedGridIndices].sort());
+  assert.deepEqual(back.selectedGridIndices, cellIdsToPomaIndices(pair, [...free, ...imported.cellIds]));
   assert.deepEqual(importPomaToolsForPair(link, pair).cellIds, imported.cellIds);
   assert.equal(decodePomaToolsLink(link)[0]!.luckySkillId, 13010603);
   // Move level 3, no superawakening.
   const low = enginePoma.decodePomaToolsSnapshot(pomaToolsLinkFor(pair, [], { moveLevel: 3 }))[0];
+  assert.equal(enginePoma.decodePomaToolsSnapshot(pomaToolsLinkFor(pair, [], { isEx: true, potential: 0 }))[0].potential, 20);
   assert.equal(low.moveLevel, 3);
   assert.equal(low.superawakeningLevel, 0);
   assert.throws(() => importPomaToolsForPair(CYNTHIA, pair), /none of them/);

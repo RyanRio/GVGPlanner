@@ -2,7 +2,7 @@
 // over whatever needs a build (team cards, the team editor, damage check, simulator, Builds tab). Everyone sees every
 // build; Discord-linked members edit their own and copy others'; admins edit any build and the gym's.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buildProblems, buildSummary, copyBuild, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";
+import { buildProblems, buildSummary, copyBuild, effectivePotential, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";
 import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
 import type { MoveLevel, Superawakening } from "./lib/battle-engine-bridge";
 import { deleteMemberBuild, saveMemberBuild, setDefaultMemberBuild, type BuildAccess } from "./lib/member-builds-data";
@@ -162,6 +162,7 @@ function BuildEditor({
   const roster = owner?.pairs.find((p) => p.pairId === b.pairId);
   const progress = roster ? rosterProgress(roster) : null;
   const effectiveMoveLevel = (b.moveLevel ?? progress?.moveLevel ?? 5) as MoveLevel;
+  const isEx = b.isEx ?? progress?.isEx ?? false;
   const problems = [...buildProblems(b), ...(owner && !roster && b.moveLevel === null ? [`${owner.displayName} has no roster entry for this pair: set a move level.`] : [])];
 
   const tri = (value: boolean | null) => (value === null ? "" : value ? "yes" : "no");
@@ -169,7 +170,7 @@ function BuildEditor({
   const fromRoster = (text: string) => (b.memberSlug === null ? "Each member's own" : `From roster (${progress ? `roster: ${text}` : "no roster entry"})`);
 
   return (
-    <form className="step-body build-editor" onSubmit={(e) => { e.preventDefault(); if (!problems.length) onSave(b); }}>
+    <form className="step-body build-editor" onSubmit={(e) => { e.preventDefault(); if (!problems.length) onSave({ ...b, potential: effectivePotential(b.potential, b.isEx) }); }}>
       <div className="build-form">
         <label className="field"><span>Name</span><input value={b.name} maxLength={60} onChange={(e) => set("name", e.target.value)} /></label>
         {isAdmin && (
@@ -197,7 +198,9 @@ function BuildEditor({
             <option value="">{fromRoster(String(progress?.superawakening))}</option>
             {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
           </select></label>
-        <label className="field"><span>Potential (0–20)</span><input type="number" min={0} max={20} value={b.potential} onChange={(e) => set("potential", Number(e.target.value))} /></label>
+        {isEx
+          ? <label className="field"><span>Potential</span><input value="20/20 with EX" disabled /></label>
+          : <label className="field"><span>{b.isEx === null && !progress ? "Potential without EX" : "Potential"} (0–20)</span><input type="number" min={0} max={20} value={b.potential} onChange={(e) => set("potential", Number(e.target.value))} /></label>}
         <label className="field"><span>Level</span><input type="number" min={1} max={200} value={b.level} onChange={(e) => set("level", Number(e.target.value))} /></label>
         <label className="field"><span>Lucky skill</span>
           <select value={b.luckySkillId ?? ""} onChange={(e) => set("luckySkillId", e.target.value ? Number(e.target.value) : null)}>
@@ -226,11 +229,11 @@ function BuildEditor({
       {kit && pair && (
         <SyncGridEditor key={`${b.id}:${pair.id}`} kit={kit} pair={pair} initialSelection={b.gridCellIds} moveLevel={effectiveMoveLevel}
           linkBuild={{ level: b.level, potential: b.potential, superawakening: b.superawakening ?? progress?.superawakening ?? 0,
-            isEx: b.isEx ?? progress?.isEx ?? false, exRoleUnlocked: b.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: b.luckySkillId }}
+            isEx, exRoleUnlocked: b.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: b.luckySkillId }}
           onChange={(ids) => set("gridCellIds", ids)}
           onImportLink={(slot, link) => setB((prev) => ({ ...prev, gridLink: link, gridCellIds: slot.cellIds,
             moveLevel: Math.min(5, Math.max(1, slot.moveLevel)) as MoveLevel, superawakening: Math.min(5, slot.superawakeningLevel) as Superawakening,
-            potential: slot.potential, level: slot.level, ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}),
+            potential: slot.potential, level: slot.level, ...(slot.rarity >= 6 ? { isEx: true } : {}), ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}),
             ...(slot.luckySkillId ? { luckySkillId: slot.luckySkillId } : {}) }))} />
       )}
 

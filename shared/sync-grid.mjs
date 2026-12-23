@@ -7,6 +7,7 @@
 //   (adjacent = cube distance 1);
 // * a selected cell needs move level >= its requiredMoveLevel.
 // scripts/lib/sync-grid.test.ts checks parity with the engine and PoMaTools round-trips.
+import { effectivePotential } from "./member-builds.mjs";
 
 /** Energy available at a move level (BattlePlanner gridEnergyLimit). */
 export function gridEnergyLimit(moveLevel) {
@@ -16,6 +17,8 @@ export function gridEnergyLimit(moveLevel) {
 export const hexDistance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
 export const adjacent = (a, b) => hexDistance(a, b) === 1;
 export const isFreeCell = (cell) => cell.energyCost === 0;
+/** Why tapping a free cell does nothing: it needs no neighbour and no energy, only its move level. */
+const freeCellReason = (cell, moveLevel) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel}` : "Free cell: always on");
 
 /** Cell ids reachable from the 0-energy roots through `active` cells. */
 function reachableIds(active) {
@@ -82,7 +85,7 @@ export function gridState(pair, selectedCellIds, moveLevel) {
     whyNot: (cellId) => {
       const cell = pair.grid.find((c) => c.cellId === cellId);
       if (!cell) return "Unknown cell";
-      if (isFreeCell(cell)) return "Free cell: always on";
+      if (isFreeCell(cell)) return freeCellReason(cell, moveLevel);
       if (selected.has(cellId)) return null;
       return selectReason(cell);
     },
@@ -110,7 +113,7 @@ export function toggleCell(pair, selectedCellIds, moveLevel, cellId) {
     const kept = dropDisconnected(pair, without);
     return { selection: kept, changed: true, added: false, removed: [cellId, ...without.filter((id) => !kept.includes(id))], reason: null };
   }
-  if (isFreeCell(cell)) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason: "Free cell: always on" };
+  if (isFreeCell(cell)) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason: freeCellReason(cell, moveLevel) };
   const reason = gridState(pair, selectedCellIds, moveLevel).whyNot(cellId);
   if (reason) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason };
   return { selection: [...selectedCellIds, cellId], changed: true, added: true, removed: [], reason: null };
@@ -359,22 +362,26 @@ export function pomaIndicesToCellIds(pair, indices) {
 /**
  * A one-pair PoMaTools link for a build. `build` = { level, potential, moveLevel, superawakening, isEx,
  * exRoleUnlocked, luckySkillId } (missing = 200 / 0 / 5 / 0 / no / no / none). Gear: PoMaTools defaults
- * (GVGPlanner's gear model is not PoMaTools' per-stat gear).
+ * (GVGPlanner's gear model is not PoMaTools' per-stat gear). PoMaTools only shows a cell as on when the link lists it,
+ * so the unlocked free cells, which builds leave out, are added.
  */
 export function pomaToolsLinkFor(pair, cellIds, build = {}) {
+  const moveLevel = build.moveLevel ?? 5, chosen = new Set(cellIds);
+  const free = pair.grid.filter((c) => isFreeCell(c) && c.requiredMoveLevel <= moveLevel && !chosen.has(c.cellId)).map((c) => c.cellId);
   const data = encodePomaToolsSnapshot([{
-    trainerId: pair.id, level: build.level ?? 200, potential: build.potential ?? 0,
-    moveLevel: build.moveLevel ?? 5, superawakeningLevel: build.superawakening ?? 0,
+    trainerId: pair.id, level: build.level ?? 200, potential: effectivePotential(build.potential ?? 0, build.isEx),
+    moveLevel, superawakeningLevel: build.superawakening ?? 0,
     rarity: build.isEx ? 6 : pair.rarity ?? 5, exRoleEnabled: Boolean(build.isEx && build.exRoleUnlocked),
-    luckySkillId: build.luckySkillId ?? null, selectedGridIndices: cellIdsToPomaIndices(pair, cellIds),
+    luckySkillId: build.luckySkillId ?? null, selectedGridIndices: cellIdsToPomaIndices(pair, [...free, ...cellIds]),
   }]);
   return POMATOOLS_BASE + data;
 }
 
-/** The slot for `pair` in a PoMaTools link, with its grid as cell ids. Throws if the link has no such pair. */
+/** The slot for `pair` in a PoMaTools link, with its paid grid cells as cell ids (free cells are always on). Throws if the link has no such pair. */
 export function importPomaToolsForPair(linkOrData, pair, label = pair.displayName ?? pair.id) {
   const slots = decodePomaToolsLink(linkOrData).filter(Boolean);
   const slot = slots.find((s) => s.trainerId === pair.id);
   if (!slot) throw new Error(`The link has ${slots.length} pair(s), none of them ${label}.`);
-  return { ...slot, cellIds: pomaIndicesToCellIds(pair, slot.selectedGridIndices) };
+  const free = new Set(pair.grid.filter(isFreeCell).map((c) => c.cellId));
+  return { ...slot, cellIds: pomaIndicesToCellIds(pair, slot.selectedGridIndices).filter((id) => !free.has(id)) };
 }

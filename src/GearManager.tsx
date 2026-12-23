@@ -1,4 +1,4 @@
-// Teams tab › Gear: members' gear sets (three pieces shared by a team, BattlePlanner docs/GEAR.md), which set each
+// Builds & Damage › Gear: members' gear sets (three pieces shared by a team, BattlePlanner docs/GEAR.md), which set each
 // member uses for each team, and a comparison of two sets (GearCompare). Also the Discord Activity's Gear tab. Everyone reads; Discord-linked members edit their own, admins anyone's. The damage check
 // and simulator use the member's set for the team (else the builds' manual gear numbers).
 import { useEffect, useMemo, useState } from "react";
@@ -90,8 +90,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
   return (
     <div className="step-body gear-manager">
       <p className="helper">
-        Gear belongs to a team: the three pairs share one Bandana, Bracelet and Pin. Type gear is always 3★ Lv 15 (pick the type; “team's type” follows the battle's weakness).
-        Skill gear counts for a pair only when one of its themes is one of the pair's theme skills. The damage check and simulator use the set chosen for the team, else the member's default set if it suits the team's type, else the builds' manual gear numbers, else the gym's default for the team.
+        A team shares one Bandana, Bracelet and Pin. Teams use the set you choose for them, else your default set, else the gym's default.
         {!me && !isAdmin && " Sign in with Discord to save your own gear; this login can only read it."}
       </p>
       {access.gearError && <p className="warning">{access.gearError}</p>}

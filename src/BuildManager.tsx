@@ -1,4 +1,4 @@
-// Teams tab › Builds: pick a pair by type or search and click it to open its build window (PairBuildDialog).
+// Builds & Damage › Builds: pick a pair by type or search and click it to open its build window (PairBuildDialog).
 import { useMemo, useState } from "react";
 import type { MemberBuild, OpenBuild } from "./lib/battle-builds";
 import { ANY_TYPE, buildPairGroups, GENERALISTS, type BuildFilter, type BuildScope } from "./lib/build-picker";

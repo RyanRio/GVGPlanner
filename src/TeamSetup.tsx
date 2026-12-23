@@ -101,7 +101,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
   const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected }), [defRank, spDefRank, rebuff, affected]);
-  // The member's gear for this team (Teams › Gear); "team's type" type gear takes the leader's weakness type.
+  // The member's gear for this team (Builds & Damage › Gear); "team's type" type gear takes the leader's weakness type.
   const weaknessType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
   const setupTeam = setupTeams.find((t) => t.id === setupTeamId) ?? null;
   const effects = useMemo(() => (setupTeam ? setupEffects(setupTeam, weaknessType, catalog.byId, typeCatalog) : null), [setupTeam, weaknessType, catalog, typeCatalog]);

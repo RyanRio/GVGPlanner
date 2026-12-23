@@ -13,7 +13,7 @@ test("roster progress: tracker levels 6-10 are move level 5 plus superawakening,
 test("resolve: saved values win, empty values follow the roster, and every default is an assumption", () => {
   const b: MemberBuild = { ...newBuild("p", "ann", "Crit"), gridCellIds: [1, 2], luckySkillId: 13010603, superawakening: 1 };
   const r = resolveBuild("Pair", roster("6|1|5|0|1", 5, true), b);
-  assert.deepEqual(r.settings, { moveLevel: 5, isEx: true, exRoleUnlocked: true, superawakening: 1, potential: 0, level: 200, luckySkillId: 13010603, gridCellIds: [1, 2],
+  assert.deepEqual(r.settings, { moveLevel: 5, isEx: true, exRoleUnlocked: true, superawakening: 1, potential: 20, level: 200, luckySkillId: 13010603, gridCellIds: [1, 2],
     gear: { attack: 0, specialAttack: 0, moveDamagePercent: 0, syncDamagePercent: 0 } });
   assert.equal(r.sources.superawakening, "build");
   assert.equal(r.sources.moveLevel, "roster");
@@ -24,6 +24,10 @@ test("resolve: saved values win, empty values follow the roster, and every defau
   assert.throws(() => resolveBuild("Pair", null, null), /not on the roster, so the build must set its move level/);
   const hypothetical = resolveBuild("Pair", null, { ...newBuild("p", null), moveLevel: 5, isEx: false, superawakening: 0 });
   assert.equal(hypothetical.settings.exRoleUnlocked, false);
+  // EX needs 20/20 first, so an EX pair has it even when an older build says otherwise; without EX the build's own number counts.
+  const old = { ...newBuild("p", "ann"), potential: 0 };
+  assert.equal(resolveBuild("Pair", roster("4|0|5|0|1", 5, true), old).settings.potential, 20);
+  assert.equal(resolveBuild("Pair", roster("4|0|5|0|0", 5, false), old).settings.potential, 0);
 });
 
 test("copy keeps grid/lucky/gear and hands progress back to the new owner's roster", () => {

@@ -1,4 +1,4 @@
-// Compare two gear sets on a team (Teams › Gear and the Discord Activity's Gear tab): which one hits harder, per attack,
+// Compare two gear sets on a team (Builds & Damage › Gear and the Discord Activity's Gear tab): which one hits harder, per attack,
 // with buddy moves shown on their own. The figures come from BattlePlanner's engine (src/lib/gear-compare.ts).
 import { useEffect, useMemo, useState } from "react";
 import type { EngineGearCatalog, EngineGearPiece, EngineGearSlot, EngineResolvedGear } from "@battleplanner/engine";

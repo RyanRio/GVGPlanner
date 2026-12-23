@@ -6,7 +6,7 @@
 // copied from a gym-mate keeps its grid/lucky skill/gear but uses your own progress. Every value the
 // damage check takes from somewhere other than a saved build is listed as an assumption.
 import type { BuildSettings, Gear, MoveLevel, Superawakening } from "./battle-engine-bridge";
-import { applyPomaSnapshot, buildProblems, buildSummary, copyBuild as sharedCopyBuild, gearText, hasGear, newBuild as sharedNewBuild, NO_GEAR as SHARED_NO_GEAR, rosterProgress } from "../../shared/member-builds.mjs";
+import { applyPomaSnapshot, buildProblems, buildSummary, copyBuild as sharedCopyBuild, effectivePotential, gearText, hasGear, newBuild as sharedNewBuild, NO_GEAR as SHARED_NO_GEAR, rosterProgress } from "../../shared/member-builds.mjs";
 import type { ImportedPair } from "../types";
 
 export interface MemberBuild {
@@ -41,7 +41,7 @@ export const newBuild = sharedNewBuild as (pairId: string, memberSlug: string | 
  * level carry over; move level / EX / EX role / superawakening follow the new owner's roster unless `keepProgress`.
  */
 export const copyBuild = sharedCopyBuild as (source: MemberBuild, memberSlug: string | null, sourceOwner: string, keepProgress?: boolean) => MemberBuild;
-export { applyPomaSnapshot, buildProblems, buildSummary, gearText, hasGear, rosterProgress };
+export { applyPomaSnapshot, buildProblems, buildSummary, effectivePotential, gearText, hasGear, rosterProgress };
 
 type Field = "moveLevel" | "isEx" | "exRoleUnlocked" | "superawakening";
 export type SettingSource = "build" | "roster";
@@ -54,7 +54,7 @@ export interface ResolvedBuild {
 /**
  * The inputs for one pair: a saved build's explicit values, else the member's roster, else an error (a pair the
  * member doesn't own needs a build that states its move level). Without a build, grid/lucky skill/gear are empty
- * and level/potential are 200/0, each stated as an assumption.
+ * and level/potential are 200/0 (20 when EX), each stated as an assumption.
  */
 export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue" | "syncLevel" | "isEx"> | null, build: MemberBuild | null,
   { gearSet = false }: { gearSet?: boolean } = {}): ResolvedBuild {
@@ -75,7 +75,7 @@ export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue
   if (fromRoster.length && progress)
     assumptions.push(`${label}: ${fromRoster.map((f) => ({ moveLevel: "move level", isEx: "EX", exRoleUnlocked: "EX role", superawakening: "superawakening" })[f]).join(", ")} from the imported roster (tracker level ${progress.trackerLevel}${progress.trackerLevel > 5 ? ` = move level 5 + superawakening ${progress.superawakening}` : ""}).`);
   if (!build) {
-    assumptions.push(`${label}: no saved build — level 200, potential 0, no grid, no lucky skill${gearSet ? "" : ", no gear"}.`);
+    assumptions.push(`${label}: no saved build — level 200, potential ${effectivePotential(0, isEx)}, no grid, no lucky skill${gearSet ? "" : ", no gear"}.`);
   } else {
     // A gear set replaces the build's manual gear numbers (the caller states the set).
     if (!gearSet) assumptions.push(hasGear(build.gear)
@@ -87,7 +87,7 @@ export function resolveBuild(label: string, roster: Pick<ImportedPair, "rawValue
   return {
     settings: {
       moveLevel: ml, isEx, exRoleUnlocked: isEx && exRole, superawakening: sa,
-      potential: build?.potential ?? 0, level: build?.level ?? 200, luckySkillId: build?.luckySkillId ?? null,
+      potential: effectivePotential(build?.potential ?? 0, isEx), level: build?.level ?? 200, luckySkillId: build?.luckySkillId ?? null,
       gridCellIds: build?.gridCellIds ?? [], gear: build?.gear ?? { ...NO_GEAR },
     },
     sources,

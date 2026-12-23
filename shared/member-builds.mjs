@@ -48,11 +48,15 @@ export function gearText(gear) {
 
 /* ---------------- Builds ---------------- */
 
+export const MAX_POTENTIAL = 20;
+/** The potential that counts: going EX needs 20/20 first, so an EX pair always has it, whatever the build says. */
+export const effectivePotential = (potential, isEx) => (isEx ? MAX_POTENTIAL : potential);
+
 export function newBuild(pairId, memberSlug, name = "My build") {
   return {
     id: crypto.randomUUID(), memberSlug, pairId, name, isDefault: false,
     moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null,
-    potential: 0, level: 200, luckySkillId: null, gridCellIds: [], gridLink: "", gear: { ...NO_GEAR }, notes: "", copiedFromId: null,
+    potential: MAX_POTENTIAL, level: 200, luckySkillId: null, gridCellIds: [], gridLink: "", gear: { ...NO_GEAR }, notes: "", copiedFromId: null,
   };
 }
 
@@ -86,7 +90,7 @@ export function buildSummary(b) {
   const progress = b.moveLevel === null && b.isEx === null && b.superawakening === null ? "roster progress"
     : [b.moveLevel ? `${b.moveLevel}/5` : "roster level", b.isEx ? `EX${b.exRoleUnlocked ? " R" : ""}` : b.isEx === false ? "no EX" : "", b.superawakening ? `SA ${b.superawakening}` : ""].filter(Boolean).join(" ");
   return [progress, b.gridCellIds.length ? `${b.gridCellIds.length} grid cells` : "no grid", b.luckySkillId ? "lucky skill" : "",
-    b.potential ? `potential ${b.potential}` : "", hasGear(b.gear) ? "gear" : ""]
+    b.isEx === false ? `potential ${b.potential}/${MAX_POTENTIAL}` : "", hasGear(b.gear) ? "gear" : ""]
     .filter(Boolean).join(" · ");
 }
 
@@ -110,18 +114,21 @@ export function buildProblems(b) {
 export function applyPomaSnapshot(build, snapshots, pair, label) {
   const snap = snapshots.find((s) => s.trainerId === pair.id);
   if (!snap) throw new Error(`The link has ${snapshots.length} pair(s), none of them ${label}.`);
-  const cells = snap.selectedGridIndices.map((i) => {
+  const cells = snap.selectedGridIndices.flatMap((i) => {
     const cell = pair.grid[i];
     if (!cell) throw new Error(`${label} has no grid cell at PoMaTools index ${i}.`);
-    return cell.cellId;
+    // Links list the free cells too; they are always on, so a build stores only the paid ones.
+    return cell.energyCost === 0 ? [] : [cell.cellId];
   });
+  // Rarity 6 in a link is EX.
+  const isEx = snap.exRoleEnabled || snap.rarity >= 6;
   return {
     build: {
       ...build, gridCellIds: cells,
       moveLevel: Math.min(5, Math.max(1, snap.moveLevel)),
       superawakening: Math.min(5, Math.max(0, snap.superawakeningLevel)),
-      potential: snap.potential, level: snap.level, exRoleUnlocked: snap.exRoleEnabled, ...(snap.exRoleEnabled ? { isEx: true } : {}),
+      potential: effectivePotential(snap.potential, isEx), level: snap.level, exRoleUnlocked: snap.exRoleEnabled, ...(isEx ? { isEx: true } : {}),
     },
-    message: `Imported ${cells.length} grid cells, move level ${snap.moveLevel}, superawakening ${snap.superawakeningLevel}, potential ${snap.potential}, level ${snap.level}${snap.exRoleEnabled ? ", EX role" : ""}. Gear and lucky skill are not read from links.`,
+    message: `Imported ${cells.length} grid cells, move level ${snap.moveLevel}, superawakening ${snap.superawakeningLevel}, potential ${effectivePotential(snap.potential, isEx)}, level ${snap.level}${snap.exRoleEnabled ? ", EX role" : ""}. Gear and lucky skill are not read from links.`,
   };
 }

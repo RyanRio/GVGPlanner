@@ -35,8 +35,9 @@ export async function signInWithDiscord() {
   const { origin, pathname, search } = window.location;
   // Only the root is an allowed redirect, so the /guest shortcut isn't carried through.
   const redirectTo = new URL(isGuestPath(pathname) ? "/" : pathname, origin);
-  const plan = new URLSearchParams(search).get("plan");
-  if (plan) redirectTo.searchParams.set("plan", plan);
+  // What a shared link points at survives signing in.
+  const given = new URLSearchParams(search);
+  for (const key of ["plan", "tool", "rotation"]) if (given.get(key)) redirectTo.searchParams.set(key, given.get(key)!);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "discord",
     options: { redirectTo: redirectTo.href }

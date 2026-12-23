@@ -1,6 +1,6 @@
 # Comparing gear
 
-Teams › Gear on the website and the Gear tab of the Discord Activity compare two gear sets on a team. For every attack they show the damage with gear A and gear B and which one is better. Buddy moves are listed as their own kind of attack.
+Builds & Damage › Gear on the website and the Gear tab of the Discord Activity compare two gear sets on a team. For every attack they show the damage with gear A and gear B and which one is better. Buddy moves are listed as their own kind of attack.
 
 - `src/lib/gear-compare.ts`: the comparison (no React, no Supabase).
 - `src/GearCompare.tsx`: the screen. `src/GearSlotEditor.tsx` edits one piece.
@@ -37,7 +37,7 @@ The terrain list is the engine's own (`TERRAIN_TYPE_IDS`), so it only offers ter
 - Stats total +100 Atk, Sp. Atk and HP, as in `docs/IDEAL-DAMAGE.md`.
 - The only theme is the type's, so pairs of other types on the team get nothing.
 
-`gym_team_templates.default_gear` (`moves` or `sync`, default `moves`) says which one a team uses. Admins change it in Teams › Gear or in the team editor. An off-type team uses the type at least two of its pairs share.
+`gym_team_templates.default_gear` (`moves` or `sync`, default `moves`) says which one a team uses. Admins change it in Builds & Damage › Gear or in the team editor. An off-type team uses the type at least two of its pairs share.
 
 Order: the member's choice for the team, their default set, the builds' manual numbers, then the gym default. A member's default set that is only for other types is skipped, because it would do nothing for the team.
 
