@@ -1,6 +1,7 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder } from "discord.js";
 import { DAY_CHOICES } from "../../shared/availability.mjs";
 import { datamineCommand } from "./datamine.mjs";
+import { compareCommand } from "./compare.mjs";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -419,11 +420,14 @@ export const summonCommand = new SlashCommandBuilder()
   .addUserOption((o) => o.setName("user").setDescription("Who to summon").setRequired(true))
   .addIntegerOption((o) => o.setName("times").setDescription("Most pings to send, one a minute (default 5)").setMinValue(1).setMaxValue(10))
   .addStringOption((o) => o.setName("reason").setDescription("Why they are needed").setMaxLength(200));
-export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand];
+export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand, compareCommand];
+
+/** A subcommand's options, or a command's own when it has no subcommands. */
+const optionList = (data) => data[0]?.options ?? data.filter((o) => o.value !== undefined);
 
 export function interactionOptions(interaction) {
   const result = {};
-  for (const option of interaction.options.data[0]?.options ?? [])
+  for (const option of optionList(interaction.options.data))
     result[option.name === "attempt" ? "attemptId" : option.name] =
       option.attachment
         ? { url: option.attachment.url, contentType: option.attachment.contentType, size: option.attachment.size }

@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DEFAULT_SETUP } from "../../shared/ideal-damage.mjs";
+import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
+import { compareSvg, compareText, loadIcons, renderPng, resultText, wrapText } from "../src/compare-card.mjs";
+import { compareCommand, compareRequest, runComparison } from "../src/compare.mjs";
+import { createHandler } from "../src/handler.mjs";
+
+const catalog = [
+  { id: "247|0464", label: "Sabi & Rhyperior", image: "icons/Sabi_0464_5.png" },
+  { id: "234|1019|2", label: "Arc Suit Kieran & Hydrapple", image: null },
+  { id: "084|0025|2", label: "Red (1996) & Pikachu", image: null },
+  { id: "201|0984", label: "Rika & Great Tusk", image: null },
+];
+const row = (patch = {}) => ({
+  pairId: "247|0464", name: "Sabi  & <Rhyperior>", typeId: 9, setup: DEFAULT_SETUP, source: "known", attack: { name: "Drill", typeId: 9, category: "physical", kind: "sync" },
+  team: [{ pairId: "a", name: "Red", gives: ["Kanto circles"] }, { pairId: "b", name: "Rika", gives: [] }],
+  first: { min: 4_740_291, max: 5_266_990, always: false, can: false, buffsToCap: 13 }, later: { min: 11e6, max: 12e6, always: true, can: true, buffsToCap: 3 },
+  awakening: 0, conditions: ["EX Ground Zone"], grid: [], steps: [], incomplete: [], ...patch,
+});
+const interaction = (options) => ({
+  commandName: "compare", guildId: "1", channelId: "2", user: { id: "3" }, member: { roles: [] }, memberPermissions: { bitfield: 0n },
+  options: { data: options, getSubcommand: () => null }, isChatInputCommand: () => true, isAutocomplete: () => false, responses: [],
+  async deferReply(p) { this.deferred = true; this.responses.push({ defer: p }); },
+  async editReply(p) { this.responses.push(p); },
+  async followUp(p) { this.responses.push({ followUp: p }); },
+});
+
+test("command fits Discord's limits", () => {
+  const json = compareCommand.toJSON();
+  assert.ok(json.options.length <= 25);
+  for (const o of json.options) assert.ok(o.description.length <= 100, o.name);
+});
+test("options become pairs, teams and setup", () => {
+  assert.deepEqual(compareRequest({ pair1: "sabi", pair2: "234|1019|2", team1: "Red (1996) & Pikachu, Great Tusk", sync_buffs: 8, gear: 0 }, catalog), {
+    pairs: [{ id: "247|0464", partners: ["084|0025|2", "201|0984"] }, { id: "234|1019|2", partners: null }],
+    setup: { ...DEFAULT_SETUP, syncBuffs: 8, gear: 0 },
+  });
+  assert.throws(() => compareRequest({ pair1: "sabi", team1: "kieran" }, catalog), /two different partners/);
+  assert.throws(() => compareRequest({ pair1: "sabi", pair2: "sabi" }, catalog), /different pairs/);
+  assert.throws(() => compareRequest({ pair1: "sabi", team2: "kieran" }, catalog), /team2 needs pair2/);
+});
+test("results are cut to the cap", () => {
+  assert.deepEqual(resultText(row().first), { value: "4,740,291–5,266,990", note: "53% of the cap, always caps from 13 buffs" });
+  assert.equal(resultText(row().later).value, "9,999,999");
+  assert.equal(resultText({ min: 9e6, max: 10.5e6, always: false, can: true, buffsToCap: 6 }).value, "9,000,000–9,999,999");
+});
+test("card: escaped names, warnings and a real PNG", async () => {
+  const svg = compareSvg([row({ incomplete: ["Odd Passive"] })]);
+  assert.doesNotMatch(svg, /<Rhyperior>/);
+  assert.match(svg, /Not counted: Odd Passive/);
+  assert.equal((await renderPng(svg)).subarray(1, 4).toString(), "PNG");
+  assert.ok(wrapText("word ".repeat(80).trim(), 16, 300).length > 5);
+});
+test("icons: only tracker images, failures left out", async () => {
+  const asked = [];
+  const fetcher = async (url) => { asked.push(url); if (url.includes("bad")) throw new Error("offline"); return new Response("x", { headers: { "content-type": "image/png" } }); };
+  const icons = await loadIcons([["a", "icons/ok 1.png"], ["b", "icons/bad.png"], ["c", "https://evil.example/x.png"], ["d", "icons/../x.png"], ["e", null]], { fetcher });
+  assert.deepEqual([...icons.keys()], ["a"]);
+  assert.equal(asked.length, 2);
+});
+test("/compare without a usable pair says why, privately", async () => {
+  const handler = createHandler({ guildId: "1", channelIds: ["2"] }, { context: async () => ({ actor: {} }), pairCatalog: async () => catalog });
+  const i = interaction([{ name: "pair1", value: "nobody" }]);
+  await handler(i);
+  assert.equal(i.responses[0].defer.flags, 64);
+  assert.match(i.responses.at(-1).content, /No sync pair matches "nobody"/);
+});
+test("/compare suggests pairs and partner lists", async () => {
+  const handler = createHandler({ guildId: "1", channelIds: ["2"] }, { context: async () => ({ actor: {} }), pairCatalog: async () => catalog });
+  const ask = async (name, value) => {
+    const i = { ...interaction([]), isChatInputCommand: () => false, isAutocomplete: () => true, options: { data: [{ name, value, focused: true }], getSubcommand: () => null, getFocused: () => ({ name, value }) } };
+    let given;
+    i.respond = async (v) => { given = v; };
+    await handler(i);
+    return given;
+  };
+  assert.deepEqual(await ask("pair2", "kieran"), [{ name: "Arc Suit Kieran & Hydrapple", value: "234|1019|2" }]);
+  assert.equal((await ask("team1", "Rika & Great Tusk, red"))[0].value, "Rika & Great Tusk, Red (1996) & Pikachu");
+});
+test("answers with the picture; post makes it public; text when drawing fails", async () => {
+  const { createCompareFlow } = await import("../src/compare.mjs");
+  const deps = { run: async () => [row()], icons: async () => new Map(), render: async () => Buffer.from("png") };
+  const backend = { pairCatalog: async () => catalog };
+  const i = interaction([]);
+  await createCompareFlow(backend, deps).command(i, { pair1: "sabi" });
+  assert.equal(i.responses[0].files[0].name, "compare.png");
+  assert.match(i.responses[0].files[0].description, /always caps from 13 buffs/);
+  const p = interaction([]);
+  await createCompareFlow(backend, deps).command(p, { pair1: "sabi", post: true });
+  assert.equal(p.responses.find((r) => r.followUp).followUp.files.length, 1);
+  const t = interaction([]);
+  await createCompareFlow(backend, { ...deps, render: async () => { throw new Error("no binary"); } }).command(t, { pair1: "sabi" });
+  assert.match(t.responses[0].content, /4,740,291/);
+});
+const root = findBattlePlannerRoot(new URL("../../", import.meta.url).pathname.replace(/^\/([A-Z]:)/i, "$1"));
+test("engine: Sabi and Arc Suit Kieran with their usual teams", { skip: !root && "no BattlePlanner checkout" }, async () => {
+  const rows = await runComparison({ pairs: [{ id: "247|0464", partners: null }, { id: "234|1019|2", partners: null }], setup: DEFAULT_SETUP });
+  const [sabi, kieran] = ["247|0464", "234|1019|2"].map((id) => rows.find((r) => r.pairId === id));
+  assert.ok(sabi.conditions.includes("EX Ground Zone") && kieran.conditions.includes("EX Grassy Terrain"));
+  assert.ok(sabi.first.max > kieran.first.max, "Sabi's first sync is doubled");
+  assert.ok(kieran.later.max > sabi.later.max, "Kieran sets a second circle with the first sync");
+  assert.deepEqual([sabi.incomplete, kieran.incomplete], [[], []]);
+  await assert.rejects(runComparison({ pairs: [{ id: "0|0", partners: null }], setup: DEFAULT_SETUP }), /No battle data/);
+});

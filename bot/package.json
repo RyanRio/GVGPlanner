@@ -17,7 +17,8 @@
     "register-activity": "node src/register-activity.mjs"
   },
   "dependencies": {
-    "discord.js": "^14.25.1",
-    "@supabase/supabase-js": "^2.49.4"
+    "@resvg/resvg-js": "^2.6.2",
+    "@supabase/supabase-js": "^2.49.4",
+    "discord.js": "^14.25.1"
   }
 }

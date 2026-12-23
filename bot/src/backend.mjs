@@ -163,9 +163,9 @@ export function createBackend(config) {
     },
     /** Sync pair catalog [{ id, label }] (SyncPairsTracker canonical ids), cached for an hour. */
     pairCatalog: cached(60 * 60_000, async () => {
-      const { data, error } = await client.from("sync_pairs").select("id,display_label").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
+      const { data, error } = await client.from("sync_pairs").select("id,display_label,primary_image_path").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Pair catalog unavailable.");
-      return data.map((p) => ({ id: p.id, label: p.display_label }));
+      return data.map((p) => ({ id: p.id, label: p.display_label, image: p.primary_image_path }));
     }),
     /** Roster players with their current pairs [{ id (slug), name, active, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
     rosters: cached(2 * 60_000, async () => {

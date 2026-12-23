@@ -43,6 +43,15 @@ Implemented commands:
 
 The date and the opt-in list are kept on the bot host in `bot/state/datamine.json` (ignored by Git), not in Supabase. The reminder is sent once; it is dropped if the bot was offline for more than 3 hours past the time.
 
+### Ideal damage comparison
+
+`/compare pair1:<pair> [pair2 pair3 pair4]`: a picture of each pair's sync damage with everything prepared (best team, field, circles, buffs), against the 9,999,999 cap. Private unless you add `post:true`.
+
+- `attack:Strongest move` compares moves instead of syncs.
+- `sync_buffs`, `up_next`, `rebuff`, `gear` and `awakening` change what every pair gets; `team1`-`team4` set a pair's two partners, comma-separated.
+- What is assumed: `docs/IDEAL-DAMAGE.md`. Pairs without a usual team take a few seconds each, because the bot searches for their best partners.
+- Needs the `vendor/battleplanner` checkout and Node 23.6 or newer. Without the picture library (`npm --prefix bot install`) the answer comes as text.
+
 ### Builds and the team library
 
 Both open a private card; nothing is posted publicly unless you press **Share**. Cards keep working after a bot restart and past Discord's 15-minute command window: every click reloads from the planner, and a build or team deleted meanwhile shows a short notice.
@@ -112,14 +121,14 @@ If no event start is saved in the plan (Battle Plan → Event settings → *Use 
 
 ## Local setup
 
-1. Install Node 22.12 or newer (23.6 or newer for `/gvg build` to read PoMaTools links), then run `npm --prefix bot install` from the repo root. For grid checks, also run `npm.cmd run battle:data` once (and after BattlePlanner updates).
+1. Install Node 22.12 or newer (23.6 or newer for `/compare` and for `/gvg build` to read PoMaTools links), then run `npm --prefix bot install` from the repo root. For grid checks, also run `npm.cmd run battle:data` once (and after BattlePlanner updates).
 2. Apply the planner and Discord bridge migrations: `npx supabase migration up --local`.
 3. Copy `bot/.env.example` to `bot/.env` (ignored by Git). Fill in the gym ID and delegated admin reporting profile ID. Set `RAMPARDOS_ALLOW_ALL_CHANNELS=true` to use every channel/thread in this server, or provide explicit reporting channel IDs for restricted mode. The discovered application/guild IDs are already shown in the example but must be copied to the ignored file before use.
 4. Provide `RAMPARDOS_TOKEN` as a process environment variable. On Windows the worker also reads the existing **User** environment variable directly, so newly created variables need no token copy into a file or frontend.
 5. Provide a Supabase URL and service-role key **only in the server process**. Local development can explicitly set `RAMPARDOS_USE_LOCAL_SUPABASE=true` to read the repo's existing ignored `.env.seed.local`; this is not enabled automatically. For remote hosting, use the remote backend URL and its server-side secret store.
 6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
 7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
-8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg`, `/datamine`, `/samuel` and `/summon` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
+8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg`, `/datamine`, `/compare`, `/samuel` and `/summon` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
 9. Start with `npm --prefix bot start`, or let Windows keep it running (see "Automatic start and updates"). Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
 10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
 

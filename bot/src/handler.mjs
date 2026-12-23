@@ -37,6 +37,7 @@ import { createBuildFlow } from "./builds.mjs";
 import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
+import { COMPARE_COMMAND, createCompareFlow } from "./compare.mjs";
 import { pairChoices, pairListChoices } from "./pairs.mjs";
 import { createFun, FUN_COMMANDS, PINEAPPLE_MESSAGE, postPublicly, SUMMON_PREFIX } from "./fun.mjs";
 import { samuelReply } from "./samuel.mjs";
@@ -182,6 +183,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
   const teams = createTeamFlow({ backend, gear });
   const datamine = createDatamineFlow({ backend, config });
+  const compare = createCompareFlow(backend);
 
   /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
   async function cardComponent(interaction) {
@@ -449,7 +451,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       return;
     }
     if (
-      !["gvg", DATAMINE_COMMAND].includes(interaction.commandName) ||
+      !["gvg", DATAMINE_COMMAND, COMPARE_COMMAND].includes(interaction.commandName) ||
       (!interaction.isChatInputCommand() && !interaction.isAutocomplete())
     )
       return;
@@ -462,6 +464,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         const options = interactionOptions(interaction);
         const query = String(focus.value).toLowerCase();
         let values = [];
+        if (interaction.commandName === COMPARE_COMMAND) values = await compare.autocomplete(focus);
         const autoSub = interaction.options.getSubcommand?.(false) ?? "";
         if (autoSub === "build" && focus.name === "pair") values = await builds.autocomplete(interaction, context, focus, options);
         if (autoSub === "team" && focus.name === "pair") values = pairChoices(await backend.pairCatalog(), [], focus.value);
@@ -498,6 +501,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       const options = interactionOptions(interaction);
       if (interaction.commandName === DATAMINE_COMMAND) {
         await datamine.command(interaction, context, options);
+        return;
+      }
+      if (interaction.commandName === COMPARE_COMMAND) {
+        await compare.command(interaction, options);
         return;
       }
       const sub = interaction.options.getSubcommand();
