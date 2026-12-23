@@ -78,7 +78,7 @@ try {
     );
     if (!process.argv.includes("--apply"))
       console.log(
-        "Preview only. Add --apply to upsert the guild-only /gvg command and the Report GVG run message menu. Other commands are preserved.",
+        "Preview only. Add --apply to upsert the guild-only /gvg, /samuel and /summon commands and the Report GVG run message menu. Other commands are preserved.",
       );
     else {
       const rest = new REST({ version: "10" }).setToken(config.token);
@@ -90,7 +90,7 @@ try {
           body: c.toJSON(),
         });
       console.log(
-        `Registered /gvg and the Report GVG run menu in guild ${config.guildId}. No messages sent.`,
+        `Registered /gvg, /samuel, /summon and the Report GVG run menu in guild ${config.guildId}. No messages sent.`,
       );
     }
   } else

@@ -37,6 +37,7 @@ import { createBuildFlow } from "./builds.mjs";
 import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { pairChoices, pairListChoices } from "./pairs.mjs";
+import { createFun, FUN_COMMANDS, PINEAPPLE_MESSAGE, postPublicly, SUMMON_PREFIX } from "./fun.mjs";
 
 export const AVAILABILITY_COMMANDS = ["online", "timezone", "free", "busy", "tentative", "schedule"];
 
@@ -174,7 +175,7 @@ export function rotationModal(draft) {
 const CARD_ID = /^gvg[btg]\d+:/;
 const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
 
-export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config) } = {}) {
+export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config), fun = createFun() } = {}) {
   const gear = createGearFlow({ backend, battle });
   const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
   const teams = createTeamFlow({ backend, gear });
@@ -379,7 +380,35 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     }
   }
 
+  /** /samuel, /summon and the summoning circle buttons (circles are new channels, so the channel allowlist doesn't apply there). */
+  async function funInteraction(interaction) {
+    const button = Boolean(interaction.isButton?.());
+    try {
+      if (button) {
+        if (interaction.guildId !== config.guildId) return;
+        await fun.component(interaction, async () => Boolean((await backend.context(actorArguments(interaction))).actor?.officer));
+        return;
+      }
+      requireGuildChannel(interaction, config);
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      // Same enabled-integration check as every /gvg command.
+      await backend.context(actorArguments(interaction));
+      await fun.command(interaction);
+    } catch (error) {
+      const content = truncate(error?.message || "That didn't work.");
+      console.warn(`${button ? "Summoning circle button" : `/${interaction.commandName}`} by ${interaction.user?.id ?? "?"} failed: ${content}`);
+      try {
+        if (interaction.deferred || interaction.replied) await interaction.editReply({ content, allowedMentions: { parse: [] } });
+        else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      } catch {}
+    }
+  }
+
   return async (interaction) => {
+    if ((interaction.isButton?.() && interaction.customId?.startsWith(SUMMON_PREFIX)) || (interaction.isChatInputCommand?.() && FUN_COMMANDS.includes(interaction.commandName))) {
+      await funInteraction(interaction);
+      return;
+    }
     if (isComponent(interaction) && CARD_ID.test(interaction.customId ?? "")) {
       await cardComponent(interaction);
       return;
@@ -502,6 +531,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           content: "Bonk sent.",
           allowedMentions: { parse: [] },
         });
+        return;
+      }
+      if (sub === "pineapple") {
+        await postPublicly(interaction, PINEAPPLE_MESSAGE, "🍍");
         return;
       }
       if (sub === "purpose") {
