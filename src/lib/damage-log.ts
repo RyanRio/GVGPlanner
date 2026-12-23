@@ -122,6 +122,19 @@ export function summarizeCell(
   };
 }
 
+/** HP left per enemy; when the latest reports didn't record it, the last known value (an upper bound, `stale`). */
+export function lastKnownHp(summary: Pick<CellSummary, "entries" | "startHp" | "remaining">) {
+  const hp = { ...summary.remaining };
+  const stale: Record<Position, boolean> = { center: false, left: false, right: false };
+  for (const p of positions) {
+    if (hp[p] !== null) continue;
+    const known = [...summary.entries].reverse().find((e) => e.hpAfter[p] !== null);
+    hp[p] = known ? known.hpAfter[p] : summary.startHp[p];
+    stale[p] = hp[p] !== null;
+  }
+  return { hp, stale };
+}
+
 /** Every battle that has at least one counted report. */
 export function summarizeChallenge(challenge: ChallengeStats, plan: BattlePlan, reports: BattleReport[], scores?: Map<string, RunScore>) {
   const keys = [...new Set(reports.filter(counts).map((r) => `${r.leaderSlot}:${r.circuit}`))];

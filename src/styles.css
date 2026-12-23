@@ -725,6 +725,24 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .battle-cell.tentative:not(.cleared):not(.stalled) { border-style: dashed; border-color: var(--muted); background: var(--surface-2); }
 .tentative-summary, .budget-table .tentative-cell { color: var(--muted); }
 
+/* Clear check: planned damage against the HP left. */
+.clear-badge { align-self: flex-start; display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); font-size: 0.76rem; font-weight: 600; line-height: 1.35; }
+.clear-badge.likely { background: var(--ok-soft); color: var(--ok); }
+.clear-badge.tight { background: var(--warn-soft); color: var(--warn); }
+.clear-badge.short { background: var(--danger-soft); color: var(--danger); }
+.battle-cell.stalled .clear-badge { background: var(--surface); }
+.clear-summary { margin-bottom: 14px; }
+.clear-summary p { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.clear-summary details { margin: 0 0 10px; }
+.clear-summary .button-row { flex-wrap: wrap; }
+.clear-panel { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.clear-panel-head { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.clear-panel table { width: 100%; max-width: 520px; }
+.clear-panel th:first-child { text-align: left; }
+.clear-panel ul, .clear-panel ol { margin: 8px 0 0; padding-left: 20px; font-size: 0.86rem; color: var(--ink-2); }
+.clear-panel li { margin: 3px 0; }
+.clear-panel details { margin: 6px 0 0; }
+
 /* Outlook tab: gym-wide current circuit, the gate, and the next circuit's rotation per leader.
    Lane colours come from the leader's attacking type (--type / --type-ink set inline). */
 .outlook { display: grid; gap: 16px; }
