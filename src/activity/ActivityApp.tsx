@@ -198,7 +198,7 @@ function DiscordActivity() {
     setSaving(true); setError("");
     try {
       let gridLink = draft.gridLink;
-      try { gridLink = pomaToolsLinkFor(loaded.pair, draft.gridCellIds, { ...draft, moveLevel: effectiveMoveLevel }); } catch { /* keep the old link */ }
+      try { gridLink = pomaToolsLinkFor(loaded.pair, draft.gridCellIds, { ...linkBuild, moveLevel: effectiveMoveLevel }); } catch { /* keep the old link */ }
       const result = await conn.api.saveBuild({ ...draft, gridLink });
       const s = await conn.api.session(session?.member);
       setSession(s);
@@ -210,6 +210,9 @@ function DiscordActivity() {
   const rosterEntry = draft ? roster.get(draft.pairId) : undefined;
   const progress = rosterEntry ? rosterProgress(rosterEntry) : null;
   const effectiveMoveLevel = (draft?.moveLevel ?? progress?.moveLevel ?? 5) as GridMoveLevel;
+  // The link carries the player's roster progress where the build leaves it open.
+  const linkBuild = draft ? { level: draft.level, potential: draft.potential, superawakening: draft.superawakening ?? progress?.superawakening ?? 0,
+    isEx: draft.isEx ?? progress?.isEx ?? false, exRoleUnlocked: draft.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: draft.luckySkillId } : undefined;
   const original = session?.builds.find((b) => b.id === draft?.id);
   const dirty = Boolean(draft && (!original || JSON.stringify(original) !== JSON.stringify(draft)));
 
@@ -263,8 +266,7 @@ function DiscordActivity() {
       {draft && loaded && (
         <SyncGridEditor key={`${draft.id}:${loaded.pair.id}`} kit={loaded.kit} pair={loaded.pair} initialSelection={draft.gridCellIds}
           moveLevel={effectiveMoveLevel} readOnly={!canEdit}
-          linkBuild={{ level: draft.level, potential: draft.potential, superawakening: draft.superawakening ?? progress?.superawakening ?? 0,
-            isEx: draft.isEx ?? progress?.isEx ?? false, exRoleUnlocked: draft.exRoleUnlocked ?? progress?.exRoleUnlocked ?? false, luckySkillId: draft.luckySkillId }}
+          linkBuild={linkBuild}
           onChange={(ids) => { setSaved(""); setDraft((d) => (d ? { ...d, gridCellIds: ids } : d)); }}
           onImportLink={(slot) => setDraft((d) => (d ? { ...d, gridCellIds: slot.cellIds, moveLevel: Math.min(5, Math.max(1, slot.moveLevel)),
             superawakening: slot.superawakeningLevel, potential: slot.potential, level: slot.level,

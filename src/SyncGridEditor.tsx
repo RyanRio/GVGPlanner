@@ -196,7 +196,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
     const cell = pair.grid.find((c) => c.cellId === cellId)!;
     if (state.problems.has(cellId)) return `Selected, but: ${state.problems.get(cellId)}`;
     if (chosen.has(cellId)) return cell.energyCost === 0 ? "Always on" : "Selected";
-    if (cell.energyCost === 0) return cell.requiredMoveLevel <= moveLevel ? "Always on (free)" : `Unlocks at move level ${cell.requiredMoveLevel}`;
+    if (cell.energyCost === 0) return cell.requiredMoveLevel <= moveLevel ? "Always on (free)" : state.whyNot(cellId)!;
     return state.whyNot(cellId) ?? "Can be selected";
   }
   const pct = Math.min(100, (state.energy / state.limit) * 100);
@@ -227,7 +227,6 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
           {!readOnly && <> <button type="button" className="link-button" onClick={fix}>Fix</button></>}
         </p>
       )}
-      {notice && <p className="helper sg-notice">{notice}</p>}
 
       <div className="sg-body">
         <div className="sg-map">
@@ -265,7 +264,8 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
             <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.3, centre())}>−</button>
             <button type="button" aria-label="Fit the grid" onClick={() => setView(FIT)}>Fit</button>
           </div>
-          <p className="sg-hint">Drag to pan · pinch or Ctrl+scroll to zoom</p>
+          {/* Over the map, so that a message never moves the cells under the pointer. */}
+          {notice ? <p className="sg-hint sg-notice" role="status">{notice}</p> : <p className="sg-hint">Drag to pan · pinch or Ctrl+scroll to zoom</p>}
         </div>
 
         <aside className="sg-detail" aria-live="polite">

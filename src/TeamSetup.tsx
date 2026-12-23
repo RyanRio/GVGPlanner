@@ -13,6 +13,7 @@ import { needsAffectedTarget } from "./lib/battle-engine-bridge";
 import { gearChoiceText, gearMisfits, gearTypeId, gearTypeName, teamGearChoice, type GearSet } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import type { BuildAccess } from "./lib/member-builds-data";
+import { useDeveloperMode } from "./lib/settings";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 const ROSTER_ONLY = "";
@@ -134,6 +135,7 @@ const rankOptions = [-6, -5, -4, -3, -2, -1, 0].map((r) => <option key={r} value
 
 export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: TeamSetup; showUnit?: boolean; extra?: ReactNode }) {
   const s = setup;
+  const developer = useDeveloperMode();
   const leader = s.challenge.leaders.find((l) => l.slotNumber === s.slot);
   return (
     <>
@@ -182,8 +184,8 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
         {extra}
       </div>
       {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
-      {s.setupTeam && s.effects ? <SetupNote setup={s} /> : <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>}
-      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear tab.</p>}
+      {s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>}
+      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}.{developer && " Choose a member's gear per team in the Gear tab."}</p>}
       <GearWarning setup={s} />
       <SlotPickers setup={s} />
     </>
@@ -192,6 +194,7 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
 
 /** What the chosen setup team filled in, and what that rests on. */
 function SetupNote({ setup: { setupTeam, effects, catalog, weaknessType, battle } }: { setup: TeamSetup }) {
+  const developer = useDeveloperMode();
   if (!setupTeam || !effects) return null;
   const names = (e: SetupEffect) => e.pairIds.map((id) => shortLabel(catalog.byId.get(id), id)).join(", ");
   const part = (what: string, e: SetupEffect, stat = false) => (e.pairIds.length ? [`${what} (${names(e)}${stat && !e.allOpponents ? ", one opponent at a time" : ""})`] : []);
@@ -201,7 +204,8 @@ function SetupNote({ setup: { setupTeam, effects, catalog, weaknessType, battle 
   ];
   return (
     <p className="helper">
-      {parts.length ? <>Filled in the lowest ranks for what {setupTeam.name} can cause: {parts.join("; ")}. A real run may leave less, so change the values to match what your setup leaves.</>
+      {parts.length && !developer ? <>Filled in the most {setupTeam.name} can do. Change the values if your setup leaves less.</>
+        : parts.length ? <>Filled in the lowest ranks for what {setupTeam.name} can cause: {parts.join("; ")}. A real run may leave less, so change the values to match what your setup leaves.</>
         : <>{setupTeam.name}'s pairs have no tags for lowering Def, Sp. Def or {weaknessType} rebuff, so nothing was filled in.</>}
     </p>
   );
@@ -318,10 +322,11 @@ function SlotBuildButtons({ setup: { access, isAdmin, onOpenBuild }, pairId, cho
 
 /** Modelled enemy protections and which of the team's pairs get past each. */
 export function ProtectionList({ protections }: { protections: Array<{ text: string; modelled: string; protection?: string; bypassedBy: string[] }> }) {
+  const developer = useDeveloperMode();
   if (!protections.length) return null;
   return (
-    <div className="protection-list">
-      <strong>Enemy passives and battle rules modelled</strong>
+    <details className="protection-list" open={developer}>
+      <summary>Enemy passives and battle rules ({protections.length})</summary>
       <ul>
         {protections.map((p) => (
           <li key={p.text}>
@@ -330,6 +335,6 @@ export function ProtectionList({ protections }: { protections: Array<{ text: str
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }

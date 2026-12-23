@@ -90,7 +90,7 @@ test("removing a cell also removes cells only connected through it", () => {
   const island: GridPair = { id: "2", grid: [...pair.grid, { cellId: 9, abilityId: "a", energyCost: 0, requiredMoveLevel: 4, x: 5, y: -5, z: 0 }] };
   assert.ok(gridState(island, [], 4).active.has(9));
   assert.ok(!gridState(island, [], 3).active.has(9));
-  assert.equal(toggleCell(island, [], 3, 9).reason, "Free, but unlocks at move level 4");
+  assert.equal(toggleCell(island, [], 3, 9).reason, "Free, but unlocks at move level 4 (this grid is at 3)");
   const removed = toggleCell(pair, s, 5, 2);
   assert.deepEqual(removed.selection, []);
   assert.deepEqual(removed.removed, [2, 3]);

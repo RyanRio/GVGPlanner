@@ -1,5 +1,5 @@
 // Builds & Damage › Damage check: BattlePlanner's engine on a saved team, a member's roster and saved builds, and one
-// enemy unit of a circuit. Read-only. Loaded lazily (engine + data are fetched on first open).
+// enemy unit of a circuit. How the numbers were worked out shows in developer mode only. Read-only. Loaded lazily (engine + data are fetched on first open).
 import { useEffect, useState } from "react";
 import { runDamageCheck, type DamageCheckResult } from "./lib/battle-engine";
 import { teamDamage, type EarlierDamage } from "./lib/team-planning";
@@ -8,11 +8,13 @@ import type { CalculatedEstimate } from "./lib/simulations-data";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { DamageFigure } from "./DamageFigure";
+import { useDeveloperMode } from "./lib/settings";
 // Trace steps carry multipliers (e.g. ×10.5) as well as integers: keep their decimals.
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
 const whole = (n: number) => Math.round(n).toLocaleString();
 
 export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[] }) {
+  const developer = useDeveloperMode();
   const setup = useTeamSetup(props);
   const { team, slots, battle, unit, tickets, ticketTable, enemySetup, circuit, unitPosition, gear } = setup;
   const [result, setResult] = useState<DamageCheckResult | null>(null);
@@ -37,7 +39,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   return (
     <div className="step-body damage-check">
       <p className="helper">
-        Average damage of each move at battle start. Open a move for details.
+        Average damage of each move at battle start.{developer && " Open a move for details."}
       </p>
       <TeamSetupControls setup={setup} />
 
@@ -50,13 +52,13 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
           <ProtectionList protections={result.protections} />
           <div className="catalog-table-wrap">
             <table className="data-table damage-table" aria-busy={running}>
-              <thead><tr><th>Pair</th><th>Move</th><th className="num">Damage per target (avg)</th><th className="num">Targets</th><th>Result</th></tr></thead>
+              <thead><tr><th>Pair</th><th>Move</th><th className="num">Damage per target (avg)</th><th className="num">Targets</th>{developer && <th>Result</th>}</tr></thead>
               <tbody>
                 {result.rows.map((r, i) => (
                   <tr key={i} className={r.isSync ? "sync-row" : ""}>
                     <td>{r.pair}</td>
                     <td>
-                      <details>
+                      {!developer ? <>{r.action}{r.hits > 1 ? ` (${r.hits} hits)` : ""}</> : <details>
                         <summary>{r.action}{r.hits > 1 ? ` (${r.hits} hits)` : ""}</summary>
                         <div className="damage-details">
                           <strong>Engine assumptions</strong>
@@ -65,26 +67,27 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
                           <strong>Trace</strong>
                           <ol className="trace">{r.trace.map((t, j) => <li key={j}><span>{t.label}</span> <code>{t.operation}</code> {fmt(t.input)} → {fmt(t.output)}</li>)}</ol>
                         </div>
-                      </details>
+                      </details>}
                     </td>
                     <td className="num"><DamageFigure stats={r.stats} format={whole} /></td>
                     <td className="num">{r.targetsHit}</td>
-                    <td><span className={`exact-badge ${r.exact ? "exact" : r.engineExact ? "partial" : "inexact"}`}
+                    {developer && <td><span className={`exact-badge ${r.exact ? "exact" : r.engineExact ? "partial" : "inexact"}`}
                       title={r.exact ? "Every mechanic involved is modelled." : r.engineExact ? "The team's mechanics are modelled; the enemy's effects are not." : "Some of the team's mechanics are not modelled; see the assumptions."}>
-                      {r.exact ? "exact" : r.engineExact ? "enemy effects not modelled" : "not exact"}</span></td>
+                      {r.exact ? "exact" : r.engineExact ? "enemy effects not modelled" : "not exact"}</span></td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {!developer && result.rows.some((r) => !r.exact) && <p className="helper">Some effects aren't counted, so real damage may differ.</p>}
           <div className="damage-compare">
             <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated}
-              note="A run's damage is the sum of its moves. Plan the rotation in the Simulator tab; its total can be saved as the calculated estimate." />
-            <div>
+              note={!developer ? undefined : "A run's damage is the sum of its moves. Plan the rotation in the Simulator tab; its total can be saved as the calculated estimate."} />
+            {developer && <div>
               <strong>Assumptions</strong>
               <ul>{result.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul>
               <small className="muted-text">BattlePlanner data {result.data.dataVersion}{result.data.battlePlannerCommit ? ` (${result.data.battlePlannerCommit})` : ""}, game data {result.data.gameDataVersion ?? "?"}.</small>
-            </div>
+            </div>}
           </div>
         </>
       )}
