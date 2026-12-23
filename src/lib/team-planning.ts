@@ -40,6 +40,8 @@ export interface TeamTemplate {
   slots: TeamSlot[];
   estimates: Partial<Record<TicketCount, UnitDamage>>;
   notes: string;
+  /** The gym's default gear for the team (shared/gear-sets.mjs teamGymGear). Unset = moves, or a database without the column. */
+  defaultGear?: "moves" | "sync";
   updatedAt?: string;
 }
 

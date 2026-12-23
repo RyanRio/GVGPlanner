@@ -7,7 +7,7 @@ export type GearSlots = Record<GearSlotName, GearPieceData | null>;
 export interface GearSet { id: string; memberSlug: string; name: string; isDefault: boolean; slots: GearSlots; notes: string; updatedAt?: string }
 /** gearSetId null = the builds' manual numbers for that team. */
 export interface TeamGearChoice { memberSlug: string; teamId: string; gearSetId: string | null }
-export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" } | { kind: "manual"; via: "team" | "none" };
+export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" | "gym" } | { kind: "manual"; via: "team" | "none" };
 export interface ResolvedGearLike {
   attack: number; specialAttack: number; stats: Record<GearStatKey, number>;
   damageEffects: Array<{ slot: GearSlotName; passiveSkillId: number; name: string; family: "moveDamage" | "syncMoveDamage"; percent: number; condition: Record<string, unknown> }>;
@@ -35,7 +35,20 @@ export function normalizeGearSlots(raw: unknown): GearSlots;
 export function newGearSet(memberSlug: string, name?: string): GearSet;
 export function copyGearSet(source: GearSet, memberSlug: string, sourceOwner: string): GearSet;
 export function gearSetProblems(set: GearSet): string[];
-export function gearChoiceFor(input: { sets: readonly GearSet[]; choices: readonly TeamGearChoice[]; memberSlug: string | null; teamId: string | null }): GearChoice;
+export function gearChoiceFor(input: { sets: readonly GearSet[]; choices: readonly TeamGearChoice[]; memberSlug: string | null; teamId: string | null;
+  gymSet?: GearSet | null; gymTypeId?: number | null; manualNumbers?: boolean }): GearChoice;
+/** Which gym default a team uses: 30% moves or 30% sync moves under its type's weather, terrain or zone. */
+export type GymGearKind = "moves" | "sync";
+export interface GymGearTeam { types?: string[]; slots?: ReadonlyArray<{ pairId: string }>; defaultGear?: GymGearKind }
+export interface GymGearOptions { leaderTypeId?: number | null; pairTypeId?: (pairId: string) => number | null }
+export const GYM_GEAR_KINDS: readonly GymGearKind[];
+export const GYM_GEAR_KIND_LABELS: Record<GymGearKind, string>;
+export function gymGearSet(typeId: number | null, kind?: GymGearKind): GearSet | null;
+export function gymGearTypeId(team: GymGearTeam | null | undefined, options?: GymGearOptions): number | null;
+export function teamGymGear(team: GymGearTeam | null | undefined, options?: GymGearOptions): GearSet | null;
+export function gearSuitsType(set: Pick<GearSet, "slots">, typeId: number): boolean;
+export function teamGearChoice(input: { team: GymGearTeam & { id: string }; sets: readonly GearSet[]; choices: readonly TeamGearChoice[]; memberSlug: string | null;
+  manualNumbers?: boolean } & GymGearOptions): GearChoice;
 export function gearChoiceText(choice: GearChoice): string;
 export function gearMisfits(set: Pick<GearSet, "slots">, pairs: ReadonlyArray<{ typeId: number; themeIds?: readonly number[] }>): Array<{ slot: GearSlotName; reason: "type" | "theme"; typeId?: number }>;
 export function teamAttackTypeId(team: { types?: string[] } | null | undefined): number | null;

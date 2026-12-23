@@ -13,6 +13,8 @@ type Row = {
   slots: { pairId: string; alternates?: string[] }[];
   estimates: Record<string, unknown>;
   notes: string;
+  /** Missing for guests and before migration 20261223120000. */
+  default_gear?: "moves" | "sync";
   updated_at: string;
 };
 
@@ -41,6 +43,7 @@ export function mapTemplate(row: Row): TeamTemplate {
     slots: (row.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })),
     estimates: mapEstimates(row.estimates),
     notes: row.notes,
+    ...(row.default_gear ? { defaultGear: row.default_gear } : {}),
     updatedAt: row.updated_at,
   };
 }
@@ -77,9 +80,22 @@ export async function saveTeamTemplate(team: TeamTemplate) {
     slots: slots.map((s) => ({ pairId: s.pairId, alternates: s.alternates, minMoveLevel: 1, requireEx: false, requireExRole: false })),
     estimates: team.estimates,
     notes: team.notes,
+    // Left out when unset, so teams still save before the migration (the column defaults to moves).
+    ...(team.defaultGear ? { default_gear: team.defaultGear } : {}),
   };
   const { error } = await supabase.from("gym_team_templates").upsert(row);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(defaultGearError(error.message));
+}
+
+const defaultGearError = (message: string) => (message.includes("default_gear")
+  ? "Choosing a team's default gear needs the team gear migration (npx supabase migration up --local)." : message);
+
+/** The gym's default gear for a team: 30% moves or 30% sync moves (admins). */
+export async function setTeamDefaultGear(id: string, kind: "moves" | "sync") {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase.from("gym_team_templates").update({ default_gear: kind }).eq("id", id).select("id");
+  if (error) throw new Error(defaultGearError(error.message));
+  if (!data.length) throw new Error("Only gym admins can change a team's default gear.");
 }
 
 export async function deleteTeamTemplate(id: string) {

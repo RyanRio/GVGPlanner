@@ -2,7 +2,7 @@
 // circuit, tickets and the enemy state after setup.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import { buildSummary, defaultBuildFor, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
+import { buildSummary, defaultBuildFor, hasGear, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
 import { loadBattleKit, type DamageCheckSlot, type TeamGearInput } from "./lib/battle-engine";
 import { setTeamGear } from "./lib/gear-sets-data";
 import { LOWEST_STAT_RANK, MOST_REBUFF_RANKS, setupEffects, type SetupEffect } from "./lib/setup-effects";
@@ -10,7 +10,7 @@ import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { shortLabel } from "./lib/pair-label";
 import { AddToRoster } from "./AddToRoster";
 import { needsAffectedTarget } from "./lib/battle-engine-bridge";
-import { gearChoiceFor, gearChoiceText, gearMisfits, gearTypeId, gearTypeName, type GearSet } from "../shared/gear-sets.mjs";
+import { gearChoiceText, gearMisfits, gearTypeId, gearTypeName, teamGearChoice, type GearSet } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import type { BuildAccess } from "./lib/member-builds-data";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -115,9 +115,11 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
     setAffected(Boolean(e?.affected.pairIds.length));
   }
   const leaderType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? null;
+  const manualNumbers = Boolean(slots?.some((s) => s.build && hasGear(s.build.gear)));
   const gear: TeamGearInput | undefined = useMemo(() => (team && memberSlug
-    ? { choice: gearChoiceFor({ sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug, teamId: team.id }), attackTypeId: gearTypeId(leaderType) }
-    : undefined), [team, memberSlug, access.gearSets, access.teamGear, leaderType]);
+    ? { choice: teamGearChoice({ team, sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug, manualNumbers, leaderTypeId: gearTypeId(leaderType),
+        pairTypeId: (id) => gearTypeId(catalog.byId.get(id)?.type) }), attackTypeId: gearTypeId(leaderType) }
+    : undefined), [team, memberSlug, access.gearSets, access.teamGear, leaderType, manualNumbers, catalog]);
 
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,

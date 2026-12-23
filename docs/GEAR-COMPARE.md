@@ -27,3 +27,20 @@ Boosts multiply both sets equally, so they change the damage shown and not which
 ## Terrain
 
 The terrain list is the engine's own (`TERRAIN_TYPE_IDS`), so it only offers terrains the engine calculates.
+
+## Gym default sets
+
+`gymGearSet` in `shared/gear-sets.mjs` makes two sets for each of the 18 types: 30% moves and 30% sync moves. They are example gear for planning, not anyone's real gear, and are not stored.
+
+- Each piece rolls the type's weather, terrain or zone (4%), "WTZ Change" (3%) and the type's own moves (3%). Three pieces make 30%, the most those effects allow. The type's weather, terrain or zone has to be up: without it only the 9% for the type's own moves is left.
+- Fire uses sun, Water rain, Electric, Grass and Psychic their terrain, and every other type its zone (Ice uses Ice Zone, not hail; Rock uses Rock Zone, not a sandstorm).
+- Stats total +100 Atk, Sp. Atk and HP, as in `docs/IDEAL-DAMAGE.md`.
+- The only theme is the type's, so pairs of other types on the team get nothing.
+
+`gym_team_templates.default_gear` (`moves` or `sync`, default `moves`) says which one a team uses. Admins change it in Teams › Gear or in the team editor. An off-type team uses the type at least two of its pairs share.
+
+Order: the member's choice for the team, their default set, the builds' manual numbers, then the gym default. A member's default set that is only for other types is skipped, because it would do nothing for the team.
+
+Guests always see the moves set, because the guest snapshot has no `default_gear`.
+
+`npm.cmd run test:gym-gear` checks every set against BattlePlanner's gear rules.

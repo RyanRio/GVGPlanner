@@ -68,12 +68,76 @@ export function gearSetProblems(set) {
   return out;
 }
 
+/* ---------------- The gym's default sets (docs/GEAR-COMPARE.md) ---------------- */
+
+export const GYM_GEAR_KINDS = ["moves", "sync"];
+export const GYM_GEAR_KIND_LABELS = { moves: "Moves ↑ 30%", sync: "Sync moves ↑ 30%" };
+/** Per attack type: its weather, terrain or zone, and that condition's group in the gear effect ids. */
+const TYPE_WTZ = Object.fromEntries([
+  [2, "Sun", 15], [3, "Rain", 16], [4, "Electric Terrain", 19], [5, "Grassy Terrain", 20], [11, "Psychic Terrain", 21],
+  [1, "Normal Zone", 22], [6, "Ice Zone", 23], [7, "Fighting Zone", 24], [8, "Poison Zone", 25], [9, "Ground Zone", 26], [10, "Flying Zone", 27],
+  [12, "Bug Zone", 28], [13, "Rock Zone", 29], [14, "Ghost Zone", 30], [15, "Dragon Zone", 31], [16, "Dark Zone", 32], [17, "Steel Zone", 33], [18, "Fairy Zone", 34],
+].map(([typeId, name, group]) => [typeId, { name, group }]));
+/** Gear effect id (BattlePlanner docs/GEAR.md "Id layout"): 30, family, condition group, percent. */
+const effectId = (family, group, percent) => 30_000_000 + family * 10_000 + group * 100 + percent;
+const typeThemeId = (typeId) => 20_010_000 + typeId;
+
+/**
+ * The gym's default set for an attack type: every piece rolls the type's WTZ (4%), any WTZ (3%) and the type's own
+ * moves (3%), so the three pieces give 30% moves (or sync moves) while that WTZ is up. Stats total Atk, Sp. Atk and
+ * HP +100. Not stored: the same for every gym, and never a member's own set.
+ */
+export function gymGearSet(typeId, kind = "moves") {
+  const wtz = TYPE_WTZ[typeId];
+  if (!wtz) return null;
+  const family = kind === "sync" ? 2 : 1;
+  const piece = (stats) => ({
+    kind: "skill", featherId: null, themeIds: [typeThemeId(typeId)],
+    stats: stats.map(([stat, value]) => ({ stat, value })),
+    effectIds: [effectId(family, wtz.group, 4), effectId(family, 35, 3), effectId(family, 35 + typeId, 3)],
+  });
+  return {
+    id: `gym-${typeId}-${kind}`, memberSlug: "", name: `${gearTypeName(typeId)}: ${kind === "sync" ? "sync moves" : "moves"} ↑ 30% (${wtz.name})`, isDefault: false, notes: "",
+    slots: {
+      Bandana: piece([["specialAttack", 80], ["hp", 30], ["specialDefense", 30]]),
+      Bracelet: piece([["attack", 80], ["hp", 30], ["defense", 30]]),
+      Pin: piece([["hp", 40], ["attack", 20], ["specialAttack", 20]]),
+    },
+  };
+}
+
+/**
+ * The type a team attacks with: its only type; for a team of several types the battle's weakness type when it is one
+ * of them; else (off-type teams) the type at least two of its pairs share. Null when nothing decides it.
+ * pairTypeId: pair id → type id or null.
+ */
+export function gymGearTypeId(team, { leaderTypeId = null, pairTypeId = () => null } = {}) {
+  const types = (team?.types ?? []).map(gearTypeId).filter(Boolean);
+  if (types.length === 1) return types[0];
+  if (leaderTypeId && types.includes(leaderTypeId)) return leaderTypeId;
+  const pairTypes = (team?.slots ?? []).map((s) => pairTypeId(s.pairId)).filter((t) => t && (!types.length || types.includes(t)));
+  return pairTypes.find((t, i) => pairTypes.indexOf(t) !== i) ?? types[0] ?? null;
+}
+/** The gym default a team uses: its type's set, moves unless the team is set to sync moves. */
+export const teamGymGear = (team, options) => gymGearSet(gymGearTypeId(team, options), team?.defaultGear === "sync" ? "sync" : "moves");
+
+/** Whether any piece of a set can suit a team attacking with this type (themes that aren't types can't be judged, so they do). */
+export function gearSuitsType(set, typeId) {
+  return GEAR_SLOTS.some((slot) => {
+    const p = set.slots?.[slot];
+    if (p?.kind === "type") return p.typeId === null || p.typeId === typeId;
+    return p?.kind === "skill" && p.themeIds.some((id) => id === typeThemeId(typeId) || id < typeThemeId(1) || id > typeThemeId(18));
+  });
+}
+
 /**
  * The gear a member uses for a team: their choice for that team (a set, or `gearSetId: null` = the builds' manual
- * numbers), else their default set, else the builds' manual numbers.
- * → { kind: "set", set, via: "team" | "default" } | { kind: "manual", via: "team" | "none" }
+ * numbers), else their default set, else the gym's default for the team (`gymSet`, with its `gymTypeId`), else the
+ * builds' manual numbers. A member's default set made only for other types gives way to the gym's default, and manual
+ * numbers typed into the builds (`manualNumbers`) come before it.
+ * → { kind: "set", set, via: "team" | "default" | "gym" } | { kind: "manual", via: "team" | "none" }
  */
-export function gearChoiceFor({ sets, choices, memberSlug, teamId }) {
+export function gearChoiceFor({ sets, choices, memberSlug, teamId, gymSet = null, gymTypeId = null, manualNumbers = false }) {
   const own = sets.filter((s) => s.memberSlug === memberSlug);
   const choice = teamId ? choices.find((c) => c.memberSlug === memberSlug && c.teamId === teamId) : undefined;
   if (choice) {
@@ -82,12 +146,18 @@ export function gearChoiceFor({ sets, choices, memberSlug, teamId }) {
     if (set) return { kind: "set", set, via: "team" };
   }
   const fallback = own.find((s) => s.isDefault);
-  return fallback ? { kind: "set", set: fallback, via: "default" } : { kind: "manual", via: "none" };
+  if (fallback && !(gymSet && gymTypeId && !gearSuitsType(fallback, gymTypeId))) return { kind: "set", set: fallback, via: "default" };
+  return gymSet && !manualNumbers ? { kind: "set", set: gymSet, via: "gym" } : { kind: "manual", via: "none" };
+}
+/** gearChoiceFor for a team template, with the gym's default worked out from the team. */
+export function teamGearChoice({ team, leaderTypeId, pairTypeId, ...input }) {
+  const gymTypeId = gymGearTypeId(team, { leaderTypeId, pairTypeId });
+  return gearChoiceFor({ ...input, teamId: team.id, gymTypeId, gymSet: teamGymGear(team, { leaderTypeId, pairTypeId }) });
 }
 
 /** "set "Fire" (chosen for this team)" etc. */
 export function gearChoiceText(choice) {
-  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "team" ? "chosen for this team" : "default set"})`;
+  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "team" ? "chosen for this team" : choice.via === "gym" ? "the gym's default for this team, not a member's real gear" : "default set"})`;
   return choice.via === "team" ? "the builds' manual gear numbers (chosen for this team)" : "the builds' manual gear numbers (no gear set)";
 }
 

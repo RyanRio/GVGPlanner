@@ -1,11 +1,11 @@
 // Teams tab › Gear: members' gear sets (three pieces shared by a team, BattlePlanner docs/GEAR.md), which set each
 // member uses for each team, and a comparison of two sets (GearCompare). Also the Discord Activity's Gear tab. Everyone reads; Discord-linked members edit their own, admins anyone's. The damage check
 // and simulator use the member's set for the team (else the builds' manual gear numbers).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EngineGearCatalog, EngineGearPiece, EngineGearSlot } from "@battleplanner/engine";
 import {
-  GEAR_SLOTS, GEAR_TYPE_NAMES, copyGearSet, emptyGearSlots, gearChoiceFor, gearSetLines, gearSetProblems, gearStatLabel, gearTypeId,
-  newGearSet, resolvedGearText, teamAttackTypeId, type GearPieceData, type GearSet, type GearSlotName,
+  GEAR_SLOTS, GEAR_TYPE_NAMES, GYM_GEAR_KINDS, GYM_GEAR_KIND_LABELS, copyGearSet, emptyGearSlots, gearSetLines, gearSetProblems, gearStatLabel, gearTypeId,
+  gymGearSet, newGearSet, resolvedGearText, teamAttackTypeId, teamGearChoice, teamGymGear, type GearPieceData, type GearSet, type GearSlotName, type GymGearKind,
 } from "../shared/gear-sets.mjs";
 import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
 import GearCompare from "./GearCompare";
@@ -21,6 +21,8 @@ export interface GearStore {
   remove(id: string): Promise<unknown>;
   /** choice: a set id, "manual" (the builds' numbers) or "default" (remove the choice). */
   setTeam(memberSlug: string, teamId: string, choice: string): Promise<unknown>;
+  /** The gym's default gear for a team; absent where it can't be changed (the Activity). */
+  setTeamDefault?(teamId: string, kind: GymGearKind): Promise<unknown>;
 }
 export type GearMember = Pick<ImportedMember, "id" | "displayName" | "pairs">;
 interface Props {
@@ -37,7 +39,7 @@ interface Props {
   onMember?: (slug: string) => void;
   initialMember?: string | null;
 }
-export type GearTeam = Pick<TeamTemplate, "id" | "name" | "types" | "slots">;
+export type GearTeam = Pick<TeamTemplate, "id" | "name" | "types" | "slots" | "defaultGear">;
 
 function useGearKit() {
   const [kit, setKit] = useState<BattleKit | null>(null);
@@ -66,6 +68,13 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
   const sets = access.gearSets.filter((s) => s.memberSlug === memberSlug);
   const memberName = (slug: string) => members.find((m) => m.id === slug)?.displayName ?? slug;
   const attackTeams = teams.filter((t) => t.slots.length > 0);
+  const pairTypeId = useMemo(() => {
+    if (!kit) return () => null;
+    const walk = kit.crosswalk(teams.flatMap((t) => t.slots.map((s) => s.pairId))).byGvgId;
+    const types = new Map(kit.index.map((p) => [p.id, p.typeId]));
+    return (id: string) => types.get(walk.get(id) ?? "") ?? null;
+  }, [kit, teams]);
+  const typeOptions = { leaderTypeId: gearTypeId(leaderType), pairTypeId };
 
   async function act(work: () => Promise<unknown>) {
     setBusy(true);
@@ -82,7 +91,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
     <div className="step-body gear-manager">
       <p className="helper">
         Gear belongs to a team: the three pairs share one Bandana, Bracelet and Pin. Type gear is always 3★ Lv 15 (pick the type; “team's type” follows the battle's weakness).
-        Skill gear counts for a pair only when one of its themes is one of the pair's theme skills. The damage check and simulator use the set chosen for the team, else the member's default set, else the builds' manual gear numbers.
+        Skill gear counts for a pair only when one of its themes is one of the pair's theme skills. The damage check and simulator use the set chosen for the team, else the member's default set if it suits the team's type, else the builds' manual gear numbers, else the gym's default for the team.
         {!me && !isAdmin && " Sign in with Discord to save your own gear; this login can only read it."}
       </p>
       {access.gearError && <p className="warning">{access.gearError}</p>}
@@ -99,7 +108,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
         )}
       </div>
       {error && <p className="warning" role="alert">{error}</p>}
-      {sets.length === 0 && <p className="empty-state">{memberName(memberSlug)} has no gear sets yet{canWrite ? "" : "."}{canWrite ? ": the damage check uses the builds' manual gear numbers until you add one." : ""}</p>}
+      {sets.length === 0 && <p className="empty-state">{memberName(memberSlug)} has no gear sets yet{canWrite ? "" : "."}{canWrite ? ": each team uses the gym's default gear until you add one." : ""}</p>}
       <div className="build-grid">
         {sets.map((s) => (
           <article key={s.id} className="build-card gear-card">
@@ -120,6 +129,9 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
         ))}
       </div>
 
+      {gc && <GymGearSets gc={gc} leaderType={leaderType} canCopy={canWrite && memberSlug !== "" && !busy}
+        onCopy={(s) => setEditing(copyGearSet(s, memberSlug, "the gym"))} />}
+
       {kit && gc && (
         <GearCompare key={memberSlug} kit={kit} gc={gc} memberSlug={memberSlug} memberName={memberName(memberSlug)} sets={sets} teams={attackTeams.filter((t) => t.slots.length === 3)}
           roster={members.find((m) => m.id === memberSlug)?.pairs ?? []} builds={access.builds} label={(id) => catalog.byId.get(id)?.label ?? id} leaderType={leaderType}
@@ -129,26 +141,36 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
       {attackTeams.length > 0 && memberSlug && (
         <section className="build-group">
           <h3>Gear per team ({memberName(memberSlug)})</h3>
+          <p className="helper">The gym default is the same for every member and is used only where the member has no gear of their own for the team.</p>
           <div className="catalog-table-wrap">
             <table className="data-table gear-team-table">
-              <thead><tr><th>Team</th><th>Gear used</th></tr></thead>
+              <thead><tr><th>Team</th><th>Gear used</th><th>Gym default</th></tr></thead>
               <tbody>
                 {attackTeams.map((t) => {
                   const row = access.teamGear.find((c) => c.memberSlug === memberSlug && c.teamId === t.id);
                   const value = !row ? "default" : row.gearSetId ?? "manual";
-                  const fallback = sets.find((s) => s.isDefault);
-                  const effective = gearChoiceFor({ sets: access.gearSets, choices: access.teamGear, memberSlug, teamId: t.id });
+                  const gym = teamGymGear(t, typeOptions);
+                  const choice = teamGearChoice({ team: t, sets: access.gearSets, choices: access.teamGear.filter((c) => c.teamId !== t.id), memberSlug, ...typeOptions });
+                  const auto = choice.kind === "set" ? (choice.via === "gym" ? "gym default" : choice.set.name) : "none: manual numbers";
                   return (
                     <tr key={t.id}>
                       <td>{t.name}</td>
                       <td>
                         <select aria-label={`Gear for ${t.name}`} value={value} disabled={!canWrite || busy}
                           onChange={(e) => act(() => store.setTeam(memberSlug, t.id, e.target.value))}>
-                          <option value="default">Default set{fallback ? ` (${fallback.name})` : " (none: manual numbers)"}</option>
+                          <option value="default">Automatic ({auto})</option>
                           {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                           <option value="manual">Manual numbers from the builds</option>
                         </select>
-                        {effective.kind === "manual" && <small className="muted-text"> builds' manual numbers</small>}
+                      </td>
+                      <td>
+                        {!gym ? <small className="muted-text">No single type</small> : isAdmin && store.setTeamDefault ? (
+                          <select aria-label={`Gym default gear for ${t.name}`} value={t.defaultGear ?? "moves"} disabled={busy}
+                            onChange={(e) => act(() => store.setTeamDefault!(t.id, e.target.value as GymGearKind))}>
+                            {GYM_GEAR_KINDS.map((k) => <option key={k} value={k}>{GYM_GEAR_KIND_LABELS[k]}</option>)}
+                          </select>
+                        ) : GYM_GEAR_KIND_LABELS[t.defaultGear ?? "moves"]}
+                        {gym && <small className="muted-text"> {gym.name.split(":")[0]}</small>}
                       </td>
                     </tr>
                   );
@@ -159,6 +181,30 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
         </section>
       )}
     </div>
+  );
+}
+
+/** The gym's two default sets for one type, with what each piece rolls. */
+function GymGearSets({ gc, leaderType, canCopy, onCopy }: { gc: EngineGearCatalog; leaderType: string | null; canCopy: boolean; onCopy: (set: GearSet) => void }) {
+  const [typeId, setTypeId] = useState(gearTypeId(leaderType) ?? 1);
+  return (
+    <section className="build-group">
+      <h3>Gym default sets</h3>
+      <p className="helper">Example gear for planning, not anyone's real gear: 30% moves or 30% sync moves while the type's weather, terrain or zone is up, for pairs with that type's theme skill.</p>
+      <div className="build-toolbar">
+        <label className="field"><span>Type</span>
+          <select value={typeId} onChange={(e) => setTypeId(Number(e.target.value))}>{GEAR_TYPE_NAMES.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}</select></label>
+      </div>
+      <div className="build-grid">
+        {GYM_GEAR_KINDS.map((k) => gymGearSet(typeId, k)!).map((s) => (
+          <article key={s.id} className="build-card gear-card">
+            <header><strong>{s.name}</strong></header>
+            <ul className="gear-lines">{gearSetLines(s, gc).map((line) => <li key={line}>{line}</li>)}</ul>
+            {canCopy && <div className="button-row"><button className="ghost-button" type="button" onClick={() => onCopy(s)}>Copy as own set</button></div>}
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 

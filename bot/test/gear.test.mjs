@@ -93,6 +93,13 @@ test("build and team cards show the gear set's computed totals per pair and the 
   assert.match(team2[2], /Cynthia & Garchomp: Atk \+0 · Sp\. Atk \+30$/);
 });
 
+test("team card without own gear shows the gym's default for the team", { skip }, () => {
+  const lines = (over) => teamGearLines({ tools, sets: [], choices: [], memberSlug: "ann", memberName: "Ann", team: { ...team, ...over }, catalog: [] });
+  assert.match(lines({})[0], /Fire: moves ↑ 30% \(Sun\)" \(the gym's default/);
+  assert.match(lines({})[1], /Atk \+100 · Sp\. Atk \+100 · moves/);
+  assert.match(lines({ defaultGear: "sync" })[1], /syncs/);
+});
+
 test("cards: per-slot type selects stay within 25 options; team pick and choice", { skip }, () => {
   const view = { set: fire(), sets: [fire()], choices: [{ memberSlug: "ann", teamId: TEAM, gearSetId: UUID }], teams: [team], memberSlug: "ann", memberName: "Ann",
     isMe: true, canEdit: true, catalog: tools.catalog, problems: [] };
