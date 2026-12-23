@@ -9,6 +9,7 @@ import type {
 import {
   activeReport,
   applyBulk,
+  availabilityProblems,
   battleRule,
   battleRuleKey,
   cellReports,
@@ -38,6 +39,8 @@ import {
   recordBattleReport,
   saveBattlePlan,
 } from "./lib/battle-plan-data";
+import { fetchGymAvailability } from "./lib/availability-data";
+import { eventAvailability, type GymAvailability } from "../shared/availability.mjs";
 import { BattleDiscussion } from "./BattleDiscussion";
 import { DayGates } from "./DayGates";
 import { OpeningLineupEditor } from "./OpeningLineupEditor";
@@ -114,6 +117,8 @@ export default function BattlePlanner({
   const [leaderFilter, setLeaderFilter] = useState(0);
   const [playerFilter, setPlayerFilter] = useState("");
   const [manualDay, setManualDay] = useState(1);
+  const [availability, setAvailability] = useState<GymAvailability | null>(null);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const [clipboard, setClipboard] = useState<ReturnType<typeof getCell> | null>(
     null,
@@ -239,7 +244,16 @@ export default function BattlePlanner({
   const leader = challenge.leaders.find((l) => l.slotNumber === slot)!;
   const memberName = (id: string) =>
     members.find((m) => m.id === id)?.displayName ?? (id || "Unassigned");
+  const loadAvailability = () =>
+    fetchGymAvailability()
+      .then((data) => {
+        setAvailability(data);
+        setAvailabilityError(false);
+      })
+      .catch(() => setAvailabilityError(true));
+  useEffect(() => void loadAvailability(), [challenge.id]);
   async function load(onlyIfUnchanged = false) {
+    void loadAvailability();
     const startedAtEpoch = editEpoch.current;
     const workspace = await fetchBattleWorkspace(challenge.id);
     if (
@@ -375,10 +389,15 @@ export default function BattlePlanner({
         players.push({ id, displayName: `${id} (inactive roster)` });
     return players;
   }, [members, plan, reports]);
-  // Days for attempts without one, from ticket income and circuit order (never before today).
+  const availableDays = useMemo(
+    () => (availability ? eventAvailability(availability, effectiveStart) : undefined),
+    // currentDay: entries expire as the event goes on.
+    [availability, effectiveStart, currentDay],
+  );
+  // Days for attempts without one, from ticket income, circuit order and availability (never before today).
   const schedule = useMemo(
-    () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1 }),
-    [plan, reports, challenge.leaders, currentDay],
+    () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1, availableDays }),
+    [plan, reports, challenge.leaders, currentDay, availableDays],
   );
   // Is each planned rotation expected to clear its battle? Follows the draft as it is edited.
   const clearChecks = useMemo(() => {
@@ -893,8 +912,8 @@ export default function BattlePlanner({
           <h3>Upcoming work</h3>
           <p className="helper">
             Attempts without a day count on the earliest day their player can
-            afford them (circuit order, 12 tickets on day 1, +3 a day). Availability
-            below considers actual spending through the selected day.
+            afford them and is available (circuit order, 12 tickets on day 1, +3 a day).
+            Tickets below consider actual spending through the selected day.
           </p>
           {(["goal", "tentative"] as const).flatMap((scope) => [
             scope === "tentative" && pendingBattleAttempts(plan, reports, "tentative").length ? (
@@ -992,7 +1011,7 @@ export default function BattlePlanner({
               );
             })}
           </div>
-          <DayGates challenge={challenge} schedule={schedule} currentDay={currentDay && currentDay > 0 ? currentDay : null}
+          <DayGates challenge={challenge} schedule={schedule} problems={availabilityProblems(plan, schedule)} availabilityError={availabilityError} currentDay={currentDay && currentDay > 0 ? currentDay : null}
             memberName={memberName} onSelect={(s, c) => selectBattle(s, c)} />
         </section>
       ) : (

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildEntry,
   describeEntry,
+  eventAvailability,
   gymAvailability,
   localToUtc,
   memberStatus,
@@ -187,4 +188,25 @@ test("timeline merges equal neighbours", () => {
     ["08:00", "free", false],
     ["22:00", "tentative", true],
   ]);
+});
+
+test("eventAvailability: event days a member can play, in their timezone", () => {
+  // Event days run 06:00–06:00 UTC: 1 AM–1 AM in New York, 5 PM–5 PM in Sydney. Day 1 = Thu Dec 3.
+  const start = "2026-12-03T06:00:00Z";
+  const now = at("2026-12-02T00:00:00Z");
+  const days = (timezone, ...entries) =>
+    eventAvailability({ profiles: [{ memberId: "m", timezone }], entries: entries.map((e) => ({ ...e, memberId: "m" })) }, start, now).get("m");
+  const allDay = (date) => rule("busy", "00:00", "24:00", { startDate: date, endDate: date });
+  assert.deepEqual(days("America/New_York", allDay("2026-12-04")), [1, 3, 4, 5, 6, 7]);
+  // The evening before (after the reset) still belongs to event day 2 there.
+  assert.deepEqual(days("Australia/Sydney", allDay("2026-12-05")), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(days("America/New_York", rule("free", "18:00", "22:00", { days: [0, 6] })), [3, 4]);
+  assert.deepEqual(days("America/New_York", rule("free", "18:00", "22:00", { days: [6] }), rule("tentative", "12:00", "13:00", { days: [1] })), [3, 5]);
+  // A busy block over a free window leaves nothing that day.
+  assert.deepEqual(days("America/New_York", rule("free", "18:00", "22:00", { days: [0, 6] }), allDay("2026-12-05")), [4]);
+  // Nothing known: no entries, only expired ones, or no timezone.
+  assert.equal(days("America/New_York"), undefined);
+  assert.equal(days("America/New_York", allDay("2026-11-01")), undefined);
+  assert.equal(days(null, allDay("2026-12-04")), undefined);
+  assert.equal(eventAvailability({ profiles: [], entries: [] }, null).size, 0);
 });

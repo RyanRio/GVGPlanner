@@ -567,6 +567,30 @@ export function gymAvailability({ members, profiles, entries }, now = Date.now()
   }));
 }
 
+/**
+ * Event days (24h from the event start) each member can play: Map memberId → day numbers. A day
+ * counts if any part of it is free, tentative or without a schedule; the default night on its own
+ * doesn't count. Members without a timezone or live entries are left out: nothing is known about
+ * them. Empty without an event start.
+ */
+export function eventAvailability({ profiles, entries }, startAt, now = Date.now(), dayCount = 7) {
+  const out = new Map();
+  const start = Date.parse(startAt ?? "");
+  if (!Number.isFinite(start)) return out;
+  for (const { memberId, timezone } of profiles ?? []) {
+    if (!timezone) continue;
+    const own = activeEntries((entries ?? []).filter((e) => e.memberId === memberId), timezone, now);
+    if (!own.length) continue;
+    const days = [];
+    for (let day = 1; day <= dayCount; day++) {
+      const from = start + (day - 1) * DAY;
+      if (timeline(own, timezone, from, from + DAY).some((s) => !s.night && s.status !== "busy" && s.status !== "off")) days.push(day);
+    }
+    out.set(memberId, days);
+  }
+  return out;
+}
+
 /** Normalize rows from the database/context (times "HH:MM[:SS]", days as numbers). */
 export function normalizeEntry(row) {
   const time = (t) => (t ? String(t).slice(0, 5) : null);

@@ -13,6 +13,7 @@ import {
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
 import { cheerChoices, comparisonLines, createDraftStore, draftRun, draftSetupBefore, draftTentative, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot, setCheerPairs } from "./run.mjs";
+import { describeUnfit } from "../../shared/attempt-schedule.mjs";
 import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
@@ -28,7 +29,7 @@ import {
   timeZoneChoices,
   zonedParts,
 } from "../../shared/availability.mjs";
-import { entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
+import { availabilityOf, entriesOf, entryChoices, formatOnline, formatSchedule, timeZoneOf } from "./availability.mjs";
 import { eventDayEnd, planPings } from "./pings.mjs";
 import { memberListChoices, resolveMembers } from "./purpose.mjs";
 import { createBattleData } from "./battle-data.mjs";
@@ -569,7 +570,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         if (!context.challenge || !context.workspace)
           throw new Error("Choose a current challenge in the planner first.");
         const workspace = mapWorkspace(context.workspace);
-        const schedule = workspaceSchedule(workspace);
+        const schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context));
         if (sub === "tickets" || sub === "next") {
           const memberId = resolveMember(
             context,
@@ -616,7 +617,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
               (pending
                 .map(
                   ({ cell, attempt: a, index }) =>
-                    `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${scheduledDay(schedule, a) ? `day ${scheduledDay(schedule, a)}` : "doesn't fit in tickets"}\n\`${a.id}\``,
+                    `${leaderName(context, cell.leader_slot)} C${cell.circuit} #${index + 1} ${a.purpose} · ${a.tickets}t · ${scheduledDay(schedule, a) ? `day ${scheduledDay(schedule, a)}${schedule.days.get(a.id)?.away ? " ⚠ not available that day" : ""}` : describeUnfit(schedule.days.get(a.id))}\n\`${a.id}\``,
                 )
                 .join("\n") || "No pending attempts.");
           }
@@ -677,6 +678,11 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const plan = postFor(leaderPings ? plain : mention, mine);
           if (!publish) {
             reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
+            // Attempts availability keeps off every day never show in a day's plan, so name them here.
+            const noDay = pendingAttempts(workspace)
+              .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.reason === "availability" && (!mine || mine.includes(a.memberId)) && (onlyLeader === null || cell.leader_slot === onlyLeader))
+              .map(({ cell, attempt: a }) => `${plain(a.memberId)} (${leaderName(context, cell.leader_slot)} C${cell.circuit})`);
+            if (noDay.length) reply = `⚠ No available day for: ${truncate(noDay.join(", "), 300)}\n${reply}`;
           } else {
             const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
             const users = leaderPings ? [] : linkedUsers([...pingNow]);

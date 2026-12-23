@@ -709,6 +709,8 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 /* Day by day (Battle Progress) */
 .day-gates { margin-top: 20px; }
 .day-gates h3 { margin: 0 0 6px; font-family: var(--font-serif); font-weight: 500; }
+.day-gates-problems { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); }
+.day-gates-problems ul { margin: 4px 0 0; padding-left: 18px; }
 .day-gates-table th[scope="row"] { white-space: nowrap; }
 .day-gates-table th[scope="row"] small { display: block; color: var(--accent); font-weight: 400; }
 .day-gates-table td { vertical-align: top; min-width: 120px; }

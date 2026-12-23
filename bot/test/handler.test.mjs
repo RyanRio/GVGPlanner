@@ -328,3 +328,28 @@ test("plan mine:true shows only your attempts, privately", async () => {
   assert.match(posted.responses.at(-1).content, /private view/);
   assert.ok(!posted.responses.some((r) => r.followUp));
 });
+test("plan and tickets follow availability; an attempt with no suitable day is named in the preview", async () => {
+  const context = planContext(true);
+  const start = new Date(Date.now() + 86400000);
+  const iso = (days) => new Date(start.getTime() + days * 86400000).toISOString();
+  context.workspace.plan.start_at = start.toISOString();
+  context.workspace.cells[0].circuit = 1;
+  context.workspace.cells[0].attempts = context.workspace.cells[0].attempts.map((a) => ({ ...a, day: null }));
+  context.availability = [{ memberId: "pab", timezone: "UTC", note: null }, { memberId: "rei", timezone: "UTC", note: null }];
+  const busy = (memberId, until) => ({ memberId, kind: "busy", days: null, startDate: null, endDate: null, startTime: null, endTime: null, startAt: iso(0), endAt: iso(until), note: null });
+  const handler = createHandler(config, { context: async () => context });
+  // Pab is away for event days 1–2: nothing on day 1, the attack is on day 3.
+  context.scheduleEntries = [busy("pab", 2)];
+  const day3 = planInteraction([{ name: "day", value: 3 }]);
+  await handler(day3);
+  assert.match(day3.responses[1].content, /Attack · Pab · 2t/);
+  assert.doesNotMatch(day3.responses[1].content, /No available day/);
+  const day1 = planInteraction([{ name: "day", value: 1 }]);
+  await handler(day1);
+  assert.doesNotMatch(day1.responses[1].content, /Attack · Pab/);
+  // Away for the whole event.
+  context.scheduleEntries = [busy("pab", 7)];
+  const none = planInteraction([{ name: "day", value: 1 }]);
+  await handler(none);
+  assert.match(none.responses[1].content, /No available day for: Pab \(Brock C1\)/);
+});

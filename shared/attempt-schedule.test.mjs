@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeGate, scheduleAttempts } from "./attempt-schedule.mjs";
+import { describeGate, describeUnfit, scheduleAttempts } from "./attempt-schedule.mjs";
 
 let n = 0;
 const at = (memberId, tickets, day = null) => ({ id: `a${++n}`, memberId, tickets, day });
@@ -95,4 +95,47 @@ test("without a goal the schedule is unchanged (no tentative timeline)", () => {
   const s = scheduleAttempts({ cells, reports: [], circuitCount: 2 });
   assert.equal(s.tentativeTimeline, undefined);
   assert.equal(s.goalCircuit, undefined);
+});
+
+test("availability: attempts wait for a day their member can play; unlisted members are unrestricted", () => {
+  const cells = [cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("bob", 3)])];
+  const s = scheduleAttempts({ cells, reports: [], availableDays: new Map([["ann", [3, 5]]]) });
+  assert.deepEqual(s.days.get(cells[0].attempts[0].id), { day: 3, source: "auto" });
+  assert.deepEqual(s.days.get(cells[1].attempts[0].id), { day: 3, source: "auto" });
+  assert.deepEqual(s.timeline[0].leaders[0].gate, { circuit: 1, reason: "availability", memberId: "ann", tickets: 3, readyDay: 3 });
+  assert.equal(describeGate(s.timeline[0].leaders[0].gate), "C1: ann isn't available (next on day 3)");
+});
+
+test("availability: with no data the schedule is exactly the ticket-only one", () => {
+  const cells = [1, 2, 3, 4, 5, 6].map((c) => cell(1, c, [at("ann", 6)]));
+  const plain = scheduleAttempts({ cells, reports: [], goalCircuit: 4 });
+  assert.deepEqual(scheduleAttempts({ cells, reports: [], goalCircuit: 4, availableDays: new Map() }), plain);
+  assert.deepEqual(scheduleAttempts({ cells, reports: [], goalCircuit: 4, availableDays: new Map([["ann", [1, 2, 3, 4, 5, 6, 7]]]) }), plain);
+});
+
+test("availability: no suitable day is told apart from no tickets, and later attempts wait", () => {
+  const cells = [cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("bob", 3)]), cell(1, 3, [at("bob", 3)]), cell(2, 1, [at("cat", 31)])];
+  const s = scheduleAttempts({ cells, reports: [], fromDay: 4, goalCircuit: 2, availableDays: new Map([["ann", [1, 2]], ["cat", [4]]]) });
+  const [ann, bob, tentative, cat] = cells.map((c) => s.days.get(c.attempts[0].id));
+  assert.deepEqual(ann, { day: null, source: "auto", reason: "availability" });
+  assert.deepEqual(bob, { day: null, source: "auto", reason: "waiting" });
+  assert.deepEqual(tentative, { day: null, source: "auto", reason: "waiting", tentative: true });
+  assert.deepEqual(cat, { day: null, source: "auto" });
+  assert.equal(describeGate(s.timeline.at(-1).leaders[0].gate), "C1: ann isn't available on any day left");
+  assert.deepEqual([ann, bob, cat].map(describeUnfit), ["no day the player is available", "waits for an attempt with no available day", "doesn't fit in tickets"]);
+});
+
+test("availability: a day set by hand is kept but flagged; once it slips, it needs an available day", () => {
+  const cells = [cell(1, 1, [at("ann", 3, 2)])];
+  const availableDays = new Map([["ann", [6]]]);
+  const id = cells[0].attempts[0].id;
+  assert.deepEqual(scheduleAttempts({ cells, reports: [], availableDays }).days.get(id), { day: 2, source: "planned", away: true });
+  assert.deepEqual(scheduleAttempts({ cells, reports: [], availableDays, fromDay: 3 }).days.get(id), { day: 6, source: "planned", late: true });
+});
+
+test("availability: a tentative leader that hasn't started isn't called unavailable", () => {
+  const cells = [cell(1, 1, [at("ann", 3, 3)]), cell(1, 2, [at("bob", 3)])];
+  const s = scheduleAttempts({ cells, reports: [], goalCircuit: 1, availableDays: new Map([["bob", [1, 2, 3]]]) });
+  assert.equal(s.tentativeTimeline[0].leaders[0].gate.reason, "tickets");
+  assert.equal(s.days.get(cells[1].attempts[0].id).day, 3);
 });

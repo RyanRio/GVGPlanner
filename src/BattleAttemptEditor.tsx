@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { BattleAttempt, BattleReport, Schedule } from "./lib/battle-plan";
+import { describeUnfit, type BattleAttempt, type BattleReport, type Schedule } from "./lib/battle-plan";
 import {
   activeReport,
   cloneAttempts,
@@ -798,7 +798,7 @@ function RunContextFields({
 function autoDayLabel(schedule: Schedule | undefined, attemptId: string) {
   const s = schedule?.days.get(attemptId);
   if (!s || s.source !== "auto") return "Auto";
-  return s.day === null ? "Auto · no tickets left" : `Auto · day ${s.day}`;
+  return s.day === null ? s.reason ? `Auto · ${describeUnfit(s)}` : "Auto · no tickets left" : `Auto · day ${s.day}`;
 }
 
 type HpPosition = "center" | "left" | "right";
