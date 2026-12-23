@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launcherSource, MAX_TRIES, runOnce, taskScript } from "../src/auto-update.mjs";
+import { createIo, launcherSource, MAX_TRIES, runOnce, taskScript } from "../src/auto-update.mjs";
 import { askInstance, claimInstance } from "../src/instance.mjs";
 
 const OLD = "a".repeat(40);
@@ -118,4 +120,32 @@ test("the task and its launcher quote folders with spaces and apostrophes", () =
   const home = "C:\\Ryan's stuff\\GVG";
   assert.match(launcherSource(home), /\["run", "--scheduled"\], "C:\\\\Ryan's stuff\\\\GVG"/);
   assert.match(taskScript(home, "C:\\node.exe"), /-Argument '--headless "C:\\node\.exe" "C:\\Ryan''s stuff/);
+});
+
+test("preparing a copy whose git setup was cut short never touches the working folder", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rampardos-auto-"));
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, encoding: "utf8" }).trim();
+  const origin = join(dir, "origin");
+  const home = join(dir, "home");
+  try {
+    mkdirSync(origin);
+    git(origin, "init", "--quiet");
+    writeFileSync(join(origin, "f.txt"), "one");
+    git(origin, "add", ".");
+    git(origin, "commit", "--quiet", "-m", "1");
+    git(dir, "clone", "--quiet", origin, home);
+    writeFileSync(join(origin, "f.txt"), "two");
+    git(origin, "commit", "--quiet", "-am", "2");
+    const before = git(home, "rev-parse", "--abbrev-ref", "HEAD");
+    writeFileSync(join(home, "f.txt"), "my edit");
+    const copy = join(home, "bot", "state", "auto", "a");
+    mkdirSync(join(copy, ".git"), { recursive: true });
+    // This small repository has no BattlePlanner submodule, so preparing ends there, after the checkout.
+    await assert.rejects(createIo(home).prepare("a", git(origin, "rev-parse", "HEAD")), /submodule/);
+    assert.equal(readFileSync(join(copy, "f.txt"), "utf8"), "two");
+    assert.equal(readFileSync(join(home, "f.txt"), "utf8"), "my edit");
+    assert.equal(git(home, "rev-parse", "--abbrev-ref", "HEAD"), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -132,11 +132,12 @@ export function createIo(home) {
     prepare: async (slot, sha) => {
       const cwd = slotDir(slot);
       const origin = (await exec("git", ["remote", "get-url", "origin"])).trim();
-      if (!existsSync(join(cwd, ".git"))) {
-        mkdirSync(cwd, { recursive: true });
-        await exec("git", ["init", "--quiet"], { cwd });
-        await exec("git", ["remote", "add", "origin", origin], { cwd });
-      }
+      // Every time, not just the first: it repairs a copy whose setup was cut short. In a broken copy git would
+      // otherwise use the repository around it, your working folder, and the forced checkout would undo your edits.
+      mkdirSync(cwd, { recursive: true });
+      await exec("git", ["init", "--quiet"], { cwd });
+      if ((await exec("git", ["rev-parse", "--show-prefix"], { cwd })).trim()) throw new Error(`${cwd} isn't its own git repository.`);
+      await exec("git", ["config", "remote.origin.url", origin], { cwd });
       await exec("git", ["fetch", "--quiet", "--depth", "1", "origin", sha], { cwd });
       await exec("git", ["checkout", "--quiet", "--force", "--detach", sha], { cwd });
       await exec("git", ["submodule", "update", "--init", "--force", "--depth", "1", "vendor/battleplanner"], { cwd });
@@ -156,7 +157,7 @@ export function createIo(home) {
     },
     /** Start a copy and wait up to a minute for it to connect to Discord. */
     start: async (slot) => {
-      const out = openSync(join(auto, "bot-output.log"), "w");
+      const out = openSync(join(auto, `bot-output-${slot}.log`), "w");
       const child = spawn(process.execPath, ["src/index.mjs"], {
         cwd: join(slotDir(slot), "bot"), env: { ...process.env, ...botEnv }, detached: true, stdio: ["ignore", out, out], windowsHide: true,
       });

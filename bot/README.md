@@ -142,7 +142,7 @@ npm.cmd --prefix bot run auto -- uninstall   # remove the task; a running bot ke
 - A new version is downloaded, built and tested (`npm test`) in the idle copy while the bot keeps running. Then the bot is switched over, which takes a few seconds. If the new version doesn't connect within a minute, the previous one is started again. A failing commit is tried 3 times.
 - Commands are registered with Discord only when their definitions changed.
 - Database migrations are never applied. A version that adds one is held until you apply it to the hosted project and use `run --migrations-applied`.
-- Only one bot runs per computer: a second copy stops itself at startup. While a bot you started by hand is running, the task leaves it alone and doesn't update.
+- Only one bot runs per computer: a second copy stops itself at startup. (Bots from before this feature don't take part in that check, so stop an older one before installing.) While a bot you started by hand is running, the task leaves it alone and doesn't update.
 - What it did is in `bot/state/auto/auto.log`. Code: `bot/src/auto-update.mjs`, `bot/src/instance.mjs`.
 
 ## Backend trust boundary
