@@ -29,6 +29,7 @@ import { guestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
+import { PlayerTeams } from "./PlayerTeams";
 import { newTeam, TeamEditor } from "./TeamEditor";
 import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
@@ -41,10 +42,11 @@ const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Simulator = lazy(() => import("./Simulator"));
 const GearManager = lazy(() => import("./GearManager"));
 
-type Step = "pairs" | "teams" | "fielding" | "damage" | "simulator" | "builds" | "gear";
+type Step = "pairs" | "teams" | "fielding" | "player" | "damage" | "simulator" | "builds" | "gear";
 /** Only the first group is a sequence, so only it is numbered; the others are tools to open at any time. */
 const stepGroups: { label: string; numbered?: boolean; steps: [Step, string][] }[] = [
   { label: "Plan teams", numbered: true, steps: [["pairs", "Relevant pairs"], ["teams", "Teams"], ["fielding", "Who can field"]] },
+  { label: "Look up a player", steps: [["player", "Player's teams"]] },
   { label: "Test a team", steps: [["damage", "Damage check"], ["simulator", "Simulator"]] },
   { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
@@ -75,6 +77,8 @@ export function TeamsWorkbench({
   // Guests can't read builds, so nothing offers them the build window.
   const isGuest = guestSnapshot() !== null;
   const openBuild: OpenBuild | undefined = isGuest ? undefined : setBuildRequest;
+  /** The player looked up in Player's teams; until one is picked, the signed-in member. */
+  const [playerId, setPlayerId] = useState<string | null>(null);
   const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
@@ -161,12 +165,13 @@ export function TeamsWorkbench({
             Save the teams your gym can run (attack, setup and cheer), with the weakness types they're for, and see who owns them. Rotations are built in Battle Plan.
           </p>
         </div>
-        <label className="field">
+        {/* A player's teams cover every leader at once. */}
+        {step !== "player" && <label className="field">
           <span>Leader</span>
           <select value={slot} onChange={(e) => onSelectBattle(Number(e.target.value), circuit)}>
             {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       <nav className="stepper" aria-label="Team library views">
         {stepGroups.map((group) => (
@@ -277,7 +282,9 @@ export function TeamsWorkbench({
         </div>
       )}
 
-      {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} builds={buildAccess} />}
+      {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} builds={buildAccess} onPlayer={(id) => { setPlayerId(id); setStep("player"); }} />}
+
+      {step === "player" && <PlayerTeams templates={templates} members={members} catalog={catalog} challenge={challenge} memberId={playerId ?? buildAccess.mySlug} onMember={setPlayerId} />}
 
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
@@ -418,7 +425,9 @@ function TeamCard({
   );
 }
 
-function FieldingMatrix({ teams, members, catalog, builds }: { teams: TeamTemplate[]; members: ImportedMember[]; catalog: PairCatalog; builds: BuildAccess }) {
+function FieldingMatrix({ teams, members, catalog, builds, onPlayer }: {
+  teams: TeamTemplate[]; members: ImportedMember[]; catalog: PairCatalog; builds: BuildAccess; onPlayer: (id: string) => void;
+}) {
   const hasBuild = (memberSlug: string, pairId: string | null) => Boolean(pairId) && builds.builds.some((b) => b.pairId === pairId && b.memberSlug === memberSlug);
   const [showAll, setShowAll] = useState(false);
   if (!teams.length) return <p className="empty-state">Create teams first; this grid shows who owns each one.</p>;
@@ -441,7 +450,7 @@ function FieldingMatrix({ teams, members, catalog, builds }: { teams: TeamTempla
           <tbody>
             {rows.map(({ m, fits }) => (
               <tr key={m.id}>
-                <td>{m.displayName}</td>
+                <td><button type="button" className="pair-open" title="See all their teams" onClick={() => onPlayer(m.id)}>{m.displayName}</button></td>
                 {fits.map((f, i) => (
                   <td key={teams[i].id} className={`fit ${f.status}`}
                     title={f.slots.map((s) => `${s.pairId ? catalog.byId.get(s.pairId)?.label ?? s.pairId : `Pair ${s.slot + 1}`}: ${s.ok ? s.build : "missing"}`).join("\n")}>
