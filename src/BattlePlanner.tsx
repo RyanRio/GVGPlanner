@@ -49,13 +49,15 @@ import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, ty
 import { fetchEarlierDamage } from "./lib/damage-history-data";
 import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
+import { suggestedAttempt } from "./lib/attack-suggestions";
+import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
-import { formatDamage, startingHp, summarizeCell, type RunScore } from "./lib/damage-log";
+import { formatDamage, startingHp, summarizeCell, summarizeChallenge, type RunScore } from "./lib/damage-log";
 import {
   addBattleComment,
   commentCounts,
@@ -381,15 +383,19 @@ export default function BattlePlanner({
     [plan, reports, challenge.leaders, currentDay],
   );
   // Is each planned rotation expected to clear its battle? Follows the draft as it is edited.
-  const clearChecks = useMemo(() => {
+  const checker = useMemo(() => {
     if (!teamsReady) return null;
-    const checker = clearChecker({
+    return clearChecker({
       challenge, plan, reports, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, catalog: catalog.byId,
       scores: runScores, earlier: earlierDamage, calculated,
     });
-    return new Map(challenge.leaders.flatMap((l) => Array.from({ length: plan.circuitCount }, (_, i) =>
-      [`${l.slotNumber}:${i + 1}`, checker.battle(l.slotNumber, i + 1)] as const)));
   }, [teamsReady, challenge, plan, reports, teamLibrary, catalog, runScores, earlierDamage, calculated]);
+  const clearChecks = useMemo(() => checker && new Map(challenge.leaders.flatMap((l) => Array.from({ length: plan.circuitCount }, (_, i) =>
+    [`${l.slotNumber}:${i + 1}`, checker.battle(l.slotNumber, i + 1)] as const))), [checker, challenge.leaders, plan.circuitCount]);
+  const suggestionInput = useMemo(() => checker && isAdmin ? {
+    challenge, plan, reports, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, checker,
+    cells: summarizeChallenge(challenge, plan, reports, runScores), earlier: earlierDamage,
+  } : null, [checker, isAdmin, challenge, plan, reports, members, teamLibrary, runScores, earlierDamage]);
   const playerRows = useMemo(
     () =>
       budgetPlayers.map((m) => ({
@@ -1398,6 +1404,21 @@ export default function BattlePlanner({
               Record unplanned attempt
             </button>
           </div>
+        )}
+        {suggestionInput && (
+          <AttackSuggestionsPanel
+            key={`suggest:${slot}:${circuit}`}
+            input={suggestionInput}
+            slot={slot}
+            circuit={circuit}
+            catalog={catalog}
+            memberName={memberName}
+            disabled={busy || Boolean(report) || selected.attempts.length >= 30}
+            onAdd={(pick, team) => {
+              change(replaceCell(plan, { ...selected, overridden: true, attempts: [...selected.attempts, suggestedAttempt(pick, team.name)] }));
+              setMessage(`Added ${memberName(pick.memberId)} with ${team.name} to C${circuit}. Review, then Save plan.`);
+            }}
+          />
         )}
         <OpeningLineupEditor challenge={challenge} plan={plan} members={members} templates={teamLibrary.teams} readOnly={!isAdmin || busy}
           onChange={(next, summary) => { change(next); setMessage(summary); }} />
