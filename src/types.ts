@@ -27,6 +27,12 @@ export interface CatalogPair {
   imagePaths?: string[];
   /** SyncPairsTracker tags ("Stat Drop: Defense: An Opponent", "Status: Burn", ...). */
   tags?: string[];
+  /** Rarity before any upgrades (3-5). */
+  starRarity?: number;
+  /** ISO date. */
+  releaseDate?: string;
+  /** Whether the pair can go past 5/5; undefined = not known. */
+  superawakening?: boolean;
 }
 
 export interface ImportedPair {

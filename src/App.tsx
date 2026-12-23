@@ -6,9 +6,10 @@ import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest"
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
 import { GauntletPlanner } from "./GauntletPlanner";
+import { NO_ROSTER_EDITS, RosterEditor, type RosterEdits } from "./RosterEditor";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
@@ -16,13 +17,11 @@ import {
   fetchChallengeList,
   fetchCurrentChallenge,
   fetchImportedMembers,
-  importMemberRoster,
   saveGymChallenge,
   setCurrentChallenge
 } from "./lib/gvg-data";
 import { exportGymChallengeWorkbook } from "./lib/export-workbook";
 import { buildGreedyLeaderAssignments, buildLeaderRecommendations } from "./lib/recommendations";
-import { parseSyncPairsTrackerExport } from "./lib/sync-pairs";
 import type {
   AuthProfile,
   GymChallenge,
@@ -150,7 +149,7 @@ function App() {
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [catalog, setCatalog] = useState<PairCatalog | null>(null);
   const [members, setMembers] = useState<ImportedMember[]>([]);
-  const [memberName, setMemberName] = useState("");
+  const [rosterEdits, setRosterEdits] = useState<RosterEdits>(NO_ROSTER_EDITS);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [status, setStatus] = useState("Checking session...");
@@ -207,6 +206,7 @@ function App() {
         setProfile(null);
         setCatalog(null);
         setMembers([]);
+        setRosterEdits(NO_ROSTER_EDITS);
         setCurrentChallengeState(null);
         setChallengeList([]);
         setChallengeDraft(createEmptyChallengeDraft());
@@ -357,37 +357,6 @@ function App() {
     } catch (logoutError) {
       setError(logoutError instanceof Error ? logoutError.message : "Sign out failed.");
     }
-  }
-
-  function handleFileImport(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file || !catalog) return;
-
-    const trimmedName = memberName.trim();
-    if (!trimmedName) {
-      setError("Enter or select a roster member before importing a roster.");
-      event.target.value = "";
-      return;
-    }
-
-    file
-      .text()
-      .then(async (text) => {
-        const payload = JSON.parse(text) as Record<string, string>;
-        const result = parseSyncPairsTrackerExport(trimmedName, payload, catalog);
-        await importMemberRoster(result.member, payload);
-        await loadAppData();
-        setStatus(
-          `Imported ${result.member.displayName}: ${result.member.pairs.length} matched, ${result.member.unmatchedKeys.length} unmatched`
-        );
-        setMemberName("");
-        setError("");
-        event.target.value = "";
-      })
-      .catch((importError: unknown) => {
-        setError(importError instanceof Error ? importError.message : "Could not parse or import this roster.");
-        event.target.value = "";
-      });
   }
 
   async function handleDeleteMember(memberId: string) {
@@ -685,29 +654,7 @@ function App() {
 
           {activeView === "roster" ? (
             <div className="import-card">
-              {isGuest ? <p className="helper">Guest view: read-only, with member names and discussion hidden.</p> : <>
-              <label className="field">
-                <span>Target roster member</span>
-                <input
-                  list="member-options"
-                  type="text"
-                  value={memberName}
-                  onChange={(event) => setMemberName(event.target.value)}
-                  placeholder="Example: Ryan"
-                />
-                <datalist id="member-options">
-                  {members.map((member) => (
-                    <option key={member.id} value={member.displayName} />
-                  ))}
-                </datalist>
-              </label>
-
-              <label className="field file-field">
-                <span>SyncPairsTracker export</span>
-                <input type="file" accept="application/json" onChange={handleFileImport} />
-              </label>
-              </>}
-
+              {isGuest && <p className="helper">Guest view: read-only, with member names and discussion hidden.</p>}
               <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
                 Sign out
               </button>
@@ -729,6 +676,7 @@ function App() {
           planningChallenge ? null : <section className="panel"><h2>No current challenge</h2><p>Select a current challenge in Challenge Admin to start planning.</p></section>
         ) : activeView === "roster" ? (
           <>
+            {catalog && <RosterEditor members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} edits={rosterEdits} onEdits={setRosterEdits} onRosterChanged={reloadMembers} />}
             <section className="panel">
               <div className="panel-header">
                 <div>
