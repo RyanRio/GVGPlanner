@@ -21,6 +21,17 @@ Implemented commands:
 - `/gvg status`: connectivity, current challenge and your roster link.
 - **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
 
+### Datamine countdown and events
+
+`/datamine` is its own command because `/gvg` is close to Discord's 8,000-character limit for one command. Replies are private unless you add `post:true`.
+
+- `/datamine when [post]`: countdown to the next datamine, marked as an estimate, with the newest published version and the link.
+- `/datamine events [show] [post]`: upcoming and running events (or `show:Scouts`), read from the release-date files of the two newest versions in the [public datamine](https://github.com/absolutelypm/pokemas-datamine) that have one. Cached for an hour. It also links [Brybry's schedule](https://pokemon.brybry.ch/masters/programme.html), which the bot doesn't read.
+- `/datamine remind on:<true|false>`: be mentioned in the reminder, for every later datamine until you turn it off.
+- `/datamine set [date] [time] [note] [remind_in] [clear]` (officers): the expected date. `time` is in the officer's timezone from `/gvg timezone` (UTC without one); a date alone means 05:00 UTC, when recent datamines started. `remind_in` picks the channel where the bot posts at that time and mentions only the players who opted in. A new date reuses that channel. `clear:true` removes the date and the reminder.
+
+The date and the opt-in list are kept on the bot host in `bot/state/datamine.json` (ignored by Git), not in Supabase. The reminder is sent once; it is dropped if the bot was offline for more than 3 hours past the time.
+
 ### Builds and the team library
 
 Both open a private card; nothing is posted publicly unless you press **Share**. Cards keep working after a bot restart and past Discord's 15-minute command window: every click reloads from the planner, and a build or team deleted meanwhile shows a short notice.
@@ -97,7 +108,7 @@ If no event start is saved in the plan (Battle Plan → Event settings → *Use 
 5. Provide a Supabase URL and service-role key **only in the server process**. Local development can explicitly set `RAMPARDOS_USE_LOCAL_SUPABASE=true` to read the repo's existing ignored `.env.seed.local`; this is not enabled automatically. For remote hosting, use the remote backend URL and its server-side secret store.
 6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
 7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
-8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg` command and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
+8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg` and `/datamine` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
 9. Start with `npm --prefix bot start`. Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
 10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
 

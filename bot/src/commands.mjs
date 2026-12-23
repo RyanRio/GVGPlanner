@@ -1,5 +1,6 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder } from "discord.js";
 import { DAY_CHOICES } from "../../shared/availability.mjs";
+import { datamineCommand } from "./datamine.mjs";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -400,7 +401,7 @@ export const runMenu = new ContextMenuCommandBuilder()
   .setName(RUN_MENU_NAME)
   .setType(ApplicationCommandType.Message)
   .setDMPermission(false);
-export const allCommands = [command, runMenu];
+export const allCommands = [command, runMenu, datamineCommand];
 
 export function interactionOptions(interaction) {
   const result = {};
