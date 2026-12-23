@@ -33,6 +33,7 @@
     "test:pair-sources": "node --test scripts/lib/pair-sources.test.mjs",
     "test:clear-check": "tsx --test scripts/lib/clear-check.test.ts",
     "test:suggestions": "tsx --test scripts/lib/attack-suggestions.test.ts",
+    "test:roles": "tsx --test scripts/lib/role-allocation.test.ts shared/team-forecast.test.mjs",
     "test:leftover": "tsx --test scripts/lib/leftover-tickets.test.ts",
     "test:live": "tsx --test scripts/lib/live-collaboration.test.ts",
     "test:damage-log": "tsx --test scripts/lib/damage-log.test.ts scripts/lib/outlook.test.ts",

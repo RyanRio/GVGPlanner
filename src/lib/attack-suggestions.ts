@@ -5,7 +5,8 @@
 //   never hidden, and close calls go to the member with the most unplanned tickets.
 // - Damage figures are rough (reports can name the wrong team or miss damage), so figures within CLOSE of the best one
 //   count as equal.
-// - Weaker rosters are preferred on early circuits and stronger ones on late circuits (see roster-strength.ts).
+// - Members with a role (see role-allocation.ts) move up where it applies and down elsewhere. For the others, weaker rosters are preferred on
+//   early circuits and stronger ones on late circuits (see roster-strength.ts).
 // - A clear needs the center and both sides at 0 HP. Damage past what an enemy still needs isn't useful.
 // - A team with no figure is listed as unknown, with related teams for context. It is never counted as 0 or guessed.
 import { applyBulk, battleRuleKey, getCell, isTentativeCircuit, newAttempt, playerBudget, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
@@ -16,6 +17,7 @@ import {
   type DamageValue, type EarlierDamage, type TeamTemplate, type TicketCount, type UnitDamage,
 } from "./team-planning";
 import { circuitPreference, pairReadiness, rosterRanks, type RosterRank } from "./roster-strength";
+import { earlyCircuits, roleForBattle, type RoleFit } from "./role-allocation";
 import type { TypePairEntry } from "./type-pair-catalog";
 import type { CatalogPair, GymChallenge, ImportedMember } from "../types";
 
@@ -45,6 +47,8 @@ export interface AttackSuggestion {
   usefulPerTicket: number;
   /** The member's roster among the gym's, and the resulting multiplier on usefulPerTicket for the order. */
   roster: RosterRank;
+  /** What the member's role says about this battle; it replaces the roster's part of the multiplier. */
+  role: RoleFit;
   preference: number;
   /** The member's tickets with no planned use, before this attack. */
   unplanned: number;
@@ -197,6 +201,7 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
     return { member, unplanned: tentative ? b.afterTentative : b.eventRemaining, cells: mine(cells), earlier: earlier.map((e) => ({ ...e, cells: mine(e.cells) })) };
   }).filter((b) => b.unplanned > 0);
 
+  const earlyThrough = earlyCircuits(challenge, plan.circuitCount);
   const rows: AttackSuggestion[] = [];
   const unknown: UnknownTeam[] = [];
   const seen = new Set<string>();
@@ -215,9 +220,10 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
         continue;
       }
       const own = teamDamage({ ...team, estimates: {} }, ownCells, ownEarlier)[pick.tickets];
+      const role = roleForBattle(plan.strategy, member.id, slot, circuit, earlyThrough);
       rows.push({
         memberId: member.id, team, ...fit, ...pick, unplanned,
-        roster: ranks.get(member.id)!, preference: circuitPreference(ranks.get(member.id)!.standing, circuit, plan.circuitCount),
+        roster: ranks.get(member.id)!, role, preference: role?.factor ?? circuitPreference(ranks.get(member.id)!.standing, circuit, plan.circuitCount),
         own: own?.source === "measured" ? { center: own.center, side: own.side, runs: own.samples } : null,
       });
     }

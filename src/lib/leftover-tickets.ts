@@ -13,6 +13,7 @@ import { attackTeamsFor, chooseTickets, lineupFor, rankClose, suggestedAttempt, 
 import { battleRuleKey, getCell, planSchedule, playerBudget, replaceCell, type BattlePlan, type BattleReport, type ScheduledDay } from "./battle-plan";
 import { TIGHT_MARGIN, type ClearChecker } from "./clear-check";
 import { positions } from "./damage-log";
+import { earlyCircuits, roleForBattle, type RoleFit } from "./role-allocation";
 import { circuitPreference, rosterRanks, type RosterRank } from "./roster-strength";
 import type { DamageValue, TeamTemplate, TicketCount } from "./team-planning";
 import type { TypePairEntry } from "./type-pair-catalog";
@@ -35,6 +36,7 @@ export interface LeftoverUse {
   usefulPerTicket: number;
   /** The member's roster among the gym's, and the resulting multiplier on usefulPerTicket for the order. */
   roster: RosterRank;
+  role: RoleFit;
   preference: number;
   /** The member's tickets without a use before this one. */
   unplanned: number;
@@ -74,6 +76,7 @@ export interface LeftoverInput {
 export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
   const { challenge, plan, reports, members, checker, availableDays, fromDay = 1 } = input;
   const ranks = rosterRanks(input);
+  const earlyThrough = earlyCircuits(challenge, plan.circuitCount);
   const rows = members.map((member) => {
     const unplanned = Math.max(0, playerBudget(plan, reports, member.id, 7).afterTentative);
     const days = availableDays?.get(member.id);
@@ -130,9 +133,9 @@ export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
           const able = lineup.members.filter((m) => (cap === 3 ? m.row.left >= 3 : m.row.left === cap));
           const pick = able.length ? chooseTickets(battle.units, lineup.figure, cap) : null;
           if (!pick || pick.usefulPerTicket <= 0) return [];
-          return able.map((m) => ({ battle, row: m.row, use: {
+          return able.map((m) => ({ ...m, role: roleForBattle(plan.strategy, m.row.member.id, battle.slot, circuit, earlyThrough) })).map((m) => ({ battle, row: m.row, use: {
             leaderSlot: battle.slot, circuit, memberId: m.row.member.id, team: lineup.team, pairIds: lineup.pairIds, builds: m.builds, investment: m.investment,
-            ...pick, roster: ranks.get(m.row.member.id)!, preference: circuitPreference(ranks.get(m.row.member.id)!.standing, circuit, plan.circuitCount), unplanned: m.row.left, uncertain: battle.uncertain, scheduled: null,
+            ...pick, roster: ranks.get(m.row.member.id)!, role: m.role, preference: m.role?.factor ?? circuitPreference(ranks.get(m.row.member.id)!.standing, circuit, plan.circuitCount), unplanned: m.row.left, uncertain: battle.uncertain, scheduled: null,
           } satisfies LeftoverUse as LeftoverUse }));
         })));
       const finishing = options.filter((o) => o.use.group === "finishes");

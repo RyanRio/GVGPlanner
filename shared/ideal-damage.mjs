@@ -152,8 +152,11 @@ export function moveTiming(move) {
 const isDamaging = (move) => move && (move.category === "Physical" || move.category === "Special") && move.basePower > 0;
 export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group) && moveTiming(m).usable) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
 
-/** Best evaluation of one attack over the team's field and status choices (only one weather, terrain or zone, and one status, at a time). */
-export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false, syncBuffs = setup.syncBuffs } = {}) {
+/**
+ * Best evaluation of one attack over the team's field and status choices (only one weather, terrain or zone, and one status, at a time).
+ * `only` = { field, status } of an earlier result: just that choice, for searches that evaluate an attack many times.
+ */
+export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false, syncBuffs = setup.syncBuffs, only = null } = {}) {
   const { engine, mechanics } = kit;
   const cond = teamConditions(builds, kit, { afterFirstSync });
   const isSync = builds[0].pair.syncMove?.id === move.id;
@@ -195,7 +198,7 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
   }, mechanics);
   let best = null;
   // A field that boosts nothing leaves the damage alone, so ties keep the earlier choice: none.
-  for (const field of [null, ...cond.fields]) for (const status of [null, ...cond.statuses]) {
+  for (const field of only ? [only.field] : [null, ...cond.fields]) for (const status of only ? [only.status] : [null, ...cond.statuses]) {
     const evaluation = run(field, status);
     const max = evaluation.scoreRolls.at(-1).damage;
     if (!best || max > best.max) best = { max, min: evaluation.scoreRolls[0].damage, evaluation, field, status };
@@ -215,7 +218,7 @@ function withGrids(kit, builds, move, setup, state) {
 }
 
 /** A partner that brings nothing. */
-const blankBuild = (pair, setup) => ({ ...maxedBuild(pair, setup), pair: { ...pair, id: "blank", displayName: "", moves: [], syncMove: null, passiveSkillIds: [], teamSkills: [], grid: [], superawakening: undefined, forms: undefined, exAvailable: false }, isEx: false, exRoleUnlocked: false, superawakeningLevel: 0 });
+export const blankBuild = (pair, setup) => ({ ...maxedBuild(pair, setup), pair: { ...pair, id: "blank", displayName: "", moves: [], syncMove: null, passiveSkillIds: [], teamSkills: [], grid: [], superawakening: undefined, forms: undefined, exAvailable: false }, isEx: false, exRoleUnlocked: false, superawakeningLevel: 0 });
 
 /** The two partners that raise this attack most (`state`: before or after its own first sync), from every pair: best alone, then best together, then with grids. */
 export function findTeam(kit, pair, move, setup, { single = 16, together = 3, ...state } = {}) {

@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
       // Allow serving the BattlePlanner checkout's sources outside this repo.
       fs: { allow: [process.cwd(), ...(battlePlanner ? [battlePlanner] : [])] },
     },
+    // The role proposal's workers load the engine lazily, which needs module workers (src/lib/forecasts.ts).
+    worker: { format: "es" },
     // Two pages: the planner (index.html) and the Discord Activity (activity.html, docs/DISCORD-ACTIVITY.md).
     build: { rollupOptions: { input: { index: resolve("index.html"), activity: resolve("activity.html") } } },
     preview: {

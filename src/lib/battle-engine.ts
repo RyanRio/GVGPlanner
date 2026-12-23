@@ -43,6 +43,8 @@ export interface BattleKit {
   index: EngineIndexPair[];
   mechanics: EngineMechanicsLookup;
   passiveNames: Map<number, string>;
+  /** Name and game text of each passive, as shared/ideal-damage.mjs reads them. */
+  passiveTexts: Map<number, { id: number; name: string; description: string }>;
   gridMechanics: Map<string, MechanicsJson["gridAbilities"][number]["mechanic"]>;
   /** GVGPlanner pair id -> BattlePlanner pair id for the whole catalog. */
   crosswalk(gvgIds: readonly string[]): PairCrosswalk;
@@ -77,6 +79,7 @@ export function loadBattleKit(): Promise<BattleKit> {
     return {
       engine, manifest, index, mechanics,
       passiveNames: new Map(raw.passives.map((p) => [p.id, p.name])),
+      passiveTexts: new Map(raw.passives.map((p) => [p.id, p])),
       gridMechanics: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
       crosswalk: (gvgIds) => buildPairCrosswalk(gvgIds, index),
       loadPair(engineId) {

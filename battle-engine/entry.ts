@@ -10,6 +10,12 @@ export { resolvePassiveMechanics } from "@battleplanner-src/engine/resolve-passi
 export { gridEnergyLimit, validateGridSelection } from "@battleplanner-src/engine/grid.ts";
 export { decodePomaToolsSnapshot } from "@battleplanner-src/importers/pomatools-link.ts";
 export { LUCKY_SKILLS } from "@battleplanner-src/domain/lucky-skills.ts";
+// What shared/ideal-damage.mjs and shared/team-forecast.mjs need (the bot loads the same modules in bot/src/ideal-kit.mjs).
+export { evaluateAttack } from "@battleplanner-src/engine/scenario.ts";
+export { circleMultiplier } from "@battleplanner-src/engine/action-damage.ts";
+export { optimizeGridForScore } from "@battleplanner-src/engine/optimize-grid.ts";
+export { pairInForm } from "@battleplanner-src/engine/forms.ts";
+export { multistrikeOf } from "@battleplanner-src/engine/multistrike.ts";
 export const available = true;
 export { targetProtectionBypasses } from "@battleplanner-src/engine/proc-chance.ts";
 export { loadGearCatalog } from "@battleplanner-src/domain/gear.ts";
