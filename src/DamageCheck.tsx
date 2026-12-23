@@ -14,21 +14,21 @@ const whole = (n: number) => Math.round(n).toLocaleString();
 
 export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[] }) {
   const setup = useTeamSetup(props);
-  const { team, slots, unit, tickets, ticketTable, enemySetup, circuit, unitPosition, gear } = setup;
+  const { team, slots, battle, unit, tickets, ticketTable, enemySetup, circuit, unitPosition, gear } = setup;
   const [result, setResult] = useState<DamageCheckResult | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
 
   useEffect(() => {
-    if (!slots || !unit) { setResult(null); return; }
+    if (!slots || !unit || !battle) { setResult(null); return; }
     let stale = false;
     setRunning(true);
-    runDamageCheck({ slots, unit, tickets, ticketTable, setup: enemySetup, gear })
+    runDamageCheck({ slots, unit, battle, tickets, ticketTable, setup: enemySetup, gear })
       .then((r) => { if (!stale) { setResult(r); setError(""); } })
       .catch((e) => { if (!stale) { setResult(null); setError(e instanceof Error ? e.message : String(e)); } })
       .finally(() => { if (!stale) setRunning(false); });
     return () => { stale = true; };
-  }, [slots, unit, tickets, ticketTable, enemySetup, gear]);
+  }, [slots, unit, battle, tickets, ticketTable, enemySetup, gear]);
 
   if (!setup.attackTeams.length) return <p className="empty-state">Save a three-pair team first; the damage check runs on saved teams.</p>;
   const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;

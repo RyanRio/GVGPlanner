@@ -4,8 +4,9 @@
 //
 //   npm.cmd run engine:preview -- --challenge <gvg-challenge.json> --circuit 1 --slot 1 --pairs <id>,<id>,<id>
 //     [--move-levels 5,5,5] [--ex 1,0,0] [--tickets 1|2|3] [--unit center|sides]
-//     [--def=-N] [--spdef=-N] [--rebuff 0-3] [--bp-root <BattlePlanner checkout>] [--crosswalk]
+//     [--def=-N] [--spdef=-N] [--rebuff 0-3] [--affected] [--bp-root <BattlePlanner checkout>] [--crosswalk]
 //
+// --affected: the enemy has a status condition or interference (lifts the "zero damage when unaffected" rule).
 // --crosswalk prints how the challenge's important/rebuff/setup pair ids join to BattlePlanner pairs.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -20,7 +21,7 @@ const { values } = parseArgs({ options: {
   pairs: { type: "string" }, "move-levels": { type: "string", default: "5,5,5" }, ex: { type: "string", default: "0,0,0" },
   tickets: { type: "string", default: "1" }, unit: { type: "string", default: "center" },
   def: { type: "string", default: "0" }, spdef: { type: "string", default: "0" }, rebuff: { type: "string", default: "0" },
-  "bp-root": { type: "string" }, crosswalk: { type: "boolean", default: false },
+  "bp-root": { type: "string" }, crosswalk: { type: "boolean", default: false }, affected: { type: "boolean", default: false },
 } });
 
 /** BATTLEPLANNER_ROOT, else the first ancestor with a sibling BattlePlanner checkout (works from worktrees). */
@@ -84,14 +85,15 @@ if (!battle) throw new Error(`Circuit ${values.circuit} / leader ${values.slot} 
 const unit = battle.units.find((u) => u.position === values.unit);
 if (!unit) throw new Error(`No ${values.unit} unit in that battle.`);
 const { enemy, weaknessTypeId, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(unit,
-  { defenseRank: Number(values.def), specialDefenseRank: Number(values.spdef), rebuffRanks: Number(values.rebuff) });
+  { defenseRank: Number(values.def), specialDefenseRank: Number(values.spdef), rebuffRanks: Number(values.rebuff), affected: values.affected }, battle);
 const ticketCount = Number(values.tickets) as 1 | 2 | 3;
 const syncBuffRanks = startingSyncBuffs(doc.tickets, ticketCount);
 
 const byPair = mechanicsByTeam(builds, mechanics);
 let state = { ...initialBattleState(builds.map((b) => b.pair.id)), opponentsOnField: 3, syncBuffRanks };
 state = applyTeamEntryMechanics(state, builds.map((b) => ({ pairId: b.pair.id, themes: (b.pair as EnginePair).teamSkills.map((s) => s.theme), mechanics: [...(byPair.get(b.pair.id) ?? [])] })),
-  [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: enemyStatRanks(enemy), conditions: [] }]);
+  [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: enemyStatRanks(enemy), conditions: [],
+    statDropImmunities: enemy.statDropImmunities, conditionImmunities: enemy.conditionImmunities }]);
 const context = { builds, mechanics, enemy, weaknessTypeId, opponentCount: 3 as const, targetId: "enemy" };
 
 const rows = [];

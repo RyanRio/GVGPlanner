@@ -45,7 +45,7 @@ export default function Simulator(props: TeamSetupProps & {
   const [simName, setSimName] = useState("");
   const [estimatePlan, setEstimatePlan] = useState<{ text: string; changed: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const { team, slots, center, side, tickets, ticketTable, enemySetup, circuit, gear } = setup;
+  const { team, slots, battle, center, side, tickets, ticketTable, enemySetup, circuit, gear } = setup;
 
   async function reloadSaved() {
     try { setSaved(await fetchSimulations(props.challenge.id, props.slot)); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -60,9 +60,9 @@ export default function Simulator(props: TeamSetupProps & {
 
   async function start() {
     await run(async () => {
-      if (!slots || !center) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
+      if (!slots || !center || !battle) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
       const [result, k] = await Promise.all([
-        startSimulation({ slots, center, side, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }),
+        startSimulation({ slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }),
         loadBattleKit(),
       ]);
       const { session: s, ...rest } = result;

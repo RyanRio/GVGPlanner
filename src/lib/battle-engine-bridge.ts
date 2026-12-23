@@ -5,7 +5,7 @@
 // Identity rule: GVGPlanner pair ids are SyncPairsTracker canonical ids. BattlePlanner reads the same
 // ids from SyncPairsTracker (`trackerPairId`); pairs it cannot map are `unmapped:<trainerId>` and are
 // never joined. Display names are never used to match.
-import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
+import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 
 export interface EnginePairRef {
   id: string;
@@ -121,6 +121,14 @@ export const ENGINE_TYPE_IDS: Readonly<Record<string, number>> = {
   Flying: 10, Psychic: 11, Bug: 12, Rock: 13, Ghost: 14, Dragon: 15, Dark: 16, Steel: 17, Fairy: 18,
 };
 
+type BridgedStat = "attack" | "defense" | "specialAttack" | "specialDefense" | "speed" | "accuracy" | "evasiveness";
+/** Structural copy of BattlePlanner's EnemyDamageRule. */
+export type BridgedDamageRule =
+  | { kind: "no-damage-from-category"; category: "physical" | "special" }
+  | { kind: "super-effective-only"; exceptTypeIds?: number[] }
+  | { kind: "no-damage-unless-affected" }
+  | { kind: "super-effective-damage-bonus"; fraction: number };
+
 /** Structural subset of BattlePlanner's EnemyState. */
 export interface BridgedEnemy {
   defense: number;
@@ -129,7 +137,11 @@ export interface BridgedEnemy {
   specialDefenseRank: number;
   typeRebuffRanks: Partial<Record<number, number>>;
   criticalProtection?: boolean;
-  damageReductions?: Array<{ category: "physical" | "special" | "all"; fraction: number }>;
+  damageReductions?: Array<{ category: "physical" | "special" | "all"; fraction: number; source?: "passive" | "field" }>;
+  damageRules?: BridgedDamageRule[];
+  statDropImmunities?: BridgedStat[];
+  /** Lower case, as BattlePlanner compares them. */
+  conditionImmunities?: string[];
   /** Recorded only (BattlePlanner has no enemy HP model): shows which pairs get past it. */
   enduring?: boolean;
   canMakeMovesMiss?: boolean;
@@ -138,9 +150,13 @@ export interface BridgedEnemy {
 export interface BridgedField { kind: "weather"; id: string; side: "opponents"; remainingActions: null }
 
 /** The post-setup state the user states for the enemy: ranks and rebuff are inputs, never inferred. */
-export interface EnemySetupState { defenseRank?: number; specialDefenseRank?: number; rebuffRanks?: number }
+export interface EnemySetupState {
+  defenseRank?: number; specialDefenseRank?: number; rebuffRanks?: number;
+  /** The enemy has a status condition or interference throughout: lifts the "zero damage when unaffected" rule. */
+  affected?: boolean;
+}
 
-export type ProtectionKey = "critical-protection" | "damage-reduction-passives" | "enduring" | "miss";
+export type ProtectionKey = "critical-protection" | "damage-reduction-passives" | "damage-reduction-fields" | "enduring" | "miss";
 export interface MappedEffect { text: string; modelled: string; protection?: ProtectionKey }
 
 /**
@@ -148,6 +164,46 @@ export interface MappedEffect { text: string; modelled: string; protection?: Pro
  * 50% is a placeholder (user decision 2026-12-14: model it, fix the number when known).
  */
 export const FIELD_DR_FRACTION = 0.5;
+
+const UNAFFECTED_RULE = /^zero damage when unaffected$/i;
+
+/** Whether a battle's rule negates damage to enemies without a status condition or interference. */
+export const needsAffectedTarget = (rule: string | null | undefined): boolean =>
+  (rule ?? "").split(";").some((clause) => UNAFFECTED_RULE.test(clause.trim()));
+
+/**
+ * One clause of a battle's rule (`rule` is a short label; clauses are separated by ";"). The label is used, not
+ * `ruleDescriptions`: from the last extra battle on, those list the rules of every rotation together. `damage: null` = the clause
+ * does not change the damage we deal. Returns null for a clause that is not mapped.
+ */
+export function mapBattleRule(clause: string): { damage: BridgedDamageRule | null; modelled: string } | null {
+  const t = clause.trim();
+  const zero = t.match(/^Zero (physical|special) damage$/i);
+  if (zero) {
+    const category = zero[1]!.toLowerCase() as "physical" | "special";
+    return { damage: { kind: "no-damage-from-category", category }, modelled: `${category} attacks deal no damage` };
+  }
+  if (UNAFFECTED_RULE.test(t)) return { damage: { kind: "no-damage-unless-affected" }, modelled: "no damage while the enemy has no status condition or interference" };
+  if (/^Zero damage when not super ?effective$/i.test(t)) return { damage: { kind: "super-effective-only" }, modelled: "only super-effective attacks deal damage" };
+  if (/^Normal or super ?effective only$/i.test(t))
+    return { damage: { kind: "super-effective-only", exceptTypeIds: [ENGINE_TYPE_IDS.Normal!] }, modelled: "only Normal-type or super-effective attacks deal damage" };
+  // In-game text: "Increases the damage allies deal with supereffective attacks by 50%."
+  if (/^ally super ?effective power ↑5$/i.test(t))
+    return { damage: { kind: "super-effective-damage-bonus", fraction: 0.5 }, modelled: "super-effective attacks deal ×1.5 damage (read as a separate multiplier, unconfirmed)" };
+  if (/^Ally move gauge max -2$/i.test(t)) return { damage: null, modelled: "no effect on damage per hit; the simulator keeps the normal move gauge" };
+  return null;
+}
+
+/** Enemy passives that block one stat drop or condition ("Defense cannot be lowered.", "Prevents the user from getting burned."). */
+const IMMUNITIES: Readonly<Record<string, { stats?: BridgedStat[]; conditions?: string[]; modelled: string }>> = {
+  unbending: { stats: ["defense"], modelled: "Def cannot be lowered" },
+  unflappable: { conditions: ["flinching"], modelled: "cannot flinch" },
+  lithe: { conditions: ["paralyzed"], modelled: "cannot be paralyzed" },
+  "escape artist": { conditions: ["trapped"], modelled: "cannot be trapped" },
+  antitoxin: { conditions: ["poisoned", "badly poisoned"], modelled: "cannot be poisoned or badly poisoned" },
+  flameproof: { conditions: ["burned"], modelled: "cannot be burned" },
+  clearheaded: { conditions: ["confused"], modelled: "cannot be confused" },
+};
 
 /**
  * Enemy passive texts mapped onto engine inputs, ONLY where the text says exactly what it does. Conditional
@@ -165,10 +221,14 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
   const fieldDr = t.match(/^Debut: Continuous (Physical|Special) DR on Field$/i);
   if (fieldDr) {
     const category = fieldDr[1]!.toLowerCase() as "physical" | "special";
-    return { enemy: { damageReductions: [{ category, fraction: FIELD_DR_FRACTION }] },
-      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for the whole battle (placeholder strength, unconfirmed)`, protection: "damage-reduction-passives" } };
+    return { enemy: { damageReductions: [{ category, fraction: FIELD_DR_FRACTION, source: "field" }] },
+      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for every enemy, for the whole battle (placeholder strength, unconfirmed)`, protection: "damage-reduction-fields" } };
   }
   if (/^Debut: Endure$/i.test(t)) return { enemy: { enduring: true }, effect: { text: t, modelled: "endures one hit (recorded only; no enemy HP model)", protection: "enduring" } };
+  const immunity = IMMUNITIES[t.toLowerCase()];
+  if (immunity) return {
+    enemy: { ...(immunity.stats ? { statDropImmunities: [...immunity.stats] } : {}), ...(immunity.conditions ? { conditionImmunities: [...immunity.conditions] } : {}) },
+    effect: { text: t, modelled: immunity.modelled } };
   const weather = t.match(/^Debut: Continuous (Sun|Sandstorm|Rain|Hail)$/i);
   if (weather) {
     const id = weather[1]![0]!.toUpperCase() + weather[1]!.slice(1).toLowerCase();
@@ -177,12 +237,17 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
   return null;
 }
 
+export type BattleContext = Pick<ExportBattle, "rule" | "units">;
+
 /**
  * A challenge unit as an engine enemy: Def / Sp. Def, weakness, the stated setup, and the passives
  * mapEnemyPassive() understands. Everything else (other passives, adjustments, damage reduction levels) is
  * listed as unmodelled with its text: no result is exact for the battle while any remain.
+ *
+ * `battle` adds what reaches the unit from outside its own passives: the battle's rule, and field effects (weather,
+ * damage reduction on the field) of the other enemies.
  */
-export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}): {
+export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, battle?: BattleContext): {
   enemy: BridgedEnemy; weaknessTypeId: number; fields: BridgedField[]; modelled: MappedEffect[]; assumptions: string[]; unmodelled: string[];
 } {
   if (unit.defense === null || unit.specialDefense === null) throw new Error(`The ${unit.position} unit has no Def / Sp. Def in the challenge.`);
@@ -203,20 +268,41 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}): {
   const fields: BridgedField[] = [];
   const modelled: MappedEffect[] = [];
   const unmodelled: string[] = [];
-  for (const passive of unit.passives) {
+  const setupNotes: string[] = [];
+  // A field is there once, however many enemies set it.
+  const fieldWide = (mapped: NonNullable<ReturnType<typeof mapEnemyPassive>>) => Boolean(mapped.field) || Boolean(mapped.enemy?.damageReductions?.some((r) => r.source === "field"));
+  const others = (battle?.units ?? []).filter((other) => other.position !== unit.position).flatMap((other) => other.passives)
+    .filter((passive) => { const mapped = mapEnemyPassive(passive); return mapped && fieldWide(mapped) && !unit.passives.includes(passive); });
+  for (const passive of [...unit.passives, ...new Set(others)]) {
     const mapped = mapEnemyPassive(passive);
     if (!mapped) { unmodelled.push(`passive: ${passive}`); continue; }
     modelled.push(mapped.effect);
     if (mapped.field) fields.push(mapped.field);
     if (mapped.enemy?.damageReductions) enemy.damageReductions = [...(enemy.damageReductions ?? []), ...mapped.enemy.damageReductions];
+    if (mapped.enemy?.statDropImmunities) enemy.statDropImmunities = [...(enemy.statDropImmunities ?? []), ...mapped.enemy.statDropImmunities];
+    if (mapped.enemy?.conditionImmunities) enemy.conditionImmunities = [...(enemy.conditionImmunities ?? []), ...mapped.enemy.conditionImmunities];
     if (mapped.enemy?.criticalProtection) enemy.criticalProtection = true;
     if (mapped.enemy?.enduring) enemy.enduring = true;
     if (mapped.enemy?.canMakeMovesMiss) enemy.canMakeMovesMiss = true;
   }
+  for (const [stat, key, label] of [["defense", "defenseRank", "Def"], ["specialDefense", "specialDefenseRank", "Sp. Def"]] as const)
+    if (enemy.statDropImmunities?.includes(stat) && enemy[key] < 0) {
+      setupNotes.push(`${label} ${signed(enemy[key])} was entered but this enemy's ${label} cannot be lowered: calculated at 0.`);
+      enemy[key] = 0;
+    }
+  const rule = battle?.rule?.trim();
+  for (const clause of rule && !/^no rules?$/i.test(rule) ? rule.split(";").map((c) => c.trim()).filter(Boolean) : []) {
+    const mapped = mapBattleRule(clause);
+    if (!mapped) { unmodelled.push(`rule: ${clause}`); continue; }
+    const lifted = mapped.damage?.kind === "no-damage-unless-affected" && setup.affected === true;
+    modelled.push({ text: `Rule: ${clause}`, modelled: lifted ? "met: the enemy is stated to have a status condition or interference throughout" : mapped.modelled });
+    if (mapped.damage && !lifted) enemy.damageRules = [...(enemy.damageRules ?? []), mapped.damage];
+  }
   unmodelled.push(...unit.adjustments.map((name) => `adjustment: ${name}`), ...(unit.damageReduction ? [`damage reduction: ${unit.damageReduction}`] : []));
   const assumptions = [
-    `Enemy (${unit.position}): Def ${unit.defense} / Sp. Def ${unit.specialDefense} from the challenge; Def ${signed(enemy.defenseRank)}, Sp. Def ${signed(enemy.specialDefenseRank)} and ${unit.weakness} rebuff ${rebuff} as entered.`,
-    ...modelled.map((m) => `Enemy passive modelled: ${m.text} = ${m.modelled}.`),
+    `Enemy (${unit.position}): Def ${unit.defense} / Sp. Def ${unit.specialDefense} from the challenge; Def ${signed(enemy.defenseRank)}, Sp. Def ${signed(enemy.specialDefenseRank)} and ${unit.weakness} rebuff ${rebuff}${setupNotes.length ? "" : " as entered"}.`,
+    ...setupNotes,
+    ...modelled.map((m) => `Enemy effect modelled: ${m.text} = ${m.modelled}.`),
     ...(unmodelled.length ? [`Enemy (${unit.position}) effects not modelled: ${unmodelled.join("; ")}.`] : []),
   ];
   return { enemy, weaknessTypeId, fields, modelled, assumptions, unmodelled };
