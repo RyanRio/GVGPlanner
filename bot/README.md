@@ -26,9 +26,9 @@ Implemented commands:
 `/datamine` is its own command because `/gvg` is close to Discord's 8,000-character limit for one command. Replies are private unless you add `post:true`.
 
 - `/datamine when [post]`: countdown to the next datamine, marked as an estimate, with the newest published version and the link.
-- `/datamine events [show] [post]`: upcoming and running events (or `show:Scouts`), read from the release-date files of the two newest versions in the [public datamine](https://github.com/absolutelypm/pokemas-datamine) that have one. Cached for an hour. It also links [Brybry's schedule](https://pokemon.brybry.ch/masters/programme.html), which the bot doesn't read.
+- `/datamine events [show] [post]`: upcoming and running events (or `show:Scouts`), read from the release-date files of the two newest versions in the [public datamine](https://github.com/absolutelypm/pokemas-datamine) that have one. Cached for 15 minutes. It also links [Brybry's schedule](https://pokemon.brybry.ch/masters/programme.html), which the bot doesn't read.
 - `/datamine remind on:<true|false>`: be mentioned in the reminder, for every later datamine until you turn it off.
-- `/datamine set [date] [time] [note] [remind_in] [clear]` (officers): the expected date. `time` is in the officer's timezone from `/gvg timezone` (UTC without one); a date alone means 05:00 UTC, when recent datamines started. `remind_in` picks the channel where the bot posts at that time and mentions only the players who opted in. A new date reuses that channel. `clear:true` removes the date and the reminder.
+- `/datamine set [date] [time] [note] [remind_in] [clear]` (officers): the expected date. `time` is in the officer's timezone from `/gvg timezone` (UTC without one); a date alone means 05:00 UTC, when game versions release. `remind_in` picks the channel where the bot posts at that time and mentions only the players who opted in. A new date reuses that channel. `clear:true` removes the date and the reminder.
 
 The date and the opt-in list are kept on the bot host in `bot/state/datamine.json` (ignored by Git), not in Supabase. The reminder is sent once; it is dropped if the bot was offline for more than 3 hours past the time.
 

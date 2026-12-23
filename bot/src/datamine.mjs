@@ -17,7 +17,7 @@ export const DATAMINE_URL = "https://github.com/absolutelypm/pokemas-datamine";
 export const BRYBRY_URL = "https://pokemon.brybry.ch/masters/programme.html";
 const API = "https://api.github.com/repos/absolutelypm/pokemas-datamine/contents";
 const DEFAULT_FILE = fileURLToPath(new URL("../state/datamine.json", import.meta.url));
-/** The 2.72-2.75 datamines all started between 04:50 and 05:20 UTC, so a date without a time means 05:00 UTC. */
+/** Game versions 2.62-2.75 all released at 05:00 UTC, and the datamine starts then, so that is the time for a date alone. */
 const USUAL_MINUTES = 5 * 60;
 /** A reminder more than this late (the bot was offline) is dropped rather than sent. */
 export const REMINDER_GRACE_MS = 3 * 3600_000;
@@ -131,8 +131,10 @@ export async function fetchVersions(fetchImpl = fetch) {
 /**
  * The release dates in the two newest versions that have them, as { version, items }. Two, because each file starts
  * with its own version and events from the one before are often still running; the newer file wins on a repeat.
+ * `version` is the newest datamined version: a folder without the file can be a placeholder made before the update.
  */
-export async function fetchSchedule(versions, fetchImpl = fetch) {
+export async function fetchSchedule(fetchImpl = fetch) {
+  const versions = await fetchVersions(fetchImpl);
   const found = [];
   for (const version of versions.slice(0, 4)) {
     const files = await (await fetchOk(fetchImpl, `${API}/${version}`)).json();
@@ -149,7 +151,7 @@ export async function fetchSchedule(versions, fetchImpl = fetch) {
 
 const stamp = (ms, style) => `<t:${Math.floor(ms / 1000)}:${style}>`;
 
-export function formatWhen(state, versions, now = Date.now()) {
+export function formatWhen(state, version, now = Date.now()) {
   const { expected, reminder } = state;
   const lines = ["⛏️ **Next datamine**"];
   if (!expected) lines.push("No date set yet. An officer can add one with /datamine set.");
@@ -157,7 +159,7 @@ export function formatWhen(state, versions, now = Date.now()) {
   else lines.push(`Was expected ${stamp(expected.at, "R")}. It may be late or already out, so check the link.`);
   if (expected?.note) lines.push(`Note: ${expected.note}`);
   if (expected && expected.at > now && reminder?.status === "pending") lines.push(`Reminder in <#${reminder.channelId}>. Use /datamine remind to be mentioned.`);
-  lines.push(`${versions?.length ? `Newest version published: **${versions[0]}** · ` : ""}<${DATAMINE_URL}>`);
+  lines.push(`${version ? `Newest version published: **${version}** · ` : ""}<${DATAMINE_URL}>`);
   return lines.join("\n");
 }
 
@@ -256,7 +258,7 @@ export function createDatamineFlow({ backend, config }) {
       if (sub === "set") content = await set(interaction, context, options);
       else if (sub === "remind") content = await remind(interaction, options);
       else if (sub === "events") content = formatEvents(await backend.datamineSchedule(), options.show);
-      else content = formatWhen(await backend.datamine.get(), await backend.datamineVersions().catch(() => null)); // the countdown works without GitHub
+      else content = formatWhen(await backend.datamine.get(), await backend.datamineSchedule().then((s) => s.version).catch(() => null)); // the countdown works without GitHub
       const message = { content, allowedMentions: { parse: [] } };
       if (!options.post) return void (await interaction.editReply(message));
       // Public, like /gvg ping: finish the private deferred reply, then post.

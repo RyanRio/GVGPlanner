@@ -78,8 +78,8 @@ test("the schedule comes from the two newest versions that have one", async () =
   const fake = async (url) => ({ ok: true, json: async () => pages[url.split("/contents")[1]], text: async () => (url === "raw/2.10" ? moved : FILE) });
   const versions = await fetchVersions(fake);
   assert.deepEqual(versions, ["2.11", "2.10", "2.9"]);
-  const schedule = await fetchSchedule(versions, fake);
-  assert.equal(schedule.version, "2.10");
+  const schedule = await fetchSchedule(fake);
+  assert.equal(schedule.version, "2.10", "2.11 is only a placeholder folder");
   assert.equal(schedule.items.length, 3);
   assert.equal(schedule.items.find((i) => /Masters Day/.test(i.title)).end, utc("2026-12-27T06:00:00"), "the newer file wins");
   await assert.rejects(fetchVersions(async () => ({ ok: false, status: 403 })), /HTTP 403/);
@@ -109,7 +109,7 @@ test("parseExpected: date alone is 05:00 UTC, a time uses the officer's timezone
 
 test("formatWhen says it is an estimate, and what to do once the time passes", () => {
   const state = { expected: { at: NOW + 1000, note: "update on the 24th" }, reminder: null };
-  assert.match(formatWhen(state, ["2.76"], NOW), /estimate[\s\S]*Note: update on the 24th[\s\S]*\*\*2\.76\*\*/);
+  assert.match(formatWhen(state, "2.76", NOW), /estimate[\s\S]*Note: update on the 24th[\s\S]*\*\*2\.76\*\*/);
   assert.match(formatWhen(state, null, NOW + 2000), /Was expected[\s\S]*may be late or already out/);
   assert.match(formatWhen({ expected: null }, null, NOW), /No date set yet/);
 });
@@ -144,11 +144,11 @@ test("/datamine through the handler: officers set, anyone can opt in, posting is
   const store = await tempStore(t);
   const config = { guildId: "111111111111111111", channelIds: ["222222222222222222"] };
   let officer = false;
+  let githubDown = true;
   const handler = createHandler(config, {
     context: async () => ({ actor: { memberId: null, officer }, members: [] }),
     datamine: store,
-    datamineVersions: async () => { throw new Error("GitHub down"); },
-    datamineSchedule: async () => ({ version: "2.75", items: [] }),
+    datamineSchedule: async () => { if (githubDown) throw new Error("GitHub down"); return { version: "2.75", items: [] }; },
   });
   const run = async (sub, options = {}, canPost = true) => {
     const out = [];
@@ -187,6 +187,7 @@ test("/datamine through the handler: officers set, anyone can opt in, posting is
   assert.equal(when[0].defer.flags, 64);
   assert.match(when.at(-1).content, /Expected <t:/, "works without GitHub");
   assert.ok(!when.some((r) => r.followUp));
+  githubDown = false;
   const posted = (await run("events", { post: true })).find((r) => r.followUp).followUp;
   assert.equal(posted.flags, 0);
   assert.deepEqual(posted.allowedMentions, { parse: [] });

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createScreenshotReader } from "./screenshot.mjs";
 import { createPurposeStore } from "./purpose.mjs";
-import { createDatamineStore, fetchSchedule, fetchVersions } from "./datamine.mjs";
+import { createDatamineStore, fetchSchedule } from "./datamine.mjs";
 import { withEventStart } from "./domain.mjs";
 import { normalizeGear } from "../../shared/member-builds.mjs";
 import { normalizeGearSlots } from "../../shared/gear-sets.mjs";
@@ -59,7 +59,6 @@ export function createBackend(config) {
     }
     return data;
   }
-  const datamineVersions = cached(10 * 60_000, () => fetchVersions());
   return {
     context: async (actor, { timeoutMs = 15000 } = {}) =>
       withEventStart(await rpc("read_discord_battle_context", actor, timeoutMs)),
@@ -243,9 +242,8 @@ export function createBackend(config) {
     purposes: createPurposeStore(config),
     /** /datamine: the expected date and reminder list, kept on the bot host (see datamine.mjs). */
     datamine: createDatamineStore(),
-    /** Published datamine versions (newest first) and their event dates, from GitHub. */
-    datamineVersions,
-    datamineSchedule: cached(60 * 60_000, async () => fetchSchedule(await datamineVersions())),
+    /** The newest datamined version and its event dates, from GitHub (up to 7 requests per refresh). */
+    datamineSchedule: cached(15 * 60_000, () => fetchSchedule()),
     async integration(guildId) {
       const { data, error } = await client
         .from("gym_discord_integrations")
