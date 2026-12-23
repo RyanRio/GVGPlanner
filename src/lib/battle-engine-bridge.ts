@@ -167,6 +167,24 @@ export interface MappedEffect { text: string; modelled: string; protection?: Pro
  */
 export const FIELD_DR_FRACTION = 0.5;
 
+/**
+ * Share of a lowered Def (Trained Body) or Sp. Def (Trained Mind) that is undone, by passive rank. Ranks 3 and 5 are
+ * user-confirmed (2026-12-22); other ranks stay unmodelled.
+ */
+const TRAINED_FRACTIONS: Readonly<Record<number, number>> = { 3: 0.3, 5: 0.5 };
+
+/**
+ * Gym enemies' default "Passive Damage Reduction (Enemy)" levels that affect our damage. Level 4 includes Trained
+ * Body 5 and Trained Mind 5; its other passives (condition chances, Attack / Speed / accuracy drops, weather and damage
+ * field damage) do not change the damage we deal. Source: absolutelypm/pokemas-datamine, 2.75 "Passive Damage Reduction
+ * (Enemy) | Update Gym Mode". A unit's adjustments override it.
+ * Challenges imported before the parser kept the level have none: Level 4 is assumed, as in every battle of No. 3, 4 and 5.
+ */
+const ASSUMED_REDUCTION_LEVEL = "All Enemies - Level 4 (GvG)";
+const DEFAULT_REDUCTIONS: ReadonlyArray<{ level: RegExp; passives: readonly string[] }> = [
+  { level: /Level 4(?: \(GvG\))?$/i, passives: ["Trained Body 5", "Trained Mind 5"] },
+];
+
 const UNAFFECTED_RULE = /^zero damage when unaffected$/i;
 
 /** Whether a battle's rule negates damage to enemies without a status condition or interference. */
@@ -229,8 +247,14 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
   // Only the ranks the user confirmed (2026-12-22); other ranks stay unmodelled.
   if (/^Sunscreen 5$/i.test(t)) return { enemy: { damageReductions: [{ category: "all", fraction: 0.5, scope: "move", weather: "sun" }] },
     effect: { text: t, modelled: "move damage taken −50% while sunny (not sync moves)", protection: "damage-reduction-passives" } };
-  if (/^Trained Mind 3$/i.test(t)) return { enemy: { statReductionMitigations: { specialDefense: 0.3 } },
-    effect: { text: t, modelled: "30% of a lowered Sp. Def is undone" } };
+  const trained = t.match(/^Trained (Body|Mind) (?:(\d+)|\(Remove\))$/i);
+  if (trained) {
+    const [stat, label] = trained[1]!.toLowerCase() === "body" ? ["defense", "Def"] as const : ["specialDefense", "Sp. Def"] as const;
+    const fraction = trained[2] ? TRAINED_FRACTIONS[Number(trained[2])] : 0;
+    if (fraction === undefined) return null;
+    return { enemy: { statReductionMitigations: { [stat]: fraction } },
+      effect: { text: t, modelled: fraction ? `${Math.round(fraction * 100)}% of a lowered ${label} is undone` : `a lowered ${label} counts in full` } };
+  }
   if (/^Debut: Endure$/i.test(t)) return { enemy: { enduring: true }, effect: { text: t, modelled: "endures one hit (recorded only; no enemy HP model)", protection: "enduring" } };
   const immunity = IMMUNITIES[t.toLowerCase()];
   if (immunity) return {
@@ -281,7 +305,12 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
   const others = (battle?.units ?? []).filter((other) => other.position !== unit.position).flatMap((other) => other.passives)
     .filter((passive) => { const mapped = mapEnemyPassive(passive); return mapped && fieldWide(mapped) && !unit.passives.includes(passive); });
   // Adjustments are passives the circuit adds ("Trained Mind 3") or takes away ("Trained Body (Remove)").
-  const effects = [...[...unit.passives, ...new Set(others)].map((name) => ({ name, from: "passive" })),
+  // The battle's default level comes first, minus what an adjustment replaces.
+  const family = (name: string) => name.replace(/ (\d+|\(Remove\))$/i, "").toLowerCase();
+  const adjusted = new Set(unit.adjustments.map(family));
+  const defaults = DEFAULT_REDUCTIONS.find((entry) => entry.level.test((unit.damageReduction ?? ASSUMED_REDUCTION_LEVEL).trim()));
+  const effects = [...(defaults?.passives ?? []).filter((name) => !adjusted.has(family(name))).map((name) => ({ name, from: "default" })),
+    ...[...unit.passives, ...new Set(others)].map((name) => ({ name, from: "passive" })),
     ...unit.adjustments.map((name) => ({ name, from: "adjustment" }))];
   for (const { name, from } of effects) {
     const mapped = mapEnemyPassive(name);
@@ -309,10 +338,11 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
     modelled.push({ text: `Rule: ${clause}`, modelled: lifted ? "met: the enemy is stated to have a status condition or interference throughout" : mapped.modelled });
     if (mapped.damage && !lifted) enemy.damageRules = [...(enemy.damageRules ?? []), mapped.damage];
   }
-  unmodelled.push(...(unit.damageReduction ? [`damage reduction: ${unit.damageReduction}`] : []));
+  unmodelled.push(...(unit.damageReduction && !defaults ? [`damage reduction: ${unit.damageReduction}`] : []));
   const assumptions = [
     `Enemy (${unit.position}): Def ${unit.defense} / Sp. Def ${unit.specialDefense} from the challenge; Def ${signed(enemy.defenseRank)}, Sp. Def ${signed(enemy.specialDefenseRank)} and ${unit.weakness} rebuff ${rebuff}${setupNotes.length ? "" : " as entered"}.`,
     ...setupNotes,
+    ...(unit.damageReduction ? [] : [`The challenge does not store the enemies' damage reduction level: Level 4 is assumed (Trained Body 5 and Trained Mind 5 unless changed), as in every battle of Pasio Gym Battle No. 3 to 5.`]),
     ...modelled.map((m) => `Enemy effect modelled: ${m.text} = ${m.modelled}.`),
     ...(unmodelled.length ? [`Enemy (${unit.position}) effects not modelled: ${unmodelled.join("; ")}.`] : []),
   ];

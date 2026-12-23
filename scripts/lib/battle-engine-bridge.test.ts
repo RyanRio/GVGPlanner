@@ -43,8 +43,8 @@ const unit: ExportUnit = {
 test("enemy maps defenses, weakness and stated setup; passives are reported, not modelled", () => {
   const { enemy, weaknessTypeId, unmodelled } = enemyFromUnit(unit, { defenseRank: -2, rebuffRanks: 3 });
   assert.equal(weaknessTypeId, 7);
-  assert.deepEqual(enemy, { defense: 83, specialDefense: 83, defenseRank: -2, specialDefenseRank: 0, typeRebuffRanks: { 7: -3 } });
-  assert.deepEqual(unmodelled, ["passive: Chase Down 5", "adjustment: Trained Body (Remove)"]);
+  assert.deepEqual(enemy, { defense: 83, specialDefense: 83, defenseRank: -2, specialDefenseRank: 0, typeRebuffRanks: { 7: -3 }, statReductionMitigations: { defense: 0, specialDefense: 0.5 } });
+  assert.deepEqual(unmodelled, ["passive: Chase Down 5"]);
   assert.throws(() => enemyFromUnit({ ...unit, defense: null }), /no Def/);
   assert.throws(() => enemyFromUnit(unit, { rebuffRanks: 4 }), /outside 0..3/);
 });
@@ -68,8 +68,8 @@ test("enemy passives: only unambiguous texts are modelled; the rest keep their t
   assert.deepEqual(r.enemy.damageReductions, [{ category: "physical", fraction: 0.2, scope: "move" }]);
   assert.equal(r.enemy.enduring, true);
   assert.deepEqual(r.fields.map((f) => f.id), ["Sandstorm"]);
-  assert.deepEqual(r.modelled.map((m) => m.protection ?? null), ["damage-reduction-passives", "enduring", null]);
-  assert.deepEqual(r.unmodelled, ["passive: Chase Down 5", "damage reduction: All Enemy - Level 4"]);
+  assert.deepEqual(r.modelled.map((m) => m.protection ?? null), [null, null, "damage-reduction-passives", "enduring", null]);
+  assert.deepEqual(r.unmodelled, ["passive: Chase Down 5"]);
 });
 
 test("immunities: Def that cannot be lowered is calculated at 0, whatever rank was entered", () => {
@@ -118,7 +118,23 @@ test("the center's field effects reach the sides once; its own passives do not",
 test("Sunscreen 5 and Trained Mind 3 use the confirmed amounts; other ranks stay unmodelled", () => {
   const r = enemyFromUnit({ ...unit, passives: ["Sunscreen 5"], adjustments: ["Trained Mind 3"] });
   assert.deepEqual(r.enemy.damageReductions, [{ category: "all", fraction: 0.5, scope: "move", weather: "sun" }]);
-  assert.deepEqual(r.enemy.statReductionMitigations, { specialDefense: 0.3 });
+  assert.deepEqual(r.enemy.statReductionMitigations, { defense: 0.5, specialDefense: 0.3 });
   assert.deepEqual(r.unmodelled, []);
-  assert.deepEqual([mapEnemyPassive("Sunscreen 4"), mapEnemyPassive("Trained Mind 5"), mapEnemyPassive("Trained Mind 3 (Remove)")], [null, null, null]);
+  assert.deepEqual([mapEnemyPassive("Sunscreen 4"), mapEnemyPassive("Trained Mind 9"), mapEnemyPassive("Trained Mind 3 (Remove)")], [null, null, null]);
+});
+
+test("Level 4 enemies soften Def and Sp. Def drops by 50% unless an adjustment changes it", () => {
+  const softening = (adjustments: string[], damageReduction: string | null = "All Enemies - Level 4 (GvG)") => {
+    const r = enemyFromUnit({ ...unit, passives: [], adjustments, damageReduction });
+    return [r.enemy.statReductionMitigations, r.unmodelled];
+  };
+  assert.deepEqual(softening([]), [{ defense: 0.5, specialDefense: 0.5 }, []]);
+  assert.deepEqual(softening(["Trained Body (Remove)"]), [{ defense: 0, specialDefense: 0.5 }, []]);
+  assert.deepEqual(softening(["Trained Mind 3"]), [{ defense: 0.5, specialDefense: 0.3 }, []]);
+  assert.deepEqual(softening([], "All Enemies - Level 3 (GvG)"), [undefined, ["damage reduction: All Enemies - Level 3 (GvG)"]]);
+  assert.deepEqual(softening([], "All Enemy - Level 4"), [{ defense: 0.5, specialDefense: 0.5 }, []]);
+  // Not stored by older imports: Level 4 is assumed, and said so.
+  assert.deepEqual(softening([], null), [{ defense: 0.5, specialDefense: 0.5 }, []]);
+  assert.ok(enemyFromUnit({ ...unit, damageReduction: null }).assumptions.some((a) => /Level 4 is assumed/.test(a)));
+  assert.ok(!enemyFromUnit({ ...unit, damageReduction: "All Enemy - Level 4" }).assumptions.some((a) => /is assumed/.test(a)));
 });
