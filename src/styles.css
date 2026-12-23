@@ -887,7 +887,19 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .build-manager .chip { padding: 5px 11px; }
 .pair-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pair-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; width: 100%; height: 100%; padding: 10px 4px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
-.pair-tile:hover { border-color: var(--accent); }
+.pair-tile:hover, .pair-tile.selected { border-color: var(--accent); }
+.pair-tile.selected { background: var(--accent-soft); }
+.slot-editor-label { font-size: 0.78rem; font-weight: 600; color: var(--ink-2); }
+.slot-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.slot-pick:hover, .slot-pick.open { border-color: var(--accent); }
+.slot-pick .battle-team-strip { margin: 0; }
+.pair-picker { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.pair-picker-groups { max-height: 420px; overflow-y: auto; }
+.pair-picker-groups .build-group:first-child h3 { margin-top: 4px; }
+.gear-warning { display: grid; gap: 8px; }
+.gear-warning p { margin: 0; }
+.add-to-roster { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.add-to-roster .inline-check { padding-bottom: 8px; }
 .pair-tile img, .pair-tile .pair-portrait-fallback { width: 52px; height: 52px; }
 .pair-tile span:not(.pair-portrait-fallback) { max-width: 100%; font-size: 0.78rem; line-height: 1.2; overflow-wrap: anywhere; }
 .pair-tile small { max-width: 100%; font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }

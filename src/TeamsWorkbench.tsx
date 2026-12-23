@@ -29,7 +29,8 @@ import { guestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
-import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
+import { newTeam, TeamEditor } from "./TeamEditor";
+import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -50,8 +51,13 @@ const stepGroups: { label: string; numbered?: boolean; steps: [Step, string][] }
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 export function TeamsWorkbench({
-  challenge, plan, reports, members, catalog, isAdmin,
+  challenge, plan, reports, members, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
 }: {
+  /** The selected battle, shared with the rest of the planner. */
+  slot: number;
+  circuit: number;
+  onSelectBattle: (slot: number, circuit: number) => void;
+  onRosterChanged: () => Promise<void>;
   challenge: GymChallenge;
   plan: BattlePlan;
   reports: BattleReport[];
@@ -60,7 +66,6 @@ export function TeamsWorkbench({
   isAdmin: boolean;
 }) {
   const [step, setStep] = useState<Step>("teams");
-  const [slot, setSlot] = useState(challenge.leaders[0]?.slotNumber ?? 1);
   const [templates, setTemplates] = useState<TeamTemplate[]>([]);
   const [typeCatalog, setTypeCatalog] = useState<TypePairEntry[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -142,6 +147,10 @@ export function TeamsWorkbench({
     return [...seen.entries()];
   }, [challenge, slot, plan.circuitCount]);
 
+  const setupProps = {
+    circuit, onCircuit: (next: number) => onSelectBattle(slot, next), circuitCount: plan.circuitCount, typeCatalog, onBuildsChanged: reloadBuilds, onRosterChanged,
+  };
+
   return (
     <section className="panel teams-workbench">
       <div className="panel-header">
@@ -154,7 +163,7 @@ export function TeamsWorkbench({
         </div>
         <label className="field">
           <span>Leader</span>
-          <select value={slot} onChange={(e) => { setSlot(Number(e.target.value)); setEditing(null); }}>
+          <select value={slot} onChange={(e) => onSelectBattle(Number(e.target.value), circuit)}>
             {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
           </select>
         </label>
@@ -272,7 +281,7 @@ export function TeamsWorkbench({
 
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
-          <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
+          <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
             members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
             isAdmin={isAdmin} onOpenBuild={openBuild} />
         </Suspense>
@@ -280,7 +289,7 @@ export function TeamsWorkbench({
 
       {step === "simulator" && (
         <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
-          <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
+          <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
             members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
             isAdmin={isAdmin} isGuest={isGuest} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated} />
         </Suspense>

@@ -916,7 +916,7 @@ function App() {
             </section>
           </div>
         )}
-        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
           view={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
           visible={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView)} />}
       </main>
