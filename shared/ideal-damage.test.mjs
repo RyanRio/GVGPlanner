@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SETUP, attacksOf, effectsInText, idealDamage, setupText } from "./ideal-damage.mjs";
+import { DEFAULT_SETUP, attacksOf, effectsInText, idealDamage, moveTiming, setupText } from "./ideal-damage.mjs";
 
 test("texts: what is set counts, what is only mentioned doesn't", () => {
   assert.deepEqual(effectsInText("Turns the field of play's zone into an EX Ground Zone the first time the user enters a battle.").now.fields, [{ kind: "zone", typeId: 9, ex: true }]);
@@ -23,6 +23,15 @@ test("limits and missing attacks are refused before any damage is worked out", (
   assert.throws(() => idealDamage({ pairs: [] }, pair, { setup: { syncBuffs: 99 } }), /syncBuffs must be from 0 to 30/);
   assert.throws(() => idealDamage({ pairs: [] }, pair, { setup: { attack: "move" } }), /no attack move/);
   assert.equal(attacksOf(pair, "sync").length, 1);
+});
+test("moves: which side of the own sync they can be used on", () => {
+  const when = (condition) => moveTiming({ description: `Activation Condition: ${condition} Deactivation Condition: Cannot be deactivated.` });
+  assert.deepEqual(moveTiming({ description: "Never misses." }), { usable: true, before: true, after: true });
+  assert.deepEqual(when("When the user uses a sync move once."), { usable: true, before: false, after: true });
+  assert.deepEqual(when("When your team’s sync pair uses a sync move once."), { usable: true, before: true, after: true });
+  assert.deepEqual(when("When the user’s Dragonite Mega Evolves."), { usable: true, before: false, after: true });
+  assert.deepEqual(when("When the user’s Dragonite has not Mega Evolved."), { usable: true, before: true, after: false });
+  assert.equal(when("When your team’s sync pair uses a max move one time.").usable, false);
 });
 test("the setup is stated in words", () => {
   assert.match(setupText(DEFAULT_SETUP).join("; "), /5 sync buffs, also for later syncs; Sync Move ↑ Next 10; opponent's rebuff −2/);
