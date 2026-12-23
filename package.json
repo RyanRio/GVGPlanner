@@ -31,6 +31,7 @@
     "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs",
     "test:clear-check": "tsx --test scripts/lib/clear-check.test.ts",
     "test:suggestions": "tsx --test scripts/lib/attack-suggestions.test.ts",
+    "test:leftover": "tsx --test scripts/lib/leftover-tickets.test.ts",
     "test:live": "tsx --test scripts/lib/live-collaboration.test.ts",
     "test:damage-log": "tsx --test scripts/lib/damage-log.test.ts scripts/lib/outlook.test.ts",
     "test:discord-post": "node --test shared/discord-plan-post.test.mjs",
