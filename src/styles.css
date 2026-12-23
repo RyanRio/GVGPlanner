@@ -1010,7 +1010,55 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .ideal-value { font-variant-numeric: tabular-nums; }
 .ideal-value small { color: var(--muted); }
 .ideal-attack details { margin: 0; padding: 0; border: 0; background: none; }
+
+/* Damage check: the ranked players beside the chosen one's damage. */
+.ideal-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); align-items: start; gap: 20px; }
+.ideal-main { min-width: 0; }
+.ideal-main .ideal-bar { grid-template-columns: 110px minmax(60px, 1fr) minmax(0, 210px); }
+.ideal-player { margin: 0 0 6px; }
+.ideal-main .damage-compare { grid-template-columns: minmax(0, 1fr); }
+.damage-controls.prepared .field:nth-child(2) { grid-column: auto; }
+.ranking { display: grid; gap: 8px; }
+.ranking-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ranking-row { display: flex; align-items: center; border-radius: var(--radius-sm); }
+.ranking-row.selected { background: var(--accent-soft); }
+.ranking-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; min-width: 0; padding: 8px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ranking-main:hover { background: var(--surface-2); }
+.ranking-main strong { overflow-wrap: anywhere; }
+.ranking-main > .rot-row-bar, .ranking-main > .rot-row-error, .ranking-levels { grid-column: 1 / -1; }
+.ranking-main > .rot-row-bar { height: 8px; }
+.ranking-total { font-variant-numeric: tabular-nums; }
+.ranking-levels { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 0.75rem; }
+.ranking-levels > span { display: inline-flex; align-items: center; gap: 4px; }
+.ranking-levels .battle-team-strip { margin: 0; }
+.ranking-levels :is(img, .pair-portrait-fallback) { width: 20px; height: 20px; font-size: 0.6rem; }
+.ranking-pin { flex: none; width: 58px; padding: 6px 4px; font-size: 0.75rem; }
+.ranking-pin[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.ranking-others summary { cursor: pointer; }
+.ranking-others .chip { padding: 5px 11px; }
+.pinned { margin-bottom: 18px; }
+.pinned header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pinned h3 { margin: 0; }
+.pinned-why small { display: block; }
+@media (max-width: 960px) {
+  .ideal-layout { grid-template-columns: minmax(0, 1fr); }
+  .ranking-rows { max-height: 330px; overflow-y: auto; }
+}
+
+/* Team by player. */
+.team-grid-controls .field:nth-child(n) { grid-column: auto; }
+.heat-table { width: auto; }
+.heat-table th { text-align: center; }
+.heat-table tr > th:first-child { position: sticky; left: 0; z-index: 1; min-width: 150px; background: var(--surface); text-align: left; }
+.heat-table .battle-team-strip { display: flex; margin: 4px 0 0; }
+.heat-table .battle-team-strip :is(img, .pair-portrait-fallback) { width: 26px; height: 26px; }
+.heat-table td { padding: 2px; }
+.heat { display: grid; width: 100%; min-width: 84px; padding: 8px 6px; border: 2px solid transparent; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) var(--heat), var(--surface-2)); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.heat:hover { border-color: var(--line-strong); }
+.heat.best { border-color: var(--ink); }
+.heat-table .heat small { color: inherit; font-size: 0.72rem; }
 @media (max-width: 720px) {
+  .ideal-main .ideal-bar { grid-template-columns: minmax(0, 1fr); }
   .ideal-bar { grid-template-columns: minmax(0, 1fr); }
 }
 

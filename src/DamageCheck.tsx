@@ -1,14 +1,15 @@
 // Builds & Damage › Damage check: BattlePlanner's engine on a saved team, a member's roster and saved builds, and one
 // enemy unit of a circuit: everything prepared, as on the bot's /compare card (docs/IDEAL-DAMAGE.md), or the first action of the
 // battle. How the numbers were worked out shows in developer mode only. Read-only. Loaded lazily (engine + data are fetched on first open).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DAMAGE_CAP, DEFAULT_SETUP, type IdealAttack, type IdealResult } from "../shared/ideal-damage.mjs";
 import { runDamageCheck, runIdealCheck, type DamageCheckResult, type IdealCheckResult } from "./lib/battle-engine";
 import { needsAffectedTarget } from "./lib/battle-engine-bridge";
 import { teamDamage, type EarlierDamage } from "./lib/team-planning";
 import type { CellSummary } from "./lib/damage-log";
 import type { CalculatedEstimate } from "./lib/simulations-data";
-import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
+import { PinnedPlayers, PlayerRanking, useRankedPlayers } from "./PlayerRanking";
+import { PlayerSetup, ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { DamageFigure } from "./DamageFigure";
 import { useDeveloperMode } from "./lib/settings";
@@ -26,6 +27,12 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   const [syncBuffs, setSyncBuffs] = useState(DEFAULT_SETUP.syncBuffs);
   const [result, setResult] = useState<DamageCheckResult | null>(null);
   const [ideal, setIdeal] = useState<IdealCheckResult | null>(null);
+  const [pins, setPins] = useState<string[]>([]);
+  const own = useMemo(() => (slots && gear ? { slots, gear } : null), [slots, gear]);
+  const players = useRankedPlayers({ team, members: props.members, access: props.access, catalog: props.catalog, leaderType: setup.weaknessType || null, chosen: { id: setup.memberSlug, input: own } });
+  const prepareFor = useMemo(() => (unit && battle ? { unit, battle, syncBuffs } : null), [unit, battle, syncBuffs]);
+  // In the order they were pinned: the first is what the others are compared with.
+  const pinned = useMemo(() => pins.flatMap((id) => players.find((p) => p.member.id === id) ?? []), [pins, players]);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
 
@@ -46,6 +53,12 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;
   const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === circuit && c.tickets === tickets) : undefined;
 
+  const status = (
+    <>
+      {error && <p className="warning" role="alert">{error}</p>}
+      {running && !result && !ideal && <p className="helper">Loading the damage engine…</p>}
+    </>
+  );
   return (
     <div className="step-body damage-check">
       <p className="helper">
@@ -67,18 +80,29 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
       } />
 
       {!unit && <p className="warning">C{circuit} has no {unitPosition} unit stats for this leader yet.</p>}
-      {error && <p className="warning" role="alert">{error}</p>}
-      {running && !result && !ideal && <p className="helper">Loading the damage engine…</p>}
-      {ideal && (
-        <>
-          {ideal.gridProblems.length > 0 && <div className="warning">{ideal.gridProblems.map((g) => <div key={g}>{g}</div>)}</div>}
-          <ProtectionList protections={ideal.protections} />
-          <IdealDamage result={ideal} catalog={props.catalog} busy={running} affected={needsAffectedTarget(battle?.rule)} />
-          <div className="damage-compare">
-            <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated} />
-            {developer && <EngineNotes result={ideal} />}
+      {!prepared && status}
+      {prepared && prepareFor && (
+        <div className="ideal-layout">
+          <PlayerRanking players={players} members={props.members} battle={prepareFor} chosen={setup.memberSlug} onChoose={setup.setMemberSlug} pins={pins} onPins={setPins}
+            catalog={props.catalog} mySlug={props.access.mySlug} />
+          <div className="ideal-main">
+            <PinnedPlayers players={pinned} battle={prepareFor} catalog={props.catalog} onClear={() => setPins([])} />
+            <h3 className="ideal-player">{setup.member?.displayName}</h3>
+            <PlayerSetup setup={setup} />
+            {status}
+            {ideal && (
+              <>
+                {ideal.gridProblems.length > 0 && <div className="warning">{ideal.gridProblems.map((g) => <div key={g}>{g}</div>)}</div>}
+                <ProtectionList protections={ideal.protections} />
+                <IdealDamage result={ideal} catalog={props.catalog} busy={running} affected={needsAffectedTarget(battle?.rule)} />
+                <div className="damage-compare">
+                  <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated} />
+                  {developer && <EngineNotes result={ideal} />}
+                </div>
+              </>
+            )}
           </div>
-        </>
+        </div>
       )}
       {result && (
         <>

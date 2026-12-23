@@ -78,4 +78,11 @@ Builds & Damage › Damage check opens on the same prepared state (`runIdealChec
 - Attacks of another type than the weakness aren't supereffective, and the baseline rebuff doesn't apply to them.
 - Every attack of all three pairs. "Always caps from" is shown up to 20 sync buffs.
 
+Everyone who has all three pairs is ranked beside it (`src/PlayerRanking.tsx`) by one figure (`teamScore` in `shared/team-forecast.mjs`): one sync plus two of
+the best move from each damage dealer, at average rolls, on every opponent hit (the bar splits center and sides). A team has a second damage dealer when
+that pair does at least two thirds of the best one's damage with every pair at 5/5, like Arc Suit Brock (one target) with Perrin (all three). The Pair
+Catalog doesn't decide it: it lists Perrin as a support. The sides are taken to have the center's defenses and passives. A team with two damage
+dealers is credited with twice the attacks, so it compares players on one team better than teams with each other. Up to three players can be pinned and compared attack by attack. "Team by player" (`?tool=grid`,
+`src/TeamPlayerGrid.tsx`) shows the same figure for all of a leader's attack teams. Each player gets their own default build and gear, else the gym's.
+
 "Conditions: Battle start" shows the first action of the battle instead, with the enemy state entered by hand.

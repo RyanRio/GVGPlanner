@@ -39,6 +39,7 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 // The engine-backed views load on first open (BattlePlanner engine + data stay out of the main bundle).
 const DamageCheck = lazy(() => import("./DamageCheck"));
+const TeamPlayerGrid = lazy(() => import("./TeamPlayerGrid"));
 const BuildManager = lazy(() => import("./BuildManager"));
 const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Simulator = lazy(() => import("./Simulator"));
@@ -53,10 +54,10 @@ const teamSteps: StepGroup[] = [
 ];
 /** The "Builds & Damage" page: not tied to one leader's team library. */
 const toolSteps: StepGroup[] = [
-  { label: "Test a team", steps: [["damage", "Damage check"], ["simulator", "Simulator"]] },
+  { label: "Test a team", steps: [["damage", "Damage check"], ["grid", "Team by player"], ["simulator", "Simulator"]] },
   { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
-const toolTitles: Record<Tool, string> = { damage: "Damage check", simulator: "Simulator", builds: "Pair builds", gear: "Gear" };
+const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", simulator: "Simulator", builds: "Pair builds", gear: "Gear" };
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 export function TeamsWorkbench({
@@ -103,6 +104,7 @@ export function TeamsWorkbench({
   /** The player looked up in Player's teams; until one is picked, the signed-in member. */
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
+  const [damageMemberId, setDamageMemberId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
@@ -317,7 +319,7 @@ export function TeamsWorkbench({
                       onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
                       onSaveEstimates={(estimates) => save({ ...team, estimates })}
-                      onDamageCheck={() => { setDamageTeamId(team.id); setStep("damage"); }}
+                      onDamageCheck={() => { setDamageMemberId(null); setDamageTeamId(team.id); setStep("damage"); }}
                       onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
                       calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
                     />
@@ -337,9 +339,16 @@ export function TeamsWorkbench({
 
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
-          <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
+          <DamageCheck key={`${slot}-${damageTeamId ?? ""}-${damageMemberId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
+            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} initialMemberId={damageMemberId}
             isAdmin={isAdmin} onOpenBuild={openBuild} />
+        </Suspense>
+      )}
+
+      {step === "grid" && (
+        <Suspense fallback={<p className="helper">Loading the damage engine…</p>}>
+          <TeamPlayerGrid challenge={challenge} slot={slot} circuit={circuit} onCircuit={setupProps.onCircuit} circuitCount={plan.circuitCount} teams={leaderTeams} members={members} catalog={catalog}
+            access={buildAccess} onOpen={(teamId, memberId) => { setDamageTeamId(teamId); setDamageMemberId(memberId); setStep("damage"); }} />
         </Suspense>
       )}
 

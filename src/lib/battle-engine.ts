@@ -5,6 +5,7 @@ import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBatt
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
+import { teamScore, type TeamScore } from "../../shared/team-forecast.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
@@ -275,16 +276,30 @@ export interface IdealCheckResult {
   data: BattleDataManifest;
 }
 
+export type IdealCheckInput = Pick<DamageCheckInput, "slots" | "unit" | "battle" | "gear"> & { syncBuffs: number };
+
+/** A unit as shared/ideal-damage.mjs takes it. */
+function idealTarget({ unit, battle }: Pick<DamageCheckInput, "unit" | "battle">) {
+  const mapped = enemyFromUnit(unit, { affected: true }, battle);
+  const weather = mapped.fields.find((f) => f.kind === "weather")?.id.toLowerCase();
+  return { ...mapped, target: { enemy: mapped.enemy, weaknessTypeId: mapped.weaknessTypeId, weather, count: 3 as const } };
+}
+
+/** One figure for the same prepared state, to rank players and teams with. */
+export async function runTeamScore(input: IdealCheckInput, loadedKit?: BattleKit): Promise<TeamScore> {
+  const { kit, builds } = await prepareTeam(input.slots, input.gear, loadedKit);
+  return teamScore(kit, builds, { syncBuffs: input.syncBuffs, target: idealTarget(input).target });
+}
+
 /**
  * Every attack of the team with everything prepared, as on the bot's /compare card (shared/ideal-damage.mjs), but with this member's builds and gear
  * and against a unit of the circuit with its passives and the battle's rule. Three opponents on the field, damage per target.
  */
-export async function runIdealCheck(input: Pick<DamageCheckInput, "slots" | "unit" | "battle" | "gear"> & { syncBuffs: number }, loadedKit?: BattleKit): Promise<IdealCheckResult> {
+export async function runIdealCheck(input: IdealCheckInput, loadedKit?: BattleKit): Promise<IdealCheckResult> {
   const team = await prepareTeam(input.slots, input.gear, loadedKit);
   const { kit, builds } = team;
-  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.unit, { affected: true }, input.battle);
-  const weather = fields.find((f) => f.kind === "weather")?.id.toLowerCase();
-  const pairs = teamIdealDamage(kit, builds, { syncBuffs: input.syncBuffs, target: { enemy, weaknessTypeId, weather, count: 3 } });
+  const { target, modelled, assumptions: enemyAssumptions, unmodelled } = idealTarget(input);
+  const pairs = teamIdealDamage(kit, builds, { syncBuffs: input.syncBuffs, target });
   return {
     pairs: pairs.map(({ index, attacks }) => ({ pairId: input.slots[index]!.pairId, label: team.labels[index]!, attacks })),
     // The enemy's own line states the ranks entered for the battle start; here they are the prepared ones.

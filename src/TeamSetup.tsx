@@ -30,6 +30,7 @@ export interface TeamSetupProps {
   catalog: PairCatalog;
   access: BuildAccess;
   initialTeamId: string | null;
+  initialMemberId?: string | null;
   isAdmin: boolean;
   /** Opens the build window; absent for guests, who can't read builds. */
   onOpenBuild?: OpenBuild;
@@ -39,12 +40,12 @@ export interface TeamSetupProps {
   onRosterChanged: () => Promise<void>;
 }
 
-export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount, teams, members, catalog, access, initialTeamId, isAdmin, onOpenBuild, typeCatalog, onBuildsChanged, onRosterChanged }: TeamSetupProps) {
+export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount, teams, members, catalog, access, initialTeamId, initialMemberId, isAdmin, onOpenBuild, typeCatalog, onBuildsChanged, onRosterChanged }: TeamSetupProps) {
   const attackTeams = useMemo(() => teams.filter((t) => t.slots.length === 3), [teams]);
   const [teamId, setTeamId] = useState(initialTeamId && attackTeams.some((t) => t.id === initialTeamId) ? initialTeamId : attackTeams[0]?.id ?? "");
   const team = attackTeams.find((t) => t.id === teamId) ?? null;
   const fielders = useMemo(() => (team ? members.filter((m) => fieldTeam(team, m).status === "full") : []), [team, members]);
-  const [memberSlug, setMemberSlug] = useState(access.mySlug ?? "");
+  const [memberSlug, setMemberSlug] = useState(initialMemberId ?? access.mySlug ?? "");
   const member = members.find((m) => m.id === memberSlug) ?? null;
   const [unitPosition, setUnitPosition] = useState<"center" | "sides">("center");
   const [tickets, setTickets] = useState<TicketCount>(3);
@@ -134,22 +135,24 @@ export type TeamSetup = ReturnType<typeof useTeamSetup>;
 const rankOptions = [-6, -5, -4, -3, -2, -1, 0].map((r) => <option key={r} value={r}>{r === 0 ? "0" : `−${-r}`}</option>);
 
 export function TeamSetupControls({ setup, showUnit = true, prepared = false, extra }: {
-  setup: TeamSetup; showUnit?: boolean; /** Everything is prepared: no enemy state to enter. */ prepared?: boolean; extra?: ReactNode;
+  setup: TeamSetup; showUnit?: boolean; /** Everything is prepared: no enemy state to enter, and players are picked from the ranking (PlayerRanking.tsx). */ prepared?: boolean; extra?: ReactNode;
 }) {
   const s = setup;
   const developer = useDeveloperMode();
   const leader = s.challenge.leaders.find((l) => l.slotNumber === s.slot);
   return (
     <>
-      <div className="damage-controls">
+      <div className={`damage-controls ${prepared ? "prepared" : ""}`}>
         <label className="field"><span>Team</span>
           <select value={s.teamId} onChange={(e) => s.setTeamId(e.target.value)}>
             {s.attackTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.purpose !== "attack" ? ` (${t.purpose})` : ""}</option>)}
           </select></label>
-        <label className="field"><span>Member's roster</span>
-          <select value={s.memberSlug} onChange={(e) => s.setMemberSlug(e.target.value)}>
-            {s.members.map((m) => <option key={m.id} value={m.id}>{m.displayName}{s.fielders.includes(m) ? " ✓" : ""}{m.id === s.access.mySlug ? " (you)" : ""}</option>)}
-          </select></label>
+        {!prepared && (
+          <label className="field"><span>Member's roster</span>
+            <select value={s.memberSlug} onChange={(e) => s.setMemberSlug(e.target.value)}>
+              {s.members.map((m) => <option key={m.id} value={m.id}>{m.displayName}{s.fielders.includes(m) ? " ✓" : ""}{m.id === s.access.mySlug ? " (you)" : ""}</option>)}
+            </select></label>
+        )}
         <label className="field"><span>Circuit</span>
           <select value={s.circuit} onChange={(e) => s.setCircuit(Number(e.target.value))}>
             {Array.from({ length: s.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}</option>)}
@@ -191,6 +194,16 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
       </div>
       {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
       {!prepared && (s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>)}
+      {!prepared && <PlayerSetup setup={s} />}
+    </>
+  );
+}
+
+/** The chosen player's gear, pairs and builds. */
+export function PlayerSetup({ setup: s }: { setup: TeamSetup }) {
+  const developer = useDeveloperMode();
+  return (
+    <>
       {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}.{developer && " Choose a member's gear per team in the Gear tab."}</p>}
       <GearWarning setup={s} />
       <SlotPickers setup={s} />
