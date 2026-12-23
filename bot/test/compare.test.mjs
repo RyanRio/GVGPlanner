@@ -46,6 +46,15 @@ test("results are cut to the cap", () => {
   assert.equal(resultText(row().later).value, "9,999,999");
   assert.equal(resultText({ min: 9e6, max: 10.5e6, always: false, can: true, buffsToCap: 6 }).value, "9,000,000–9,999,999");
 });
+test("card: every move of a pair, with its boosts", () => {
+  const move = (name, patch = {}) => ({ attack: { name, typeId: 9, category: "physical", kind: "move", power: 100, notes: ["1 use"] }, first: row().first, later: row().later, conditions: [], grid: [], steps: [], incomplete: [], boosts: [{ name: "Haymaker", percent: 100 }], ...patch });
+  const rows = [row({ ...move("Slam"), others: [move("Jab", { later: row().first }), move("Crash", { first: null })] })];
+  const svg = compareSvg(rows);
+  assert.match(svg, /Slam · Ground physical · 100 power · 1 use/);
+  assert.match(svg, /Haymaker \+100%/);
+  assert.deepEqual([...svg.matchAll(/>(Before own sync|After own sync|Any time)</g)].map((m) => m[1]), ["Before own sync", "After own sync", "Any time", "After own sync"]);
+  assert.match(compareText(rows), /_Jab · .*_\nAny time: 4,740,291/);
+});
 test("card: escaped names, warnings and a real PNG", async () => {
   const svg = compareSvg([row({ incomplete: ["Odd Passive"] })]);
   assert.doesNotMatch(svg, /<Rhyperior>/);
@@ -104,6 +113,17 @@ test("engine: Sabi and Arc Suit Kieran with their usual teams", { skip: !root &&
   assert.ok(sabi.first.max > sabi.later.max && sabi.awakening === 5 && kieran.awakening === 0);
   assert.deepEqual([sabi.incomplete, kieran.incomplete], [[], []]);
   await assert.rejects(runComparison({ pairs: [{ id: "0|0", partners: null }], setup: DEFAULT_SETUP }), /No battle data/);
+});
+test("engine: Kieran's Big Attack Snack counts, and moves are best after the own sync", { skip: !root && "no BattlePlanner checkout" }, async () => {
+  const pairs = [{ id: "234|1019|2", partners: ["165|0101", "149|0818"] }];
+  const [sync] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, syncBuffs: 8 } });
+  assert.deepEqual(sync.boosts[0], { name: "Big Attack Snack (while Sitrus Berry has MP, 3 at the start)", percent: 200 });
+  assert.deepEqual([sync.first.min, sync.first.max, sync.first.buffsToCap, sync.later.buffsToCap], [9_201_536, 10_223_929, 9, 8]);
+  const [move] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, attack: "move" } });
+  assert.deepEqual([move.attack.name, ...move.others.map((o) => o.attack.name)], ["Almighty Syrup Bomb", "Almighty Energy Ball"]);
+  assert.ok(move.later.max > move.first.max && move.conditions.includes("Special Move Break"));
+  assert.ok(move.boosts.every((b) => !b.name.startsWith("Big Attack Snack")), "sync only");
+  assert.match(move.others[0].attack.notes.join(), /50% chance/);
 });
 test("engine: Ryan's PoMaTools calculation for Sabi (2026-12-23)", { skip: !root && "no BattlePlanner checkout" }, async () => {
   const kit = await loadKit(root);

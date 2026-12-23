@@ -22,7 +22,7 @@ const compareCommand = new SlashCommandBuilder()
 for (const i of PAIRS)
   compareCommand.addStringOption((o) => o.setName(`pair${i}`).setDescription(i === 1 ? "Sync pair (type to search)" : "Another sync pair").setRequired(i === 1).setAutocomplete(true).setMaxLength(100));
 compareCommand
-  .addStringOption((o) => o.setName("attack").setDescription("What to compare (default: sync move)").addChoices({ name: "Sync move", value: "sync" }, { name: "Strongest move", value: "move" }))
+  .addStringOption((o) => o.setName("attack").setDescription("What to compare (default: sync move)").addChoices({ name: "Sync move", value: "sync" }, { name: "Moves", value: "move" }))
   .addIntegerOption(knob("sync_buffs", "syncBuffs", "Sync buffs"))
   .addIntegerOption(knob("up_next", "next", "Sync Move (or Physical/Special Moves) ↑ Next"))
   .addIntegerOption(knob("rebuff", "rebuff", "Type rebuff ranks on the target before the team's own"))

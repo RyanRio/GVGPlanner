@@ -1,4 +1,4 @@
-// Damage of a pair's sync move (or strongest move) once everything is prepared: the best field, circles, statuses and stat changes its own
+// Damage of a pair's sync move (or each of its attack moves) once everything is prepared: the best field, circles, statuses and stat changes its own
 // team can set up, on top of a stated baseline (sync buffs, Sync Move ↑ Next, type rebuff, gear). See docs/IDEAL-DAMAGE.md.
 //
 // Numbers come from BattlePlanner's engine, passed in as `kit`; this file only decides which conditions a team can reach, from the
@@ -13,7 +13,7 @@ export const DEFAULT_SETUP = Object.freeze({ syncBuffs: 5, next: 10, rebuff: 2, 
 /** The lucky skill everyone gets, Super Powered 3 (moves and sync +30%): critical hits are assumed anyway, and no other lucky skill adds damage. */
 const LUCKY_SKILL_ID = 13016403;
 export const SETUP_LIMITS = Object.freeze({ syncBuffs: [0, 30], next: [0, 10], rebuff: [0, 3], gear: [0, 50], gearStat: [0, 300], cheer: [0, 100], awakening: [0, 5] });
-/** Usual teams, by SyncPairsTracker id: Sabi's is Ryan's, Kieran's is the best the search finds. Every other pair gets its own search. */
+/** Usual teams for syncs, by SyncPairsTracker id: Sabi's is Ryan's, Kieran's is the best the search finds. Every other pair gets its own search. */
 export const KNOWN_TEAMS = Object.freeze({
   "247|0464": ["084|0025|2", "201|0984"], // Sabi & Rhyperior: Red (1996), Rika & Great Tusk (EX Ground Zone)
   "234|1019|2": ["165|0101", "149|0818"], // Arc Suit Kieran & Hydrapple: Sygna Suit Ball Guy (EX Grassy Terrain), Bede & Inteleon (Supereffective ↑ Next)
@@ -139,8 +139,18 @@ export const maxedBuild = (pair, setup = DEFAULT_SETUP) => ({
   gear: { attack: setup.gearStat, specialAttack: setup.gearStat, moveDamagePercent: setup.gear, syncDamagePercent: setup.gear },
 });
 
+/** When a move can be used, from its Activation Condition: `before` and `after` the pair's own first sync move. No max moves in Gym Battles. */
+export function moveTiming(move) {
+  const condition = /Activation Condition: (.*?)(?:Deactivation Condition|$)/.exec(String(move.description ?? "").replace(/\s+/g, " "))?.[1] ?? "";
+  const mega = /\bthe user's (?!Attack|Sp\.)[^.]* (has not Mega Evolved|Mega Evolves)/.exec(condition.replace(/’/g, "'"))?.[1];
+  return {
+    usable: !/uses a max move/.test(condition),
+    before: !/When the user uses (?:a|its) sync move/.test(condition) && mega !== "Mega Evolves",
+    after: mega !== "has not Mega Evolved",
+  };
+}
 const isDamaging = (move) => move && (move.category === "Physical" || move.category === "Special") && move.basePower > 0;
-export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group)) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
+export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group) && moveTiming(m).usable) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
 
 /** Best evaluation of one attack over the team's field and status choices (only one weather, terrain or zone, and one status, at a time). */
 export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false, syncBuffs = setup.syncBuffs } = {}) {
@@ -194,25 +204,28 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
 }
 
 /** Grids that serve this attack: first the partners' team-wide boosts, then the attacker's own. */
-function withGrids(kit, builds, move, setup) {
+function withGrids(kit, builds, move, setup, state) {
   const out = [...builds];
   for (const i of [1, 2, 0]) {
     const best = kit.engine.optimizeGridForScore(out[i].pair, out[i].moveLevel, (selectedGridCellIds) =>
-      evaluateIdeal(kit, out.map((b, j) => (j === i ? { ...b, selectedGridCellIds } : b)), move, setup).max);
+      evaluateIdeal(kit, out.map((b, j) => (j === i ? { ...b, selectedGridCellIds } : b)), move, setup, state).max);
     out[i] = { ...out[i], selectedGridCellIds: best.selection };
   }
   return out;
 }
 
-/** The two partners that raise this attack most, from every pair: best alone, then best together, then with grids. */
-export function findTeam(kit, pair, move, setup, { single = 16, together = 3 } = {}) {
-  const blank = { ...maxedBuild(pair, setup), pair: { ...pair, id: "blank", displayName: "", moves: [], syncMove: null, passiveSkillIds: [], teamSkills: [], grid: [], superawakening: undefined, forms: undefined, exAvailable: false }, isEx: false, exRoleUnlocked: false, superawakeningLevel: 0 };
+/** A partner that brings nothing. */
+const blankBuild = (pair, setup) => ({ ...maxedBuild(pair, setup), pair: { ...pair, id: "blank", displayName: "", moves: [], syncMove: null, passiveSkillIds: [], teamSkills: [], grid: [], superawakening: undefined, forms: undefined, exAvailable: false }, isEx: false, exRoleUnlocked: false, superawakeningLevel: 0 });
+
+/** The two partners that raise this attack most (`state`: before or after its own first sync), from every pair: best alone, then best together, then with grids. */
+export function findTeam(kit, pair, move, setup, { single = 16, together = 3, ...state } = {}) {
+  const blank = blankBuild(pair, setup);
   const attacker = maxedBuild(pair, setup);
   const pool = kit.pairs.filter((p) => p.id !== pair.id).map((p) => maxedBuild(p, setup));
-  const top = pool.map((b) => ({ b, max: evaluateIdeal(kit, [attacker, b, blank], move, setup).max })).sort((x, y) => y.max - x.max).slice(0, single);
-  const duos = top.flatMap((x, i) => top.slice(i + 1).map((y) => ({ team: [x.b, y.b], max: evaluateIdeal(kit, [attacker, x.b, y.b], move, setup).max })))
+  const top = pool.map((b) => ({ b, max: evaluateIdeal(kit, [attacker, b, blank], move, setup, state).max })).sort((x, y) => y.max - x.max).slice(0, single);
+  const duos = top.flatMap((x, i) => top.slice(i + 1).map((y) => ({ team: [x.b, y.b], max: evaluateIdeal(kit, [attacker, x.b, y.b], move, setup, state).max })))
     .sort((x, y) => y.max - x.max).slice(0, together);
-  return duos.map(({ team }) => { const builds = withGrids(kit, [attacker, ...team], move, setup); return { builds, max: evaluateIdeal(kit, builds, move, setup).max }; })
+  return duos.map(({ team }) => { const builds = withGrids(kit, [attacker, ...team], move, setup, state); return { builds, max: evaluateIdeal(kit, builds, move, setup, state).max }; })
     .sort((x, y) => y.max - x.max)[0].builds;
 }
 
@@ -244,44 +257,103 @@ const partnerRole = (build, result) => {
 
 const summary = (r) => ({ min: r.min, max: r.max, always: r.min >= DAMAGE_CAP, can: r.max >= DAMAGE_CAP });
 
+const RANK_NAMES = { attack: "Atk", specialAttack: "Sp. Atk", speed: "Speed" };
+/** The boosts added up in the attack's power (the engine's trace), by the names players know: [{ name, percent }], biggest first. */
+export function powerBoosts(kit, builds, evaluation) {
+  const line = evaluation.damage.trace.find((t) => t.label === "Additive power boosts")?.operation.split("; floor(")[0] ?? "";
+  const passives = builds.flatMap((b) => passiveIds(b, kit)).map((id) => ({ name: kit.passiveTexts.get(id)?.name, rules: kit.mechanics.passives.get(id) ?? [] }));
+  const named = (rule) => passives.find((p) => p.name && p.rules.some(rule))?.name;
+  const found = new Map();
+  for (const part of line.split(" · ")) {
+    const [, label, amount] = /^(.*) \+([\d.]+)%$/.exec(part) ?? [];
+    if (!label) continue;
+    const [, kind, detail] = /^(Sync MP|Passive|Spec) \(?([^)]*)\)?$/.exec(label) ?? [];
+    const stat = / rank scaling$/.test(label) ? label.split(" ")[0] : null, theme = / team scaling$/.test(label) ? label.replace(" team scaling", "") : null;
+    let name = label;
+    if (kind === "Sync MP") {
+      const uses = builds[0].pair.moves.find((m) => m.name === detail)?.uses;
+      name = `${named((m) => m.kind === "sync-mp-power" && m.moveName === detail) ?? label} (while ${detail} has MP${uses ? `, ${uses} at the start` : ""})`;
+    } else if (kind === "Spec") name = named((m) => m.kind === "spec-rule" && m.family === detail) ?? "Passive";
+    else if (kind === "Passive") name = named((m) => m.kind === "damage-boost" && m.condition.kind === detail && Math.round(m.additive * 100) === Math.round(amount)) ?? (detail === "super-effective" ? "Super Powered 3" : "Passive");
+    else if (stat) name = named((m) => m.kind === "stat-rank-scaled-damage-boost" && m.stat === stat) ?? `raised ${RANK_NAMES[stat] ?? stat}`;
+    else if (theme) name = named((m) => m.kind === "team-scaled-damage-boost" && m.theme === theme) ?? `${theme} team`;
+    else if (label === "Target total lowered ranks") name = named((m) => m.kind === "total-stat-rank-scaled-damage-boost") ?? "lowered stats";
+    found.set(name, (found.get(name) ?? 0) + Number(amount));
+  }
+  return [...found].map(([name, percent]) => ({ name, percent: Math.round(percent) })).sort((a, b) => b.percent - a.percent);
+}
+
+/** What to know about a move's number, in words. */
+function moveNotes(move) {
+  const chance = /chance \((\d+)%\) of increasing this attack.s power by (\d+)%/.exec(move.description);
+  return [...(move.uses > 0 ? [`${move.uses} ${move.uses === 1 ? "use" : "uses"}`] : []), ...(chance ? [`without its ${chance[1]}% chance of ${chance[2]}% more power`] : [])];
+}
+
+/** One attack's results. `builds` have the grids for it. */
+function attackRow(kit, builds, move, setup) {
+  const isMove = setup.attack === "move", timing = isMove ? moveTiming(move) : { before: true, after: true };
+  const at = (afterFirstSync) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync });
+  // Sync buffs until even the lowest roll reaches the cap; the engine multiplies by 1 + buffs / 2, so every step only adds damage.
+  const buffsToCap = (afterFirstSync) => { for (let n = 0; n <= 60; n++) if (evaluateIdeal(kit, builds, move, setup, { afterFirstSync, syncBuffs: n }).min >= DAMAGE_CAP) return n; return null; };
+  const first = timing.before ? at(false) : null, later = timing.after ? at(true) : null;
+  // The conditions on the card: a sync's are the first one's, a move's those of its best moment.
+  const shown = isMove ? later ?? first : first;
+  return {
+    shown,
+    row: {
+      attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(move) : [] },
+      first: first && { ...summary(first), buffsToCap: buffsToCap(false) },
+      later: later && { ...summary(later), buffsToCap: buffsToCap(true) },
+      conditions: [
+        ...(shown.field ? [shown.field.label] : []), ...shown.circles, `rebuff −${shown.rebuff}`,
+        ...(isMove && shown.conditions.breaks.includes(shown.category) ? [`${shown.category === "physical" ? "Physical" : "Special"} Move Break`] : []),
+        ...(shown.conditions.superEffectiveNext ? ["Supereffective ↑ Next"] : []), ...(shown.status ? [`target ${shown.status}`] : []),
+      ],
+      boosts: powerBoosts(kit, builds, shown.evaluation),
+      grid: gridSkills(kit, builds[0]),
+      steps: shown.evaluation.damage.trace.map((t) => ({ label: t.label, operation: t.operation, output: t.output })),
+      incomplete: [...new Set([...notCalculated(kit, builds), ...shown.evaluation.warnings.filter((w) => w.code === "unsupported-move-power").map((w) => w.message)])],
+    },
+  };
+}
+const strongest = (row) => Math.max(row.first?.max ?? 0, row.later?.max ?? 0);
+
 /**
- * One row of the comparison. `partners` = two pairs, or null to use the known team or search for the best one.
- * Throws when the pair has no such attack.
+ * One row of the comparison: the sync move, or the strongest attack move with the pair's `others` behind it (same team, each with its own best
+ * grid). `partners` = two pairs, or null to use the known team or search for the best one. Throws when the pair has no such attack.
  */
 export function idealDamage(kit, pair, { setup: given = {}, partners = null } = {}) {
   const setup = { ...DEFAULT_SETUP, ...given };
   for (const [key, [low, high]] of Object.entries(SETUP_LIMITS)) if (!Number.isFinite(setup[key]) || setup[key] < low || setup[key] > high) throw new Error(`${key} must be from ${low} to ${high}.`);
+  const isMove = setup.attack === "move";
   const attacks = attacksOf(pair, setup.attack);
-  if (!attacks.length) throw new Error(`${pair.displayName} has no ${setup.attack === "move" ? "attack" : "sync"} move that deals damage.`);
+  if (!attacks.length) throw new Error(`${pair.displayName} has no ${isMove ? "attack" : "sync"} move that deals damage.`);
   let team = partners, source = "chosen";
-  if (!team && KNOWN_TEAMS[pair.trackerPairId]) {
+  // The usual teams are picked for syncs; a move often wants other partners.
+  if (!team && !isMove && KNOWN_TEAMS[pair.trackerPairId]) {
     const known = KNOWN_TEAMS[pair.trackerPairId].map((id) => kit.pairs.find((p) => p.trackerPairId === id));
     if (known.every(Boolean)) { team = known; source = "known"; }
   }
-  if (!team) source = "found";
   if (team && (team.length !== 2 || new Set([pair.id, ...team.map((p) => p.id)]).size !== 3)) throw new Error("A team is the pair plus two different partners.");
+  // A move is prepared best once the pair's own first sync has set up its part, so its team and grid are chosen for then.
+  const stateOf = (move) => ({ afterFirstSync: isMove && moveTiming(move).after });
+  if (!team) {
+    source = "found";
+    // One search, for the attack that is strongest without partners: a search takes seconds.
+    const alone = (move) => evaluateIdeal(kit, [maxedBuild(pair, setup), blankBuild(pair, setup), blankBuild(pair, setup)], move, setup, stateOf(move)).max;
+    const main = attacks.reduce((a, b) => (alone(b) > alone(a) ? b : a));
+    team = findTeam(kit, pair, main, setup, stateOf(main)).slice(1).map((b) => b.pair);
+  }
   const options = attacks.map((move) => {
-    const builds = team ? withGrids(kit, [pair, ...team].map((p) => maxedBuild(p, setup)), move, setup) : findTeam(kit, pair, move, setup);
-    return { move, builds, first: evaluateIdeal(kit, builds, move, setup) };
-  });
-  const { move, builds, first } = options.reduce((a, b) => (b.first.max > a.first.max ? b : a));
-  const later = evaluateIdeal(kit, builds, move, setup, { afterFirstSync: true });
-  // Sync buffs until even the lowest roll reaches the cap; the engine multiplies by 1 + buffs / 2, so every step only adds damage.
-  const buffsToCap = (options2) => { for (let n = 0; n <= 60; n++) if (evaluateIdeal(kit, builds, move, setup, { ...options2, syncBuffs: n }).min >= DAMAGE_CAP) return n; return null; };
+    const builds = withGrids(kit, [pair, ...team].map((p) => maxedBuild(p, setup)), move, setup, stateOf(move));
+    return { builds, ...attackRow(kit, builds, move, setup) };
+  }).sort((a, b) => strongest(b.row) - strongest(a.row));
+  const [{ builds, shown, row }, ...others] = options;
   return {
-    pairId: pair.trackerPairId, name: pair.displayName, typeId: pair.typeId, setup, source,
-    attack: { name: move.name, typeId: move.typeId, category: first.category, kind: setup.attack },
-    team: builds.slice(1).map((b) => ({ pairId: b.pair.trackerPairId, name: b.pair.displayName, gives: partnerRole(b, first) })),
-    first: { ...summary(first), buffsToCap: buffsToCap({}) },
-    later: { ...summary(later), buffsToCap: buffsToCap({ afterFirstSync: true }) },
+    pairId: pair.trackerPairId, name: pair.displayName, typeId: pair.typeId, setup, source, ...row,
+    team: builds.slice(1).map((b) => ({ pairId: b.pair.trackerPairId, name: b.pair.displayName, gives: partnerRole(b, shown) })),
     awakening: builds[0].superawakeningLevel,
-    conditions: [
-      ...(first.field ? [first.field.label] : []), ...first.circles, `rebuff −${first.rebuff}`,
-      ...(first.conditions.superEffectiveNext ? ["Supereffective ↑ Next"] : []), ...(first.status ? [`target ${first.status}`] : []),
-    ],
-    grid: gridSkills(kit, builds[0]),
-    steps: first.evaluation.damage.trace.map((t) => ({ label: t.label, operation: t.operation, output: t.output })),
-    incomplete: [...new Set([...notCalculated(kit, builds), ...first.evaluation.warnings.filter((w) => w.code === "unsupported-move-power").map((w) => w.message)])],
+    others: others.map((o) => o.row),
   };
 }
 
@@ -293,16 +365,16 @@ function gridSkills(kit, build) {
       || m.kind === "guaranteed-critical" || m.kind === "type-rebuff-change")).map((id) => kit.passiveTexts.get(id)?.name).filter(Boolean);
 }
 
-/** Rows, strongest first sync first. */
+/** Rows, strongest first: by first sync, or by strongest move. */
 export function compareIdeal(kit, pairs, options = {}) {
-  return pairs.map((p) => idealDamage(kit, p.pair ?? p, { ...options, partners: p.partners ?? null })).sort((a, b) => b.first.max - a.first.max);
+  return pairs.map((p) => idealDamage(kit, p.pair ?? p, { ...options, partners: p.partners ?? null })).sort((a, b) => (a.setup.attack === "move" ? strongest(b) - strongest(a) : b.first.max - a.first.max));
 }
 
 /** What every row assumes, in words. */
 export function setupText(setup, attack = setup.attack) {
   return [
-    "5/5, EX and EX role, level 200, best grid for this attack, lucky skill Super Powered 3", ...(setup.awakening ? [`Superawakening ${setup.awakening} where the pair has it`] : []),
-    `${setup.syncBuffs} sync buffs, also for later syncs`, `${attack === "sync" ? "Sync Move" : "Physical/Special Moves"} ↑ Next ${setup.next}`, `opponent's rebuff −${setup.rebuff} before the team's own`,
+    "5/5, EX and EX role, level 200, best grid for each attack, lucky skill Super Powered 3", ...(setup.awakening ? [`Superawakening ${setup.awakening} where the pair has it`] : []),
+    `${setup.syncBuffs} sync buffs, ${attack === "sync" ? "also for later syncs" : "before and after the pair's own sync"}`, `${attack === "sync" ? "Sync Move" : "Physical/Special Moves"} ↑ Next ${setup.next}`, `opponent's rebuff −${setup.rebuff} before the team's own`,
     `${attack === "sync" ? "sync" : "move"} gear +${setup.gear}% and +${setup.gearStat} Atk/Sp. Atk`, setup.cheer ? `cheer from an earlier player +${setup.cheer}%` : "no cheer", "own stats +6, opponent's Def and Sp. Def −6 (bosses undo half)", "critical and supereffective hit",
     "full HP", "one gym boss target with Def/Sp. Def 83, no battle rules",
   ];

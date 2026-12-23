@@ -27,6 +27,23 @@ Supereffective ↑ Next often comes from a move with a single use. Both rows ass
 "First sync" is the pair's first sync move of the battle. "Later syncs" come after it, with whatever the first one set up, at the same sync buffs and the same grid.
 "Always caps from N buffs" means even the lowest damage roll reaches the cap.
 
+## Moves
+
+`attack:Moves` shows every attack move of each pair (no max moves), strongest first, all with the same two partners and each with its own best grid.
+↑ Next 10 means Physical or Special Moves ↑ Next (+400%), and gear counts as move gear.
+
+- "Before own sync" and "After own sync" are the pair's own first sync; the partners have synced already. "Any time" means it makes no difference.
+- The team is searched for the strongest move, at the moment it is best prepared: after the pair's own sync where the move still works then. The usual
+  teams are not used, because they are picked for syncs.
+- A move is assumed to be active. One that needs the pair's own sync or Mega Evolution first has no "Before" bar; one that needs a max move is left out.
+- The number of uses is on the card. A chance of extra power (Almighty Energy Ball: 50% chance of 50% more) is named but not counted.
+
+## Power boosts
+
+The card names every boost that is added up in the attack's power, so a passive that is missing there isn't counted. Arc Suit Kieran's Big Attack Snack is
++200% for each sync while Sitrus Berry has MP: it adds to the other boosts (PoMaTools's model, and the same rule Ryan confirmed for Dawn's Shared
+Positivity). Each sync uses one of the Berry's 3 MP, so "Later syncs" holds only while some is left.
+
 ## Checked against PoMaTools
 
 Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, +100 Atk gear, target Def 83 at −6 with Enlightenment 5, Physical Break
@@ -40,6 +57,8 @@ Break raises ordinary moves (×1.5), not syncs.
 ## Not confirmed in game
 
 - Several circles multiply each other (from PoMaTools).
+- What a sync sets up (Kieran's Paldea Circle, a Break, a field) comes after its own damage, so it only helps later hits. If Kieran's circle came first,
+  the first sync would equal the later ones.
 - Kieran's Grassy Terrain grid skill is 30% (10% per rank).
 - A Field EX sets the normal, not the EX, field; a Multi EX lowers its type's rebuff by one after its first sync.
 

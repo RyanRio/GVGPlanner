@@ -45,9 +45,9 @@ The date and the opt-in list are kept on the bot host in `bot/state/datamine.jso
 
 ### Ideal damage comparison
 
-`/compare pair1:<pair> [pair2 pair3 pair4]`: a picture of each pair's sync damage with everything prepared (best team, field, circles, buffs), against the 9,999,999 cap. Private unless you add `post:true`.
+`/compare pair1:<pair> [pair2 pair3 pair4]`: a picture of each pair's sync (or move) damage with everything prepared (best team, field, circles, buffs), against the 9,999,999 cap. Private unless you add `post:true`.
 
-- `attack:Strongest move` compares moves instead of syncs.
+- `attack:Moves` compares every attack move of each pair instead of syncs, before and after the pair's own first sync.
 - `sync_buffs`, `up_next`, `rebuff`, `gear`, `gear_stat`, `cheer` and `awakening` change what every pair gets; `team1`-`team4` set a pair's two partners, comma-separated.
 - What is assumed: `docs/IDEAL-DAMAGE.md`. Pairs without a usual team take a few seconds each, because the bot searches for their best partners.
 - Needs the `vendor/battleplanner` checkout and Node 23.6 or newer. Without the picture library (`npm --prefix bot install`) the answer comes as text.
