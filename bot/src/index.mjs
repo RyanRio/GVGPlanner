@@ -4,6 +4,7 @@ import { createBackend } from "./backend.mjs";
 import { createHandler } from "./handler.mjs";
 import { deliverDuePings } from "./pings.mjs";
 import { deliverDatamineReminder } from "./datamine.mjs";
+import { createFun } from "./fun.mjs";
 import { installFileLog, LOG_DIR } from "./log.mjs";
 
 installFileLog();
@@ -36,6 +37,8 @@ if (problems.length) {
     allowedMentions: { parse: [] },
   });
   let pingTimer = null;
+  let summonTimer = null;
+  const fun = createFun();
   client.once(Events.ClientReady, (ready) => {
     console.log(
       `Rampardos connected as ${ready.user.tag}; guild ${config.guildId}. No commands registered or messages sent at startup.`,
@@ -66,8 +69,22 @@ if (problems.length) {
       }
     };
     pingTimer = setInterval(tick, 60_000);
+    // Summoning circles (/summon): send due pings and delete finished circles.
+    let summoning = false;
+    summonTimer = setInterval(async () => {
+      const guild = client.guilds.cache.get(config.guildId);
+      if (summoning || !guild) return;
+      summoning = true;
+      try {
+        await fun.tick(guild);
+      } catch (error) {
+        console.error(`Summoning circle check failed; will retry. ${error?.message ?? ""}`);
+      } finally {
+        summoning = false;
+      }
+    }, 15_000);
   });
-  client.on(Events.InteractionCreate, createHandler(config, backend));
+  client.on(Events.InteractionCreate, createHandler(config, backend, undefined, { fun }));
   client.on(Events.Error, (error) =>
     console.error(`Discord connection error: ${error?.message ?? "unknown"} (credentials omitted).`),
   );
@@ -77,6 +94,7 @@ if (problems.length) {
   for (const signal of ["SIGINT", "SIGTERM"])
     process.on(signal, () => {
       if (pingTimer) clearInterval(pingTimer);
+      if (summonTimer) clearInterval(summonTimer);
       client.destroy();
       process.exitCode = 0;
     });

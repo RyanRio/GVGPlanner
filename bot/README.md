@@ -1,10 +1,18 @@
 # Rampardos Discord bot
 
-This is a separate server process for the GVG planner. It uses guild slash commands; it does not read ordinary messages, need the Message Content intent, broadcast messages, or register commands on startup. Planner replies are private with mentions disabled. The exceptions are `/gvg ping` (a public reminder that mentions only the selected user), the **Share** button on a `/gvg build` card (posts that build, no mentions) and the officer-only plan posts below, including pings scheduled with `ping_online`, which the bot sends later (it checks for due ones every minute; nothing is sent at startup). Console output is also written to daily files in `bot/state/logs/rampardos-YYYY-MM-DD.log` (gitignored), including the reason for each failed command and ping. Logs never include credentials.
+This is a separate server process for the GVG planner. It uses guild slash commands; it does not read ordinary messages, need the Message Content intent, broadcast messages, or register commands on startup. Planner replies are private with mentions disabled. The exceptions are `/gvg ping` (a public reminder that mentions only the selected user), the fun commands `/samuel`, `/summon` and `/gvg pineapple` below, the **Share** button on a `/gvg build` card (posts that build, no mentions) and the officer-only plan posts below, including pings scheduled with `ping_online`, which the bot sends later (it checks for due ones every minute; nothing is sent at startup). Console output is also written to daily files in `bot/state/logs/rampardos-YYYY-MM-DD.log` (gitignored), including the reason for each failed command and ping. Logs never include credentials.
 
 Implemented commands:
 
 - `/gvg ping user:<Discord member>`: post `@member *head smash* stop slacking` in the approved reporting channel. It uses the same enabled integration/channel authorization and does not require a current challenge or roster link.
+- `/samuel`: posts Samuel screaming KILL at something (random line, no mentions).
+- `/gvg pineapple`: posts the conga rotation video link.
+- `/summon user:<Discord member> [times] [reason]`: draws a summoning circle, a temporary `#summoning-<name>` channel under the `summoning-circles` category that pings the player once a minute, each time with a different rite from folklore or mythology. Anyone can use it, and anyone who can see the server's channels can watch.
+  - It stops after `times` pings (default 5, at most 10), when the player presses **I have arrived**, or when the summoner, the player or an officer presses **Break the circle**.
+  - The channel is deleted 10 minutes after it is stopped, or 30 minutes after the last unanswered ping. Its messages go with it.
+  - A player can be summoned once an hour, and each summoner can have one circle going. Only the summoned player is mentioned.
+  - A bot restart ends the pings; leftover circles are deleted an hour after they were opened. Only channels in that category with the circle's topic are ever deleted.
+  - Needs **Manage Channels** and **Manage Roles**, like `/gvg channels`. Texts and limits: `bot/src/fun.mjs`.
 - `/gvg purpose`: posts your purpose publicly (the image and/or text an officer set for you). Without one, it tells you privately.
 - `/gvg set_purpose members:<names|all> [image] [text] [clear]` (officers): sets the purpose of one or more players. `members` takes roster names or ids separated by commas (autocomplete completes the last name), `@mentions` of linked players, or `all` (every active member). Each set replaces the old purpose; `clear:true` removes it. The bot downloads the image right away (Discord attachments, PNG/JPEG/WebP, ≤10 MB) and keeps it under `bot/state/purposes/` with `purposes.json` (ignored by Git; override with `RAMPARDOS_PURPOSE_DIR`), so purposes live on the bot host, not in Supabase.
 
@@ -108,7 +116,7 @@ If no event start is saved in the plan (Battle Plan → Event settings → *Use 
 5. Provide a Supabase URL and service-role key **only in the server process**. Local development can explicitly set `RAMPARDOS_USE_LOCAL_SUPABASE=true` to read the repo's existing ignored `.env.seed.local`; this is not enabled automatically. For remote hosting, use the remote backend URL and its server-side secret store.
 6. Run `npm --prefix bot run discover` for read-only application/guild/channel/role discovery and, when backend credentials are configured, gym/admin profile candidates. It never prints tokens or service keys.
 7. Run `npm --prefix bot run doctor`. Review `npm --prefix bot run configure` (preview), then `npm --prefix bot run configure -- --apply --enable` to save and enable the reviewed guild/channel configuration.
-8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg` and `/datamine` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
+8. Review `npm --prefix bot run register` (preview). Run `npm --prefix bot run register -- --apply` to upsert the guild-scoped `/gvg`, `/datamine`, `/samuel` and `/summon` commands and the **Report GVG run** message menu. Existing unrelated commands are preserved. The bot invite must include the application-command scope.
 9. Start with `npm --prefix bot start`. Leave that server process running; GitHub Pages cannot host the bot or reach a database running only on your PC from another host.
 10. In an approved reporting channel, a guild officer uses `/gvg link` for each player. An officer is an explicitly allowed user, an allowed role, or (by default) a user with Discord Administrator/Manage Guild permissions. Unmapped members cannot submit reports.
 
