@@ -9,10 +9,13 @@ export type ChallengeDraft = { name: string; weaknessTypes: string[]; startAt: s
   /** Datamine file of the earlier battle whose HP, stats and points are assumed. */
   statsFrom: string;
   /** First overall circuit (1-30) where only super-effective attacks deal damage. */
-  superEffectiveFrom: number };
+  superEffectiveFrom: number;
+  /** First overall circuit where super-effective attacks get +50% power; leave out when the battle has no such bonus. */
+  superEffectiveBonusFrom?: number };
 
 /** Read by draftKnownRule (shared/battle-rule.mjs). */
-const rules = (draft: ChallengeDraft) => `Rules pending datamine; zero damage when not super effective from circuit ${draft.superEffectiveFrom}`;
+const rules = (draft: ChallengeDraft) => `Rules pending datamine; zero damage when not super effective from circuit ${draft.superEffectiveFrom}`
+  + (draft.superEffectiveBonusFrom ? `; ally supereffective power ↑5 from circuit ${draft.superEffectiveBonusFrom}` : "");
 
 export function parseChallengeDraft(raw: unknown): ChallengeDraft {
   const d = (raw ?? {}) as Partial<ChallengeDraft>;
@@ -25,8 +28,10 @@ export function parseChallengeDraft(raw: unknown): ChallengeDraft {
   if (!d.startAt || Number.isNaN(Date.parse(d.startAt))) throw new Error("startAt must be an ISO time");
   if (!Array.isArray(d.notes) || d.notes.some((n) => typeof n !== "string")) throw new Error("notes must be a list of texts");
   if (!d.statsFrom) throw new Error("statsFrom must name the datamine file to take HP from");
-  if (!Number.isInteger(d.superEffectiveFrom) || d.superEffectiveFrom! < 1 || d.superEffectiveFrom! > 30) throw new Error("superEffectiveFrom must be a circuit number");
-  return { name: d.name!, weaknessTypes: types, startAt: new Date(d.startAt).toISOString(), notes: d.notes, statsFrom: d.statsFrom, superEffectiveFrom: d.superEffectiveFrom! };
+  const isCircuit = (n: unknown) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 30;
+  if (!isCircuit(d.superEffectiveFrom)) throw new Error("superEffectiveFrom must be a circuit number");
+  if (d.superEffectiveBonusFrom !== undefined && !isCircuit(d.superEffectiveBonusFrom)) throw new Error("superEffectiveBonusFrom must be a circuit number");
+  return { name: d.name!, weaknessTypes: types, startAt: new Date(d.startAt).toISOString(), notes: d.notes, statsFrom: d.statsFrom, superEffectiveFrom: d.superEffectiveFrom!, superEffectiveBonusFrom: d.superEffectiveBonusFrom };
 }
 
 /** Arguments for save_gym_challenge (creates a new challenge). */

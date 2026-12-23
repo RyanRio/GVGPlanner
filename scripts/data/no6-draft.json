@@ -12,11 +12,12 @@
   ],
   "startAt": "2027-02-03T06:00:00.000Z",
   "notes": [
-    "Until the datamine is imported: leaders are named by weakness, and HP, stats and points are assumed to match No. 5. Which battle gets which Extra Battle rule is not known yet.",
+    "Until the datamine is imported: leaders are named by weakness. HP, stats, points and the +50% supereffective power from circuit 7 are assumed to match No. 5, because the notice doesn't mention them. Which battle gets which Extra Battle rule is not known yet.",
     "Battle: Feb 3 to Feb 10, 2027, 06:00 UTC. All 30 challenge tickets are given out at the start.",
     "Extra Battle rules: unaffected opponents take no damage; opponents take no damage from physical attacks; opponents deal increased damage with moves.",
     "From circuit 4, opponents also take no damage from attacks that are not supereffective."
   ],
   "statsFrom": "2.75/🥊 Pasio Gym Battle No. 5 (Details).txt",
-  "superEffectiveFrom": 4
+  "superEffectiveFrom": 4,
+  "superEffectiveBonusFrom": 7
 }

@@ -739,7 +739,7 @@ try {
       const existing = await supabase.from("gym_challenges").select("id").eq("name", draft.name);
       if (existing.error) throw existing.error;
       if (existing.data.length) throw new Error(`${draft.name} already exists in ${target}; edit it in the app instead.`);
-      console.log(`${draft.name}: starts ${draft.startAt}\n${draft.weaknessTypes.map((t, i) => `  ${i + 1}. ${t}-Weak`).join("\n")}\n${draft.notes.map((n) => `  - ${n}`).join("\n")}\nAssumed center/side HP from ${draft.statsFrom}: ${[1, 7, 15].map((c) => `C${c} ${rounds[c - 1].middle_hp}/${rounds[c - 1].side_hp}`).join(", ")}\nSupereffective only from circuit ${draft.superEffectiveFrom}`);
+      console.log(`${draft.name}: starts ${draft.startAt}\n${draft.weaknessTypes.map((t, i) => `  ${i + 1}. ${t}-Weak`).join("\n")}\n${draft.notes.map((n) => `  - ${n}`).join("\n")}\nAssumed center/side HP from ${draft.statsFrom}: ${[1, 7, 15].map((c) => `C${c} ${rounds[c - 1].middle_hp}/${rounds[c - 1].side_hp}`).join(", ")}\nSupereffective only from circuit ${draft.superEffectiveFrom}${draft.superEffectiveBonusFrom ? `; +50% supereffective power from circuit ${draft.superEffectiveBonusFrom}` : ""}`);
       if (!has("apply")) {
         console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
         break;
