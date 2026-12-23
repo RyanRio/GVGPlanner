@@ -45,10 +45,10 @@ NEXT BATTLE  (preview; add --apply to save)
                                          current.
 
 PLAN WRITES  (preview; add --apply to save)
-  tickets [--release all|daily|auto] [--per-day N | --no-per-day]
+  tickets [--release all|daily|auto] [--per-day N | --no-per-day] [--member M]
                                          when tickets arrive (all 30 on day 1, 12 then 3 a day, or by event
                                          date) and the most attacks a player is given per day
-                                         (--no-per-day: back to the default)
+                                         (--no-per-day: back to the default; --member: only for that player)
   goal [--circuit N | --clear] [--circuits M]
                                          last committed circuit (later ones are tentative: own ticket
                                          totals, scheduled with leftover tickets) and circuits shown
@@ -347,7 +347,7 @@ try {
       const conflicts = bp.scheduleProblems(plan, schedule).map(({ cell, attempt: a, day, cause }) => ({ cause, leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
       out({ rules, conflicts, fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
         [
-          `Days from tickets (${describeRelease(rules.release)}), availability and ${rules.attacksPerDay === null ? "no daily attack limit" : `at most ${rules.attacksPerDay} attacks per player per day`}${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
+          `Days from tickets (${describeRelease(rules.release)}), availability and ${rules.attacksPerDay === null ? "no daily attack limit" : `at most ${rules.attacksPerDay} attacks per player per day`}${Object.keys(rules.playerAttacksPerDay).length ? " (some players have their own)" : ""}${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
           ...rows.map((d) => [
             `Day ${d.day}`,
             ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
@@ -371,15 +371,21 @@ try {
     case "tickets": {
       const release = flag("release");
       if (release !== undefined && !["all", "daily", "auto"].includes(release)) throw new Error("--release must be all, daily or auto.");
-      const perDay = has("no-per-day") ? null : has("per-day") ? num("per-day") : plan.strategy?.attacksPerDay ?? null;
+      const member = has("member") ? ops.resolveMember(ctx, need("member")).id : null;
+      if (member && !has("per-day") && !has("no-per-day")) throw new Error("--member needs --per-day N or --no-per-day.");
+      const gymPerDay = plan.strategy?.attacksPerDay ?? null;
+      const perDay = has("no-per-day") ? null : has("per-day") ? num("per-day") : gymPerDay;
+      const own = { ...plan.strategy?.playerAttacksPerDay };
       if (perDay !== null && (!Number.isInteger(perDay) || perDay < 1 || perDay > MAX_ATTACKS_PER_DAY)) throw new Error(`--per-day must be 1–${MAX_ATTACKS_PER_DAY}.`);
+      if (member && perDay === null) delete own[member];
+      else if (member && perDay !== null) own[member] = perDay;
       const next: BattlePlan = { ...plan, strategy: {
-        ...(plan.strategy ?? bp.emptyStrategy()), attacksPerDay: perDay,
+        ...(plan.strategy ?? bp.emptyStrategy()), attacksPerDay: member ? gymPerDay : perDay, playerAttacksPerDay: own,
         ...(release === undefined ? {} : { ticketRelease: release === "auto" ? null : (release as "all" | "daily") }),
       } };
       const describe = (p: BattlePlan) => {
         const r = bp.planTicketRules(p);
-        return `${describeRelease(r.release)}${p.strategy?.ticketRelease ? "" : " (by event date)"} · ${r.attacksPerDay === null ? "no daily attack limit" : `at most ${r.attacksPerDay} attacks per player per day${p.strategy?.attacksPerDay ? "" : " (default)"}`}`;
+        return `${describeRelease(r.release)}${p.strategy?.ticketRelease ? "" : " (by event date)"} · ${r.attacksPerDay === null ? "no daily attack limit" : `at most ${r.attacksPerDay} attacks per player per day${p.strategy?.attacksPerDay ? "" : " (default)"}`}${Object.entries(r.playerAttacksPerDay).map(([id, n]) => ` · ${memberName(id)} ${n}`).join("")}`;
       };
       await saveSettings(next, describe);
       break;

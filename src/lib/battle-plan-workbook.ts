@@ -190,6 +190,7 @@ export function buildBattlePlanWorkbook(
     ["Circuits", plan.circuitCount],
     ["Tickets received", describeRelease(rules.release)],
     ["Attacks per player per day", rules.attacksPerDay ?? "No limit"],
+    ["Players with their own daily limit", Object.entries(rules.playerAttacksPerDay).map(([id, n]) => `${name(id)}: ${n}`).join(", ")],
     ["Total tickets per player", EVENT_TICKETS],
     [
       "Accounting",

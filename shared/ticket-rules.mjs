@@ -4,7 +4,8 @@
 // - "daily" (up to Pasio Gym Battle No. 5): 12 tickets on day 1 and 3 more on each of days 2–7.
 // - "all" (from the battle after No. 5): all 30 on day 1. Tickets no longer pace the event, so days
 //   come from availability, circuit order and a limit on attacks per player per day.
-// Both are saved in the plan's strategy (ticketRelease, attacksPerDay). When unset, the release follows
+// Both are saved in the plan's strategy (ticketRelease, attacksPerDay, and playerAttacksPerDay for players
+// who want to do more or less than the rest). When unset, the release follows
 // the event's start date, so earlier challenges keep their rules without being edited.
 
 export const EVENT_TICKETS = 30;
@@ -19,7 +20,7 @@ export const DEFAULT_ATTACKS_PER_DAY = 4;
 export const MAX_ATTACKS_PER_DAY = 30;
 
 /**
- * @param {{ ticketRelease?: string | null, attacksPerDay?: number | null } | null | undefined} strategy
+ * @param {{ ticketRelease?: string | null, attacksPerDay?: number | null, playerAttacksPerDay?: Record<string, number> } | null | undefined} strategy
  * @param {string | null | undefined} startAt Event start: the saved one, else the datamine's.
  * @returns {import('./ticket-rules.d.mts').TicketRules}
  */
@@ -28,8 +29,11 @@ export function ticketRules(strategy, startAt) {
   const saved = strategy?.ticketRelease;
   // An unknown start is a challenge still being set up, so it gets the current rule.
   const release = saved === "daily" || saved === "all" ? saved : start < ALL_TICKETS_FROM ? "daily" : "all";
-  return { release, attacksPerDay: strategy?.attacksPerDay ?? (release === "all" ? DEFAULT_ATTACKS_PER_DAY : null) };
+  return { release, attacksPerDay: strategy?.attacksPerDay ?? (release === "all" ? DEFAULT_ATTACKS_PER_DAY : null), playerAttacksPerDay: strategy?.playerAttacksPerDay ?? {} };
 }
+
+/** A player's daily attack limit: their own, else the gym's; null = no limit. */
+export const attackLimit = (rules, memberId) => rules.playerAttacksPerDay[memberId] ?? rules.attacksPerDay;
 
 /** Tickets a player has received by the end of `day`. */
 export function ticketsReleased(day, release) {

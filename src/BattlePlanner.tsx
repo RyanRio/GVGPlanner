@@ -42,7 +42,7 @@ import {
 import { fetchGymAvailability } from "./lib/availability-data";
 import { eventAvailability, type GymAvailability } from "../shared/availability.mjs";
 import { BattleDiscussion } from "./BattleDiscussion";
-import { DEFAULT_ATTACKS_PER_DAY, describeRelease, MAX_ATTACKS_PER_DAY, ticketsReleased, type TicketRelease } from "../shared/ticket-rules.mjs";
+import { attackLimit, DEFAULT_ATTACKS_PER_DAY, describeRelease, MAX_ATTACKS_PER_DAY, ticketsReleased, type TicketRelease } from "../shared/ticket-rules.mjs";
 import { DayGates } from "./DayGates";
 import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
@@ -795,12 +795,12 @@ export default function BattlePlanner({
             </div>
             <p className="helper">
               Circuits after the goal are tentative: shown with their own ticket totals, and scheduled
-              only with the tickets left once a leader's goal circuits are done. Leave the goal blank to
+              only with the tickets left once every leader's goal circuits are done. Leave the goal blank to
               commit to every circuit shown.
             </p>
             <p className="helper">
               Players get {describeRelease(rules.release)}. The daily limit counts attacks and setup
-              runs, whatever tickets they use; attempts past it move to the player's next day. The start
+              runs, whatever tickets they use; attempts past it move to the player's next day. Give a player who can do more or less their own limit in Players & Tickets. The start
               timestamp is the first reset; later days begin every 24 hours.
               Leave blank to select the day manually.
             </p>
@@ -910,6 +910,7 @@ export default function BattlePlanner({
                   <th>Planned by day {day}</th>
                   <th>After scheduled</th>
                   <th>Attacks on day {day}</th>
+                  <th>Daily attack limit</th>
                   <th>Unscheduled</th>
                   <th>Strategy target</th>
                   <th>{tentativeShown ? "Goal committed / 30" : "Event committed / 30"}</th>
@@ -935,8 +936,28 @@ export default function BattlePlanner({
                       >
                         {b.afterScheduled}
                       </td>
-                      <td className={rules.attacksPerDay !== null && b.attacksToday > rules.attacksPerDay ? "budget-danger" : ""}>
-                        {b.attacksToday}{rules.attacksPerDay !== null ? ` / ${rules.attacksPerDay}` : ""}
+                      <td className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
+                        {b.attacksToday}
+                      </td>
+                      <td>
+                        {isAdmin ? (
+                          <input
+                            aria-label={`Daily attack limit for ${member.displayName}`}
+                            type="number"
+                            min="1"
+                            max={MAX_ATTACKS_PER_DAY}
+                            style={{ width: "5.5rem" }}
+                            placeholder={rules.attacksPerDay === null ? "None" : String(rules.attacksPerDay)}
+                            value={rules.playerAttacksPerDay[member.id] ?? ""}
+                            disabled={busy}
+                            onChange={(e) => {
+                              const value = Number(e.target.value);
+                              if (e.target.value !== "" && (!Number.isInteger(value) || value < 1 || value > MAX_ATTACKS_PER_DAY)) return;
+                              const { [member.id]: _own, ...others } = rules.playerAttacksPerDay;
+                              change({ ...plan, strategy: { ...(plan.strategy ?? emptyStrategy()), playerAttacksPerDay: e.target.value === "" ? others : { ...others, [member.id]: value } } });
+                            }}
+                          />
+                        ) : attackLimit(rules, member.id) ?? "None"}
                       </td>
                       <td>{b.unscheduled}</td>
                       <td>
@@ -975,7 +996,7 @@ export default function BattlePlanner({
           <h3>Upcoming work</h3>
           <p className="helper">
             Attempts without a day count on the earliest day that fits circuit order and their
-            player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day` : ""} ({describeRelease(rules.release)}).
+            player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day unless they have their own limit` : ""} ({describeRelease(rules.release)}).
             Tickets below consider actual spending through the selected day.
           </p>
           {(["goal", "tentative"] as const).flatMap((scope) => [

@@ -55,8 +55,8 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
       <h3>Day by day{goal ? ` · goal C${goal}` : ""}</h3>
       <p className="helper">
         Attempts without a day go on the earliest day their player has the tickets ({describeRelease(rules.release)}) and is available, in circuit order.
-        {rules.attacksPerDay !== null ? ` Each player gets at most ${rules.attacksPerDay} attacks a day, setup runs included (change it in Event settings).` : ""}
-        {rules.release === "all" ? " A circuit opens for everyone once every leader's earlier planned circuits are done." : ""} Each cell is the last circuit
+        {rules.attacksPerDay !== null ? ` Each player gets at most ${rules.attacksPerDay} attacks a day, setup runs included, unless Players & Tickets gives them their own limit.` : ""}
+         A circuit opens for everyone once every leader's earlier planned circuits are done. Each cell is the last circuit
         whose planned attempts are done by the end of that day, and what stops the next one. The leader furthest behind each day is highlighted.
       </p>
       {availabilityError ? <p className="helper" role="status">Players' availability couldn't be loaded, so these days ignore it.</p> : null}
@@ -71,7 +71,7 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
                 </button>{" "}
                 · {memberName(attempt.memberId)} ({attempt.tickets}t):{" "}
                 {day === null
-                  ? `${cause === "limit" ? "no day left within the daily attack limit" : "no suitable day"}. Later attempts ${rules.release === "all" ? "on later circuits" : "for this leader"} wait for it.`
+                  ? `${cause === "limit" ? "no day left within the daily attack limit" : "no suitable day"}. Later attempts for this leader, and later circuits for every leader, wait for it.`
                   : `set for day ${day}, when they ${cause === "limit" ? "already have their attacks for the day" : "aren't available"}.`}
               </li>
             ))}
@@ -83,7 +83,7 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
         <>
           <h3>Tentative circuits (after C{goal})</h3>
           <p className="helper">
-            Scheduled only with the tickets left after the goal: a leader starts them the day its goal circuits are done.
+            Scheduled only with the tickets left after the goal, from the day every leader's goal circuits are done.
             "—" means no tentative circuit is done yet.
           </p>
           {table(schedule.tentativeTimeline, true)}

@@ -6,19 +6,19 @@
 //   2–7, or all 30 on day 1.
 // - A leader's circuits are played in order; a battle's attempts run in their listed order, and the
 //   next circuit opens once the previous one's planned attempts are done (the plan assumes a clear).
+// - Circuits open gym-wide, as in the game: no leader's circuit starts until every leader's earlier
+//   planned circuits are done. Battles with nothing planned don't hold up other leaders, so a half-made
+//   plan still gets days.
 // - Reported attempts happened on their report day. An attempt with a day set by hand is played no
 //   earlier than that day. Every other attempt gets the earliest day its member can afford it.
 // Leaders compete for a member's tickets; within a day the leader on the lowest circuit goes first.
 // - With a goal circuit, later circuits are tentative: they are scheduled only after every goal
-//   circuit (all leaders), from the day a leader's goal circuits are done, with the tickets left.
-// - With rules.attacksPerDay, a member gets at most that many attempts on one day, runs already reported
+//   circuit (all leaders), from the day the last goal circuit is done, with the tickets left.
+// - With a daily limit (rules.attacksPerDay, or the member's own), a member gets at most that many attempts on one day, runs already reported
 //   that day included. A day set by hand is kept even then (flagged `overLimit`).
-// - When all tickets arrive on day 1, circuits open gym-wide, as in the game: no leader's circuit starts
-//   until every leader's earlier planned circuits are done. Battles with nothing planned don't hold up
-//   other leaders, so a half-made plan still gets days. Under daily income leaders run independently.
 // - With availableDays, an attempt only gets a day its member can play. A day set by hand is kept even
 //   then (flagged `away`). Members missing from the map can play any day.
-import { dayAffording, EVENT_DAYS as MAX_DAY, EVENT_TICKETS, ticketsReleased } from "./ticket-rules.mjs";
+import { attackLimit, dayAffording, EVENT_DAYS as MAX_DAY, EVENT_TICKETS, ticketsReleased } from "./ticket-rules.mjs";
 
 /**
  * @param {import('./attempt-schedule.d.mts').ScheduleInput} input
@@ -26,8 +26,7 @@ import { dayAffording, EVENT_DAYS as MAX_DAY, EVENT_TICKETS, ticketsReleased } f
  */
 export function scheduleAttempts(input) {
   const { cells, reports } = input;
-  const { release, attacksPerDay } = input.rules;
-  const gymWide = release === "all";
+  const { release } = input.rules;
   const fromDay = Math.max(1, Math.min(MAX_DAY, input.fromDay ?? 1));
   const active = reports.filter((r) => r.status !== "void");
   const reportOf = new Map(active.map((r) => [r.attemptId, r]));
@@ -66,7 +65,10 @@ export function scheduleAttempts(input) {
     committed.set(m, row);
     addAttack(m, d);
   };
-  const atLimit = (m, d) => Boolean(m) && attacksPerDay !== null && attacksOn(m, d) >= attacksPerDay;
+  const atLimit = (m, d) => {
+    const limit = m ? attackLimit(input.rules, m) : null;
+    return limit !== null && attacksOn(m, d) >= limit;
+  };
 
   const canPlay = (m, d) => !m || (input.availableDays?.get(m)?.includes(d) ?? true);
 
@@ -105,9 +107,9 @@ export function scheduleAttempts(input) {
 
   const unfit = (reason, tentative) => ({ day: null, source: "auto", ...(reason ? { reason } : {}), ...(tentative ? { tentative: true } : {}) });
 
-  /** Gym-wide circuits: another leader still has planned work on an earlier circuit. */
+  /** Another leader still has planned work on an earlier circuit. */
   const heldUp = (group, l) =>
-    gymWide && group.some((o) => o !== l && o.queue[o.position]?.attempt && o.queue[o.position].circuit < l.queue[l.position].circuit);
+    group.some((o) => o !== l && o.queue[o.position]?.attempt && o.queue[o.position].circuit < l.queue[l.position].circuit);
 
   /** Places queued attempts day by day; returns each day's progress. */
   function run(group, tentative) {
@@ -174,17 +176,16 @@ export function scheduleAttempts(input) {
   const leaders = slots.map((slot) => ({ slot, queue: queueFor(slot, 1, goal), position: 0, startDay: fromDay, lastDay: fromDay }));
   const timeline = run(leaders, false);
 
-  // Tentative circuits: a leader starts them the day its goal circuits are done (gym-wide circuits: the
-  // day every leader's planned goal work is done), with what's left.
+  // Tentative circuits start the day every leader's planned goal work is done, with what's left.
   /** @type {import('./attempt-schedule.d.mts').DayStatus[] | undefined} */
   let tentativeTimeline;
   if (goal < lastCircuit) {
-    const stuck = gymWide ? leaders.filter((l) => l.queue[l.position]?.attempt) : [];
+    const stuck = leaders.filter((l) => l.queue[l.position]?.attempt);
     const goalDay = Math.max(...leaders.map((l) => l.lastDay));
     const stretch = leaders.map((l) => {
       const finished = l.position === l.queue.length && !stuck.length;
       const queue = queueFor(l.slot, goal + 1, lastCircuit);
-      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: gymWide ? goalDay : l.lastDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay || stuck.some((s) => s.noDay), waiting: finished ? [] : queue };
+      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: goalDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay || stuck.some((s) => s.noDay), waiting: finished ? [] : queue };
     });
     tentativeTimeline = run(stretch, true);
     for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, unfit(l.goalNoDay && "waiting", true));
@@ -200,7 +201,7 @@ export function scheduleAttempts(input) {
       const readyDay = input.availableDays?.get(a.memberId)?.find((d) => d > day) ?? null;
       return { circuit: next.circuit, reason: "availability", memberId: a.memberId, tickets: a.tickets, readyDay };
     }
-    if (a.tickets <= left && atLimit(a.memberId, day)) return { circuit: next.circuit, reason: "limit", memberId: a.memberId, tickets: a.tickets, limit: attacksPerDay };
+    if (a.tickets <= left && atLimit(a.memberId, day)) return { circuit: next.circuit, reason: "limit", memberId: a.memberId, tickets: a.tickets, limit: attackLimit(input.rules, a.memberId) };
     const needTotal = total(a.memberId) + a.tickets;
     return { circuit: next.circuit, reason: "tickets", memberId: a.memberId, tickets: a.tickets, available: left, readyDay: needTotal > EVENT_TICKETS ? null : dayAffording(used(a.memberId, day) + a.tickets, release) };
   }

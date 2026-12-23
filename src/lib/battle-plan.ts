@@ -71,6 +71,8 @@ export interface ChallengeStrategy {
   ticketRelease?: TicketRelease | null;
   /** Most attacks a player is given per day; unset = the release's default. */
   attacksPerDay?: number | null;
+  /** Players who do more or less than that per day, by member id. */
+  playerAttacksPerDay?: Record<string, number>;
 }
 export const emptyStrategy = (): ChallengeStrategy => ({
   allocations: [],

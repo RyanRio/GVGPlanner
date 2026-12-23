@@ -60,7 +60,7 @@ export type Gate =
   | { circuit: number; reason: "no-attempts" }
   /** Tentative circuit of a leader whose goal circuits don't fit. */
   | { circuit: number; reason: "goal-first" }
-  /** Gym-wide circuits: another leader's earlier planned circuit isn't done. */
+  /** Another leader's earlier planned circuit isn't done. */
   | { circuit: number; reason: "other-leaders" }
   /** The member already has their daily limit of attacks. */
   | { circuit: number; reason: "limit"; memberId: string; tickets: number; limit: number }
