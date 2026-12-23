@@ -745,6 +745,24 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .clear-panel li { margin: 3px 0; }
 .clear-panel details { margin: 6px 0 0; }
 
+/* Suggest an attack: ranked options for the selected battle. */
+.attack-suggestions > .helper { margin: 0 0 10px; }
+.attack-suggestions > .suggestion-list + button { margin-top: 10px; }
+.suggestion-list { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.suggestion-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.suggestion-text { flex: 1; min-width: 0; }
+.suggestion-text p { margin: 0 0 2px; }
+.suggestion-text small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.suggestion-text select { max-width: 100%; margin: 4px 0; }
+.suggestion-over { color: var(--warn); font-weight: 600; }
+.suggestion-others { margin: 4px 0 0 12px; }
+.suggestion-others .suggestion-row { margin-top: 6px; }
+@media (max-width: 600px) {
+  .suggestion-row { flex-wrap: wrap; }
+  .suggestion-text { flex-basis: 100%; order: 1; }
+  .suggestion-row > button { order: 2; }
+}
+
 /* Outlook tab: gym-wide current circuit, the gate, and the next circuit's rotation per leader.
    Lane colours come from the leader's attacking type (--type / --type-ink set inline). */
 .outlook { display: grid; gap: 16px; }
