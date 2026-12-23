@@ -4,7 +4,7 @@
 
 - One leader/circuit contains an ordered rotation of setup and attack attempts. Each attempt has its own player, 1–3 tickets, optional team, day, and instructions. No setup means no setup attempt, displayed as 0 setup tickets.
 - Repeated and alternating attackers are supported. Teams and pairs can be reused without limits.
-- Players receive 12 tickets on day 1, then 3 on days 2–7: 30 total. Show actual spend, pending commitments, and release-day constraints separately.
+- Players receive all 30 tickets at the start (from the battle after No. 5), or 12 on day 1, then 3 on days 2–7 (No. 5 and earlier); see `shared/ticket-rules.mjs`. Show actual spend, pending commitments, and release-day constraints separately.
 - Support advance planning and live coordination. Track each leader independently, including center/left/right remaining HP.
 - Bulk defaults by leader/rule, circuit range copy/paste, protected manual overrides, preview and undo. Reported history must survive later planning edits.
 - Admins edit; shared member login reads. Do not pretend shared login identifies a roster player.

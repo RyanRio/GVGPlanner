@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { consumedLineupAttempts } from "../../shared/opening-lineup.mjs";
 import { scheduleAttempts } from "../../shared/attempt-schedule.mjs";
+import { ticketRules, ticketsReleased } from "../../shared/ticket-rules.mjs";
 import { eventAvailability } from "../../shared/availability.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
 
@@ -74,7 +75,6 @@ export function dayFor(workspace, explicit, now = Date.now()) {
     );
   return Math.min(7, day);
 }
-export const releasedTickets = (day) => 12 + 3 * (day - 1);
 export function currentReport(workspace, id) {
   return workspace.reports.find(
     (r) => r.attemptId === id && r.status !== "void",
@@ -101,7 +101,7 @@ export function pendingAttempts(workspace, memberId) {
 }
 /**
  * Event days for the plan's attempts: reported day, the day set by hand (a floor), or the earliest
- * day the player's tickets allow in circuit order. Open attempts never land before today, and with
+ * day the player's tickets and daily attack limit allow in circuit order. Open attempts never land before today, and with
  * availability ({ profiles, entries }) only on days the player can play.
  */
 export function workspaceSchedule(workspace, now = Date.now(), availability = null) {
@@ -112,6 +112,7 @@ export function workspaceSchedule(workspace, now = Date.now(), availability = nu
     // No event start yet: schedule from day 1.
   }
   return scheduleAttempts({
+    rules: ticketRules(workspace.plan?.strategy, workspace.plan?.start_at),
     cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attempts: c.attempts ?? [] })),
     reports: workspace.reports.map((r) => ({
       attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, memberId: r.memberId,
@@ -144,10 +145,11 @@ export function ticketBudget(workspace, memberId, day, schedule = workspaceSched
   const unscheduled = pending
     .filter(({ attempt: a }) => dayOf(a) === null)
     .reduce((s, { attempt: a }) => s + a.tickets, 0);
+  const received = ticketsReleased(day, ticketRules(workspace.plan?.strategy, workspace.plan?.start_at).release);
   return {
-    received: releasedTickets(day),
+    received,
     spent,
-    available: releasedTickets(day) - spent,
+    available: received - spent,
     scheduled,
     unscheduled,
     total:

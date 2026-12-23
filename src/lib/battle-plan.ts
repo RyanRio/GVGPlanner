@@ -7,6 +7,7 @@ import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
 import { describeUnfit, scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
+import { dayAffording, EVENT_DAYS, EVENT_TICKETS, ticketRules, ticketsReleased, type TicketRelease, type TicketRules } from "../../shared/ticket-rules.mjs";
 export type { Schedule, ScheduledDay, DayStatus, Gate } from "../../shared/attempt-schedule.mjs";
 export { describeGate, describeUnfit, isStalled } from "../../shared/attempt-schedule.mjs";
 export type { OpeningStep, OpeningCrewMember } from "../../shared/opening-lineup.mjs";
@@ -38,6 +39,8 @@ export interface BattlePlan {
   strategy?: ChallengeStrategy;
   version: number;
   startAt: string | null;
+  /** The datamine's battle start, set on load and never saved: the event start when startAt is empty. */
+  datamineStart?: string | null;
   circuitCount: number;
   presets: RotationPreset[];
   cells: BattleCell[];
@@ -63,6 +66,10 @@ export interface ChallengeStrategy {
    * their own ticket totals and only use tickets left after the goal. Unset = every circuit is goal.
    */
   goalCircuit?: number | null;
+  /** How tickets arrive; unset = from the event's start date (see shared/ticket-rules.mjs). */
+  ticketRelease?: TicketRelease | null;
+  /** Most attacks a player is given per day; unset = the release's default. */
+  attacksPerDay?: number | null;
 }
 export const emptyStrategy = (): ChallengeStrategy => ({
   allocations: [],
@@ -218,9 +225,9 @@ export function eventDay(
 export function datamineBattleStart(challenge: Pick<GymChallenge, "datamine">): string | null {
   return battleStartFromSchedule((challenge.datamine as { schedule?: unknown } | null | undefined)?.schedule);
 }
-export function ticketsReleased(day: number) {
-  return day < 1 ? 0 : 12 + 3 * (Math.min(7, day) - 1);
-}
+/** When this challenge's tickets arrive, and its daily attack limit. */
+export const planTicketRules = (plan: Pick<BattlePlan, "startAt" | "datamineStart" | "strategy">): TicketRules =>
+  ticketRules(plan.strategy, plan.startAt ?? plan.datamineStart);
 /** Last goal circuit: the strategy's goal, capped at the circuits shown. */
 export function goalCircuit(plan: Pick<BattlePlan, "circuitCount" | "strategy">) {
   const goal = plan.strategy?.goalCircuit;
@@ -257,11 +264,11 @@ export function pendingBattleAttempts(
 }
 /**
  * Event day for every attempt: reported day, the day set by hand (a floor), or the earliest day
- * the member's tickets allow in circuit order (see shared/attempt-schedule.mjs). fromDay keeps
+ * the member's tickets and daily attack limit allow in circuit order (see shared/attempt-schedule.mjs). fromDay keeps
  * open attempts off days already past; availableDays keeps them on days the member can play.
  */
 export function planSchedule(plan: BattlePlan, reports: BattleReport[], options: { leaderSlots?: number[]; fromDay?: number; availableDays?: Map<string, number[]> } = {}): Schedule {
-  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, goalCircuit: goalCircuit(plan), leaderSlots: options.leaderSlots, fromDay: options.fromDay, availableDays: options.availableDays });
+  return scheduleAttempts({ cells: plan.cells, reports, rules: planTicketRules(plan), circuitCount: plan.circuitCount, goalCircuit: goalCircuit(plan), leaderSlots: options.leaderSlots, fromDay: options.fromDay, availableDays: options.availableDays });
 }
 /** The day an attempt is played on: scheduled when known, else the day set by hand. */
 export const attemptDay = (attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) =>
@@ -270,21 +277,24 @@ export function dayLabel(attempt: Pick<BattleAttempt, "id" | "day">, schedule?: 
   const s: ScheduledDay | undefined = schedule?.days.get(attempt.id);
   if (!s) return attempt.day ? `day ${attempt.day}` : "unscheduled";
   if (s.day === null) return describeUnfit(s);
-  return `day ${s.day}${s.source === "auto" ? " (auto)" : s.late ? ` (set ${attempt.day})` : ""}${s.away ? " (not available)" : ""}`;
+  return `day ${s.day}${s.source === "auto" ? " (auto)" : s.late ? ` (set ${attempt.day})` : ""}${s.away ? " (not available)" : ""}${s.overLimit ? " (over the daily limit)" : ""}`;
 }
-/** Open attempts availability gets in the way of: no day at all, or set by hand on a day the member is away. */
-export function availabilityProblems(plan: BattlePlan, schedule: Schedule) {
+export interface ScheduleProblem {
+  cell: BattleCell;
+  attempt: BattleAttempt;
+  /** null = no suitable day exists; otherwise the unsuitable day set by hand. */
+  day: number | null;
+  cause: "availability" | "limit";
+}
+/** Open attempts availability or the daily limit gets in the way of: no day at all, or set by hand on such a day. */
+export function scheduleProblems(plan: BattlePlan, schedule: Schedule): ScheduleProblem[] {
   return plan.cells.flatMap((cell) =>
-    cell.attempts.flatMap((attempt) => {
+    cell.attempts.flatMap((attempt): ScheduleProblem[] => {
       const s = schedule.days.get(attempt.id);
-      return s?.away || s?.reason === "availability" ? [{ cell, attempt, day: s.day }] : [];
+      if (s?.away || s?.reason === "availability") return [{ cell, attempt, day: s.day, cause: "availability" }];
+      return s?.overLimit || s?.reason === "limit" ? [{ cell, attempt, day: s.day, cause: "limit" }] : [];
     }),
   );
-}
-export function earliestAffordableDay(tickets: number): number | null {
-  for (let day = 1; day <= 7; day++)
-    if (tickets <= ticketsReleased(day)) return day;
-  return null;
 }
 export function playerBudget(
   plan: BattlePlan,
@@ -294,6 +304,8 @@ export function playerBudget(
   /** Use scheduled days (auto days for attempts without one). Without it only hand-set days count. */
   schedule?: Schedule,
 ) {
+  const { release } = planTicketRules(plan);
+  const released = ticketsReleased(day, release);
   const dayOf = (a: BattleAttempt) => (schedule ? attemptDay(a, schedule) : a.day);
   const spentReports = reports.filter(
     (report) =>
@@ -325,7 +337,7 @@ export function playerBudget(
     (sum, attempt) => sum + attempt.tickets,
     0,
   );
-  const breaches = Array.from({ length: 7 }, (_, index) => index + 1).filter(
+  const breaches = Array.from({ length: EVENT_DAYS }, (_, index) => index + 1).filter(
     (d) =>
       spentReports
         .filter((r) => r.day <= d)
@@ -333,23 +345,27 @@ export function playerBudget(
         pending
           .filter((a) => dayOf(a) !== null && dayOf(a)! <= d)
           .reduce((sum, a) => sum + a.tickets, 0) >
-      ticketsReleased(d),
+      ticketsReleased(d, release),
   );
   return {
-    released: ticketsReleased(day),
+    released,
     spent,
     actualTotal,
     scheduled,
     unscheduled,
     pendingTotal,
-    available: ticketsReleased(day) - spent,
-    afterScheduled: ticketsReleased(day) - spent - scheduled,
+    available: released - spent,
+    afterScheduled: released - spent - scheduled,
+    /** Attacks on this day alone: runs reported plus attempts placed on it, tentative ones included. */
+    attacksToday: spentReports.filter((r) => r.day === day).length + [...pending, ...tentative].filter((a) => dayOf(a) === day).length,
+    /** First day the member has the tickets for one more attempt; null = over the event's total. */
+    affordableFrom: (tickets: number) => dayAffording(spent + tickets, release),
     totalCommitted: actualTotal + pendingTotal,
-    eventRemaining: 30 - actualTotal - pendingTotal,
+    eventRemaining: EVENT_TICKETS - actualTotal - pendingTotal,
     /** Tickets planned on tentative circuits, the part that doesn't fit, and what's left after them. */
     tentativeTotal,
     tentativeUnfit: tentative.filter((a) => dayOf(a) === null).reduce((sum, a) => sum + a.tickets, 0),
-    afterTentative: 30 - actualTotal - pendingTotal - tentativeTotal,
+    afterTentative: EVENT_TICKETS - actualTotal - pendingTotal - tentativeTotal,
     breaches,
   };
 }

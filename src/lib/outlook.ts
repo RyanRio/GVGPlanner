@@ -3,9 +3,8 @@
 // circuit across leaders is the gate. Pure functions (no Supabase); the Outlook tab renders them.
 import { cellReports, getCell, nextCircuit, pendingBattleAttempts, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
 import { lastKnownHp, positions, startingHp, summarizeCell } from "./damage-log";
+import { EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
 import type { GymChallenge } from "../types";
-
-export const EVENT_TICKETS = 30;
 
 type Hp = Record<"center" | "left" | "right", number | null>;
 

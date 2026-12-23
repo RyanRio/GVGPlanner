@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import XLSX from "xlsx-js-style";
+import { datamineBattleStart } from "../src/lib/battle-plan";
 import { mapBattleWorkspace } from "../src/lib/battle-plan-mapping";
 import { buildBattlePlanWorkbook } from "../src/lib/battle-plan-workbook";
 import type { CatalogPair, GymChallenge } from "../src/types";
@@ -83,7 +84,7 @@ try {
     setupDutyMemberIds: [],
     manualAssignments: {},
   };
-  const { plan, reports } = mapBattleWorkspace(workspace.data);
+  const { plan, reports } = mapBattleWorkspace(workspace.data, datamineBattleStart(challenge));
   const catalog = {
     byId: new Map(
       (pairs.data ?? []).map((p) => [

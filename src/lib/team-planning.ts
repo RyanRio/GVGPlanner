@@ -1,11 +1,11 @@
 // Team library planning: rule fit, fielding and damage values. Pure functions (no Supabase) so they can be unit tested.
 //
 // Event model (confirmed with the gym, 2026-11-30):
-// - Eight leaders run in parallel. Within a leader, circuit N+1 opens only after circuit N is cleared.
+// - Eight leaders run in parallel. Circuit N+1 opens only after every leader's circuit N is cleared.
 // - Each battle has a center and two side opponents with their own HP. HP and debuffs/rebuff/break
 //   carry over between members' attempts on the same circuit.
 // - Points (datamine tier points) are earned when a leader's circuit is cleared.
-// - Each member receives 12 tickets on day 1 and 3 more on days 2–7 (30 total); an attempt costs 1–3.
+// - Each member has 30 tickets for the event (when they arrive: shared/ticket-rules.mjs); an attempt costs 1–3.
 // - "Normal or supereffective only" (No. 5: C7+) is the only rule that excludes off-type teams.
 //
 // A team is just up to three pairs. What it can be used for is derived from those pairs.

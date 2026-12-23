@@ -1,8 +1,9 @@
-// Event days for planned attempts, derived from ticket income and circuit order. Shared by the
-// planner UI, the Rampardos bot and the agent CLI. Pure: no I/O.
+// Event days for planned attempts, derived from tickets, availability, a daily attack limit and
+// circuit order. Shared by the planner UI, the Rampardos bot and the agent CLI. Pure: no I/O.
 //
 // Model (matches src/lib/team-planning.ts):
-// - Members get 12 tickets on day 1 and 3 more on each of days 2–7 (30 total).
+// - `rules` (shared/ticket-rules.mjs) says when tickets arrive: 12 on day 1 and 3 more on each of days
+//   2–7, or all 30 on day 1.
 // - A leader's circuits are played in order; a battle's attempts run in their listed order, and the
 //   next circuit opens once the previous one's planned attempts are done (the plan assumes a clear).
 // - Reported attempts happened on their report day. An attempt with a day set by hand is played no
@@ -10,16 +11,14 @@
 // Leaders compete for a member's tickets; within a day the leader on the lowest circuit goes first.
 // - With a goal circuit, later circuits are tentative: they are scheduled only after every goal
 //   circuit (all leaders), from the day a leader's goal circuits are done, with the tickets left.
+// - With rules.attacksPerDay, a member gets at most that many attempts on one day, runs already reported
+//   that day included. A day set by hand is kept even then (flagged `overLimit`).
+// - When all tickets arrive on day 1, circuits open gym-wide, as in the game: no leader's circuit starts
+//   until every leader's earlier planned circuits are done. Battles with nothing planned don't hold up
+//   other leaders, so a half-made plan still gets days. Under daily income leaders run independently.
 // - With availableDays, an attempt only gets a day its member can play. A day set by hand is kept even
 //   then (flagged `away`). Members missing from the map can play any day.
-
-const MAX_DAY = 7;
-export const ticketsReleased = (day) => (day < 1 ? 0 : 12 + 3 * (Math.min(MAX_DAY, day) - 1));
-/** First day by which `total` tickets have been released, or null if never. */
-export function dayAffording(total) {
-  for (let d = 1; d <= MAX_DAY; d++) if (total <= ticketsReleased(d)) return d;
-  return null;
-}
+import { dayAffording, EVENT_DAYS as MAX_DAY, EVENT_TICKETS, ticketsReleased } from "./ticket-rules.mjs";
 
 /**
  * @param {import('./attempt-schedule.d.mts').ScheduleInput} input
@@ -27,17 +26,28 @@ export function dayAffording(total) {
  */
 export function scheduleAttempts(input) {
   const { cells, reports } = input;
+  const { release, attacksPerDay } = input.rules;
+  const gymWide = release === "all";
   const fromDay = Math.max(1, Math.min(MAX_DAY, input.fromDay ?? 1));
   const active = reports.filter((r) => r.status !== "void");
   const reportOf = new Map(active.map((r) => [r.attemptId, r]));
   const cleared = new Set(active.filter((r) => r.status === "completed" && r.cleared).map((r) => `${r.leaderSlot}:${r.circuit}`));
 
-  // Tickets already spent, by member and day.
+  // Tickets already spent, by member and day; and attacks made or placed, by member and day.
   const spentOn = new Map();
+  const attacks = new Map();
+  const attacksOn = (m, d) => attacks.get(m)?.[d] ?? 0;
+  const addAttack = (m, d) => {
+    const row = attacks.get(m) ?? Array(MAX_DAY + 1).fill(0);
+    row[d] += 1;
+    attacks.set(m, row);
+  };
   for (const r of active)
     if (r.status === "completed" || r.status === "in_progress") {
       const row = spentOn.get(r.memberId) ?? Array(MAX_DAY + 1).fill(0);
-      row[Math.min(MAX_DAY, Math.max(1, r.day))] += r.tickets;
+      const day = Math.min(MAX_DAY, Math.max(1, r.day));
+      row[day] += r.tickets;
+      addAttack(r.memberId, day);
       spentOn.set(r.memberId, row);
     }
   // used(m, d): tickets the member has committed through day d (reports + attempts scheduled so far).
@@ -54,7 +64,9 @@ export function scheduleAttempts(input) {
     const row = committed.get(m) ?? Array(MAX_DAY + 1).fill(0);
     row[d] += t;
     committed.set(m, row);
+    addAttack(m, d);
   };
+  const atLimit = (m, d) => Boolean(m) && attacksPerDay !== null && attacksOn(m, d) >= attacksPerDay;
 
   const canPlay = (m, d) => !m || (input.availableDays?.get(m)?.includes(d) ?? true);
 
@@ -93,6 +105,10 @@ export function scheduleAttempts(input) {
 
   const unfit = (reason, tentative) => ({ day: null, source: "auto", ...(reason ? { reason } : {}), ...(tentative ? { tentative: true } : {}) });
 
+  /** Gym-wide circuits: another leader still has planned work on an earlier circuit. */
+  const heldUp = (group, l) =>
+    gymWide && group.some((o) => o !== l && o.queue[o.position]?.attempt && o.queue[o.position].circuit < l.queue[l.position].circuit);
+
   /** Places queued attempts day by day; returns each day's progress. */
   function run(group, tentative) {
     /** @type {import('./attempt-schedule.d.mts').DayStatus[]} */
@@ -106,16 +122,23 @@ export function scheduleAttempts(input) {
           .sort((a, b) => a.queue[a.position].circuit - b.queue[b.position].circuit || a.slot - b.slot);
         for (const l of order) {
           const { attempt } = l.queue[l.position];
+          if (heldUp(group, l)) continue;
           if (attempt.day && attempt.day > day) continue;
-          if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day)) continue;
+          if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day, release)) continue;
           const away = !canPlay(attempt.memberId, day);
           if (away && attempt.day !== day) continue;
+          const overLimit = atLimit(attempt.memberId, day);
+          if (overLimit && attempt.day !== day) {
+            l.limited = attempt.id;
+            continue;
+          }
           if (attempt.memberId) commit(attempt.memberId, day, attempt.tickets);
           days.set(attempt.id, {
             day,
             source: attempt.day ? "planned" : "auto",
             ...(attempt.day && attempt.day < day ? { late: true } : {}),
             ...(away ? { away: true } : {}),
+            ...(overLimit ? { overLimit: true } : {}),
             ...(tentative ? { tentative: true } : {}),
           });
           l.position += 1;
@@ -132,15 +155,18 @@ export function scheduleAttempts(input) {
           // Last circuit whose planned attempts are all done by the end of this day.
           let through = next ? next.circuit - 1 : done.length ? done[done.length - 1].circuit : null;
           if (tentative && through !== null && through <= goal) through = null; // no tentative circuit done yet
-          return { slot: l.slot, through, gate: next ? gateFor(next, day) : null };
+          return { slot: l.slot, through, gate: !next ? null : next.attempt && heldUp(group, l) ? { circuit: next.circuit, reason: "other-leaders" } : gateFor(next, day) };
         }),
       });
     }
-    // Attempts that never fit in the event. If the tickets were there, availability stopped the first one.
+    // Attempts that never fit in the event. If the tickets were there, another leader, the daily limit
+    // or availability stopped the first one.
     for (const l of group) {
       const next = l.queue[l.position]?.attempt;
-      l.noDay = Boolean(next?.memberId) && total(next.memberId) + next.tickets <= ticketsReleased(MAX_DAY);
-      for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, unfit(l.noDay && (q.attempt === next ? "availability" : "waiting"), tentative));
+      const held = Boolean(next) && heldUp(group, l);
+      l.noDay = held || (Boolean(next?.memberId) && total(next.memberId) + next.tickets <= ticketsReleased(MAX_DAY, release));
+      const why = held ? "waiting" : next && l.limited === next.id ? "limit" : "availability";
+      for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, unfit(l.noDay && (q.attempt === next ? why : "waiting"), tentative));
     }
     return timeline;
   }
@@ -148,14 +174,17 @@ export function scheduleAttempts(input) {
   const leaders = slots.map((slot) => ({ slot, queue: queueFor(slot, 1, goal), position: 0, startDay: fromDay, lastDay: fromDay }));
   const timeline = run(leaders, false);
 
-  // Tentative circuits: a leader starts them the day its goal circuits are done, with what's left.
+  // Tentative circuits: a leader starts them the day its goal circuits are done (gym-wide circuits: the
+  // day every leader's planned goal work is done), with what's left.
   /** @type {import('./attempt-schedule.d.mts').DayStatus[] | undefined} */
   let tentativeTimeline;
   if (goal < lastCircuit) {
+    const stuck = gymWide ? leaders.filter((l) => l.queue[l.position]?.attempt) : [];
+    const goalDay = Math.max(...leaders.map((l) => l.lastDay));
     const stretch = leaders.map((l) => {
-      const finished = l.position === l.queue.length;
+      const finished = l.position === l.queue.length && !stuck.length;
       const queue = queueFor(l.slot, goal + 1, lastCircuit);
-      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: l.lastDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay, waiting: finished ? [] : queue };
+      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: gymWide ? goalDay : l.lastDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay || stuck.some((s) => s.noDay), waiting: finished ? [] : queue };
     });
     tentativeTimeline = run(stretch, true);
     for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, unfit(l.goalNoDay && "waiting", true));
@@ -166,13 +195,14 @@ export function scheduleAttempts(input) {
     if (!a) return { circuit: next.circuit, reason: "no-attempts" };
     if (a.day && a.day > day) return { circuit: next.circuit, reason: "planned-day", memberId: a.memberId, tickets: a.tickets, day: a.day };
     if (!a.memberId) return { circuit: next.circuit, reason: "unassigned", tickets: a.tickets };
-    const left = ticketsReleased(day) - used(a.memberId, day);
+    const left = ticketsReleased(day, release) - used(a.memberId, day);
     if (a.tickets <= left && !canPlay(a.memberId, day)) {
       const readyDay = input.availableDays?.get(a.memberId)?.find((d) => d > day) ?? null;
       return { circuit: next.circuit, reason: "availability", memberId: a.memberId, tickets: a.tickets, readyDay };
     }
+    if (a.tickets <= left && atLimit(a.memberId, day)) return { circuit: next.circuit, reason: "limit", memberId: a.memberId, tickets: a.tickets, limit: attacksPerDay };
     const needTotal = total(a.memberId) + a.tickets;
-    return { circuit: next.circuit, reason: "tickets", memberId: a.memberId, tickets: a.tickets, available: left, readyDay: needTotal > 30 ? null : dayAffording(used(a.memberId, day) + a.tickets) };
+    return { circuit: next.circuit, reason: "tickets", memberId: a.memberId, tickets: a.tickets, available: left, readyDay: needTotal > EVENT_TICKETS ? null : dayAffording(used(a.memberId, day) + a.tickets, release) };
   }
 
   return tentativeTimeline ? { days, timeline, goalCircuit: goal, tentativeTimeline } : { days, timeline };
@@ -184,6 +214,8 @@ export function describeGate(gate, memberLabel = (id) => id) {
   const at = `C${gate.circuit}`;
   if (gate.reason === "no-attempts") return `${at}: no attempts planned`;
   if (gate.reason === "goal-first") return `${at}: waits for the goal circuits`;
+  if (gate.reason === "other-leaders") return `${at}: opens once every leader's earlier circuits are done`;
+  if (gate.reason === "limit") return `${at}: ${memberLabel(gate.memberId)} has their ${gate.limit} attack${gate.limit === 1 ? "" : "s"} for the day`;
   if (gate.reason === "unassigned") return `${at}: ${gate.tickets}t attempt has no player`;
   if (gate.reason === "planned-day") return `${at}: ${memberLabel(gate.memberId)} is set for day ${gate.day}`;
   if (gate.reason === "availability")
@@ -195,6 +227,7 @@ export function describeGate(gate, memberLabel = (id) => id) {
 /** Why an attempt has no day, for UI, bot and CLI. */
 export function describeUnfit(scheduled) {
   if (scheduled?.reason === "availability") return "no day the player is available";
+  if (scheduled?.reason === "limit") return "no day left within the daily attack limit";
   if (scheduled?.reason === "waiting") return "waits for an attempt with no available day";
   return "doesn't fit in tickets";
 }

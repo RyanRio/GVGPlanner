@@ -1,3 +1,5 @@
+import type { TicketRules } from "./ticket-rules.mjs";
+
 export interface ScheduleAttempt {
   id: string;
   memberId: string;
@@ -23,6 +25,8 @@ export interface ScheduleReport {
 export interface ScheduleInput {
   cells: ScheduleCell[];
   reports: ScheduleReport[];
+  /** When tickets arrive and the daily attack limit (see ticketRules in ticket-rules.mjs). */
+  rules: TicketRules;
   /** Leaders to schedule (default: every leader with a cell). */
   leaderSlots?: number[];
   /** Last circuit of the event (default: highest planned). */
@@ -42,11 +46,13 @@ export interface ScheduledDay {
   late?: boolean;
   /** Set by hand for a day the member isn't available. */
   away?: boolean;
+  /** Set by hand for a day the member already has their daily limit of attacks. */
+  overLimit?: boolean;
   /**
-   * Why day is null, when tickets aren't the cause: the member has no available day left, or an
-   * earlier attempt of this leader is stuck for that reason.
+   * Why day is null, when tickets aren't the cause: the member has no available day left, no day left
+   * within the daily limit, or an earlier attempt is stuck.
    */
-  reason?: "availability" | "waiting";
+  reason?: "availability" | "limit" | "waiting";
   /** In a circuit after the goal. */
   tentative?: boolean;
 }
@@ -54,6 +60,10 @@ export type Gate =
   | { circuit: number; reason: "no-attempts" }
   /** Tentative circuit of a leader whose goal circuits don't fit. */
   | { circuit: number; reason: "goal-first" }
+  /** Gym-wide circuits: another leader's earlier planned circuit isn't done. */
+  | { circuit: number; reason: "other-leaders" }
+  /** The member already has their daily limit of attacks. */
+  | { circuit: number; reason: "limit"; memberId: string; tickets: number; limit: number }
   | { circuit: number; reason: "unassigned"; tickets: number }
   | { circuit: number; reason: "planned-day"; memberId: string; tickets: number; day: number }
   | { circuit: number; reason: "tickets"; memberId: string; tickets: number; available: number; readyDay: number | null }
@@ -73,8 +83,6 @@ export interface Schedule {
   /** Tentative circuits: how far each leader gets on the tickets left after the goal. */
   tentativeTimeline?: DayStatus[];
 }
-export function ticketsReleased(day: number): number;
-export function dayAffording(total: number): number | null;
 export function scheduleAttempts(input: ScheduleInput): Schedule;
 export function describeUnfit(scheduled: ScheduledDay | undefined): string;
 export function describeGate(gate: Gate | null, memberLabel?: (memberId: string) => string): string;

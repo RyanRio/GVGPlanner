@@ -146,7 +146,7 @@ export function leftoverTickets(input: LeftoverInput): LeftoverMember[] {
     }
   }
 
-  // Days if all of them were added, with ticket income, circuit order and availability.
+  // Days if all of them were added, with tickets, circuit order, availability and the daily limit.
   let next = plan;
   const ids = new Map<LeftoverUse, string>();
   for (const use of rows.flatMap((r) => r.uses)) {

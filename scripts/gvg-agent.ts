@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { describeRelease, EVENT_TICKETS, MAX_ATTACKS_PER_DAY } from "../shared/ticket-rules.mjs";
 import type { PlanOp } from "./lib/agent-ops";
 type BattleReportHp = { center: number | null; left: number | null; right: number | null };
 
@@ -16,7 +17,8 @@ READ
   status                                 leaders, next circuit, plan version, ticket use (goal vs tentative)
   show --leader L [--circuit C | --from C --to C]   planned attempts per battle
   rules --leader L                       battle rule (parameter) for every circuit
-  schedule [--from-day D]                per event day: how far each leader gets on tickets and availability
+  schedule [--from-day D]                per event day: how far each leader gets on tickets, availability
+                                         and the daily attack limit,
                                          and what stops it (days are automatic; a hand-set day is a floor)
   outlook                                same as the Outlook tab: gym-wide current circuit (the gate), its
                                          open battles, the next circuit's runs per leader, tickets per member
@@ -36,6 +38,10 @@ READ
                                          (--json prints it instead)
 
 PLAN WRITES  (preview; add --apply to save)
+  tickets [--release all|daily|auto] [--per-day N | --no-per-day]
+                                         when tickets arrive (all 30 on day 1, 12 then 3 a day, or by event
+                                         date) and the most attacks a player is given per day
+                                         (--no-per-day: back to the default)
   goal [--circuit N | --clear] [--circuits M]
                                          last committed circuit (later ones are tentative: own ticket
                                          totals, scheduled with leftover tickets) and circuits shown
@@ -221,7 +227,7 @@ try {
     data.fetchImportedMembers(catalogRequest),
     catalogRequest,
     teamData.fetchTeamTemplates(),
-    planData.fetchBattleWorkspace(challenge.id),
+    planData.fetchBattleWorkspace(challenge),
   ]);
   const catalog = catalogFull.byId;
   const ctx = { challenge, members, templates, catalog };
@@ -250,6 +256,14 @@ try {
     console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
   }
   type BattlePlan = typeof plan;
+  /** Saves plan settings that live outside the cells, showing them before and after. */
+  async function saveSettings(next: BattlePlan, describe: (p: BattlePlan) => string) {
+    console.log(`BEFORE ${describe(plan)}\nAFTER  ${describe(next)}`);
+    if (describe(plan) === describe(next)) return console.log("No changes.");
+    if (!has("apply")) return console.log(`\nPREVIEW ONLY (${target}, plan v${plan.version}). Re-run with --apply to save.`);
+    await planData.saveBattlePlan(challenge.id, next);
+    console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
+  }
 
   async function readAvailability(): Promise<import("./lib/agent-ops").CurrentAvailability> {
     try {
@@ -272,7 +286,7 @@ try {
         const sum = (scope: "goal" | "tentative") => bp.pendingBattleAttempts(plan, reports, scope).filter(({ attempt: a }) => a.memberId === m.id).reduce((s, { attempt: a }) => s + a.tickets, 0);
         const planned = sum("goal");
         const tentative = sum("tentative");
-        return { member: m.displayName, id: m.id, spent, planned, left: 30 - spent - planned, tentative, leftAfterTentative: 30 - spent - planned - tentative };
+        return { member: m.displayName, id: m.id, spent, planned, left: EVENT_TICKETS - spent - planned, tentative, leftAfterTentative: EVENT_TICKETS - spent - planned - tentative };
       });
       const goal = bp.goalCircuit(plan);
       const hasTentative = goal < plan.circuitCount;
@@ -311,6 +325,7 @@ try {
       break;
     }
     case "schedule": {
+      const rules = bp.planTicketRules(plan);
       const rows = schedule.timeline.map((d) => ({
         day: d.day,
         leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
@@ -322,16 +337,16 @@ try {
         day: d.day,
         leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
       }));
-      const conflicts = bp.availabilityProblems(plan, schedule).map(({ cell, attempt: a, day }) => ({ leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
-      out({ availabilityConflicts: conflicts, fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
+      const conflicts = bp.scheduleProblems(plan, schedule).map(({ cell, attempt: a, day, cause }) => ({ cause, leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
+      out({ rules, conflicts, fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
         [
-          `Days from tickets and availability${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
+          `Days from tickets (${describeRelease(rules.release)}), availability and ${rules.attacksPerDay === null ? "no daily attack limit" : `at most ${rules.attacksPerDay} attacks per player per day`}${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
           ...rows.map((d) => [
             `Day ${d.day}`,
             ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
           ].join("\n")),
           unfit.length ? `\nDon't fit in the event: ${unfit.join("; ")}` : "",
-          conflicts.length ? `\nAvailability conflicts:\n${conflicts.map((c) => `  ${c.leader} C${c.circuit} ${c.member} ${c.tickets}t: ${c.day === null ? "no suitable day" : `set for day ${c.day}, not available then`}`).join("\n")}` : "",
+          conflicts.length ? `\nScheduling conflicts:\n${conflicts.map((c) => `  ${c.leader} C${c.circuit} ${c.member} ${c.tickets}t: ${c.day === null ? (c.cause === "limit" ? "no day left within the daily limit" : "no suitable day") : `set for day ${c.day}, ${c.cause === "limit" ? "over the daily limit" : "not available then"}`}`).join("\n")}` : "",
           ...(tentativeRows.length
             ? [
                 `\nTentative circuits (after C${schedule.goalCircuit}), on the tickets left after the goal:`,
@@ -346,6 +361,22 @@ try {
       );
       break;
     }
+    case "tickets": {
+      const release = flag("release");
+      if (release !== undefined && !["all", "daily", "auto"].includes(release)) throw new Error("--release must be all, daily or auto.");
+      const perDay = has("no-per-day") ? null : has("per-day") ? num("per-day") : plan.strategy?.attacksPerDay ?? null;
+      if (perDay !== null && (!Number.isInteger(perDay) || perDay < 1 || perDay > MAX_ATTACKS_PER_DAY)) throw new Error(`--per-day must be 1–${MAX_ATTACKS_PER_DAY}.`);
+      const next: BattlePlan = { ...plan, strategy: {
+        ...(plan.strategy ?? bp.emptyStrategy()), attacksPerDay: perDay,
+        ...(release === undefined ? {} : { ticketRelease: release === "auto" ? null : (release as "all" | "daily") }),
+      } };
+      const describe = (p: BattlePlan) => {
+        const r = bp.planTicketRules(p);
+        return `${describeRelease(r.release)}${p.strategy?.ticketRelease ? "" : " (by event date)"} · ${r.attacksPerDay === null ? "no daily attack limit" : `at most ${r.attacksPerDay} attacks per player per day${p.strategy?.attacksPerDay ? "" : " (default)"}`}`;
+      };
+      await saveSettings(next, describe);
+      break;
+    }
     case "goal": {
       // Goal circuit and circuits shown live outside the cells, so this writes without a cell diff.
       const circuits = has("circuits") ? num("circuits") : plan.circuitCount;
@@ -356,11 +387,7 @@ try {
       if (goalValue !== null && (!Number.isInteger(goalValue) || goalValue < 1 || goalValue > circuits)) throw new Error(`--circuit must be 1–${circuits}.`);
       const next = { ...plan, circuitCount: circuits, cells: plan.cells.filter((c) => c.circuit <= circuits), strategy: { ...(plan.strategy ?? { allocations: [], dayOneMemberIds: [], notes: "" }), goalCircuit: goalValue } };
       const describe = (p: typeof plan) => `${p.circuitCount} circuits shown · goal ${p.strategy?.goalCircuit ? `C${Math.min(p.strategy.goalCircuit, p.circuitCount)}` : "all"}`;
-      console.log(`BEFORE ${describe(plan)}\nAFTER  ${describe(next)}`);
-      if (describe(plan) === describe(next)) { console.log("No changes."); break; }
-      if (!has("apply")) { console.log(`\nPREVIEW ONLY (${target}, plan v${plan.version}). Re-run with --apply to save.`); break; }
-      await planData.saveBattlePlan(challenge.id, next);
-      console.log(`\nSaved to ${target}. Plan was v${plan.version}. Admins with the Battle Plan open should reload before editing.`);
+      await saveSettings(next, describe);
       break;
     }
     case "notes-replace": {
