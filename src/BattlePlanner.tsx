@@ -54,6 +54,7 @@ import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
+import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
@@ -415,6 +416,10 @@ export default function BattlePlanner({
     challenge, plan, reports, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, checker,
     cells: summarizeChallenge(challenge, plan, reports, runScores), earlier: earlierDamage,
   } : null, [checker, isAdmin, challenge, plan, reports, members, teamLibrary, runScores, earlierDamage]);
+  const leftoverInput = useMemo(() => checker && isAdmin ? {
+    challenge, plan, reports, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, checker,
+    availableDays, fromDay: currentDay && currentDay > 0 ? currentDay : 1,
+  } : null, [checker, isAdmin, challenge, plan, reports, members, teamLibrary, availableDays, currentDay]);
   const playerRows = useMemo(
     () =>
       budgetPlayers.map((m) => ({
@@ -846,6 +851,23 @@ export default function BattlePlanner({
               .reduce((sum, { attempt }) => sum + attempt.tickets, 0)}{" "}
             tickets. Assign a player to include these in individual budgets.
           </p>
+          {leftoverInput && (
+            <LeftoverTicketsPanel
+              input={leftoverInput}
+              unplanned={playerRows.filter((r) => members.some((m) => m.id === r.member.id)).reduce((s, r) => s + Math.max(0, r.budget.afterTentative), 0)}
+              playerFilter={playerFilter}
+              catalog={catalog}
+              memberName={memberName}
+              leaderName={(s) => challenge.leaders.find((l) => l.slotNumber === s)?.leaderName ?? `Leader ${s}`}
+              disabled={busy || Boolean(report)}
+              onSelect={selectBattle}
+              onAdd={(use) => {
+                const cell = getCell(plan, use.leaderSlot, use.circuit);
+                change(replaceCell(plan, { ...cell, overridden: true, attempts: [...cell.attempts, suggestedAttempt(use, use.team.name)] }));
+                setMessage(`Added ${memberName(use.memberId)} with ${use.team.name} to ${challenge.leaders.find((l) => l.slotNumber === use.leaderSlot)?.leaderName} C${use.circuit}. Review, then Save plan.`);
+              }}
+            />
+          )}
           <div className="battle-table-scroll">
             <table className="budget-table">
               <thead>

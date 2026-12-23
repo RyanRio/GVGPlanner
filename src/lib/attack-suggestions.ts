@@ -8,7 +8,7 @@
 // - A clear needs the center and both sides at 0 HP. Damage past what an enemy still needs isn't useful.
 // - A team with no figure is listed as unknown, with related teams for context. It is never counted as 0 or guessed.
 import { applyBulk, battleRuleKey, getCell, isTentativeCircuit, newAttempt, playerBudget, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
-import { TIGHT_MARGIN, type ClearCheck, type ClearChecker } from "./clear-check";
+import { TIGHT_MARGIN, type ClearChecker, type ClearUnit } from "./clear-check";
 import { positions, type CellSummary, type Position } from "./damage-log";
 import {
   buildLabel, damageProfile, fieldTeam, hasExRole, moveLevel, teamDamage, teamFitsBattle, teamsForLeader,
@@ -91,11 +91,11 @@ export interface AttackSuggestionInput {
 const part = (p: Position) => (p === "center" ? "center" : "side");
 
 /** What one more attack changes. Uses the check's own totals, so its caveats (stale HP, runs under way) carry over. */
-function effect(base: ClearCheck, damage: UnitDamage) {
+function effect(units: Record<Position, Pick<ClearUnit, "hp" | "expected">>, damage: UnitDamage) {
   let useful = 0;
   let coverage = Infinity;
   for (const p of positions) {
-    const { hp, expected } = base.units[p];
+    const { hp, expected } = units[p];
     if (hp === 0) continue;
     // Unknown HP: nothing to cap against, and no finish can be claimed.
     useful += hp === null ? damage[part(p)] : Math.min(damage[part(p)], Math.max(0, hp * TIGHT_MARGIN - expected));
@@ -104,10 +104,48 @@ function effect(base: ClearCheck, damage: UnitDamage) {
   return { useful, coverage };
 }
 
+/**
+ * How many tickets a lineup should spend on a battle: the fewest that finish it, otherwise the most among the counts
+ * that are about as efficient as the best (the gym wants every ticket used). null = no damage figure at any count.
+ */
+export function chooseTickets(units: Parameters<typeof effect>[0], figure: (tickets: TicketCount) => DamageValue | null, available: number) {
+  const alreadyTight = effect(units, { center: 0, side: 0 }).coverage >= 1;
+  const options = TICKETS.filter((t) => t <= available).flatMap((tickets) => {
+    const damage = figure(tickets);
+    if (!damage) return [];
+    const { useful, coverage } = effect(units, damage);
+    const finishes = coverage >= TIGHT_MARGIN || (coverage >= 1 && !alreadyTight);
+    return [{ tickets, damage, group: (finishes ? "finishes" : "helps") as SuggestionGroup, tight: finishes && coverage < TIGHT_MARGIN, usefulPerTicket: useful / tickets }];
+  });
+  if (!options.length) return null;
+  const top = Math.max(...options.map((o) => o.usefulPerTicket));
+  return options.find((o) => o.group === "finishes") ?? [...options].reverse().find((o) => o.usefulPerTicket >= top * (1 - CLOSE))!;
+}
+
+/** A member's pairs for a team, with builds; null when they can't field it. */
+export function lineupFor(team: TeamTemplate, member: ImportedMember) {
+  const fit = fieldTeam(team, member);
+  if (fit.status !== "full") return null;
+  const pairs = fit.pairIds.map((id) => member.pairs.find((p) => p.pairId === id)!);
+  return {
+    pairIds: fit.pairIds, builds: pairs.map(buildLabel),
+    investment: pairs.reduce((sum, p) => sum + moveLevel(p) + Number(p.isEx) + Number(hasExRole(p)), 0),
+  };
+}
+
+/** Saved attack teams that can do damage in this battle under its rule. */
+export function attackTeamsFor(input: Pick<AttackSuggestionInput, "challenge" | "templates" | "typeCatalog" | "catalog">, slot: number, circuit: number) {
+  const { challenge, templates, typeCatalog, catalog } = input;
+  const rule = battleRuleKey(challenge, circuit, slot);
+  const weakness = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
+  return teamsForLeader(templates, challenge, slot).filter((t) =>
+    t.purpose === "attack" && t.slots.length > 0 && teamFitsBattle(t, damageProfile(t, typeCatalog, catalog), rule, weakness));
+}
+
 /** Best first; figures within CLOSE of a band's best are equal, and there more unplanned tickets come first. */
-export function rankClose(list: AttackSuggestion[]): AttackSuggestion[] {
+export function rankClose<T extends Pick<AttackSuggestion, "usefulPerTicket" | "unplanned" | "investment" | "memberId" | "team">>(list: T[]): T[] {
   const sorted = [...list].sort((a, b) => b.usefulPerTicket - a.usefulPerTicket);
-  const out: AttackSuggestion[] = [];
+  const out: T[] = [];
   while (sorted.length) {
     const floor = sorted[0]!.usefulPerTicket * (1 - CLOSE);
     const size = sorted.findIndex((s) => s.usefulPerTicket < floor);
@@ -129,16 +167,14 @@ function sharedPairs(team: TeamTemplate, other: TeamTemplate) {
 }
 
 export function suggestAttacks(input: AttackSuggestionInput, slot: number, circuit: number): AttackSuggestions {
-  const { challenge, plan, reports, members, templates, typeCatalog, catalog, checker, cells, earlier = [] } = input;
+  const { challenge, plan, reports, members, checker, cells, earlier = [] } = input;
   const base = checker.battle(slot, circuit);
   const rule = battleRuleKey(challenge, circuit, slot);
   const none: AttackSuggestions = { state: "open", members: [], unknown: [], copies: [] };
   if (base.status === "cleared") return { ...none, state: "cleared" };
   if (base.status === "likely") return { ...none, state: "covered" };
 
-  const weakness = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
-  const teams = teamsForLeader(templates, challenge, slot).filter((t) =>
-    t.purpose === "attack" && t.slots.length > 0 && teamFitsBattle(t, damageProfile(t, typeCatalog, catalog), rule, weakness));
+  const teams = attackTeamsFor(input, slot, circuit);
 
   // The check's own figure for a lineup, so the answer after adding the attack matches what was suggested.
   const figures = new Map<string, DamageValue | null>();
@@ -160,35 +196,21 @@ export function suggestAttacks(input: AttackSuggestionInput, slot: number, circu
   for (const team of teams) {
     const without: UnknownTeam["members"] = [];
     for (const { member, unplanned, cells: ownCells, earlier: ownEarlier } of budgets) {
-      const fit = fieldTeam(team, member);
-      if (fit.status !== "full") continue;
+      const fit = lineupFor(team, member);
+      if (!fit) continue;
       // Two saved teams can come down to the same pairs for one member.
       const key = `${member.id}:${[...fit.pairIds].sort().join(",")}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const lineup = fit.pairIds.map((id) => member.pairs.find((p) => p.pairId === id)!);
-      const builds = lineup.map(buildLabel);
-      const affordable = TICKETS.filter((t) => t <= unplanned);
-      const options = affordable.flatMap((tickets) => {
-        const damage = figure(fit.pairIds, tickets);
-        if (!damage) return [];
-        const { useful, coverage } = effect(base, damage);
-        const finishes = coverage >= TIGHT_MARGIN || (coverage >= 1 && base.status !== "tight");
-        return [{ tickets, damage, finishes, tight: finishes && coverage < TIGHT_MARGIN, usefulPerTicket: useful / tickets }];
-      });
-      if (!options.length) {
-        without.push({ memberId: member.id, pairIds: fit.pairIds, builds, unplanned, tickets: affordable[affordable.length - 1]! });
+      const pick = chooseTickets(base.units, (t) => figure(fit.pairIds, t), unplanned);
+      if (!pick) {
+        without.push({ memberId: member.id, pairIds: fit.pairIds, builds: fit.builds, unplanned, tickets: Math.min(3, unplanned) as TicketCount });
         continue;
       }
-      // Fewest tickets that finish; otherwise the most tickets among the counts that are about as efficient as the best.
-      const top = Math.max(...options.map((o) => o.usefulPerTicket));
-      const pick = options.find((o) => o.finishes) ?? [...options].reverse().find((o) => o.usefulPerTicket >= top * (1 - CLOSE))!;
       const own = teamDamage({ ...team, estimates: {} }, ownCells, ownEarlier)[pick.tickets];
       rows.push({
-        memberId: member.id, team, pairIds: fit.pairIds, builds, tickets: pick.tickets,
-        investment: lineup.reduce((sum, p) => sum + moveLevel(p) + Number(p.isEx) + Number(hasExRole(p)), 0), damage: pick.damage, unplanned,
+        memberId: member.id, team, ...fit, ...pick, unplanned,
         own: own?.source === "measured" ? { center: own.center, side: own.side, runs: own.samples } : null,
-        group: pick.finishes ? "finishes" : "helps", tight: pick.tight, usefulPerTicket: pick.usefulPerTicket,
       });
     }
     if (without.length) {

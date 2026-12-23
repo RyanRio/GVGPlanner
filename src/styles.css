@@ -754,6 +754,8 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .suggestion-text p { margin: 0 0 2px; }
 .suggestion-text small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .suggestion-text select { max-width: 100%; margin: 4px 0; }
+.leftover-member > p { margin: 6px 0 4px; }
+.leftover-member > small { display: block; margin-top: 4px; color: var(--muted); }
 .suggestion-over { color: var(--warn); font-weight: 600; }
 .suggestion-others { margin: 4px 0 0 12px; }
 .suggestion-others .suggestion-row { margin-top: 6px; }
