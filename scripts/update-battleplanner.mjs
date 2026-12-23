@@ -54,8 +54,8 @@ if (apply && hereStaged) throw new Error(`GVGPlanner has staged changes; commit 
 
 if (!args.has("--pin-only")) {
   if (args.has("--fetch")) npm("fetch:brybry");
-  // Order matters: the brybry import rewrites the pairs, the next steps add to them.
-  for (const script of ["import:brybry", "import:superawakening", "import:forms", "import:mechanics", "build:web"]) npm(script);
+  // Order matters: the mechanics come from the imported pairs.
+  for (const script of ["import:brybry", "import:mechanics", "build:web"]) npm(script);
   if (!args.has("--skip-check")) npm("check");
 }
 

@@ -18,7 +18,7 @@ Collaborative planning tool for Pokemon Masters EX Pasio Gym Battles.
 1. Install Docker Desktop.
 2. Install the Supabase CLI.
 3. Copy `.env.example` to `.env.local`.
-4. Run `npm run seed:catalog` to regenerate the SQL catalog seed from SyncPairsTracker data.
+4. Run `npm run seed:catalog` to regenerate the SQL catalog seed from BattlePlanner's pair data and SyncPairsTracker (needs `git submodule update --init vendor/battleplanner`).
 5. Start local Supabase with `npx supabase start`.
 6. Reset the local database with `npx supabase db reset --local --yes`.
 7. Seed the shared auth users and gym membership with `npm run seed:auth-local`.
@@ -72,7 +72,16 @@ npm run browser:data
 
 The roster importer defaults to the same `mastersofdiscord` folder as the browser; pass another directory as a positional argument if needed. Catalog updates alone do not recover pairs previously recorded as unmatched. Reimporting preserves import history and refreshes ownership without altering challenge pair selections.
 
-Pairs that are datamined but not in SyncPairsTracker yet go in `scripts/data/early-sync-pairs.json`, in the tracker's format and with the id its numbering gives (`trainer number|Pokédex number`, plus `|2` when that trainer already has a pair with the same Pokémon). The catalog scripts add them until the tracker lists them; its own entry then replaces the early one under the same id. If the tracker uses another id, the scripts stop before writing anything. Rosters can only contain these pairs once the tracker has them.
+**Where pair data comes from.** Brybry's copy of the game data is the source, through BattlePlanner's `pair-catalog.json` in `vendor/battleplanner`: which pairs exist, their type, role, EX role, rarity, Superawakening, themes and release dates. SyncPairsTracker keeps the pair ids and supplies names, icons and tags. A pair it does not list yet is added under the id its numbering gives (`trainer number|Pokédex number`, plus `|2` when that trainer already has a pair with the same Pokémon), without icons or tags. If the tracker later uses another id, the catalog scripts stop before writing anything. Rosters can only contain a pair once the tracker has it.
+
+When a game version adds pairs:
+
+```sh
+npm run battleplanner:update -- --fetch          # preview; --apply commits and pins the new battle data
+npm run datamine:sync -- --latest
+npm run check:new-pairs                          # compares moves, passives and stats with the absolutelypm datamine
+npm run sync:catalog-local
+```
 
 To update a hosted catalog, set `SUPABASE_ACCESS_TOKEN` in your shell to a [Supabase personal access token](https://supabase.com/docs/guides/platform/personal-access-tokens) scoped to the target project with **Database → Read and write** access. Then run:
 
@@ -80,7 +89,7 @@ To update a hosted catalog, set `SUPABASE_ACCESS_TOKEN` in your shell to a [Supa
 npm run sync:catalog-remote -- <project-ref>
 ```
 
-This regenerates the SQL from the checked-out SyncPairsTracker data and upserts `sync_pairs` in the specified project. If you omit `<project-ref>`, it uses `SUPABASE_PROJECT_REF`; `import:rosters` reads the same variable. The local sync command targets the Docker database.
+This regenerates the SQL from the pinned BattlePlanner data and the checked-out SyncPairsTracker, and upserts `sync_pairs` in the specified project. If you omit `<project-ref>`, it uses `SUPABASE_PROJECT_REF`; `import:rosters` reads the same variable. The local sync command targets the Docker database.
 
 In Challenge Admin, each leader has separate **Physical damage**, **Special damage**, and **Sub DPS** important-pair inputs. Sub DPS is for pairs providing important effects such as EX zones without being the main damage dealer. Adding a pair to Sub DPS moves it out of the primary damage lists; adding it back to a damage list reclassifies it. Add a mixed attacker to both damage lists; ownership and recommendation scoring still count it once. Existing selections appear as **Unclassified** with buttons to classify them. Categories are saved per leader, displayed in the planner and standard challenge workbook, and preserved by datamine reimports. Setup-pair inputs are unchanged. Recommendations remain overall leader coverage; categories do not automatically filter recommendations by the selected round.
 
