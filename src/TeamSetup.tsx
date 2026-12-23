@@ -98,7 +98,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
     return pairChoice.map((pairId, i) => ({
       pairId, label: catalog.byId.get(pairId)?.label ?? pairId,
       roster: member?.pairs.find((p) => p.pairId === pairId) ?? null,
-      build: buildChoice[i] ? buildById.get(buildChoice[i]!) ?? null : null,
+      build: buildChoice[i] ? buildById.get(buildChoice[i]!) ?? null : null, owner: member?.displayName,
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
   const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected }), [defRank, spDefRank, rebuff, affected]);
@@ -133,7 +133,9 @@ export type TeamSetup = ReturnType<typeof useTeamSetup>;
 
 const rankOptions = [-6, -5, -4, -3, -2, -1, 0].map((r) => <option key={r} value={r}>{r === 0 ? "0" : `−${-r}`}</option>);
 
-export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: TeamSetup; showUnit?: boolean; extra?: ReactNode }) {
+export function TeamSetupControls({ setup, showUnit = true, prepared = false, extra }: {
+  setup: TeamSetup; showUnit?: boolean; /** Everything is prepared: no enemy state to enter. */ prepared?: boolean; extra?: ReactNode;
+}) {
   const s = setup;
   const developer = useDeveloperMode();
   const leader = s.challenge.leaders.find((l) => l.slotNumber === s.slot);
@@ -158,24 +160,28 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
               <option value="center">Center</option><option value="sides">Side</option>
             </select></label>
         )}
-        <label className="field"><span>Tickets</span>
+        <label className="field"><span>{prepared ? "Tickets (recorded runs)" : "Tickets"}</span>
           <select value={s.tickets} onChange={(e) => s.setTickets(Number(e.target.value) as TicketCount)}>
             {[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}
           </select></label>
-        {s.setupTeams.length > 0 && (
+        {!prepared && s.setupTeams.length > 0 && (
           <label className="field"><span>After setup team</span>
             <select value={s.setupTeam?.id ?? ""} onChange={(e) => s.chooseSetupTeam(e.target.value)}>
               <option value="">None</option>
               {s.setupTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select></label>
         )}
-        <label className="field"><span>Def rank</span>
-          <select value={s.defRank} onChange={(e) => s.setDefRank(Number(e.target.value))}>{rankOptions}</select></label>
-        <label className="field"><span>Sp. Def rank</span>
-          <select value={s.spDefRank} onChange={(e) => s.setSpDefRank(Number(e.target.value))}>{rankOptions}</select></label>
-        <label className="field"><span>{leader?.weaknessType ?? "Type"} rebuff</span>
-          <select value={s.rebuff} onChange={(e) => s.setRebuff(Number(e.target.value))}>{[0, 1, 2, 3].map((r) => <option key={r} value={r}>{r ? `−${r}` : "none"}</option>)}</select></label>
-        {needsAffectedTarget(s.battle?.rule) && (
+        {!prepared && (
+          <>
+            <label className="field"><span>Def rank</span>
+              <select value={s.defRank} onChange={(e) => s.setDefRank(Number(e.target.value))}>{rankOptions}</select></label>
+            <label className="field"><span>Sp. Def rank</span>
+              <select value={s.spDefRank} onChange={(e) => s.setSpDefRank(Number(e.target.value))}>{rankOptions}</select></label>
+            <label className="field"><span>{leader?.weaknessType ?? "Type"} rebuff</span>
+              <select value={s.rebuff} onChange={(e) => s.setRebuff(Number(e.target.value))}>{[0, 1, 2, 3].map((r) => <option key={r} value={r}>{r ? `−${r}` : "none"}</option>)}</select></label>
+          </>
+        )}
+        {!prepared && needsAffectedTarget(s.battle?.rule) && (
           <label className="field"><span>Status / interference</span>
             <select value={s.affected ? "1" : "0"} onChange={(e) => s.setAffected(e.target.value === "1")}>
               <option value="0">None</option><option value="1">Affected</option>
@@ -184,7 +190,7 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
         {extra}
       </div>
       {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
-      {s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>}
+      {!prepared && (s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>)}
       {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}.{developer && " Choose a member's gear per team in the Gear tab."}</p>}
       <GearWarning setup={s} />
       <SlotPickers setup={s} />
