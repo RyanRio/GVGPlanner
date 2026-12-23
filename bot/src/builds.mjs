@@ -128,13 +128,16 @@ function gridLine(build, grid) {
   return line;
 }
 
+/** Potential the pair is played at: reaching EX needs 20/20, so an EX pair always has it. */
+const playedPotential = (build, roster) => (build.isEx ?? roster?.isEx ? 20 : build.potential);
+
 /** The build's details as embed text (also used for the public Share card). */
 export function buildDescription(view) {
   const b = view.build;
   const lines = [
     `**${b.name}**${b.isDefault ? " ★ default" : ""} · ${view.memberName}${view.isMe ? " (you)" : ""}${view.builds.length > 1 ? ` · build ${view.builds.findIndex((x) => x.id === b.id) + 1} of ${view.builds.length}` : ""}`,
     progressParts(b, view.roster).join(" · "),
-    `Level ${b.level} · Potential ${b.potential} · Lucky skill: ${luckyName(view.luckySkills, b.luckySkillId)}`,
+    `Level ${b.level} · Potential ${playedPotential(b, view.roster)} · Lucky skill: ${luckyName(view.luckySkills, b.luckySkillId)}`,
     gridLine(b, view.grid),
     ...(view.gearLines?.length ? view.gearLines : [`Gear: ${gearText(b.gear)}`]),
   ];
@@ -572,6 +575,7 @@ function gridLinkOf(shown, roster) {
   try {
     return pomaToolsLinkFor(shown.grid.kit.pair, shown.grid.cellIds, {
       ...(roster ? rosterProgress(roster) : {}), ...Object.fromEntries(Object.entries(shown.build).filter(([, v]) => v !== null)), moveLevel: shown.grid.moveLevel,
+      potential: playedPotential(shown.build, roster),
     });
   } catch {
     return "";
