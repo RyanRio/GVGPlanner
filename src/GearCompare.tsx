@@ -103,7 +103,7 @@ export default function GearCompare({ kit, gc, memberSlug, memberName, sets, tea
     <section className="gear-compare">
       <h3>Compare gear</h3>
       <p className="helper">
-        Damage of every attack with each set, from {memberName}'s roster, builds and grids. Change a piece on either side to try a roll before you use it; nothing is saved until you press Save.
+        Damage of {memberName}'s attacks with each set. Nothing is saved until you press Save.
       </p>
       <div className="gear-compare-controls">
         <label className="field wide"><span>Team</span>

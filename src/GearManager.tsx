@@ -11,6 +11,7 @@ import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-eng
 import GearCompare from "./GearCompare";
 import { GearSlotEditor } from "./GearSlotEditor";
 import type { BuildAccess } from "./lib/member-builds-data";
+import { useDeveloperMode } from "./lib/settings";
 import type { TeamTemplate } from "./lib/team-planning";
 import type { ImportedMember } from "./types";
 
@@ -58,6 +59,7 @@ function useGearKit() {
 }
 
 export default function GearManager({ members, catalog, access, teams, isAdmin, leaderType, onChanged, store, onMember, initialMember }: Props) {
+  const developer = useDeveloperMode();
   const me = access.mySlug;
   const [memberSlug, setMemberSlug] = useState(initialMember ?? me ?? members[0]?.id ?? "");
   const [editing, setEditing] = useState<GearSet | null>(null);
@@ -140,7 +142,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
       {attackTeams.length > 0 && memberSlug && (
         <section className="build-group">
           <h3>Gear per team ({memberName(memberSlug)})</h3>
-          <p className="helper">The gym default is the same for every member and is used only where the member has no gear of their own for the team.</p>
+          {developer && <p className="helper">The gym default is the same for every member and is used only where the member has no gear of their own for the team.</p>}
           <div className="catalog-table-wrap">
             <table className="data-table gear-team-table">
               <thead><tr><th>Team</th><th>Gear used</th><th>Gym default</th></tr></thead>
@@ -189,7 +191,7 @@ function GymGearSets({ gc, leaderType, canCopy, onCopy }: { gc: EngineGearCatalo
   return (
     <section className="build-group">
       <h3>Gym default sets</h3>
-      <p className="helper">Example gear for planning, not anyone's real gear: 30% moves or 30% sync moves while the type's weather, terrain or zone is up, for pairs with that type's theme skill.</p>
+      <p className="helper">Example gear, not anyone's real gear: 30% moves or 30% sync moves while the type's weather, terrain or zone is up, for pairs with that type's theme skill.</p>
       <div className="build-toolbar">
         <label className="field"><span>Type</span>
           <select value={typeId} onChange={(e) => setTypeId(Number(e.target.value))}>{GEAR_TYPE_NAMES.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}</select></label>
@@ -242,6 +244,7 @@ function GearSetEditor({ initial, kit, gc, teams, catalog, leaderType, title, bu
 function GearPreview({ set, kit, gc, teams, catalog, leaderType }: {
   set: GearSet; kit: BattleKit; gc: EngineGearCatalog; teams: GearTeam[]; catalog: Props["catalog"]; leaderType: string | null;
 }) {
+  const developer = useDeveloperMode();
   const [teamId, setTeamId] = useState(teams[0]?.id ?? "");
   const team = teams.find((t) => t.id === teamId) ?? null;
   const [typeId, setTypeId] = useState<number | null>(null);
@@ -279,14 +282,14 @@ function GearPreview({ set, kit, gc, teams, catalog, leaderType }: {
               <article key={gvgId} className="build-card">
                 <strong>{label}</strong>
                 <p>{resolvedGearText(g, kit.engine.gearConditionText)}</p>
-                <small className="muted-text">Other stats: {(["hp", "defense", "specialDefense", "speed"] as const).map((k) => `${gearStatLabel(k)} +${g.stats[k]}`).join(", ")} (not used for damage){g.storedOnly.length ? `; not modelled: ${g.storedOnly.join(", ")}` : ""}</small>
-                <ul className="gear-lines">{g.trace.map((line) => <li key={line}>{line}</li>)}</ul>
+                {developer && <><small className="muted-text">Other stats: {(["hp", "defense", "specialDefense", "speed"] as const).map((k) => `${gearStatLabel(k)} +${g.stats[k]}`).join(", ")} (not used for damage){g.storedOnly.length ? `; not modelled: ${g.storedOnly.join(", ")}` : ""}</small>
+                <ul className="gear-lines">{g.trace.map((line) => <li key={line}>{line}</li>)}</ul></>}
               </article>
             );
           })}
         </div>
       )}
-      <p className="helper">Move and sync effects with conditions (category, type, critical hit, target status, weather/terrain/zone, user HP) are checked on every action in the damage check and simulator.</p>
+      {developer && <p className="helper">Move and sync effects with conditions (category, type, critical hit, target status, weather/terrain/zone, user HP) are checked on every action in the damage check and simulator.</p>}
     </section>
   );
 }

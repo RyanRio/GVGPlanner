@@ -209,7 +209,7 @@ function BuildEditor({
             {b.luckySkillId && !kit?.engine.LUCKY_SKILLS.some((s) => s.id === b.luckySkillId) && <option value={b.luckySkillId}>Lucky skill {b.luckySkillId}</option>}
           </select></label>
       </div>
-      {b.memberSlug === null && <p className="helper">Everyone's damage checks use the gym's default build unless they saved their own. On “Each member's own”, a value follows whoever runs the pair; set them all to use the build for members who don't own the pair.
+      {b.memberSlug === null && <p className="helper">“Each member's own” follows whoever runs the pair.
         {" "}<button className="ghost-button" type="button" disabled={!pair} onClick={() => setB((prev) => ({ ...prev, moveLevel: 5, superawakening: 0, isEx: pair!.exAvailable, exRoleUnlocked: pair!.exAvailable && hasExRole }))}>Set to 5/5{pair?.exAvailable === false ? "" : hasExRole ? ", EX and EX role" : " and EX"}</button></p>}
       <label className="field"><span>Notes</span><input value={b.notes} maxLength={500} onChange={(e) => set("notes", e.target.value)} /></label>
       <details className="build-gear" open={hasGear(initial.gear)}>

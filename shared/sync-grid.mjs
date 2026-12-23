@@ -18,7 +18,7 @@ export const hexDistance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y 
 export const adjacent = (a, b) => hexDistance(a, b) === 1;
 export const isFreeCell = (cell) => cell.energyCost === 0;
 /** Why tapping a free cell does nothing: it needs no neighbour and no energy, only its move level. */
-const freeCellReason = (cell, moveLevel) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel}` : "Free cell: always on");
+const freeCellReason = (cell, moveLevel) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel} (this grid is at ${moveLevel})` : "Free cell: always on");
 
 /** Cell ids reachable from the 0-energy roots through `active` cells. */
 function reachableIds(active) {

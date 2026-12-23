@@ -1182,7 +1182,8 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .sg-mode { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
 .sg-mode button { min-height: 36px; padding: 0 10px; border: 0; background: var(--surface); color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
 .sg-mode button.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
-.sg-problems, .sg-notice { margin: 0; }
+.sg-problems { margin: 0; }
+.sg-hint.sg-notice { right: 8px; justify-self: start; width: fit-content; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.85rem; }
 .sg-problems .link-button { margin-left: 6px; color: var(--accent); font-size: inherit; }
 .sg-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
 .sg-map { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
@@ -1205,6 +1206,7 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .sg-cell.is-on .sg-label, .sg-cell.is-on .sg-cost { fill: var(--surface); }
 .sg-cell.is-free polygon { stroke-dasharray: 3 2; }
 .sg-cell.is-locked { opacity: 0.35; }
+.sg-cell.is-locked.is-free { opacity: 0.6; }
 .sg-cell.is-problem polygon { stroke: var(--danger); stroke-width: 4; stroke-dasharray: 5 3; }
 .sg-cell.is-focused polygon, .sg-cell:focus-visible polygon { stroke: var(--accent); stroke-width: 4; }
 .sg-detail { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: 0.88rem; }
@@ -1222,7 +1224,7 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .sg-link-row .field { flex: 1; min-width: 0; }
 .sg-link-row input { width: 100%; min-width: 0; }
 @media (max-width: 760px) {
-  .sg-hint { display: none; }
+  .sg-hint:not(.sg-notice) { display: none; }
   .sg-body { grid-template-columns: minmax(0, 1fr); }
   .sg-map svg { height: 56vh; }
 }
