@@ -90,6 +90,7 @@ export default function BattlePlanner({
   isAdmin,
   isGuest = false,
   onGuestRefresh,
+  onRosterChanged,
   view,
   visible,
   onDirtyChange,
@@ -103,6 +104,7 @@ export default function BattlePlanner({
   /** Anonymised read-only view: no discussion and no live channel. */
   isGuest?: boolean;
   onGuestRefresh?: () => Promise<void>;
+  onRosterChanged: () => Promise<void>;
   view: BattleView;
   visible: boolean;
   onDirtyChange?: (dirty: boolean) => void;
@@ -826,6 +828,10 @@ export default function BattlePlanner({
           members={members}
           catalog={catalog}
           isAdmin={isAdmin}
+          slot={slot}
+          circuit={circuit}
+          onSelectBattle={selectBattle}
+          onRosterChanged={onRosterChanged}
         />
       ) : view === "outlook" ? (
         <Outlook

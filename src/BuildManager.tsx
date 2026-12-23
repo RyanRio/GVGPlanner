@@ -5,8 +5,7 @@ import { ANY_TYPE, buildPairGroups, GENERALISTS, type BuildFilter, type BuildSco
 import type { TeamTemplate } from "./lib/team-planning";
 import { pokemonTypes, type TypePairEntry } from "./lib/type-pair-catalog";
 import type { BuildAccess } from "./lib/member-builds-data";
-import { shortLabel } from "./TeamEditor";
-import { PairPortrait } from "./TeamPreview";
+import { PairTile } from "./PairTile";
 import type { ImportedMember, PairCatalog } from "./types";
 
 export default function BuildManager({ leaderType, leaderTypes, teams, typeCatalog, members, catalog, access, isAdmin, onOpenBuild }: {
@@ -75,14 +74,11 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
               const status = [gym ? "gym build" : "", own ? `${own} member build${own === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
               return (
                 <li key={p.pairId}>
-                  <button type="button" className="pair-tile" title={`${p.label}${status ? ` (${status})` : ""}`} aria-label={`${p.label}, ${status || "no builds"}`}
+                  <PairTile pair={p} detail={p.pokemonName} title={`${p.label}${status ? ` (${status})` : ""}`} label={`${p.label}, ${status || "no builds"}`}
                     onClick={() => onOpenBuild({ pairId: p.pairId, start: "list" })}>
-                    <PairPortrait pair={p} />
-                    <span>{shortLabel(p)}</span>
-                    <small>{p.pokemonName}</small>
                     {gym && <b className="pair-tile-gym">Gym</b>}
                     {own > 0 && <b className="pair-tile-count">{own}</b>}
-                  </button>
+                  </PairTile>
                 </li>
               );
             })}

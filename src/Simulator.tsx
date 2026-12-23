@@ -46,6 +46,9 @@ export default function Simulator(props: TeamSetupProps & {
   const [estimatePlan, setEstimatePlan] = useState<{ text: string; changed: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const { team, slots, battle, center, side, tickets, ticketTable, enemySetup, circuit, gear } = setup;
+  // The selected circuit can change elsewhere on the page while a battle runs; the battle keeps the one it started with.
+  const [startedCircuit, setStartedCircuit] = useState<number | null>(null);
+  const battleCircuit = session && startedCircuit !== null ? startedCircuit : circuit;
 
   async function reloadSaved() {
     try { setSaved(await fetchSimulations(props.challenge.id, props.slot)); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -66,7 +69,7 @@ export default function Simulator(props: TeamSetupProps & {
         loadBattleKit(),
       ]);
       const { session: s, ...rest } = result;
-      setKit(k); setSession(s); setStarted(rest); setPreview(null); setSavedId(null); setEstimatePlan(null);
+      setKit(k); setSession(s); setStartedCircuit(circuit); setStarted(rest); setPreview(null); setSavedId(null); setEstimatePlan(null);
       setSimName(`${team?.name ?? "Team"} · C${circuit} · ${tickets} tkt`);
     });
   }
@@ -75,7 +78,7 @@ export default function Simulator(props: TeamSetupProps & {
       const [s, k] = await Promise.all([sessionFromReference(JSON.parse(await file.text())), loadBattleKit()]);
       setKit(k); setSession(s);
       setStarted({ imported: true, labels: Object.fromEntries(s.builds.map((b) => [b.pair.id, b.pair.displayName])), data: k.manifest });
-      setPreview(null); setSavedId(null); setEstimatePlan(null); setSimName(file.name.replace(/\.json$/i, "").slice(0, 80));
+      setStartedCircuit(circuit); setPreview(null); setSavedId(null); setEstimatePlan(null); setSimName(file.name.replace(/\.json$/i, "").slice(0, 80));
     });
   }
   async function openSaved(sim: SavedSimulation) {
@@ -83,7 +86,7 @@ export default function Simulator(props: TeamSetupProps & {
       const [s, k] = await Promise.all([fetchSimulationReference(sim.id).then(sessionFromReference), loadBattleKit()]);
       setKit(k); setSession(s);
       setStarted({ imported: true, labels: Object.fromEntries(s.builds.map((b) => [b.pair.id, b.pair.displayName])), data: k.manifest });
-      setPreview(null); setSavedId(sim.id); setEstimatePlan(null); setSimName(sim.name);
+      setStartedCircuit(sim.circuit); setPreview(null); setSavedId(sim.id); setEstimatePlan(null); setSimName(sim.name);
     });
   }
 
@@ -96,7 +99,7 @@ export default function Simulator(props: TeamSetupProps & {
   }) : [];
   const unitDamage = simulationUnitDamage(perEnemy);
   const recorded = team ? teamDamage(team, props.cells, props.earlier)[tickets] : undefined;
-  const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === circuit && c.tickets === tickets) : undefined;
+  const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === props.slot && c.circuit === battleCircuit && c.tickets === tickets) : undefined;
   const imported = started && "imported" in started;
   // The engine targets the selected enemy, or the first one still on the field.
   const targetId = session && kit ? (() => { try { return kit.engine.selectedEnemy(session).id; } catch { return null; } })() : null;
@@ -133,7 +136,7 @@ export default function Simulator(props: TeamSetupProps & {
     await run(async () => {
       if (!kit || !session || !team) throw new Error("Start a battle from a team first.");
       const id = await saveSimulation({
-        challengeId: props.challenge.id, leaderSlot: props.slot, circuit, teamId: team.id,
+        challengeId: props.challenge.id, leaderSlot: props.slot, circuit: battleCircuit, teamId: team.id,
         memberId: setup.memberSlug ? props.access.memberIds.get(setup.memberSlug) ?? null : null, pairIds: setup.pairChoice, tickets,
         name: simName.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((sum, e) => sum + e.max, 0),
         battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: kit.engine.toReference(session),
@@ -144,12 +147,12 @@ export default function Simulator(props: TeamSetupProps & {
   }
   function planEstimate() {
     if (!team) return;
-    setEstimatePlan(estimateChange(`${team.name}, C${circuit}, ${tickets} ticket${tickets > 1 ? "s" : ""}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage));
+    setEstimatePlan(estimateChange(`${team.name}, C${battleCircuit}, ${tickets} ticket${tickets > 1 ? "s" : ""}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage));
   }
   async function applyEstimate() {
     await run(async () => {
       if (!team) return;
-      await saveCalculatedEstimate({ teamId: team.id, challengeId: props.challenge.id, leaderSlot: props.slot, circuit, tickets }, unitDamage, savedId);
+      await saveCalculatedEstimate({ teamId: team.id, challengeId: props.challenge.id, leaderSlot: props.slot, circuit: battleCircuit, tickets }, unitDamage, savedId);
       setEstimatePlan(null);
       await props.onEstimatesChanged();
     });
@@ -219,7 +222,7 @@ export default function Simulator(props: TeamSetupProps & {
               <button className="ghost-button" type="button" onClick={() => { setSession(null); setStarted(null); setPreview(null); }}>New battle</button>
             </div>
           </div>
-          {imported && <p className="helper">Imported battle: saved and compared as {team?.name ?? "the selected team"}, C{circuit}, {tickets} tickets (the selection above the battle).</p>}
+          {imported && <p className="helper">Imported battle: saved and compared as {team?.name ?? "the selected team"}, C{battleCircuit}, {tickets} tickets (the selection above the battle).</p>}
 
           <div className="sim-enemies">
             {session.enemies.map((e) => {

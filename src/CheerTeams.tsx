@@ -3,7 +3,8 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { coversType, fieldTeam, forAllTypes, typesLabel, type TeamTemplate } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
-import { newTeam, shortLabel, TeamEditor } from "./TeamEditor";
+import { newTeam, TeamEditor } from "./TeamEditor";
+import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
 
 /**

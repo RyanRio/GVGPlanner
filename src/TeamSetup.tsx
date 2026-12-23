@@ -3,9 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { buildSummary, defaultBuildFor, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
-import type { DamageCheckSlot, TeamGearInput } from "./lib/battle-engine";
+import { loadBattleKit, type DamageCheckSlot, type TeamGearInput } from "./lib/battle-engine";
+import { setTeamGear } from "./lib/gear-sets-data";
+import { LOWEST_STAT_RANK, MOST_REBUFF_RANKS, setupEffects, type SetupEffect } from "./lib/setup-effects";
+import type { TypePairEntry } from "./lib/type-pair-catalog";
+import { shortLabel } from "./lib/pair-label";
+import { AddToRoster } from "./AddToRoster";
 import { needsAffectedTarget } from "./lib/battle-engine-bridge";
-import { gearChoiceFor, gearChoiceText, gearTypeId } from "../shared/gear-sets.mjs";
+import { gearChoiceFor, gearChoiceText, gearMisfits, gearTypeId, gearTypeName, type GearSet } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import type { BuildAccess } from "./lib/member-builds-data";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -15,6 +20,9 @@ const ROSTER_ONLY = "";
 export interface TeamSetupProps {
   challenge: GymChallenge;
   slot: number;
+  /** Shared with Battle Plan's selected battle. */
+  circuit: number;
+  onCircuit: (circuit: number) => void;
   circuitCount: number;
   teams: TeamTemplate[];
   members: ImportedMember[];
@@ -24,22 +32,27 @@ export interface TeamSetupProps {
   isAdmin: boolean;
   /** Opens the build window; absent for guests, who can't read builds. */
   onOpenBuild?: OpenBuild;
+  typeCatalog: TypePairEntry[];
+  /** Reload builds and gear after a change made here. */
+  onBuildsChanged: () => Promise<void>;
+  onRosterChanged: () => Promise<void>;
 }
 
-export function useTeamSetup({ challenge, slot, circuitCount, teams, members, catalog, access, initialTeamId, isAdmin, onOpenBuild }: TeamSetupProps) {
+export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount, teams, members, catalog, access, initialTeamId, isAdmin, onOpenBuild, typeCatalog, onBuildsChanged, onRosterChanged }: TeamSetupProps) {
   const attackTeams = useMemo(() => teams.filter((t) => t.slots.length === 3), [teams]);
   const [teamId, setTeamId] = useState(initialTeamId && attackTeams.some((t) => t.id === initialTeamId) ? initialTeamId : attackTeams[0]?.id ?? "");
   const team = attackTeams.find((t) => t.id === teamId) ?? null;
   const fielders = useMemo(() => (team ? members.filter((m) => fieldTeam(team, m).status === "full") : []), [team, members]);
   const [memberSlug, setMemberSlug] = useState(access.mySlug ?? "");
   const member = members.find((m) => m.id === memberSlug) ?? null;
-  const [circuit, setCircuit] = useState(1);
   const [unitPosition, setUnitPosition] = useState<"center" | "sides">("center");
   const [tickets, setTickets] = useState<TicketCount>(3);
   const [defRank, setDefRank] = useState(0);
   const [spDefRank, setSpDefRank] = useState(0);
   const [rebuff, setRebuff] = useState(0);
   const [affected, setAffected] = useState(false);
+  const setupTeams = useMemo(() => teams.filter((t) => t.purpose === "setup" && t.slots.length > 0), [teams]);
+  const [setupTeamId, setSetupTeamId] = useState("");
   const [pairChoice, setPairChoice] = useState<string[]>([]);
   const [buildChoice, setBuildChoice] = useState<string[]>([]);
 
@@ -49,15 +62,18 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
     if (!members.some((m) => m.id === memberSlug)) setMemberSlug(fielders[0]?.id ?? members[0]?.id ?? "");
   }, [team, fielders, members, memberSlug]);
 
-  // Per slot: the pair the member fields (primary or alternate), and that member's default build for it.
+  // Per slot: the pair the member fields (primary or alternate), and that member's default build for it. Keyed by the
+  // pairs, so reloading rosters or builds doesn't undo what was picked.
+  const fielded = useMemo(() => {
+    const fit = team && member ? fieldTeam(team, member) : null;
+    return team ? team.slots.map((s, i) => fit?.slots[i]?.pairId ?? s.pairId) : [];
+  }, [team, member]);
+  const fieldedKey = fielded.join();
   useEffect(() => {
     if (!team) return;
-    const fit = member ? fieldTeam(team, member) : null;
-    const pairs = team.slots.map((s, i) => fit?.slots[i]?.pairId ?? s.pairId);
-    setPairChoice(pairs);
-    setBuildChoice(pairs.map((p) => defaultBuildFor(access.builds, memberSlug || null, p)?.id ?? ROSTER_ONLY));
-    // Saving a build must not reset the other slots; see below.
-  }, [team, member, memberSlug]);
+    setPairChoice(fielded);
+    setBuildChoice(fielded.map((p) => defaultBuildFor(access.builds, memberSlug || null, p)?.id ?? ROSTER_ONLY));
+  }, [team?.id, memberSlug, fieldedKey]);
   const buildsBefore = useRef(access.builds);
   useEffect(() => {
     const before = buildsBefore.current;
@@ -86,6 +102,18 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
   const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected }), [defRank, spDefRank, rebuff, affected]);
   // The member's gear for this team (Teams › Gear); "team's type" type gear takes the leader's weakness type.
+  const weaknessType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
+  const setupTeam = setupTeams.find((t) => t.id === setupTeamId) ?? null;
+  const effects = useMemo(() => (setupTeam ? setupEffects(setupTeam, weaknessType, catalog.byId, typeCatalog) : null), [setupTeam, weaknessType, catalog, typeCatalog]);
+  function chooseSetupTeam(id: string) {
+    setSetupTeamId(id);
+    const chosen = setupTeams.find((t) => t.id === id);
+    const e = chosen ? setupEffects(chosen, weaknessType, catalog.byId, typeCatalog) : null;
+    setDefRank(e?.defense.pairIds.length ? LOWEST_STAT_RANK : 0);
+    setSpDefRank(e?.specialDefense.pairIds.length ? LOWEST_STAT_RANK : 0);
+    setRebuff(e?.rebuff.pairIds.length ? MOST_REBUFF_RANKS : 0);
+    setAffected(Boolean(e?.affected.pairIds.length));
+  }
   const leaderType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? null;
   const gear: TeamGearInput | undefined = useMemo(() => (team && memberSlug
     ? { choice: gearChoiceFor({ sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug, teamId: team.id }), attackTypeId: gearTypeId(leaderType) }
@@ -93,8 +121,9 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
 
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
-    circuit, setCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected,
-    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild,
+    circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected,
+    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild, onBuildsChanged, onRosterChanged, catalog, weaknessType,
+    setupTeams, setupTeam, effects, chooseSetupTeam,
   };
 }
 export type TeamSetup = ReturnType<typeof useTeamSetup>;
@@ -129,6 +158,13 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
           <select value={s.tickets} onChange={(e) => s.setTickets(Number(e.target.value) as TicketCount)}>
             {[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}
           </select></label>
+        {s.setupTeams.length > 0 && (
+          <label className="field"><span>After setup team</span>
+            <select value={s.setupTeam?.id ?? ""} onChange={(e) => s.chooseSetupTeam(e.target.value)}>
+              <option value="">None</option>
+              {s.setupTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select></label>
+        )}
         <label className="field"><span>Def rank</span>
           <select value={s.defRank} onChange={(e) => s.setDefRank(Number(e.target.value))}>{rankOptions}</select></label>
         <label className="field"><span>Sp. Def rank</span>
@@ -144,10 +180,78 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
         {extra}
       </div>
       {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
-      <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>
+      {s.setupTeam && s.effects ? <SetupNote setup={s} /> : <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>}
       {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear tab.</p>}
+      <GearWarning setup={s} />
       <SlotPickers setup={s} />
     </>
+  );
+}
+
+/** What the chosen setup team filled in, and what that rests on. */
+function SetupNote({ setup: { setupTeam, effects, catalog, weaknessType, battle } }: { setup: TeamSetup }) {
+  if (!setupTeam || !effects) return null;
+  const names = (e: SetupEffect) => e.pairIds.map((id) => shortLabel(catalog.byId.get(id), id)).join(", ");
+  const part = (what: string, e: SetupEffect, stat = false) => (e.pairIds.length ? [`${what} (${names(e)}${stat && !e.allOpponents ? ", one opponent at a time" : ""})`] : []);
+  const parts = [
+    ...part(`Def ${LOWEST_STAT_RANK}`.replace("-", "−"), effects.defense, true), ...part(`Sp. Def ${LOWEST_STAT_RANK}`.replace("-", "−"), effects.specialDefense, true),
+    ...part(`${weaknessType} rebuff −${MOST_REBUFF_RANKS}`, effects.rebuff), ...(needsAffectedTarget(battle?.rule) ? part("status or interference", effects.affected) : []),
+  ];
+  return (
+    <p className="helper">
+      {parts.length ? <>Filled in the lowest ranks for what {setupTeam.name} can cause: {parts.join("; ")}. A real run may leave less, so change the values to match what your setup leaves.</>
+        : <>{setupTeam.name}'s pairs have no tags for lowering Def, Sp. Def or {weaknessType} rebuff, so nothing was filled in.</>}
+    </p>
+  );
+}
+
+/** Warns when the member's gear set doesn't suit the team, and offers their sets that do. */
+function GearWarning({ setup: s }: { setup: TeamSetup }) {
+  const [loaded, setLoaded] = useState<{ key: string; pairs: { typeId: number; themeIds?: number[] }[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const choice = s.gear?.choice;
+  const set = choice?.kind === "set" ? choice.set : null;
+  const own = (s.access.gearSets ?? []).filter((g) => g.memberSlug === s.memberSlug);
+  const key = s.pairChoice.join();
+  useEffect(() => {
+    if (!set || !key) return;
+    let stale = false;
+    loadBattleKit().then((kit) => {
+      const walk = kit.crosswalk(key.split(","));
+      const pairs = key.split(",").map((id) => kit.index.find((p) => p.id === walk.byGvgId.get(id)));
+      if (!stale && pairs.every((p) => p !== undefined)) setLoaded({ key, pairs });
+    }).catch(() => { /* the damage check itself reports missing battle data */ });
+    return () => { stale = true; };
+  }, [set, key]);
+  if (!set || !s.team || loaded?.key !== key) return null;
+  const misfits = (g: GearSet) => gearMisfits(g, loaded.pairs);
+  const problems = misfits(set);
+  if (!problems.length) return null;
+  // One reason per type or missing theme, naming every piece it applies to.
+  const pieces = (match: (p: (typeof problems)[number]) => boolean) => problems.filter(match).map((p) => p.slot).join(" and ");
+  const reasons = [
+    ...[...new Set(problems.flatMap((p) => p.typeId ?? []))].map((id) => `no pair here is ${gearTypeName(id)} type, so its type gear (${pieces((p) => p.typeId === id)}) gives only half its stats`),
+    ...problems.filter((p) => p.reason === "theme").map((p) => `no pair here has the ${p.slot}'s themes, so it does nothing`),
+  ];
+  const better = own.filter((g) => g.id !== set.id && misfits(g).length === 0);
+  const canWrite = s.isAdmin || s.memberSlug === s.access.mySlug;
+  const use = async (g: GearSet) => {
+    setBusy(true);
+    try { await setTeamGear(s.memberSlug, s.team!.id, g.id, s.access.memberIds); await s.onBuildsChanged(); setError(""); }
+    catch (e) { setError(e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="gear-warning">
+      <p className="warning">
+        "{set.name}" doesn't fully suit this team: {reasons.join("; ")}.
+        {!better.length && ` ${s.member?.displayName ?? "This member"} has no other set that suits it better.`}
+      </p>
+      {canWrite && better.length > 0 && (
+        <div className="button-row">{better.map((g) => <button key={g.id} type="button" className="ghost-button" disabled={busy} onClick={() => void use(g)}>Use "{g.name}" for this team</button>)}</div>
+      )}
+      {error && <p className="warning" role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -174,6 +278,9 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
             )}
             <strong>{s.label(pairId)}</strong>
             <small className={owned ? "" : "warning"}>{owned ? `Roster: move level ${owned.syncLevel}${owned.isEx ? " EX" : ""}` : `Not on ${s.member?.displayName ?? "this member"}'s roster`}</small>
+            {!owned && s.member && s.onOpenBuild && (s.isAdmin || s.member.id === s.access.mySlug) && s.catalog.byId.has(pairId) && (
+              <AddToRoster key={`${s.member.id}:${pairId}`} pair={s.catalog.byId.get(pairId)!} member={s.member} memberId={s.access.memberIds.get(s.member.id)} onAdded={s.onRosterChanged} />
+            )}
             <label className="field"><span>Build</span>
               <select value={s.buildChoice[i] ?? ROSTER_ONLY} onChange={(e) => { const next = [...s.buildChoice]; next[i] = e.target.value; s.setBuildChoice(next); }}>
                 <option value={ROSTER_ONLY}>Roster only (no saved build)</option>

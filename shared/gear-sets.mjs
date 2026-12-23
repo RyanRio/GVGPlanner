@@ -91,6 +91,20 @@ export function gearChoiceText(choice) {
   return choice.via === "team" ? "the builds' manual gear numbers (chosen for this team)" : "the builds' manual gear numbers (no gear set)";
 }
 
+/**
+ * Pieces of a set that don't suit a team's pairs ({ typeId, themeIds? }): type gear of a type no pair has (everyone gets
+ * the 50% mismatch rate, BattlePlanner docs/GEAR.md), and skill gear whose themes no pair has (it does nothing). Type gear
+ * of "the team's type" isn't judged, nor skill gear when a pair's themes aren't known.
+ */
+export function gearMisfits(set, pairs) {
+  return GEAR_SLOTS.flatMap((slot) => {
+    const p = set.slots?.[slot];
+    if (p?.kind === "type" && p.typeId && !pairs.some((x) => x.typeId === p.typeId)) return [{ slot, reason: "type", typeId: p.typeId }];
+    if (p?.kind === "skill" && pairs.every((x) => x.themeIds) && !pairs.some((x) => x.themeIds.some((id) => p.themeIds.includes(id)))) return [{ slot, reason: "theme" }];
+    return [];
+  });
+}
+
 /** A team template's attack type id for "the team's type" type gear: its only type, else null. */
 export const teamAttackTypeId = (team) => (team?.types?.length === 1 ? gearTypeId(team.types[0]) : null);
 

@@ -1,6 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { MemberBuild, OpenBuild } from "./lib/battle-builds";
-import type { CatalogPair, GymChallenge, PairCatalog } from "./types";
+import type { GymChallenge, PairCatalog } from "./types";
+import { shortLabel } from "./lib/pair-label";
+import { filterPairs, NO_FILTER } from "./lib/roster-edit";
+import { PairTile } from "./PairTile";
+import { TeamPreview } from "./TeamPreview";
 import { entryRebuffs, entrySupports, extraRoleLabels, extraRolesOf, isGeneralistSection, pokemonTypes, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageProfile, forAllTypes, typesLabel, type TeamPurpose, type TeamTemplate } from "./lib/team-planning";
 
@@ -21,15 +25,8 @@ export function newTeam(types: string[], purpose: TeamPurpose = "attack"): TeamT
   };
 }
 
-export function shortLabel(pair: CatalogPair | undefined, fallback = "") {
-  if (!pair) return fallback;
-  const alt = pair.trainerAlt
-    .replace("Arc Suit", "Arc").replace(/^Sygna Suit.*/, "SS").replace("Champion", "NC").replace("Special Costume", "SC")
-    .replace(/Anniversary \d{4}/, "Anni").replace(/Holiday \d{4}/, "Hol").replace(/^Alt\.?.*/, "Alt");
-  return `${alt ? `${alt} ` : ""}${pair.trainerName}`;
-}
-
-type Option = { id: string; label: string };
+/** detail: what the pair does here ("special, +rebuff"). */
+type Option = { id: string; detail: string };
 type Group = { label: string; options: Option[] };
 
 /**
@@ -40,7 +37,7 @@ type Group = { label: string; options: Option[] };
  */
 function useGroups(team: TeamTemplate, catalog: PairCatalog, typeCatalog: TypePairEntry[]): Group[] {
   return useMemo(() => {
-    const label = (id: string, extra = "") => `${catalog.byId.get(id)?.label ?? id}${extra ? ` · ${extra}` : ""}`;
+    const label = (id: string) => catalog.byId.get(id)?.label ?? id;
     const seen = new Set<string>();
     const group = (name: string, items: Option[]): Group => ({
       label: name,
@@ -50,10 +47,10 @@ function useGroups(team: TeamTemplate, catalog: PairCatalog, typeCatalog: TypePa
     const sorted = (entries: TypePairEntry[]) =>
       [...entries].sort((a, b) => rank(a.damageCategory) - rank(b.damageCategory) || label(a.pairId).localeCompare(label(b.pairId)));
     const typed = (entries: TypePairEntry[], showSection = false) =>
-      sorted(entries).map((e) => ({ id: e.pairId, label: label(e.pairId, [categoryLabel[e.damageCategory], ...extraRolesOf(e).map((r) => `+${extraRoleLabels[r]}`), showSection ? e.usefulType : ""].filter(Boolean).join(", ")) }));
+      sorted(entries).map((e) => ({ id: e.pairId, detail: [categoryLabel[e.damageCategory], ...extraRolesOf(e).map((r) => `+${extraRoleLabels[r]}`), showSection ? e.usefulType : ""].filter(Boolean).join(", ") }));
     const section = (name: string) => typeCatalog.filter((e) => e.usefulType === name);
     const generalists = (["Physical break", "Special break", "Support & debuff", "Cheer"] as const)
-      .map((name) => group(name, section(name).map((e) => ({ id: e.pairId, label: label(e.pairId, e.notes.slice(0, 40)) }))));
+      .map((name) => group(name, section(name).map((e) => ({ id: e.pairId, detail: e.notes.slice(0, 40) }))));
     const typeGroups = team.types.map((t) => group(`${t} pairs`, typed(section(t))));
     const groups = !forAllTypes(team)
       ? team.purpose === "attack" ? [...typeGroups, ...generalists] : [...generalists, ...typeGroups]
@@ -105,7 +102,23 @@ export function TeamEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const groups = useGroups(team, catalog, typeCatalog);
-  const listed = new Set(groups.flatMap((g) => g.options.map((o) => o.id)));
+  const [picking, setPicking] = useState<number | null>(() => (initial.slots.some((s) => s.pairId) ? null : 0));
+  const [query, setQuery] = useState("");
+  const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const shownGroups = useMemo<Group[]>(() => {
+    if (!query.trim()) return groups;
+    const options = filterPairs(catalog.byId.values(), { ...NO_FILTER, query }, new Map(), new Map()).map((p) => ({ id: p.pairId, detail: p.type }));
+    return options.length ? [{ label: "Matches from every pair", options }] : [];
+  }, [groups, query, catalog]);
+  /** Fill the open slot, then move on to the next empty one. */
+  function pick(index: number, pairId: string) {
+    const slots = team.slots.map((x, j) => (j === index && x.pairId !== pairId ? { pairId, alternates: [] } : x));
+    setTeam((t) => ({ ...t, slots }));
+    const next = [1, 2].map((n) => (index + n) % 3).find((j) => !slots[j]!.pairId) ?? null;
+    setPicking(pairId ? next : index);
+    setQuery("");
+    if (pairId && next === null) slotRefs.current[index]?.focus();
+  }
   const chosen = team.slots.filter((s) => s.pairId);
   const autoName = chosen.map((s) => shortLabel(catalog.byId.get(s.pairId), s.pairId)).join(" + ");
   const profile = damageProfile(team, typeCatalog, catalog.byId);
@@ -151,24 +164,13 @@ export function TeamEditor({
       <div className="slot-editor">
         {team.slots.map((s, i) => (
           <div className="slot-editor-pair" key={i}>
-          <label className="field">
-            <span>Pair {i + 1}</span>
-            <select
-              value={s.pairId}
-              onChange={(e) => setTeam((t) => ({ ...t, slots: t.slots.map((x, j) => (j === i ? { pairId: e.target.value, alternates: [] } : x)) }))}
-            >
-              <option value="">— none —</option>
-              {s.pairId && !listed.has(s.pairId) && <option value={s.pairId}>{catalog.byId.get(s.pairId)?.label ?? s.pairId} (current)</option>}
-              {groups.map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.options.filter((o) => o.id === s.pairId || !team.slots.some((x) => x.pairId === o.id)).map((o) => (
-                    <option key={o.id} value={o.id}>{o.label}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            {s.alternates.length > 0 && <small>or {s.alternates.map((a) => shortLabel(catalog.byId.get(a), a)).join(", ")}</small>}
-          </label>
+          <span className="slot-editor-label">Pair {i + 1}</span>
+          <button type="button" ref={(el) => { slotRefs.current[i] = el; }} className={`slot-pick ${picking === i ? "open" : ""}`} aria-expanded={picking === i}
+            aria-label={`Pair ${i + 1}: ${s.pairId ? catalog.byId.get(s.pairId)?.label ?? s.pairId : "choose a pair"}`}
+            onClick={() => { setPicking(picking === i ? null : i); setQuery(""); }}>
+            {s.pairId ? <><TeamPreview team={[s.pairId]} catalog={catalog} /><span>{catalog.byId.get(s.pairId)?.label ?? s.pairId}</span></> : <span className="muted-text">Choose a pair</span>}
+          </button>
+          {s.alternates.length > 0 && <small className="muted-text">or {s.alternates.map((a) => shortLabel(catalog.byId.get(a), a)).join(", ")}</small>}
           {s.pairId && onOpenBuild && (() => {
             const saved = builds.filter((b) => b.pairId === s.pairId);
             const hasGym = saved.some((b) => b.memberSlug === null);
@@ -182,6 +184,32 @@ export function TeamEditor({
           </div>
         ))}
       </div>
+      {picking !== null && (
+        <div className="pair-picker" role="group" aria-label={`Choose pair ${picking + 1}`}>
+          <div className="build-toolbar">
+            <label className="field"><span>Choose pair {picking + 1}, or search every pair</span>
+              <input type="search" value={query} placeholder="Trainer, Pokémon, outfit, role…" onChange={(e) => setQuery(e.target.value)} /></label>
+            <div className="button-row">
+              {team.slots[picking]!.pairId && <button type="button" className="ghost-button" onClick={() => pick(picking, "")}>Remove pair</button>}
+              <button type="button" className="ghost-button" onClick={() => { slotRefs.current[picking]?.focus(); setPicking(null); }}>Close</button>
+            </div>
+          </div>
+          <div className="pair-picker-groups">
+            {shownGroups.map((g) => {
+              const options = g.options.filter((o) => catalog.byId.has(o.id) && !team.slots.some((x, j) => j !== picking && x.pairId === o.id));
+              return options.length > 0 && (
+                <section key={g.label} className="build-group">
+                  <h3>{g.label}</h3>
+                  <ul className="pair-tiles">
+                    {options.map((o) => <li key={o.id}><PairTile pair={catalog.byId.get(o.id)!} detail={o.detail} selected={team.slots[picking]!.pairId === o.id} onClick={() => pick(picking, o.id)} /></li>)}
+                  </ul>
+                </section>
+              );
+            })}
+            {!shownGroups.length && <p className="empty-state">{query.trim() ? "No pairs match." : "No relevant pairs yet. Search every pair instead."}</p>}
+          </div>
+        </div>
+      )}
       {chosen.length > 0 && team.purpose === "attack" && (
         <p className="helper fit-line">
           Deals {profile.unknown ? "an unknown kind of" : profile.physical && profile.special ? "physical and special" : profile.physical ? "physical" : "special"} damage ·
@@ -202,7 +230,6 @@ export function TeamEditor({
       {!typeCatalog.some((e) => isGeneralistSection(e.usefulType)) && (
         <p className="helper">No break, support or cheer pairs are in the Pair Catalog yet. Add them there and they'll be offered here.</p>
       )}
-      {groups.length === 0 && <p className="warning">No relevant pairs yet: add {typesLabel(team)} pairs in the Pair Catalog.</p>}
       {error && <p className="warning">{error}</p>}
       <div className="button-row">
         <button className="primary-button" type="button" disabled={!chosen.length || busy} onClick={() => void save(false)}>{busy ? "Saving…" : "Save team"}</button>

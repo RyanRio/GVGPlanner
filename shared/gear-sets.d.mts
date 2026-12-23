@@ -37,6 +37,7 @@ export function copyGearSet(source: GearSet, memberSlug: string, sourceOwner: st
 export function gearSetProblems(set: GearSet): string[];
 export function gearChoiceFor(input: { sets: readonly GearSet[]; choices: readonly TeamGearChoice[]; memberSlug: string | null; teamId: string | null }): GearChoice;
 export function gearChoiceText(choice: GearChoice): string;
+export function gearMisfits(set: Pick<GearSet, "slots">, pairs: ReadonlyArray<{ typeId: number; themeIds?: readonly number[] }>): Array<{ slot: GearSlotName; reason: "type" | "theme"; typeId?: number }>;
 export function teamAttackTypeId(team: { types?: string[] } | null | undefined): number | null;
 export function parseGearStats(text: string): Array<{ stat: GearStatKey; value: number }>;
 export function gearStatsText(stats: ReadonlyArray<{ stat: string; value: number }>): string;
