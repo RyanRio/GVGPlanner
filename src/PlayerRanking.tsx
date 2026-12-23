@@ -12,7 +12,7 @@ import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 
 export const MOST_PINS = 3;
-export const SCORE_TEXT = `one sync and ${MOVES_PER_SYNC} of the best move, by the team's best attacker`;
+export const SCORE_TEXT = `one sync and ${MOVES_PER_SYNC} of the best move from each damage dealer, on all three opponents`;
 export interface RankedPlayer extends PlayerInput { member: ImportedMember }
 type Battle = Pick<IdealCheckInput, "unit" | "battle" | "syncBuffs">;
 
@@ -37,7 +37,7 @@ export function PlayerRanking({ players, members, battle, chosen, onChoose, pins
   const width = (n: number) => ({ width: `${(n / most) * 100}%` });
   return (
     <aside className="ranking" aria-label="Players">
-      <div className="rot-legend" title={`Average rolls: ${SCORE_TEXT}`}><span className="center">Sync</span><span className="sides">{MOVES_PER_SYNC} moves</span></div>
+      <div className="rot-legend" title={`Average rolls: ${SCORE_TEXT}`}><span className="center">Center</span><span className="sides">Sides</span></div>
       <ol className="ranking-rows">
         {rows.map(({ p, result }) => {
           const id = p.member.id, pinned = pins.includes(id), levels = slotLevels(p.slots);
@@ -47,7 +47,7 @@ export function PlayerRanking({ players, members, battle, chosen, onChoose, pins
                 <strong>{nameOf(p.member)}</strong>
                 <span className="ranking-total">{!result ? "…" : "error" in result ? "" : formatDamage(result.damage)}</span>
                 {result && "error" in result ? <span className="rot-row-error">{result.error}</span>
-                  : <span className="rot-row-bar">{result && result.damage > 0 && <><span className="center" style={width(result.sync)} /><span className="sides" style={width(result.damage - result.sync)} /></>}</span>}
+                  : <span className="rot-row-bar">{result && result.damage > 0 && <><span className="center" style={width(result.center)} />{result.sides > 0 && <span className="sides" style={width(result.sides)} />}</>}</span>}
                 <span className="ranking-levels">{p.slots.map((s, i) => <span key={s.pairId} title={s.build ? undefined : "No build, so no grid or lucky skill"}><TeamPreview team={[s.pairId]} catalog={catalog} />{levels[i]}/5{s.build ? "" : "*"}</span>)}</span>
               </button>
               <button type="button" className="ghost-button ranking-pin" aria-pressed={pinned} aria-label={`${pinned ? "Unpin" : "Pin"} ${p.member.displayName}`}

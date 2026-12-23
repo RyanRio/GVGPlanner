@@ -27,7 +27,7 @@ const UNRULED_CIRCUITS = 3;
 export type Blocked = "" | "physical" | "special";
 /** One lineup at one member's levels against one weakness type, for the engine. */
 export interface ForecastQuery { key: string; pairIds: string[]; levels: number[]; weaknessType: string; blocked: Blocked }
-export interface Forecast { attacker: string; sync: number; move: number; damage: number }
+export interface Forecast { attackers: string[]; sync: number; move: number; damage: number }
 /** Results by query key; null = no attack that counts, or no battle data for a pair. A missing key = not worked out. */
 export type Forecasts = ReadonlyMap<string, Forecast | null>;
 

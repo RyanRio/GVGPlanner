@@ -27,7 +27,7 @@ const input = (members: ImportedMember[], patch: Partial<RoleInput> = {}): RoleI
   ({ challenge, plan: plan(), members, templates, typeCatalog: [], catalog, cells: summarizeChallenge(challenge, plan(), []), ...patch });
 /** A stand-in engine: damage follows the sum of the move levels. */
 const engine = (i: RoleInput, factor: (type: string) => number = () => 1) =>
-  new Map(forecastQueries(i).map((q): [string, Forecast] => [q.key, { attacker: q.pairIds[0]!, sync: 0, move: 0, damage: q.levels.reduce((s, l) => s + l, 0) * factor(q.weaknessType) }]));
+  new Map(forecastQueries(i).map((q): [string, Forecast] => [q.key, { attackers: [q.pairIds[0]!], sync: 0, move: 0, damage: q.levels.reduce((s, l) => s + l, 0) * factor(q.weaknessType) }]));
 const propose = (i: RoleInput, earlyPlayers = 1, keepExisting = false) => proposeRoles(i, engine(i), { earlyPlayers, keepExisting });
 
 test("early circuits end where the rules begin, and the usual early group can do them in a day", () => {

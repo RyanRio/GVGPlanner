@@ -82,14 +82,31 @@ test("levels come from the roster", { skip }, async () => {
   assert.match(gridCutText({ label: "A", build: { name: "Mine" } as never }, { settings: { moveLevel: 2 }, sources: { moveLevel: "build" } } as never, 1), /in the build "Mine", so 1 grid cell /);
 });
 
-test("the ranking figure is one sync and two of the best move, average rolls", { skip }, async () => {
+const average = (r: { min: number; max: number }) => (Math.min(r.min, DAMAGE_CAP) + Math.min(r.max, DAMAGE_CAP)) / 2;
+/** One sync and two of the best move of a pair, from the attacks the page shows: on the center and on the sides. */
+const counted = (attacks: ReturnType<typeof sabi>) => {
+  const rows = attacks.map((a) => ({ kind: a.attack.kind, each: average(a.attack.kind === "sync" ? a.first! : a.later ?? a.first!), hit: a.targetsHit }));
+  const move = rows.filter((r) => r.kind === "move").reduce((a, b) => (b.each * b.hit > a.each * a.hit ? b : a)), sync = rows.find((r) => r.kind === "sync")!;
+  return { center: sync.each + 2 * move.each, sides: sync.each * (sync.hit - 1) + 2 * move.each * (move.hit - 1) };
+};
+test("the ranking figure is one sync and two of the best move, on every opponent hit", { skip }, async () => {
   const input = { slots: slots(), unit: unit(), battle: { rule: null, units: [unit()] }, syncBuffs: 5 };
-  const score = await runTeamScore(input, kit!), attacks = sabi(await runIdealCheck(input, kit!));
-  const average = (r: { min: number; max: number }) => (Math.min(r.min, DAMAGE_CAP) + Math.min(r.max, DAMAGE_CAP)) / 2;
-  assert.equal(score.index, 0);
-  assert.equal(score.sync, average(attacks[0]!.first!));
-  assert.equal(score.move, Math.max(...attacks.slice(1).map((a) => average(a.later ?? a.first!))));
-  assert.equal(score.damage, score.sync + 2 * score.move);
+  const score = await runTeamScore(input, kit!), own = counted(sabi(await runIdealCheck(input, kit!)));
+  assert.deepEqual(score.dealers, [0]);
+  assert.ok(Math.abs(score.center - own.center) < 1 && Math.abs(score.sides - own.sides) < 1);
+  assert.equal(score.damage, score.center + score.sides);
+});
+test("two damage dealers both count: Arc Suit Brock on one opponent, Perrin on all", { skip }, async () => {
+  const ids = ["002|0095|2", "237|0058", "258|0500"], rock = unit({ weakness: "Rock" });
+  const input = (levels: number[]) => ({ slots: ids.map((pairId, i): DamageCheckSlot => ({ ...slots()[0]!, pairId, label: pairId, roster: atLevel(null, pairId, levels[i]!) as ImportedPair, build: { ...newBuild(pairId, null), potential: 20 } })),
+    unit: rock, battle: { rule: null, units: [rock] }, syncBuffs: 5 });
+  const full = input([5, 5, 5]), score = await runTeamScore(full, kit!), { pairs } = await runIdealCheck(full, kit!);
+  const [brock, perrin] = [0, 1].map((i) => counted(pairs.find((p) => p.pairId === ids[i])!.attacks));
+  assert.deepEqual([...score.dealers].sort(), [0, 1]);
+  assert.ok(Math.abs(score.damage - (brock!.center + brock!.sides + perrin!.center + perrin!.sides)) < 1);
+  assert.ok(brock!.center > perrin!.center && perrin!.sides > brock!.sides);
+  // Less investment in either one lowers the figure.
+  for (const levels of [[1, 5, 5], [5, 1, 5]]) assert.ok((await runTeamScore(input(levels), kit!)).damage < score.damage);
 });
 
 const team = { id: "t", name: "T", types: [], purpose: "attack", slots: IDS.map((pairId) => ({ pairId, alternates: [] })) } as never;

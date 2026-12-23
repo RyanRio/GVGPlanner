@@ -71,7 +71,7 @@ export default function TeamPlayerGrid({ challenge, slot, circuit, onCircuit, ci
           </tbody>
         </table>
       </div>
-      <p className="helper">Prepared damage to the center: {SCORE_TEXT}. Levels are below it, and each player's best team is outlined. Pick a cell to open it.</p>
+      <p className="helper">Prepared damage: {SCORE_TEXT}. Levels are below it, and each player's best team is outlined. Pick a cell to open it.</p>
     </div>
   );
 }

@@ -13,7 +13,7 @@ With several rules on one leader, a member's figure is the average over those ci
 ## A member's figure for a leader
 
 1. **Investment.** For every on-type team the member can field, BattlePlanner's engine works out one prepared sync move plus two uses of the best move,
-   for the team's best attacker, at the member's own move levels (6 to 10 = superawakening). Prepared means the state of the bot's `/compare` card
+   on the center, for each of the team's one or two damage dealers (chosen as in the Damage check), at the member's own move levels (6 to 10 = superawakening). Prepared means the state of the bot's `/compare` card
    ([IDEAL-DAMAGE.md](IDEAL-DAMAGE.md)). EX and EX role are taken as given; saved builds and gear are not used. An open place in a two-pair team brings nothing.
 2. **Recorded damage.** Where a team has recorded runs or a manual estimate, the recorded center damage belongs to the levels of the members who ran it,
    and is moved up or down to this member's levels. It is averaged with the engine's own figure: three recorded runs weigh as much as the engine, and
@@ -43,5 +43,5 @@ Roles are stored in the plan's strategy as before: `allocations` (clearer = `att
 
 On Gym Battle No. 5 (with today's rosters and that battle's own reports, so not a blind test) the suggestion puts 6 of the outline's 11 clearers on the same leader,
 4 of its 6 day-one players in the early group, and its 3 setup players on setups. The engine's figures were compared with recorded center damage per ticket: across different teams
-the two agree only loosely (rank correlation 0.4 over 31 lineups), which is why recorded runs weigh in; the numbers are for comparing members, not for
-predicting a run. Not covered: a player's skill, damage to the sides, damage over time, and the unknown split of rules in a preparation draft.
+the two agree only loosely (rank correlation 0.4 over 31 lineups, measured before second damage dealers counted), which is why recorded runs weigh in; the numbers are for comparing members, not for
+predicting a run. Not covered: a player's skill, damage to the sides (figures are center damage, like the recorded ones they are scaled to), damage over time, and the unknown split of rules in a preparation draft.
