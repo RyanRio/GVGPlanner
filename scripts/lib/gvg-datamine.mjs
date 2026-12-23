@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const requireValue = (condition, message) => { if (!condition) throw new Error(message); };
+const REDUCTION = /Passive Damage Reduction \(Enemy\): (.+)/;
 const number = (value) => Number(value.replace(/[,.]/g, ''));
 
 export function parseGvgDatamine(text, source) {
@@ -18,7 +19,8 @@ export function parseGvgDatamine(text, source) {
         specialAttack: number(u[6]), specialDefense: number(u[7]), speed: number(u[8]),
         passives: [...u[9].matchAll(/Passive (\d+): (.+)/g)].map((p) => ({ slot: Number(p[1]), name: p[2].trim() })),
         focus: u[9].match(/Focus: (.+)/)?.[1].trim() ?? '',
-        damageReduction: u[9].match(/Passive Damage Reduction \(Enemy\): (.+)/)?.[1].trim() ?? '',
+        // No. 5 lists it once per battle, above the units.
+        damageReduction: (u[9].match(REDUCTION) ?? m[4].match(REDUCTION))?.[1].trim() ?? '',
         adjustments: [...u[9].matchAll(/● (.+)/g)].map((p) => p[1].trim())
       }));
       requireValue(units.length === 2 && units[0].position === 'Center' && units[1].position === 'Left/Right', `Missing units: ${section[1]} ${m[1]}`);

@@ -26,6 +26,14 @@ test('No. 4 maps Sinnoh leaders, stats, effects, and full metadata', () => {
   assert.match(result.source.sha256, /^[a-f0-9]{64}$/);
 });
 
+test('keeps the enemy damage reduction level, per unit (No. 4) or once per battle above the units (No. 5)', () => {
+  const levels = (t) => new Set(parseGvgDatamine(t, source).tiers.flatMap((tier) => tier.leaders.flatMap((l) => l.units.map((u) => u.damageReduction))));
+  assert.deepEqual([...levels(text)], ['All Enemy - Level 4']);
+  const perBattle = text.replace(/^.*Passive Damage Reduction \(Enemy\): .+\r?\n/gm, '')
+    .replace(/^(.*\[Center\] Weakness: )/gm, '       ♦️ Passive Damage Reduction (Enemy): All Enemies - Level 4 (GvG)\n$1');
+  assert.deepEqual([...levels(perBattle)], ['All Enemies - Level 4 (GvG)']);
+});
+
 test('fails closed on incomplete or unrepresentable source', () => {
   assert.throws(() => parseGvgDatamine(text.slice(0, 10000), source));
   assert.throws(() => parseGvgDatamine(text.replace('HP: 500,500', 'HP: 500,501'), source), /leader-specific stats/);
