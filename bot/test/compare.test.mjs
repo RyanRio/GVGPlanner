@@ -99,7 +99,11 @@ test("engine: Sabi and Arc Suit Kieran with their usual teams", { skip: !root &&
   const [sabi, kieran] = ["247|0464", "234|1019|2"].map((id) => rows.find((r) => r.pairId === id));
   assert.ok(sabi.conditions.includes("EX Ground Zone") && kieran.conditions.includes("EX Grassy Terrain"));
   assert.ok(sabi.first.max > kieran.first.max, "Sabi's first sync is doubled");
-  assert.ok(kieran.later.max > sabi.later.max, "Kieran sets a second circle with the first sync");
+  assert.ok(kieran.later.max > kieran.first.max, "Kieran sets a second circle with the first sync");
+  assert.ok(sabi.first.max > sabi.later.max && sabi.awakening === 5 && kieran.awakening === 0);
+  const at = async (syncBuffs) => (await runComparison({ pairs: [{ id: "247|0464", partners: null }], setup: { ...DEFAULT_SETUP, syncBuffs } }))[0];
+  const [eight, nine] = await Promise.all([at(8), at(9)]);
+  assert.deepEqual([eight.first.min, eight.first.max, nine.later.min, nine.later.max], [10_496_785, 11_663_095, 9_089_769, 10_099_744], "PoMaTools, 2026-12-23");
   assert.deepEqual([sabi.incomplete, kieran.incomplete], [[], []]);
   await assert.rejects(runComparison({ pairs: [{ id: "0|0", partners: null }], setup: DEFAULT_SETUP }), /No battle data/);
 });

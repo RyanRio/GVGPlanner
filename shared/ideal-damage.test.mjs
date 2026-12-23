@@ -25,6 +25,7 @@ test("limits and missing attacks are refused before any damage is worked out", (
   assert.equal(attacksOf(pair, "sync").length, 1);
 });
 test("the setup is stated in words", () => {
-  assert.match(setupText(DEFAULT_SETUP).join("; "), /5 sync buffs; Sync Move ↑ Next 10; opponent's rebuff −2/);
-  assert.doesNotMatch(setupText(DEFAULT_SETUP).join("; "), /Superawakening/);
+  assert.match(setupText(DEFAULT_SETUP).join("; "), /5 sync buffs, also for later syncs; Sync Move ↑ Next 10; opponent's rebuff −2/);
+  assert.match(setupText(DEFAULT_SETUP).join("; "), /Super Powered 3; Superawakening 5/);
+  assert.doesNotMatch(setupText({ ...DEFAULT_SETUP, awakening: 0 }).join("; "), /Superawakening/);
 });

@@ -27,6 +27,7 @@ compareCommand
   .addIntegerOption(knob("up_next", "next", "Sync Move (or Physical/Special Moves) ↑ Next"))
   .addIntegerOption(knob("rebuff", "rebuff", "Type rebuff ranks on the target before the team's own"))
   .addIntegerOption(knob("gear", "gear", "Gear's damage boost in %"))
+  .addIntegerOption(knob("gear_stat", "gearStat", "Gear's Atk or Sp. Atk"))
   .addIntegerOption(knob("awakening", "awakening", "Superawakening level where a pair has it"));
 for (const i of PAIRS)
   compareCommand.addStringOption((o) => o.setName(`team${i}`).setDescription(`Two partners for pair${i}, comma-separated (default: its best team)`).setAutocomplete(true).setMaxLength(100));
@@ -61,7 +62,7 @@ export function compareRequest(options, catalog) {
   // The same pair twice is fine with different teams.
   if (new Set(pairs.map((p) => JSON.stringify(p))).size !== pairs.length) throw new Error("Choose different pairs, or give the same pair different teams.");
   const setup = { attack: options.attack ?? DEFAULT_SETUP.attack };
-  for (const [key, option] of Object.entries({ syncBuffs: "sync_buffs", next: "up_next", rebuff: "rebuff", gear: "gear", awakening: "awakening" })) setup[key] = options[option] ?? DEFAULT_SETUP[key];
+  for (const [key, option] of Object.entries({ syncBuffs: "sync_buffs", next: "up_next", rebuff: "rebuff", gear: "gear", gearStat: "gear_stat", awakening: "awakening" })) setup[key] = options[option] ?? DEFAULT_SETUP[key];
   return { pairs, setup };
 }
 
