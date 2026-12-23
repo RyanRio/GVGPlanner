@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits } from "discord.js";
 import { loadConfig, configProblems } from "./config.mjs";
 import { createBackend } from "./backend.mjs";
 import { createHandler } from "./handler.mjs";
+import { jobsButton } from "./jobs.mjs";
 import { deliverDuePings } from "./pings.mjs";
 import { deliverDatamineReminder } from "./datamine.mjs";
 import { createFun } from "./fun.mjs";
@@ -68,7 +69,7 @@ if (problems.length) {
       if (busy) return;
       busy = true;
       try {
-        const done = await deliverDuePings(backend, post);
+        const done = await deliverDuePings(backend, post, Date.now(), { components: (channelId) => jobsButton(config, channelId) });
         for (const d of done)
           (d.status === "failed" ? console.error : console.log)(`Scheduled ping ${d.id} (${d.member}): ${d.status}${d.error ? ` — ${d.error}` : ""}`);
       } catch (error) {

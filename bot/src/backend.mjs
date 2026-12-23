@@ -185,6 +185,14 @@ export function createBackend(config) {
       if (error) throw new Error(`Builds unavailable: ${error.message}`);
       return data.map(mapBuildRow);
     },
+    /** Saved builds of these pairs that a member can use: their own and the gym's (memberSlug null). */
+    async buildsFor(memberSlug, pairIds) {
+      if (!pairIds.length) return [];
+      const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
+        .eq("gym_id", config.gymId).in("pair_id", pairIds).order("updated_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error(`Builds unavailable: ${error.message}`);
+      return data.map(mapBuildRow).filter((b) => b.memberSlug === null || b.memberSlug === memberSlug);
+    },
     async build(id) {
       const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
         .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));

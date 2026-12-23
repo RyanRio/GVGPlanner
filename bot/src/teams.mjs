@@ -9,6 +9,8 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
 } from "discord.js";
 import { fieldTeam } from "../../shared/team-fielding.mjs";
+import { bold, clampText, INK, loadIcons, MUTED, renderPng, svgPage, text } from "./card-kit.mjs";
+import { buildSelect, drawTiles, loadTiles, TILE_HEIGHT, tileText } from "./pair-tiles.mjs";
 import { pairLabel, resolvePairList, resolvePairRef } from "./pairs.mjs";
 import { teamGearLines } from "./gear.mjs";
 
@@ -94,7 +96,8 @@ export function teamDescription(team, { catalog, fielders, leaderName, gearLines
 export function teamCard(team, view, notice = "") {
   const v = versionOf(team.updatedAt);
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(team.name.slice(0, 256)).setDescription(teamDescription(team, view));
-  const rows = [];
+  if (view.picture) embed.setImage("attachment://team.png");
+  const rows = view.select ? [view.select] : [];
   if (view.canEdit) {
     const slots = team.slots.map((_, i) => new ButtonBuilder().setCustomId(teamCustomId("slot", team.id, i, v)).setLabel(`Edit slot ${i + 1}`).setStyle(ButtonStyle.Secondary));
     if (team.slots.length < 3) slots.push(new ButtonBuilder().setCustomId(teamCustomId("slot", team.id, team.slots.length, v)).setLabel("Add slot").setStyle(ButtonStyle.Secondary));
@@ -106,7 +109,7 @@ export function teamCard(team, view, notice = "") {
   tail.push(new ButtonBuilder().setCustomId(teamCustomId("list", "0")).setLabel("All teams").setStyle(ButtonStyle.Secondary));
   rows.push(new ActionRowBuilder().addComponents(...tail));
   const hint = view.canEdit ? "" : "\nOnly officers can edit the team library.";
-  return { content: `${notice}${hint}`.trim().slice(0, 1900), embeds: [embed], components: rows, allowedMentions: { parse: [] } };
+  return { content: `${notice}${hint}`.trim().slice(0, 1900), embeds: [embed], components: rows, files: view.picture ? [view.picture] : [], attachments: [], allowedMentions: { parse: [] } };
 }
 
 /** The library, 25 teams a page, as a select plus paging buttons. */
@@ -127,7 +130,7 @@ export function teamListCard(teams, page = 0) {
     ));
   return {
     content: teams.length ? `**Team library** · ${teams.length} teams${pages > 1 ? ` · page ${p + 1} of ${pages}` : ""}. Or type /gvg team team:<name>.` : "The team library is empty. Add teams in the planner (Teams tab).",
-    embeds: [], components: rows, allowedMentions: { parse: [] },
+    embeds: [], attachments: [], components: rows, allowedMentions: { parse: [] },
   };
 }
 
@@ -189,9 +192,18 @@ function noteModal(team, version) {
   );
 }
 
+/** The team as `name` would play it. */
+export function teamSvg(team, name, tiles, icons, alternates) {
+  return svgPage(1080, 116 + TILE_HEIGHT + 16, [
+    text(40, 56, 28, INK, clampText(team.name, 28, 1000)[0], bold),
+    text(40, 86, 18, MUTED, clampText(`${purposeLabel(team.purpose)} · ${typesLabel(team)} · with ${name}'s pairs and builds`, 18, 1000)[0]),
+    drawTiles(tiles, 40, 112, 1000, icons, alternates),
+  ]);
+}
+
 /* ---------------- Flow ---------------- */
 
-export function createTeamFlow({ backend, gear = null, ttlMs = 15 * 60_000, now = () => Date.now() }) {
+export function createTeamFlow({ backend, gear = null, battle = null, icons = loadIcons, render = renderPng, ttlMs = 15 * 60_000, now = () => Date.now() }) {
   const drafts = new Map();
   const leaderNameFor = (context) => (slot) => context.challenge?.leaders?.find((l) => l.slot === slot)?.name ?? `leader ${slot}`;
 
@@ -213,7 +225,33 @@ export function createTeamFlow({ backend, gear = null, ttlMs = 15 * 60_000, now 
   }
   async function card(context, team, notice) {
     const view = await viewFor(context);
-    return teamCard(team, { ...view, fielders: teamFielders(team, view.rosters), gearLines: await gearLinesFor(context, team, view.catalog) }, notice);
+    return teamCard(team, { ...view, ...(await pictureFor(context, team, view)), fielders: teamFielders(team, view.rosters), gearLines: await gearLinesFor(context, team, view.catalog) }, notice);
+  }
+  /** The clicker's version of the team as a picture with a build per pair, and a dropdown to open one. */
+  async function pictureFor(context, team, { catalog, rosters }) {
+    const memberSlug = context.actor.memberId;
+    if (!battle || !memberSlug) return {};
+    try {
+      const member = rosters.find((m) => m.id === memberSlug);
+      const fielded = member ? fieldTeam(team, member).slots.map((s) => s.pairId) : [];
+      const picks = team.slots.map((s, i) => ({ pairId: fielded[i] ?? s.pairId, others: [s.pairId, ...s.alternates] }));
+      const tiles = await loadTiles({ backend, battle }, memberSlug, picks.map((p) => p.pairId));
+      const shown = picks.map((p) => tiles.get(p.pairId));
+      const alternates = new Map(picks.map((p) => [p.pairId, p.others.filter((id) => id !== p.pairId).map((id) => pairLabel(catalog, id)).join(", ")]));
+      const name = context.members?.find((m) => m.id === memberSlug)?.name ?? memberSlug;
+      const select = buildSelect(memberSlug, shown);
+      try {
+        const svg = teamSvg(team, name, shown, await icons(shown.map((t) => [t.pairId, t.image])), alternates);
+        const alt = `${team.name} for ${name}: ${shown.map((t) => `${t.name} (${tileText(t)})`).join("; ")}`;
+        return { select, picture: { attachment: await render(svg), name: "team.png", description: alt.slice(0, 1000) } };
+      } catch (error) {
+        console.error(`Team picture failed: ${error?.message ?? error}`);
+        return { select };
+      }
+    } catch (error) {
+      console.error(`Team builds unavailable: ${error?.message ?? error}`);
+      return {};
+    }
   }
   async function saveChanges(actor, team, version, changes) {
     const saved = await backend.saveTeam(actor, team.id, versionIso(version), changes);
@@ -247,7 +285,7 @@ export function createTeamFlow({ backend, gear = null, ttlMs = 15 * 60_000, now 
     drafts.set(token, { teamId: team.id, version: versionOf(team.updatedAt), slots, userId: interaction.user.id, at: now() });
     await interaction.editReply({
       content: `**${team.name}** — not saved yet\n${diff.join("\n")}`,
-      embeds: [], allowedMentions: { parse: [] },
+      embeds: [], attachments: [], allowedMentions: { parse: [] },
       components: [new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(teamCustomId("save", token)).setLabel("Save").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId(teamCustomId("cancel", token)).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
@@ -322,7 +360,7 @@ export function createTeamFlow({ backend, gear = null, ttlMs = 15 * 60_000, now 
         const draft = drafts.get(parts[0]);
         if (!draft || now() - draft.at > ttlMs) {
           drafts.delete(parts[0]);
-          await interaction.editReply({ content: "This preview expired. Run /gvg team again.", embeds: [], components: [] });
+          await interaction.editReply({ content: "This preview expired. Run /gvg team again.", embeds: [], attachments: [], components: [] });
           return;
         }
         if (draft.userId !== interaction.user.id) throw new Error("Only the officer who made this change can save it.");

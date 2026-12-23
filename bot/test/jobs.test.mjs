@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHandler } from "../src/handler.mjs";
+import { gridTotals } from "../src/grid-card.mjs";
+import { jobsButton, teamNoteFor } from "../src/jobs.mjs";
+import { deliverDuePings } from "../src/pings.mjs";
+import { fitGrid, playedMoveLevel, readyBuild } from "../src/ready-build.mjs";
+import { newBuild } from "../../shared/member-builds.mjs";
+
+// Free center, then a line: 1 (10 energy) - 2 (move level 3) - 3.
+const cell = (cellId, x, energyCost, requiredMoveLevel = 1) => ({ cellId, abilityId: String(cellId), energyCost, requiredMoveLevel, x, y: -x, z: 0 });
+const pair = { id: "77", displayName: "Lear & Hoopa", rarity: 5, grid: [cell(100, 1, 0), cell(1, 2, 10), cell(2, 3, 10, 3), cell(3, 4, 10)] };
+const about = (kind, title) => ({ kind, title, detail: title, lines: [title.slice(0, 6)] });
+const cells = new Map([[100, about("stat", "HP +10")], [1, about("stat", "HP +20")], [2, about("passive", "Haymaker")], [3, about("power", "Slam: power +5")]]);
+const battle = { luckySkills: async () => [{ id: 9, name: "Super Powered 3" }], checkGrid: async () => ({ unavailable: "test" }), grid: async () => ({ pair, cells }) };
+const HOOPA = "010|0384", RED = "001|0025";
+const build = (memberSlug, over = {}) => ({ ...newBuild(HOOPA, memberSlug, "B"), gridCellIds: [1, 2, 3], ...over });
+const at = (level) => ({ pairId: HOOPA, syncLevel: level, isEx: false, rawValue: `${level - 1}|0|5|0|0` });
+
+test("ready build: own before gym, default first, and a build without a grid only when none has one", () => {
+  const gym = build(null), other = build("bob"), mine = build("ann"), star = build("ann", { isDefault: true }), empty = build("ann", { isDefault: true, gridCellIds: [] });
+  assert.equal(readyBuild([gym, mine, star, other], "ann").build, star);
+  assert.deepEqual(readyBuild([gym, empty], "ann"), { build: gym, source: "gym" });
+  assert.equal(readyBuild([empty], "ann").source, "own");
+  assert.equal(readyBuild([other], "ann"), null);
+});
+
+test("a gym build is fitted to the member's move level; an own build keeps its saved level", () => {
+  assert.equal(playedMoveLevel(build(null, { moveLevel: 5 }), at(2)), 2);
+  assert.equal(playedMoveLevel(build("ann", { moveLevel: 5 }), at(2)), 5);
+  assert.equal(playedMoveLevel(build(null), null), 5);
+  assert.deepEqual(fitGrid(pair, [100, 1, 2, 3], 2), { cellIds: [100, 1], energy: 10, limit: 64, removed: 2 });
+  assert.deepEqual(gridTotals({ pair, cells }, [1, 2, 3], 5), [
+    { kind: "passive", items: ["Haymaker"] }, { kind: "power", items: ["Slam: power +5"] }, { kind: "stat", items: ["HP +30"] },
+  ]);
+});
+
+const attempt = (id, over = {}) => ({ id, memberId: "ann", purpose: "attack", tickets: 3, day: 1, team: [HOOPA, RED], notes: "", ...over });
+const attempts = [attempt("a1", { notes: "Nuke" }), attempt("a2", { team: [], tickets: 1 }), attempt("a3"), attempt("a4")];
+function setup({ builds = [build(null, { luckySkillId: 9 })], level = 2, backend = {}, config = { allowAllChannels: true } } = {}) {
+  const saved = [];
+  const all = [...builds];
+  const handler = createHandler({ guildId: "g", channelIds: ["c"], ...config }, {
+    context: async () => ({
+      actor: { memberId: "ann", officer: false }, members: [{ id: "ann", name: "Ann" }], links: [{ userId: "1", memberId: "ann" }],
+      challenge: { id: "c", name: "No. 6", teamNames: ["Nuke"], leaders: [{ slot: 1, name: "Brock", weakness: "Fighting" }] },
+      workspace: { plan: { start_at: "2099-01-01T00:00:00Z", circuit_count: 15 }, reports: [], cells: attempts.map((a, i) => ({ leader_slot: 1, circuit: i + 1, notes: "", attempts: [a] })) },
+    }),
+    pairCatalog: async () => [{ id: HOOPA, label: "Lear & Hoopa" }, { id: RED, label: "Red & Pikachu" }],
+    rosters: async () => [{ id: "ann", name: "Ann", active: true, pairs: [at(level)] }],
+    teams: async () => [{ name: "Nuke", purpose: "attack", notes: "Sync 2nd", slots: [{ pairId: HOOPA }, { pairId: RED }] }],
+    buildsFor: async () => all, buildsForPair: async (p) => all.filter((b) => b.pairId === p), build: async (id) => all.find((b) => b.id === id) ?? null,
+    saveBuild: async (_, b) => { saved.push(b); all.push(b); return b; },
+    ...backend,
+  }, undefined, { battle });
+  return { handler, saved };
+}
+const interaction = (over = {}) => ({
+  commandName: "gvg", id: "5", guildId: "g", channelId: "c", user: { id: "1" }, member: { roles: [] }, responses: [], defers: [],
+  options: { data: [{ options: [] }], getSubcommand: () => "next" }, isChatInputCommand: () => !over.customId, isAutocomplete: () => false, isButton: () => Boolean(over.customId),
+  async deferReply(p) { this.deferred = true; this.defers.push(p); }, async deferUpdate() { this.deferred = true; },
+  async editReply(p) { this.responses.push(p); }, async followUp(p) { this.responses.push(p); }, ...over,
+});
+
+test("next: a picture of the first jobs with builds, a dropdown to open them, and the rest as text", async () => {
+  const { handler } = setup();
+  const i = interaction();
+  await handler(i);
+  const { content, files, components } = i.responses.at(-1);
+  assert.equal(files[0].attachment.subarray(1, 4).toString(), "PNG");
+  assert.match(files[0].description, /Brock C1 #1, Attack, 3 tickets, .*Lear & Hoopa \(gym build, 1 grid cells\); Red & Pikachu \(no build yet\)/);
+  assert.match(files[0].description, /Brock C2 #1, Attack, 1 ticket, .*no team yet/);
+  assert.match(content, /\*\*After these\*\*\n\*\*Brock C4 #1\*\* attack · 3t/);
+  assert.doesNotMatch(content, /Brock C1/);
+  assert.deepEqual(components[0].toJSON().components[0].options.map((o) => o.value), [HOOPA, RED]);
+});
+
+test("next still answers as text when builds can't be read", async () => {
+  const error = console.error;
+  console.error = () => {};
+  try {
+    const { handler } = setup({ backend: { buildsFor: async () => { throw new Error("down"); } } });
+    const i = interaction();
+    await handler(i);
+    assert.deepEqual(i.responses.at(-1).files, []);
+    assert.match(i.responses.at(-1).content, /\*\*Upcoming\*\*\n\*\*Brock C1 #1\*\*/);
+  } finally { console.error = error; }
+});
+
+test("the posted plan's button answers privately with the presser's own jobs", async () => {
+  const { handler } = setup();
+  const i = interaction({ customId: "gvgj1:mine" });
+  await handler(i);
+  assert.equal(i.defers[0].flags, 64);
+  assert.match(i.responses.at(-1).content, /Ann — day 1/);
+  assert.equal(i.responses.at(-1).files.length, 1);
+});
+
+test("a gym build opens from the jobs dropdown and becomes the member's own, fitted copy", async () => {
+  const { handler, saved } = setup();
+  const open = interaction({ customId: "gvgj1:build:ann", values: [HOOPA] });
+  await handler(open);
+  assert.equal(open.defers[0].flags, 64);
+  const card = open.responses.at(-1);
+  assert.match(card.embeds[0].toJSON().description, /Gym build: B.*fitted to Ann's roster[\s\S]*1 grid cells · 10\/64 energy at move level 2 \(2 cells left out/);
+  assert.equal(card.embeds[0].toJSON().image.url, "attachment://grid.png");
+  const buttons = card.components.flatMap((r) => r.toJSON().components);
+  const make = buttons.find((b) => b.label === "Make it mine");
+  await handler(interaction({ customId: make.custom_id }));
+  assert.deepEqual([saved[0].memberSlug, saved[0].gridCellIds, saved[0].isDefault, saved[0].luckySkillId], ["ann", [1], true, 9]);
+});
+
+test("the button is left out where the bot wouldn't answer, and pings carry it", async () => {
+  assert.equal(jobsButton({ allowAllChannels: false, channelIds: ["c"] }, "other").length, 0);
+  assert.equal(jobsButton({ allowAllChannels: false, channelIds: ["c"] }, "c").length, 1);
+  const sent = [];
+  const store = { duePings: async () => [{ id: "p", channel_id: "c", discord_user_id: "1", due_at: new Date().toISOString(), content: "hi" }], claimPing: async () => true, finishPing: async () => {} };
+  await deliverDuePings(store, async (_, m) => sent.push(m), Date.now(), { components: (id) => jobsButton({ allowAllChannels: true }, id) });
+  assert.equal(sent[0].components[0].toJSON().components[0].custom_id, "gvgj1:mine");
+});
+
+test("team notes: the team named in the attempt wins over another with the same pairs", () => {
+  const t = (name, notes) => ({ name, notes, purpose: "attack", slots: [{ pairId: HOOPA }] });
+  assert.equal(teamNoteFor({ team: [HOOPA], purpose: "attack", notes: "second" }, [t("First", "one"), t("Second", "two")]), "two");
+  assert.equal(teamNoteFor({ team: [RED], purpose: "attack", notes: "" }, [t("First", "one")]), "");
+});
