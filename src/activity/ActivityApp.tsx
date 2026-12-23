@@ -268,7 +268,7 @@ function DiscordActivity() {
           onChange={(ids) => { setSaved(""); setDraft((d) => (d ? { ...d, gridCellIds: ids } : d)); }}
           onImportLink={(slot) => setDraft((d) => (d ? { ...d, gridCellIds: slot.cellIds, moveLevel: Math.min(5, Math.max(1, slot.moveLevel)),
             superawakening: slot.superawakeningLevel, potential: slot.potential, level: slot.level,
-            ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}), ...(slot.luckySkillId ? { luckySkillId: slot.luckySkillId } : {}) } : d))} />
+            ...(slot.rarity >= 6 ? { isEx: true } : {}), ...(slot.exRoleEnabled ? { isEx: true, exRoleUnlocked: true } : {}), ...(slot.luckySkillId ? { luckySkillId: slot.luckySkillId } : {}) } : d))} />
       )}
       {!draft && buildId !== NEW && <p className="empty-state">{session.builds.length ? "Choose a build." : canEdit ? "No builds yet: choose “+ New build…”." : "This player has no builds."}</p>}
       {draft && canEdit && (

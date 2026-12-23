@@ -1,4 +1,4 @@
-// Teams tab › Damage check: BattlePlanner's engine on a saved team, a member's roster and saved builds, and one
+// Builds & Damage › Damage check: BattlePlanner's engine on a saved team, a member's roster and saved builds, and one
 // enemy unit of a circuit. Read-only. Loaded lazily (engine + data are fetched on first open).
 import { useEffect, useState } from "react";
 import { runDamageCheck, type DamageCheckResult } from "./lib/battle-engine";
@@ -37,8 +37,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   return (
     <div className="step-body damage-check">
       <p className="helper">
-        BattlePlanner's damage engine on one team at battle start: every move's average damage per target over the 11 damage rolls (open a figure for its range and quartiles), from the member's roster and saved builds.
-        Recorded runs (Damage Log) stay the source of truth; use this to plan rotations and to see what a build changes.
+        Average damage of each move at battle start. Open a move for details.
       </p>
       <TeamSetupControls setup={setup} />
 

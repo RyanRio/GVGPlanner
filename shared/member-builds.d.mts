@@ -22,7 +22,7 @@ export interface SharedBuild {
   copiedFromId: string | null;
   updatedAt?: string;
 }
-export interface PomaSnapshot { trainerId: string; level: number; moveLevel: number; superawakeningLevel: number; potential: number; exRoleEnabled: boolean; selectedGridIndices: number[] }
+export interface PomaSnapshot { trainerId: string; level: number; moveLevel: number; superawakeningLevel: number; potential: number; exRoleEnabled: boolean; rarity?: number; selectedGridIndices: number[] }
 
 export const GEAR_FIELDS: readonly GearField[];
 export const NO_GEAR: Readonly<SharedGear>;
@@ -32,6 +32,8 @@ export function parseGearInput(values: Partial<Record<keyof SharedGear, string>>
 export function hasGear(gear: SharedGear): boolean;
 export function gearText(gear: SharedGear): string;
 
+export const MAX_POTENTIAL: 20;
+export function effectivePotential(potential: number, isEx: boolean | null | undefined): number;
 export function newBuild(pairId: string, memberSlug: string | null, name?: string): SharedBuild;
 export function copyBuild<B extends SharedBuild>(source: B, memberSlug: string | null, sourceOwner: string, keepProgress?: boolean): B;
 export function rosterProgress(pair: Pick<FieldingPair, "rawValue" | "syncLevel" | "isEx">): {
@@ -40,5 +42,5 @@ export function rosterProgress(pair: Pick<FieldingPair, "rawValue" | "syncLevel"
 export function buildSummary(b: SharedBuild): string;
 export function buildProblems(b: SharedBuild): string[];
 export function applyPomaSnapshot<B extends SharedBuild>(
-  build: B, snapshots: readonly PomaSnapshot[], pair: { id: string; grid: ReadonlyArray<{ cellId: number }> }, label: string,
+  build: B, snapshots: readonly PomaSnapshot[], pair: { id: string; grid: ReadonlyArray<{ cellId: number; energyCost?: number }> }, label: string,
 ): { build: B; message: string };

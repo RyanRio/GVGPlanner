@@ -2,10 +2,10 @@
 
 The sync grid editor is a visual editor for a pair's sync grid. It is an SVG hex map that you can pan and zoom, with touch support. It runs in two places:
 
-- **On the website.** `src/SyncGridEditor.tsx` is a component for the Teams › Builds editor.
+- **On the website.** `src/SyncGridEditor.tsx` is a component for the Builds & Damage › Builds editor.
 - **In Discord**, as an Activity. `activity.html` loads it inside Discord's activity iframe on desktop, web and mobile. Members edit their own builds there, and officers edit anyone's. The permissions are the same as the bot's `/gvg build`.
 
-The Activity also has a **Gear** tab: gear sets, which set each team uses, and a comparison of two sets. It is the website's Teams › Gear screen (`src/GearManager.tsx`), saving through the Worker with the bot's gear functions. See [GEAR-COMPARE.md](GEAR-COMPARE.md).
+The Activity also has a **Gear** tab: gear sets, which set each team uses, and a comparison of two sets. It is the website's Builds & Damage › Gear screen (`src/GearManager.tsx`), saving through the Worker with the bot's gear functions. See [GEAR-COMPARE.md](GEAR-COMPARE.md).
 
 ## What the editor does
 

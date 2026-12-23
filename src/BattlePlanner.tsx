@@ -82,7 +82,7 @@ import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { TeamPreview } from "./TeamPreview";
 
-export type BattleView = "battle-plan" | "teams" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
+export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
 export default function BattlePlanner({
   challenge,
   members,
@@ -92,6 +92,7 @@ export default function BattlePlanner({
   onGuestRefresh,
   onRosterChanged,
   view,
+  onView,
   visible,
   onDirtyChange,
   viewer,
@@ -106,6 +107,8 @@ export default function BattlePlanner({
   onGuestRefresh?: () => Promise<void>;
   onRosterChanged: () => Promise<void>;
   view: BattleView;
+  /** Moves to another page of the planner. */
+  onView: (view: BattleView) => void;
   visible: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -487,7 +490,8 @@ export default function BattlePlanner({
   );
   return (
     <div className="battle-workspace">
-      <section className="panel battle-toolbar">
+      {/* The build and damage tools have nothing to do with the plan; its bar stays only while there is something to save. */}
+      {(view !== "tools" || dirty) && <section className="panel battle-toolbar">
         <div>
           <p className="section-kicker">{challenge.name}</p>
           <h2>
@@ -501,6 +505,8 @@ export default function BattlePlanner({
                     ? "Outlook"
                   : view === "teams"
                     ? "Teams"
+                  : view === "tools"
+                    ? "Builds & Damage"
                   : "Battle Progress"}
           </h2>
           <p className="helper">
@@ -811,7 +817,7 @@ export default function BattlePlanner({
             </p>
           </details>
         )}
-      </section>
+      </section>}
 
       {view === "battle-plan" && (
         <PlayerRoles
@@ -826,8 +832,10 @@ export default function BattlePlanner({
           onChange={(strategy, summary) => { change({ ...plan, strategy }); if (summary) setMessage(summary); }}
         />
       )}
-      {view === "teams" ? (
+      {view === "teams" || view === "tools" ? (
         <TeamsWorkbench
+          page={view}
+          onPage={onView}
           challenge={challenge}
           plan={plan}
           reports={reports}
@@ -1324,7 +1332,7 @@ export default function BattlePlanner({
         </section>
       )}
 
-      {view !== "outlook" && (<>
+      {view !== "outlook" && view !== "tools" && (<>
       <section className="panel rotation-panel">
         <div className="panel-header">
           <div>

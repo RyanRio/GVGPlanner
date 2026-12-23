@@ -1,5 +1,5 @@
 // Gear sets (gym_member_gear_sets) and which one a member uses for a team (gym_member_team_gear): the pure parts shared
-// by the planner (Teams › Gear, damage check, simulator) and the Discord bot (/gvg gear). No Supabase, no engine.
+// by the planner (Builds & Damage › Gear, damage check, simulator) and the Discord bot (/gvg gear). No Supabase, no engine.
 // The gear math (what a pair gets, which effects apply to an action) is BattlePlanner's src/engine/gear.ts; the
 // catalog labels used here come from BattlePlanner's gear catalog (public/battle-data/gear-catalog.json).
 //

@@ -71,6 +71,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
     try { return pomaToolsLinkFor(pair, selection, { ...linkBuild, moveLevel }); } catch { return ""; }
   }, [pair, selection, linkBuild, moveLevel]);
   const chosen = new Set(selection);
+  const freeOn = pair.grid.filter((c) => c.energyCost === 0 && state.active.has(c.cellId) && !chosen.has(c.cellId)).length;
   const kinds = useMemo(() => [...new Set([...texts.values()].map((t) => t.kind))], [texts]);
 
   function commit(next: number[], message = "") {
@@ -205,7 +206,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
       <div className="sg-toolbar">
         <div className={`sg-energy ${state.energy > state.limit ? "over" : ""}`} role="status" aria-live="polite">
           <div className="sg-energy-text">
-            <strong>{state.remaining}</strong> energy left · {state.energy}/{state.limit} used at move level {moveLevel} · {selection.length} cells
+            <strong>{state.remaining}</strong> energy left · {state.energy}/{state.limit} used at move level {moveLevel} · {selection.length} chosen + {freeOn} free cells
           </div>
           <div className="sg-energy-bar"><span style={{ width: `${pct}%` }} /></div>
         </div>
@@ -253,7 +254,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
                     {t.lines.map((line, i) => (
                       <text key={i} x={cx} y={cy - 6 + i * 10 - (t.lines.length === 1 ? -4 : 0)} textAnchor="middle" className="sg-label">{line}</text>
                     ))}
-                    <text x={cx} y={cy + 20} textAnchor="middle" className="sg-cost">{free ? "free" : locked ? `ML${cell.requiredMoveLevel}` : cell.energyCost}</text>
+                    <text x={cx} y={cy + 20} textAnchor="middle" className="sg-cost">{locked ? `${free ? "free · " : ""}ML${cell.requiredMoveLevel}` : free ? "free ✓" : cell.energyCost}</text>
                   </g>
                 );
               })}

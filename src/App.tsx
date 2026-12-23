@@ -1,6 +1,7 @@
 import { validateChallengeForm } from "./lib/challenge-form";
 import { ThemeToggle } from "./ThemeToggle";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
+import { toolFromUrl } from "./lib/tool-link";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
@@ -33,6 +34,13 @@ import type {
 } from "./types";
 
 type AppView = "roster" | "gauntlet" | "challenge-admin" | "type-catalog" | BattleView;
+const battleViews: readonly [BattleView, string][] = [
+  ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["tools", "Builds & Damage"], ["player-tickets", "Players & Tickets"],
+  ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"],
+];
+/** The page a shared link opens, else Battle Plan. */
+const startView = (): AppView => (toolFromUrl() ? "tools" : "battle-plan");
+const isBattleView = (view: AppView): view is BattleView => battleViews.some(([v]) => v === view);
 
 interface ChallengeDraft {
   id: string;
@@ -158,7 +166,7 @@ function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [currentChallenge, setCurrentChallengeState] = useState<GymChallenge | null>(null);
   const [challengeList, setChallengeList] = useState<GymChallenge[]>([]);
-  const [activeView, setActiveView] = useState<AppView>("battle-plan");
+  const [activeView, setActiveView] = useState<AppView>(startView);
   // Local development always offers email sign-in; elsewhere it is behind "Guest sign-in" or /guest.
   const [showEmailLogin, setShowEmailLogin] = useState(() => import.meta.env.DEV || isGuestPath(window.location.pathname));
   const [planningChallengeId, setPlanningChallengeId] = useState(() => new URLSearchParams(window.location.search).get("plan") ?? "");
@@ -211,7 +219,7 @@ function App() {
         setChallengeList([]);
         setChallengeDraft(createEmptyChallengeDraft());
         setSelectedChallengeId("");
-        setActiveView("battle-plan");
+        setActiveView(startView());
         setSelectedRound(4);
         setManualAssignments({});
         setSetupDutyMemberIds([]);
@@ -284,7 +292,7 @@ function App() {
       } else {
         setSelectedChallengeId("");
         setChallengeDraft(createEmptyChallengeDraft());
-        setActiveView("battle-plan");
+        setActiveView(startView());
         setManualAssignments({});
       }
 
@@ -616,7 +624,7 @@ function App() {
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
           <div className="tab-row planning-navigation">
-            {([ ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["player-tickets", "Players & Tickets"], ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"] ] as const).map(([view, label]) => (
+            {battleViews.map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
             ))}
           </div>
@@ -672,7 +680,7 @@ function App() {
           )}
         </section>
 
-        {(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? (
+        {isBattleView(activeView) ? (
           planningChallenge ? null : <section className="panel"><h2>No current challenge</h2><p>Select a current challenge in Challenge Admin to start planning.</p></section>
         ) : activeView === "roster" ? (
           <>
@@ -917,8 +925,8 @@ function App() {
           </div>
         )}
         {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
-          view={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView) ? activeView as BattleView : "battle-plan"}
-          visible={(["battle-plan", "teams", "player-tickets", "battle-progress", "outlook", "damage-log"] as string[]).includes(activeView)} />}
+          view={isBattleView(activeView) ? activeView : "battle-plan"}
+          visible={isBattleView(activeView)} onView={setActiveView} />}
       </main>
     </div>
   );

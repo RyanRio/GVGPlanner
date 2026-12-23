@@ -3,6 +3,7 @@
 // or build editor opens, so the engine and its data stay out of the main bundle.
 import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
+import { pruneSelection } from "../../shared/sync-grid.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild } from "./battle-builds";
@@ -153,14 +154,13 @@ export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: Team
     const pair = await kit.loadPair(walk.byGvgId.get(slot.pairId)!);
     const resolved = resolveBuild(slot.label, slot.roster, slot.build, { gearSet: Boolean(gearSet) });
     assumptions.push(...resolved.assumptions);
-    const build: GearedBuild = engineBuild(pair, resolved.settings);
+    // A grid made for a higher move level is cut to what this player can turn on; the engine refuses it otherwise.
+    const { selection, removed } = pruneSelection(pair as unknown as Parameters<typeof pruneSelection>[0], resolved.settings.gridCellIds, resolved.settings.moveLevel);
+    if (removed.length) gridProblems.push(`${slot.label}: ${removed.length} grid cell${removed.length > 1 ? "s" : ""} left out at move level ${resolved.settings.moveLevel}.`);
+    const build: GearedBuild = engineBuild(pair, { ...resolved.settings, gridCellIds: selection });
     if (gearSet && catalog) {
       build.resolvedGear = kit.engine.resolvePairGear(catalog, gearSet.slots, pair, { attackTypeId: gear!.attackTypeId });
       assumptions.push(`${slot.label} gear: ${build.resolvedGear.trace.join(" ") || "the set's slots are empty."}${build.resolvedGear.storedOnly.length ? ` Not modelled: ${build.resolvedGear.storedOnly.join(", ")}.` : ""}`);
-    }
-    if (build.selectedGridCellIds.length) {
-      const check = kit.engine.validateGridSelection(pair, build.selectedGridCellIds, build.moveLevel);
-      gridProblems.push(...check.errors.map((e) => `${slot.label}: ${e}`));
     }
     builds.push(build);
   }
@@ -210,7 +210,7 @@ export interface DamageCheckResult {
   unmodelled: string[];
   protections: ProtectionCheck[];
   syncBuffRanks: number;
-  /** Grid problems found by the engine (energy, connectivity); the check still runs with the cells given. */
+  /** Grid cells left out because the pair's move level can't turn them on. */
   gridProblems: string[];
   data: BattleDataManifest;
 }
