@@ -18,7 +18,7 @@ import { describeRun } from "../../shared/run-result.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 import { reportMatchesTeam, savedTeamFor } from "../../shared/damage-chain.mjs";
-import { roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
+import { draftKnownRule, roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
 import {
   buildEntry,
   describeEntry,
@@ -58,7 +58,7 @@ const playerName = (context, id) =>
   context.members.find((m) => m.id === id)?.name ?? id;
 /** Short rule for a battle ("Physical only"), or "" when unknown or there is no rule. */
 const battleRuleText = (challenge, circuit, slot) => {
-  if (String(challenge?.notes ?? "").startsWith("[Preparation draft]")) return "";
+  if (String(challenge?.notes ?? "").startsWith("[Preparation draft]")) return shortRuleLabel(draftKnownRule(challenge?.modifiers ?? [], circuit));
   try {
     return shortRuleLabel(roundParameter(challenge?.datamine ?? null, challenge?.modifiers ?? [], circuit, slot));
   } catch {

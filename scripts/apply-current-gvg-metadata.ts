@@ -4,11 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createClient } from '@supabase/supabase-js';
-import { parseGvgDatamine } from './lib/gvg-datamine.mjs';
+import { alignLeadersToSlots, latestGymBattlePath, parseGvgDatamine } from './lib/gvg-datamine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
-  source: { type: 'string', default: '2.75/🥊 Pasio Gym Battle No. 5 (Details).txt' },
+  // Default: the newest Gym Battle file in the pinned datamine commit.
+  source: { type: 'string' },
   into: { type: 'string' },
   apply: { type: 'boolean', default: false },
   'gym-id': { type: 'string' },
@@ -17,11 +18,13 @@ const { values } = parseArgs({ options: {
 const repo = path.join(root, 'vendor/pokemas-datamine');
 const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }).trimEnd();
 const commit = git('rev-parse', 'HEAD');
+const source = values.source ?? latestGymBattlePath(git('-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', commit).split('\n'));
+console.log(`Source: ${source}`);
 // Read the pinned Git object, not a possibly edited working-tree file.
-const rawText = execFileSync('git', ['-C', repo, 'show', `${commit}:${values.source}`], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
-const metadata = parseGvgDatamine(rawText, {
-  path: values.source, commit,
-  url: `https://github.com/absolutelypm/pokemas-datamine/blob/${commit}/${values.source!.split('/').map(encodeURIComponent).join('/')}`
+const rawText = execFileSync('git', ['-C', repo, 'show', `${commit}:${source}`], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+let metadata = parseGvgDatamine(rawText, {
+  path: source, commit,
+  url: `https://github.com/absolutelypm/pokemas-datamine/blob/${commit}/${source.split('/').map(encodeURIComponent).join('/')}`
 });
 const output = path.resolve(root, values.output ?? 'exports/gvg-datamine-preview.json');
 mkdirSync(path.dirname(output), { recursive: true });
@@ -60,6 +63,12 @@ if (values.apply) {
     else if (drafts.length !== 1) throw new Error(`--into auto found ${drafts.length} challenges named "${metadata.name}" without a datamine; pass --into <challenge UUID>`);
     else target = drafts[0].id;
   }
+  // Plans are stored by leader slot: keep the slots the challenge already has (a draft's, or an earlier import's).
+  const existing = await client.from('gym_challenges').select('id,gym_challenge_leaders(slot_number,weakness_type)')
+    .eq('gym_id', gymId).eq(...(target ? ['id', target] as const : ['datamine->source->>path', metadata.source.path] as const));
+  if (existing.error) throw existing.error;
+  const slots = existing.data[0]?.gym_challenge_leaders;
+  if (slots?.length) metadata = alignLeadersToSlots(metadata, slots);
   const { data, error } = target
     ? await client.rpc('adopt_gvg_datamine', { p_gym_id: gymId, p_challenge_id: target, p_metadata: metadata })
     : await client.rpc('import_gvg_datamine', { p_gym_id: gymId, p_metadata: metadata });

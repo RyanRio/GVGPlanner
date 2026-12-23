@@ -26,6 +26,19 @@ export function roundParameter(datamine, modifiers, round, slot) {
   return rule;
 }
 
+/**
+ * What a preparation draft already knows or assumes about a battle's rule, "" when nothing. The draft keeps these in its
+ * modifiers as "<rule clause> from circuit N", separated by ";" (N = overall circuit). Which battle gets which other rule is
+ * only known from the datamine, so that is never filled in here.
+ * @param {string[]} modifiers
+ * @param {number} round circuit number
+ */
+export function draftKnownRule(modifiers, round) {
+  return String(modifiers?.[0] ?? "").split(";")
+    .map((clause) => clause.trim().match(/^(.+) from circuit (\d+)$/i))
+    .filter((m) => m && round >= Number(m[2])).map((m) => m[1]).join("; ");
+}
+
 /** Short rule text for chat posts ("Physical only"); "" when the battle has no rule. */
 export function shortRuleLabel(rule) {
   const text = String(rule ?? "").trim();
