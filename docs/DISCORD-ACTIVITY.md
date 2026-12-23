@@ -5,6 +5,8 @@ The sync grid editor is a visual editor for a pair's sync grid. It is an SVG hex
 - **On the website.** `src/SyncGridEditor.tsx` is a component for the Teams › Builds editor.
 - **In Discord**, as an Activity. `activity.html` loads it inside Discord's activity iframe on desktop, web and mobile. Members edit their own builds there, and officers edit anyone's. The permissions are the same as the bot's `/gvg build`.
 
+The Activity also has a **Gear** tab: gear sets, which set each team uses, and a comparison of two sets. It is the website's Teams › Gear screen (`src/GearManager.tsx`), saving through the Worker with the bot's gear functions. See [GEAR-COMPARE.md](GEAR-COMPARE.md).
+
 ## What the editor does
 
 - It draws the pair's grid from the shipped battle data (`public/battle-data/pairs/<id>.json`). Each cell has cube hex coordinates `x, y, z`, plus `energyCost`, `orbCost`, `requiredMoveLevel` and `abilityId`. These come from BattlePlanner's structured pairs, so `build-battle-data.mjs` needed no change.
@@ -29,7 +31,9 @@ Discord client ──iframe──> https://<app id>.discordsays.com/  (Discord p
      3. POST /api/activity/token { code }      -> Worker exchanges the code with DISCORD_CLIENT_SECRET -> access_token
      4. sdk.commands.authenticate({ access_token })
      5. GET  /api/activity/session[?member=]   ┐ Authorization: Bearer <token>, X-Discord-Guild, X-Discord-Channel
-        POST /api/activity/builds { build }    ┘
+        POST /api/activity/builds { build }    │
+        GET  /api/activity/gear                │
+        POST /api/activity/gear { action, … }  ┘
                                                 Cloudflare Worker (worker/index.ts, worker/activity-api.ts)
                                                   GET /oauth2/@me                        token is for this app; user id; scopes
                                                   guild == DISCORD_GUILD_ID
@@ -115,6 +119,7 @@ Set `RAMPARDOS_GRID_ACTIVITY=1` in `bot/.env` and restart the bot: `/gvg build` 
 
 ## Local testing
 - **Editor only, without Discord**: run `npm.cmd run build` and then `npx wrangler dev --port 8799`. Open `http://127.0.0.1:8799/activity?demo=<pair id>&ml=<1-5>`. The pair id can be a GVGPlanner or BattlePlanner id, for example `10091900000`. In this preview nothing is saved. `npm.cmd run dev` also serves `/activity.html?demo=…`, but without the API. `exports/sync-grid-check.cjs` runs the desktop and mobile checks against that URL.
+- **Gear tab only, without Discord**: open `/activity?demo=gear` the same way. A made-up player owns every pair at 5/5, and changes stay in the page.
 - **Worker with secrets**: put the five names above in `.dev.vars`, which is gitignored. Point `SUPABASE_URL` and the service key at local Supabase if you like. Then run `npx wrangler dev`.
 - **Inside Discord**: Discord can only load a public HTTPS host.
   1. Expose `wrangler dev` with a tunnel, for example `cloudflared tunnel --url http://127.0.0.1:8787`.
@@ -133,7 +138,7 @@ Set `RAMPARDOS_GRID_ACTIVITY=1` in `bot/.env` and restart the bot: `/gvg build` 
 ## Limits
 - **Officers by "Manage Server" are not recognised in the activity.** A user token doesn't give the Worker the member's computed permissions, so the Worker passes permissions 0. Officers must be in the integration's officer user ids or officer role ids.
 - **The channel id comes from the Discord client.** The Worker verifies the token, the gym guild, guild membership and the roles. The channel only selects which approved-channel rule applies, so spoofing it gains nothing beyond what the user could already do in an approved channel.
-- In the activity you can edit the grid, the build's move level override, the name and the default flag, and create a build for a pair on the roster. Progress, gear and lucky skill stay on the website and `/gvg build`. Standard (gym) builds are website-only, as with the bot.
+- In the activity you can edit the grid, the build's move level override, the name and the default flag, and create a build for a pair on the roster. Progress, manual gear numbers and lucky skill stay on the website and `/gvg build`. Standard (gym) builds are website-only, as with the bot.
 - Saving writes a fresh PoMaTools link into the build's `gridLink`.
 - The first open downloads `mechanics.json` (about 1.9 MB, gzipped by Cloudflare) for the passive descriptions. After that the browser cache serves it.
 - The activity needs a BattlePlanner build of the site, the same as the damage check. A pair with no battle data can't be edited.

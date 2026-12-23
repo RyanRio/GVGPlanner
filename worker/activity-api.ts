@@ -3,6 +3,8 @@
 //   POST /api/activity/token  { code }   -> { access_token, expires_in, scope } (OAuth code exchange; secret stays here)
 //   GET  /api/activity/session?member=…  -> read_discord_activity_context      (Bearer token + X-Discord-Guild/Channel)
 //   POST /api/activity/builds { build }  -> save_discord_member_build          (same)
+//   GET  /api/activity/gear              -> { gearSets, teamGear, teams }      (same; table reads after the context check)
+//   POST /api/activity/gear { action }   -> the bot's gear functions: save, default, delete, team (same)
 // Every authenticated call: the token must belong to this application (GET /oauth2/@me), the guild must be the
 // configured gym guild, and the user's roles come from Discord (GET /users/@me/guilds/{guild}/member, scope
 // guilds.members.read) — never from the client. The database functions then apply the bot's exact rules.
@@ -125,14 +127,70 @@ export async function rpc(name: string, args: Record<string, unknown>, env: Acti
     headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify(args),
   });
-  if (response.ok) return response.json();
+  // Functions returning void answer 204 with no body.
+  if (response.ok) return response.status === 204 ? null : response.json();
   let error: { code?: string; message?: string } = {};
   try { error = await response.json() as typeof error; } catch { /* not JSON */ }
   // Exceptions raised by the planner's functions (P0001, PT409) are user-facing; anything else stays generic.
   if (error.code === "PT409") throw new HttpError(409, error.message ?? "Changed elsewhere; reload.");
   if (error.code === "P0001" && error.message) throw new HttpError(400, error.message);
-  if (error.code === "22P02" || error.code === "23514" || error.code === "23503") throw new HttpError(400, "The planner rejected that build.");
+  if (error.code === "22P02" || error.code === "23514" || error.code === "23503") throw new HttpError(400, "The planner rejected that change.");
   throw new HttpError(502, "Planner request failed.");
+}
+
+/** Rows of one table (PostgREST), read with the service role after the actor passed the bot's context check. */
+async function rows<T>(path: string, env: ActivityEnv, deps: ActivityDeps): Promise<T[]> {
+  required(env, "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY");
+  const key = env.SUPABASE_SERVICE_ROLE_KEY!;
+  const response = await deps.fetch(`${env.SUPABASE_URL!.replace(/\/+$/, "")}/rest/v1/${path}`, { headers: { apikey: key, authorization: `Bearer ${key}` } });
+  if (!response.ok) throw new HttpError(502, "Planner request failed.");
+  return response.json() as Promise<T[]>;
+}
+
+type Slug = { gym_roster_members: { member_slug: string } | null };
+/** The gym's gear sets, team gear choices and saved teams: everyone in the gym reads them, as on the website and in /gvg gear. */
+async function readGear(guildId: string, env: ActivityEnv, deps: ActivityDeps) {
+  const [integration] = await rows<{ gym_id: string }>(`gym_discord_integrations?guild_id=eq.${guildId}&enabled=is.true&select=gym_id`, env, deps);
+  if (!integration) throw new HttpError(403, "This Discord server is not connected to a gym.");
+  const gym = `gym_id=eq.${encodeURIComponent(integration.gym_id)}`;
+  const [sets, choices, teams] = await Promise.all([
+    rows<Slug & { id: string; name: string; is_default: boolean; slots: unknown; notes: string; updated_at: string }>(
+      `gym_member_gear_sets?${gym}&select=id,name,is_default,slots,notes,updated_at,gym_roster_members(member_slug)&order=name`, env, deps),
+    rows<Slug & { team_id: string; gear_set_id: string | null }>(`gym_member_team_gear?${gym}&select=team_id,gear_set_id,gym_roster_members(member_slug)`, env, deps),
+    rows<{ id: string; name: string; types: string[] | null; slots: Array<{ pairId: string; alternates?: string[] }> | null }>(
+      `gym_team_templates?${gym}&select=id,name,types,slots&order=name`, env, deps),
+  ]);
+  return {
+    gearSets: sets.filter((s) => s.gym_roster_members).map((s) => ({ id: s.id, memberSlug: s.gym_roster_members!.member_slug, name: s.name, isDefault: s.is_default,
+      slots: s.slots, notes: s.notes, updatedAt: s.updated_at })),
+    teamGear: choices.filter((c) => c.gym_roster_members).map((c) => ({ memberSlug: c.gym_roster_members!.member_slug, teamId: c.team_id, gearSetId: c.gear_set_id })),
+    teams: teams.map((t) => ({ id: t.id, name: t.name, types: t.types ?? [], slots: (t.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })) })),
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (value: unknown, what: string): string => {
+  if (typeof value !== "string" || !UUID.test(value)) throw new HttpError(400, `Invalid ${what}.`);
+  return value;
+};
+/** A gear change as the bot function that makes it; the database checks whose gear the actor may change. */
+function gearCall(body: Record<string, unknown>): { name: string; args: Record<string, unknown> } {
+  switch (body.action) {
+    case "save":
+      if (!body.set || typeof body.set !== "object" || Array.isArray(body.set)) throw new HttpError(400, "Gear set required.");
+      return { name: "save_discord_gear_set", args: { p_set: body.set } };
+    case "default":
+      return { name: "set_default_discord_gear_set", args: { p_set_id: uuid(body.id, "gear set"), p_default: body.isDefault === true } };
+    case "delete":
+      return { name: "delete_discord_gear_set", args: { p_set_id: uuid(body.id, "gear set") } };
+    case "team": {
+      if (typeof body.member !== "string" || !MEMBER_SLUG.test(body.member)) throw new HttpError(400, "Invalid roster player.");
+      const named = body.choice === "manual" || body.choice === "default";
+      return { name: "set_discord_team_gear", args: { p_member_slug: body.member, p_team_id: uuid(body.teamId, "team"),
+        p_choice: named ? body.choice : "set", p_gear_set_id: named ? null : uuid(body.choice, "gear set") } };
+    }
+    default: throw new HttpError(400, "Unknown gear action.");
+  }
 }
 
 /* ---------------- Router ---------------- */
@@ -166,6 +224,17 @@ export async function handleActivityApi(request: Request, env: ActivityEnv, deps
       const body = await readJson(request);
       if (!body.build || typeof body.build !== "object" || Array.isArray(body.build)) throw new HttpError(400, "Build required.");
       return json(await rpc("save_discord_member_build", { ...actorArgs(actor, guildId!, channelId), p_build: body.build }, env, deps));
+    }
+    if (route === "/gear" && request.method === "GET") {
+      const actor = await verifyActor(request.headers.get("authorization"), guildId, env, deps);
+      // The context read applies the bot's guild and channel rules; the tables below have none of their own.
+      await rpc("read_discord_activity_context", { ...actorArgs(actor, guildId!, channelId), p_member_slug: null }, env, deps);
+      return json(await readGear(guildId!, env, deps));
+    }
+    if (route === "/gear" && request.method === "POST") {
+      const actor = await verifyActor(request.headers.get("authorization"), guildId, env, deps);
+      const call = gearCall(await readJson(request));
+      return json({ result: await rpc(call.name, { ...actorArgs(actor, guildId!, channelId), ...call.args }, env, deps) });
     }
     throw new HttpError(404, "Not found.");
   } catch (error) {

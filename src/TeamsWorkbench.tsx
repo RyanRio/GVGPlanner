@@ -22,6 +22,7 @@ import {
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
 import { fetchBuildAccess, type BuildAccess } from "./lib/member-builds-data";
+import { supabaseGearStore } from "./lib/gear-sets-data";
 import { fetchCalculatedEstimates, type CalculatedEstimate } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
@@ -276,7 +277,7 @@ export function TeamsWorkbench({
 
       {step === "gear" && (
         <Suspense fallback={<p className="helper">Loading gear…</p>}>
-          <GearManager members={members} catalog={catalog} access={buildAccess} teams={templates} isAdmin={isAdmin}
+          <GearManager members={members} catalog={catalog} access={buildAccess} store={supabaseGearStore(buildAccess.memberIds)} teams={templates} isAdmin={isAdmin}
             leaderType={leader?.weaknessType ?? null} onChanged={reloadBuilds} />
         </Suspense>
       )}

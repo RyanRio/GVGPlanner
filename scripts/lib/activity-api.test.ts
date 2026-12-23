@@ -148,3 +148,61 @@ test("worker entry: assets for the site, the activity page for Discord launches"
   const api = await worker.fetch(new Request("https://planner.example/api/activity/nope"), workerEnv);
   assert.equal(api.status, 404);
 });
+
+const GYM = "00000000-0000-4000-8000-000000000001", SET = "00000000-0000-4000-8000-000000000002", TEAM = "00000000-0000-4000-8000-000000000003";
+const REST = "https://example.supabase.co/rest/v1/";
+
+test("gear: reads this guild's gym only, after the bot's context check", async () => {
+  const slots = { Bandana: null, Bracelet: { kind: "type", typeId: 2 }, Pin: null };
+  const { fetch, calls } = mockFetch({
+    [`${REST}gym_discord_integrations`]: () => Response.json([{ gym_id: GYM }]),
+    [`${REST}gym_member_gear_sets`]: () => Response.json([{ id: SET, name: "Fire", is_default: true, slots, notes: "", updated_at: "t", gym_roster_members: { member_slug: "ryan" } }]),
+    [`${REST}gym_member_team_gear`]: () => Response.json([{ team_id: TEAM, gear_set_id: null, gym_roster_members: { member_slug: "ryan" } }]),
+    [`${REST}gym_team_templates`]: () => Response.json([{ id: TEAM, name: "Fire team", types: ["Fire"], slots: [{ pairId: "1|1" }] }]),
+  });
+  const res = await handleActivityApi(authed("/api/activity/gear"), env, deps(fetch));
+  assert.deepEqual(await res.json(), {
+    gearSets: [{ id: SET, memberSlug: "ryan", name: "Fire", isDefault: true, slots, notes: "", updatedAt: "t" }],
+    teamGear: [{ memberSlug: "ryan", teamId: TEAM, gearSetId: null }],
+    teams: [{ id: TEAM, name: "Fire team", types: ["Fire"], slots: [{ pairId: "1|1", alternates: [] }] }],
+  });
+  const reads = calls.filter((c) => c.url.startsWith(REST));
+  assert.ok(reads[0]!.url.endsWith("rpc/read_discord_activity_context"), "context check first");
+  assert.ok(reads[1]!.url.includes(`guild_id=eq.${GUILD}`));
+  for (const c of reads.slice(2)) assert.ok(c.url.includes(`gym_id=eq.${GYM}`), c.url);
+
+  // A refused context (e.g. a channel that isn't approved) reads no table.
+  const refused = mockFetch({ [`${REST}rpc/`]: () => Response.json({ code: "P0001", message: "Use an approved reporting channel" }, { status: 400 }) });
+  assert.equal((await handleActivityApi(authed("/api/activity/gear"), env, deps(refused.fetch))).status, 400);
+  assert.equal(refused.calls.filter((c) => c.url.startsWith(REST)).length, 1);
+  const elsewhere = mockFetch({ [`${REST}gym_discord_integrations`]: () => Response.json([]) });
+  assert.equal((await handleActivityApi(authed("/api/activity/gear"), env, deps(elsewhere.fetch))).status, 403);
+});
+
+test("gear changes go to the bot's functions as the verified actor", async () => {
+  const send = async (body: object, overrides: Parameters<typeof mockFetch>[0] = {}) => {
+    const { fetch, calls } = mockFetch(overrides);
+    const res = await handleActivityApi(authed("/api/activity/gear", { method: "POST", body: JSON.stringify({ p_actor_id: "999999999999999999", ...body }) }), env, deps(fetch));
+    return { res, body: await res.json() as { result?: { rpc: string; args: Record<string, unknown> }; error?: string }, calls };
+  };
+  const expected: Array<[object, string, Record<string, unknown>]> = [
+    [{ action: "save", set: { id: SET } }, "save_discord_gear_set", { p_set: { id: SET } }],
+    [{ action: "default", id: SET, isDefault: true }, "set_default_discord_gear_set", { p_set_id: SET, p_default: true }],
+    [{ action: "delete", id: SET }, "delete_discord_gear_set", { p_set_id: SET }],
+    [{ action: "team", member: "ryan", teamId: TEAM, choice: SET }, "set_discord_team_gear", { p_member_slug: "ryan", p_team_id: TEAM, p_choice: "set", p_gear_set_id: SET }],
+    [{ action: "team", member: "ryan", teamId: TEAM, choice: "manual" }, "set_discord_team_gear", { p_member_slug: "ryan", p_team_id: TEAM, p_choice: "manual", p_gear_set_id: null }],
+  ];
+  for (const [body, name, args] of expected) {
+    const sent = await send(body);
+    assert.equal(sent.body.result!.rpc, name);
+    assert.deepEqual(sent.body.result!.args, { p_guild_id: GUILD, p_channel_id: CHANNEL, p_actor_id: USER, p_role_ids: [ROLE], p_permissions: 0, ...args });
+  }
+  for (const bad of [{ action: "drop" }, { action: "save", set: [] }, { action: "delete", id: "1" }, { action: "team", member: "a b", teamId: TEAM, choice: "manual" }, { action: "team", member: "ryan", teamId: TEAM, choice: "x" }]) {
+    const sent = await send(bad);
+    assert.equal(sent.res.status, 400);
+    assert.equal(sent.calls.filter((c) => c.url.startsWith(REST)).length, 0);
+  }
+  const refused = await send({ action: "delete", id: SET }, { [`${REST}rpc/`]: () => Response.json({ code: "P0001", message: "You can only change your own builds" }, { status: 400 }) });
+  assert.equal(refused.res.status, 400);
+  assert.match(refused.body.error!, /only change your own/);
+});

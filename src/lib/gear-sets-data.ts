@@ -65,3 +65,11 @@ export async function setTeamGear(memberSlug: string, teamId: string, choice: st
     : await supabase.from("gym_member_team_gear").upsert({ member_id, team_id: teamId, gear_set_id: choice === "manual" ? null : choice });
   if (error) throw error;
 }
+
+/** The planner's GearStore (src/GearManager.tsx). */
+export const supabaseGearStore = (memberIds: Map<string, string>) => ({
+  save: (set: GearSet) => saveGearSet(set, memberIds),
+  setDefault: setDefaultGearSet,
+  remove: deleteGearSet,
+  setTeam: (memberSlug: string, teamId: string, choice: string) => setTeamGear(memberSlug, teamId, choice, memberIds),
+});
