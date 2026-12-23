@@ -1,9 +1,11 @@
 // Is a battle's planned rotation expected to clear it? Compares the HP each enemy has left with the damage the runs
 // still to come are expected to do. Pure functions (no Supabase); the plan board renders the result.
 //
-// - A clear needs all three enemies at 0 HP, so each enemy is checked on its own (overkill on one doesn't carry over).
+// - A clear needs all three enemies at 0 HP (confirmed by Ryan, 2026-12-23), so each enemy is checked on its own (overkill on one doesn't carry over).
 // - A run's damage is teamDamage(): recorded runs first, the team's manual estimate otherwise. Calculated (simulated)
 //   estimates are never added in: they stay apart from recorded damage and are only mentioned.
+// - Reports can be wrong (another team reported, a run not reported), so an answer that leans on few recorded runs, an
+//   earlier challenge or a manual/scaled figure is marked rough.
 // - What isn't known is never guessed. If a missing figure could close the gap the answer is "unknown", not "short".
 import { activeReport, battleRuleKey, getCell, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
 import { formatDamage, lastKnownHp, positions, startingHp, summarizeCell, summarizeChallenge, type Position, type RunScore } from "./damage-log";
@@ -18,6 +20,9 @@ import type { CatalogPair, GymChallenge } from "../types";
 
 /** Expected damage below this multiple of the HP left is "tight" (the Outlook tab's pace margin). */
 export const TIGHT_MARGIN = 1.15;
+
+/** Fewer recorded runs than this and one bad report can swing the average. */
+export const SOLID_RUNS = 3;
 
 /** none = nothing planned or reported. */
 export type ClearStatus = "cleared" | "none" | "likely" | "tight" | "short" | "unknown";
@@ -63,6 +68,8 @@ export interface ClearCheck {
   limiting: Position | null;
   units: Record<Position, ClearUnit>;
   runs: ClearRun[];
+  /** Some counted damage rests on thin evidence (see SOLID_RUNS), so one bad report could change the answer. */
+  rough: boolean;
   /** What the answer depends on, in words. */
   reasons: string[];
 }
@@ -149,8 +156,9 @@ export function clearChecker(input: ClearCheckInput): ClearChecker {
       return [p, unit];
     })) as Record<Position, ClearUnit>;
 
+    const thin = runs.filter((r) => r.damage && (r.damage.source !== "measured" || r.damage.samples < SOLID_RUNS || r.damage.from));
     const result = (status: ClearStatus, reasons: string[] = [], limiting: Position | null = null): ClearCheck => ({
-      leaderSlot: slot, circuit, status, limiting, units, runs, reasons,
+      leaderSlot: slot, circuit, status, limiting, units, runs, reasons, rough: thin.length > 0,
       coverage: limiting && units[limiting].hp ? units[limiting].expected / units[limiting].hp! : null,
     });
     if (positions.some((p) => units[p].hp === null)) return result("unknown", ["The enemies' HP isn't known for this circuit."]);
@@ -170,6 +178,8 @@ export function clearChecker(input: ClearCheckInput): ClearChecker {
     if (alive.some((p) => units[p].stale)) reasons.push("The latest run didn't record every enemy's HP, so the HP left is at most what is shown.");
     if (alive.some((p) => runs.some((r) => r.damage?.atLeast?.[p === "center" ? "center" : "side"])))
       reasons.push("Some teams have only killed that enemy, so their damage is a minimum (≥).");
+    if (thin.length)
+      reasons.push(`Rough: ${plural(thin.length, "run")} without ${SOLID_RUNS} recorded runs of that team and ticket count in this challenge, so one wrong report or estimate could change this.`);
     const from = [...new Set(runs.flatMap((r) => (r.damage?.from ? [r.damage.from] : [])))];
     if (from.length) reasons.push(`Uses runs recorded in ${from.join(", ")}.`);
 
@@ -231,5 +241,5 @@ export function clearLabel(check: ClearCheck) {
   if (!check.runs.length) return `${label} · ${formatDamage(check.units[check.limiting].hp)} ${unitNames[check.limiting]} HP left`;
   if (check.status === "unknown" && !check.coverage) return `${label} · no damage figures`;
   const least = check.units[check.limiting].atLeast ? "≥" : "";
-  return `${label} · ${least}${Math.floor(check.coverage * 100)}% of ${unitNames[check.limiting]} HP`;
+  return `${label} · ${least}${Math.floor(check.coverage * 100)}% of ${unitNames[check.limiting]} HP${check.rough ? " · rough" : ""}`;
 }

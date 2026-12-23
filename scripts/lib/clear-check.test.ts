@@ -47,7 +47,7 @@ test("recorded damage is preferred to the manual estimate and sets the verdict",
   assert.equal(c1.status, "short");
   assert.equal(c1.runs[0]!.damage!.source, "measured");
   assert.deepEqual([c1.limiting, c1.units.center.gap, c1.units.left.gap], ["center", 4e6, 2e6]);
-  assert.equal(clearLabel(c1), "Likely short · 60% of center HP");
+  assert.equal(clearLabel(c1), "Likely short · 60% of center HP · rough");
   assert.equal(check.battle(1, 2).status, "likely"); // 24M against 20M
   // No runs yet: the manual estimate is used, and exactly enough is only tight.
   const manual = checker({ plan: planOf([1, 1, [attempt()]]), templates: [estimated] }).battle(1, 1);
@@ -58,7 +58,7 @@ test("every enemy has to fall: spare center damage doesn't cover a side", () => 
   const t = team({ estimates: linearEstimates({ center: 10e6, side: 1e6 }) });
   const c = checker({ plan: planOf([1, 1, [attempt()]]), templates: [t] }).battle(1, 1);
   assert.deepEqual([c.status, c.limiting, c.units.center.gap, c.units.left.gap], ["short", "left", 0, 2e6]);
-  assert.equal(clearLabel(c), "Likely short · 60% of side HP");
+  assert.equal(clearLabel(c), "Likely short · 60% of side HP · rough");
 });
 
 test("a missing attack figure is unknown, not short; enough known damage still clears", () => {
@@ -66,7 +66,7 @@ test("a missing attack figure is unknown, not short; enough known damage still c
   const c = checker({ plan: planOf([1, 2, [attempt(), stranger, blank]]), templates: [estimated] }).battle(1, 2);
   assert.equal(c.status, "unknown");
   assert.deepEqual(c.runs.map((r) => r.note), ["", "no recorded damage or estimate", "no team chosen"]);
-  assert.equal(clearLabel(c), "Can't tell · ≥50% of center HP");
+  assert.equal(clearLabel(c), "Can't tell · ≥50% of center HP · rough");
   assert.equal(clearLabel(checker({ plan: planOf([1, 2, [stranger]]) }).battle(1, 2)), "Can't tell · no damage figures");
   const enough = checker({ plan: planOf([1, 1, [attempt(), attempt(), stranger]]), templates: [estimated] }).battle(1, 1);
   assert.equal(enough.status, "likely");
@@ -142,6 +142,19 @@ test("runs from an earlier challenge are used and named", () => {
   const c = checker({ plan: planOf([1, 1, [attempt()]]), earlier: [{ challengeId: "old", name: "Pasio Gym Battle No. 4", cells }] }).battle(1, 1);
   assert.equal(c.status, "likely");
   assert.ok(c.reasons.includes("Uses runs recorded in No. 4."));
+});
+
+test("an answer is rough until the team has enough recorded runs", () => {
+  const verdict = (runs: number) => {
+    const past = Array.from({ length: runs }, () => attempt());
+    // Each run did 4M center and 2M per side, on its own battle.
+    const reports = past.map((a, i) => report(a, i + 1, 2, { hp: { center: 16e6, left: 8e6, right: 8e6 } }));
+    const plan = planOf([1, 1, [attempt()]], ...past.map((a, i): [number, number, BattleAttempt[]] => [i + 1, 2, [a]]));
+    return checker({ plan, reports }).battle(1, 1);
+  };
+  assert.deepEqual([verdict(2).status, verdict(2).rough], ["short", true]);
+  assert.ok(verdict(2).reasons.some((r) => r.startsWith("Rough: 1 run")));
+  assert.deepEqual([verdict(3).status, verdict(3).rough], ["short", false]);
 });
 
 test("hypothetical attempts can be checked against any HP, without being in the plan", () => {
