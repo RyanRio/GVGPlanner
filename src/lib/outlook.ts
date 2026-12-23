@@ -2,7 +2,7 @@
 // In-game no leader's C(N+1) opens until every leader's C(N) is beaten, so the lowest uncleared
 // circuit across leaders is the gate. Pure functions (no Supabase); the Outlook tab renders them.
 import { cellReports, getCell, nextCircuit, pendingBattleAttempts, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
-import { positions, startingHp, summarizeCell } from "./damage-log";
+import { lastKnownHp, positions, startingHp, summarizeCell } from "./damage-log";
 import type { GymChallenge } from "../types";
 
 export const EVENT_TICKETS = 30;
@@ -128,14 +128,8 @@ export function buildOutlook(
 
   const open: OutlookOpenBattle[] = gate === null ? [] : slots.map((slot) => {
     const summary = summarizeCell(challenge, plan, reports, slot, gate);
-    const remaining = { ...summary.remaining };
-    const stale = { center: false, left: false, right: false };
-    for (const p of positions) {
-      if (summary.cleared || remaining[p] !== null) continue;
-      const known = [...summary.entries].reverse().find((e) => e.hpAfter[p] !== null);
-      remaining[p] = known ? known.hpAfter[p] : summary.startHp[p];
-      stale[p] = remaining[p] !== null;
-    }
+    const { hp: remaining, stale } = summary.cleared
+      ? { hp: summary.remaining, stale: { center: false, left: false, right: false } } : lastKnownHp(summary);
     return {
       leaderSlot: slot, circuit: gate, cleared: summary.cleared, startHp: summary.startHp, stale,
       remaining: summary.cleared ? { center: 0, left: 0, right: 0 } : remaining,

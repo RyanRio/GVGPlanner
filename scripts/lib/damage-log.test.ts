@@ -45,16 +45,25 @@ test("unknown HP breaks the chain instead of inventing damage", () => {
   assert.equal(cell.entries[0].complete, false);
   assert.deepEqual(cell.entries[1].damage, { center: 1_000_000, left: null, right: 1_000_000 });
   assert.equal(cell.attackPerTicket, null);
-  // Tickets to clear come from the center (the center limits clears), whose HP is known here:
-  // 5M left at (2M + 1M) / 4 tickets = 0.75M per ticket.
-  assert.equal(cell.projectedTickets, 7);
+  // The center needs 7 (5M at (2M + 1M) / 4 tickets), but the right side sets the pace: 3M at (0 + 1M) / 4 tickets.
+  assert.equal(cell.projectedTickets, 12);
 });
 
-test("tickets to clear ignore a dead side and use the center's remaining HP", () => {
+test("tickets to clear ignore dead sides", () => {
   const reports = [report({ tickets: 1, hp: { center: 7_000_000, left: 0, right: 0 } })];
   const cell = summarizeCell(challenge, emptyBattlePlan(), reports, 1, 4);
   assert.equal(cell.entries[0].lowerBound, true, 'a side at 0 HP only shows a minimum');
   assert.equal(cell.projectedTickets, 7, '7M center left at 1M per ticket');
+});
+
+test("tickets to clear wait for the slowest enemy, and are unknown when one can't be estimated", () => {
+  const project = (hp: BattleReport["hp"]) =>
+    summarizeCell(challenge, emptyBattlePlan(), [report({ tickets: 2, hp })], 1, 4).projectedTickets;
+  // C4: 8M center, 4M sides. Center 1M left at 3.5M per ticket = 1; sides 3M left at 0.5M per ticket = 6.
+  assert.equal(project({ center: 1_000_000, left: 3_000_000, right: 3_000_000 }), 6);
+  assert.equal(project({ center: 0, left: 3_000_000, right: 3_000_000 }), 6, "the center alone doesn't clear");
+  assert.equal(project({ center: 1_000_000, left: 4_000_000, right: 4_000_000 }), null, "nothing has hit the sides");
+  assert.equal(project({ center: 1_000_000, left: null, right: 3_000_000 }), null);
 });
 
 test("projection uses observed attack damage per ticket", () => {

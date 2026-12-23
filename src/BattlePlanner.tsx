@@ -44,8 +44,11 @@ import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
 import { Outlook } from "./Outlook";
 import { TeamsWorkbench } from "./TeamsWorkbench";
-import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
-import { fetchSimulations, type SavedSimulation } from "./lib/simulations-data";
+import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, type EarlierDamage, type TeamTemplate } from "./lib/team-planning";
+import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
+import { fetchEarlierDamage } from "./lib/damage-history-data";
+import { clearChecker, clearLabel } from "./lib/clear-check";
+import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
@@ -154,14 +157,26 @@ export default function BattlePlanner({
   );
   const [remoteNotice, setRemoteNotice] = useState("");
   const [teamLibrary, setTeamLibrary] = useState<{ teams: TeamTemplate[]; typeCatalog: TypePairEntry[] }>({ teams: [], typeCatalog: [] });
+  const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
+  const [teamsReady, setTeamsReady] = useState(false);
   useEffect(() => {
     // Saved teams power the team pickers; the planner works without them. Reload whenever the
     // planner is shown again, since teams may have been added in another tab (e.g. Setup & cheer teams).
     if (!visible) return;
     Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()])
       .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setTeamsReady(true));
+    // Simulated damage is only mentioned next to teams with no other figure; optional.
+    fetchCalculatedEstimates(challenge.id).then(setCalculated).catch(() => {});
   }, [challenge.id, view, visible]);
+  // Earlier challenges: the damage fallback for teams with no qualifying run here yet; optional.
+  const [earlierDamage, setEarlierDamage] = useState<EarlierDamage[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetchEarlierDamage(challenge).then((e) => { if (live) setEarlierDamage(e); }).catch(() => {});
+    return () => { live = false; };
+  }, [challenge.id, challenge.createdAt]);
   /** The Refresh button. Only it downloads a new guest copy; the 30s timer stays local. */
   async function refresh() {
     if (isGuest) {
@@ -365,6 +380,16 @@ export default function BattlePlanner({
     () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1 }),
     [plan, reports, challenge.leaders, currentDay],
   );
+  // Is each planned rotation expected to clear its battle? Follows the draft as it is edited.
+  const clearChecks = useMemo(() => {
+    if (!teamsReady) return null;
+    const checker = clearChecker({
+      challenge, plan, reports, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, catalog: catalog.byId,
+      scores: runScores, earlier: earlierDamage, calculated,
+    });
+    return new Map(challenge.leaders.flatMap((l) => Array.from({ length: plan.circuitCount }, (_, i) =>
+      [`${l.slotNumber}:${i + 1}`, checker.battle(l.slotNumber, i + 1)] as const)));
+  }, [teamsReady, challenge, plan, reports, teamLibrary, catalog, runScores, earlierDamage, calculated]);
   const playerRows = useMemo(
     () =>
       budgetPlayers.map((m) => ({
@@ -1023,6 +1048,17 @@ export default function BattlePlanner({
               </button>
             </div>
           </div>
+          {clearChecks && (
+            <ClearSummary
+              checks={[...clearChecks.values()]}
+              leaderName={(s) => challenge.leaders.find((l) => l.slotNumber === s)?.leaderName ?? `Leader ${s}`}
+              onSelect={(s, c) => {
+                selectBattle(s, c);
+                setRangeStart(c);
+                setLeaderFilter(0);
+              }}
+            />
+          )}
           <div className="battle-table-scroll">
             <table className="battle-board">
               <thead>
@@ -1060,6 +1096,8 @@ export default function BattlePlanner({
                       );
                       // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
                       const stalled = !cleared && isStalled(cell.attempts, results);
+                      const check = clearChecks?.get(`${l.slotNumber}:${c}`);
+                      const checkLabel = check ? clearLabel(check) : "";
                       const filtered = cell.attempts.filter(
                         (a) => !playerFilter || a.memberId === playerFilter,
                       );
@@ -1073,7 +1111,7 @@ export default function BattlePlanner({
                           <button
                             className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
                             type="button"
-                            aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}`}
+                            aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}${checkLabel ? `, ${checkLabel}` : ""}`}
                             title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
                             onClick={() => {
                               selectBattle(l.slotNumber, c);
@@ -1111,6 +1149,7 @@ export default function BattlePlanner({
                                     : "Unplanned"}
                               {cell.overridden ? " · Override" : ""}
                             </strong>
+                            {check && <ClearBadge check={check} />}
                             {filtered.map((a) => {
                               const done = activeReport(reports, a.id);
                               // A report that used a different ticket count shows the actual count in red.
@@ -1217,7 +1256,7 @@ export default function BattlePlanner({
           <p className="projection-line">
             {formatDamage(selectedDamage.remainingTotal)} HP left · {formatDamage(selectedDamage.attackPerTicket)} per attack ticket so far ·{" "}
             {selectedDamage.projectedTickets === null
-              ? "record HP on every attempt to estimate tickets"
+              ? "not enough recorded damage on every enemy to estimate tickets"
               : `≈ ${selectedDamage.projectedTickets} more tickets to clear`}
           </p>
         )}
@@ -1264,6 +1303,7 @@ export default function BattlePlanner({
             }
           />
         </label>
+        {clearChecks?.get(`${slot}:${circuit}`) && <ClearCheckPanel check={clearChecks.get(`${slot}:${circuit}`)!} memberName={memberName} />}
         <AttemptEditor
           schedule={schedule}
           teamOptions={battleTeams}
