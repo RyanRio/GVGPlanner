@@ -298,6 +298,7 @@ export async function startSimulation(input: {
   // The sides' own passives; Def / Sp. Def stay the center's (see above).
   const sideOverrides = sideEnemy ? {
     defenseRank: sideEnemy.defenseRank, specialDefenseRank: sideEnemy.specialDefenseRank, damageReductions: sideEnemy.damageReductions,
+    statReductionMitigations: sideEnemy.statReductionMitigations,
     statDropImmunities: sideEnemy.statDropImmunities, conditionImmunities: sideEnemy.conditionImmunities,
     criticalProtection: sideEnemy.criticalProtection, enduring: sideEnemy.enduring, canMakeMovesMiss: sideEnemy.canMakeMovesMiss,
   } : undefined;

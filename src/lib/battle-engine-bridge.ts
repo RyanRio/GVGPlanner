@@ -127,7 +127,7 @@ export type BridgedDamageRule =
   | { kind: "no-damage-from-category"; category: "physical" | "special" }
   | { kind: "super-effective-only"; exceptTypeIds?: number[] }
   | { kind: "no-damage-unless-affected" }
-  | { kind: "super-effective-damage-bonus"; fraction: number };
+  | { kind: "super-effective-power-bonus"; additive: number };
 
 /** Structural subset of BattlePlanner's EnemyState. */
 export interface BridgedEnemy {
@@ -137,7 +137,9 @@ export interface BridgedEnemy {
   specialDefenseRank: number;
   typeRebuffRanks: Partial<Record<number, number>>;
   criticalProtection?: boolean;
-  damageReductions?: Array<{ category: "physical" | "special" | "all"; fraction: number; source?: "passive" | "field" }>;
+  damageReductions?: Array<{ category: "physical" | "special" | "all"; fraction: number; source?: "passive" | "field"; scope?: "move"; weather?: "sun" }>;
+  /** Share of a lowered Def / Sp. Def that is undone. */
+  statReductionMitigations?: Partial<Record<"defense" | "specialDefense", number>>;
   damageRules?: BridgedDamageRule[];
   statDropImmunities?: BridgedStat[];
   /** Lower case, as BattlePlanner compares them. */
@@ -160,8 +162,8 @@ export type ProtectionKey = "critical-protection" | "damage-reduction-passives" 
 export interface MappedEffect { text: string; modelled: string; protection?: ProtectionKey }
 
 /**
- * Strength of the Physical / Special Damage Reduction field effect. Neither the game text nor PoMaTools states it;
- * 50% is a placeholder (user decision 2026-12-14: model it, fix the number when known).
+ * Strength of the Physical / Special Damage Reduction field effect: 50% (user-confirmed 2026-12-22; neither the game
+ * text nor PoMaTools states it).
  */
 export const FIELD_DR_FRACTION = 0.5;
 
@@ -187,9 +189,9 @@ export function mapBattleRule(clause: string): { damage: BridgedDamageRule | nul
   if (/^Zero damage when not super ?effective$/i.test(t)) return { damage: { kind: "super-effective-only" }, modelled: "only super-effective attacks deal damage" };
   if (/^Normal or super ?effective only$/i.test(t))
     return { damage: { kind: "super-effective-only", exceptTypeIds: [ENGINE_TYPE_IDS.Normal!] }, modelled: "only Normal-type or super-effective attacks deal damage" };
-  // In-game text: "Increases the damage allies deal with supereffective attacks by 50%."
+  // In-game text: "Increases the damage allies deal with supereffective attacks by 50%."; additive: user-confirmed 2026-12-22.
   if (/^ally super ?effective power ↑5$/i.test(t))
-    return { damage: { kind: "super-effective-damage-bonus", fraction: 0.5 }, modelled: "super-effective attacks deal ×1.5 damage (read as a separate multiplier, unconfirmed)" };
+    return { damage: { kind: "super-effective-power-bonus", additive: 0.5 }, modelled: "super-effective attacks get +50% power, added to their other boosts" };
   if (/^Ally move gauge max -2$/i.test(t)) return { damage: null, modelled: "no effect on damage per hit; the simulator keeps the normal move gauge" };
   return null;
 }
@@ -215,15 +217,20 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
   const sterner = t.match(/^Sterner Stuff (\d+)$/i);
   if (sterner) {
     const fraction = Math.min(0.7, Number(sterner[1]) / 10);
-    return { enemy: { damageReductions: [{ category: "physical", fraction }] },
-      effect: { text: t, modelled: `physical damage taken −${Math.round(fraction * 100)}%`, protection: "damage-reduction-passives" } };
+    return { enemy: { damageReductions: [{ category: "physical", fraction, scope: "move" }] },
+      effect: { text: t, modelled: `physical move damage taken −${Math.round(fraction * 100)}% (not sync moves)`, protection: "damage-reduction-passives" } };
   }
   const fieldDr = t.match(/^Debut: Continuous (Physical|Special) DR on Field$/i);
   if (fieldDr) {
     const category = fieldDr[1]!.toLowerCase() as "physical" | "special";
     return { enemy: { damageReductions: [{ category, fraction: FIELD_DR_FRACTION, source: "field" }] },
-      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for every enemy, for the whole battle (placeholder strength, unconfirmed)`, protection: "damage-reduction-fields" } };
+      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for every enemy, for the whole battle`, protection: "damage-reduction-fields" } };
   }
+  // Only the ranks the user confirmed (2026-12-22); other ranks stay unmodelled.
+  if (/^Sunscreen 5$/i.test(t)) return { enemy: { damageReductions: [{ category: "all", fraction: 0.5, scope: "move", weather: "sun" }] },
+    effect: { text: t, modelled: "move damage taken −50% while sunny (not sync moves)", protection: "damage-reduction-passives" } };
+  if (/^Trained Mind 3$/i.test(t)) return { enemy: { statReductionMitigations: { specialDefense: 0.3 } },
+    effect: { text: t, modelled: "30% of a lowered Sp. Def is undone" } };
   if (/^Debut: Endure$/i.test(t)) return { enemy: { enduring: true }, effect: { text: t, modelled: "endures one hit (recorded only; no enemy HP model)", protection: "enduring" } };
   const immunity = IMMUNITIES[t.toLowerCase()];
   if (immunity) return {
@@ -273,14 +280,18 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
   const fieldWide = (mapped: NonNullable<ReturnType<typeof mapEnemyPassive>>) => Boolean(mapped.field) || Boolean(mapped.enemy?.damageReductions?.some((r) => r.source === "field"));
   const others = (battle?.units ?? []).filter((other) => other.position !== unit.position).flatMap((other) => other.passives)
     .filter((passive) => { const mapped = mapEnemyPassive(passive); return mapped && fieldWide(mapped) && !unit.passives.includes(passive); });
-  for (const passive of [...unit.passives, ...new Set(others)]) {
-    const mapped = mapEnemyPassive(passive);
-    if (!mapped) { unmodelled.push(`passive: ${passive}`); continue; }
+  // Adjustments are passives the circuit adds ("Trained Mind 3") or takes away ("Trained Body (Remove)").
+  const effects = [...[...unit.passives, ...new Set(others)].map((name) => ({ name, from: "passive" })),
+    ...unit.adjustments.map((name) => ({ name, from: "adjustment" }))];
+  for (const { name, from } of effects) {
+    const mapped = mapEnemyPassive(name);
+    if (!mapped) { unmodelled.push(`${from}: ${name}`); continue; }
     modelled.push(mapped.effect);
     if (mapped.field) fields.push(mapped.field);
     if (mapped.enemy?.damageReductions) enemy.damageReductions = [...(enemy.damageReductions ?? []), ...mapped.enemy.damageReductions];
     if (mapped.enemy?.statDropImmunities) enemy.statDropImmunities = [...(enemy.statDropImmunities ?? []), ...mapped.enemy.statDropImmunities];
     if (mapped.enemy?.conditionImmunities) enemy.conditionImmunities = [...(enemy.conditionImmunities ?? []), ...mapped.enemy.conditionImmunities];
+    if (mapped.enemy?.statReductionMitigations) enemy.statReductionMitigations = { ...enemy.statReductionMitigations, ...mapped.enemy.statReductionMitigations };
     if (mapped.enemy?.criticalProtection) enemy.criticalProtection = true;
     if (mapped.enemy?.enduring) enemy.enduring = true;
     if (mapped.enemy?.canMakeMovesMiss) enemy.canMakeMovesMiss = true;
@@ -298,7 +309,7 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
     modelled.push({ text: `Rule: ${clause}`, modelled: lifted ? "met: the enemy is stated to have a status condition or interference throughout" : mapped.modelled });
     if (mapped.damage && !lifted) enemy.damageRules = [...(enemy.damageRules ?? []), mapped.damage];
   }
-  unmodelled.push(...unit.adjustments.map((name) => `adjustment: ${name}`), ...(unit.damageReduction ? [`damage reduction: ${unit.damageReduction}`] : []));
+  unmodelled.push(...(unit.damageReduction ? [`damage reduction: ${unit.damageReduction}`] : []));
   const assumptions = [
     `Enemy (${unit.position}): Def ${unit.defense} / Sp. Def ${unit.specialDefense} from the challenge; Def ${signed(enemy.defenseRank)}, Sp. Def ${signed(enemy.specialDefenseRank)} and ${unit.weakness} rebuff ${rebuff}${setupNotes.length ? "" : " as entered"}.`,
     ...setupNotes,
