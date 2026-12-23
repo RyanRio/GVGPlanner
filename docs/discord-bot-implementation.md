@@ -8,7 +8,7 @@
 - Only the Guilds gateway intent is requested. Structured slash commands preserve reporting specificity without reading arbitrary messages. All responses are ephemeral and mentions are disabled. Registration is a separate, preview-first guild-only upsert; startup never registers commands or sends messages.
 - Backend identity/authorization lives in private Supabase tables. Service-role-only RPCs validate enabled guild, exact channel, trusted actor roles/permission bits, officer privilege, linked player ownership, and challenge gym before delegating to the existing report RPC. The delegated profile must be an admin. The base planner currently assumes one gym; multi-gym hosting needs further auth work.
 - Core report history and verified Discord interaction audit are written atomically. UUIDs are deterministic per interaction. Durable receipts prevent a redelivered command from rebuilding a different payload after the first result or a later correction.
-- All seven-day ticket calculations match the planner: 12 on day 1 plus 3 on days 2–7, actual replaces pending, in-progress consumes actuals, clear releases unused commitments, void reopens pending work. Unconfigured event resets require an explicit event day.
+- All seven-day ticket calculations match the planner (`shared/ticket-rules.mjs`), actual replaces pending, in-progress consumes actuals, clear releases unused commitments, void reopens pending work. Unconfigured event resets require an explicit event day.
 - Repeated attackers require exact attempt IDs/autocomplete selection when ambiguous. Corrections require a reviewed revision. Linked members can report/correct only their own player; officers can operate for other players and manage links.
 
 ## Delivered

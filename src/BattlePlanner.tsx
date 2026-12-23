@@ -9,13 +9,12 @@ import type {
 import {
   activeReport,
   applyBulk,
-  availabilityProblems,
   battleRule,
   battleRuleKey,
   cellReports,
   cloneAttempts,
   datamineBattleStart,
-  earliestAffordableDay,
+  dayLabel,
   emptyBattlePlan,
   emptyStrategy,
   eventDay,
@@ -27,11 +26,12 @@ import {
   nextCircuit,
   attemptDay,
   planSchedule,
+  planTicketRules,
   playerBudget,
+  scheduleProblems,
   pendingBattleAttempts,
   replaceCell,
   seedSpecialists,
-  ticketsReleased,
 } from "./lib/battle-plan";
 import {
   fetchBattleWorkspace,
@@ -42,6 +42,7 @@ import {
 import { fetchGymAvailability } from "./lib/availability-data";
 import { eventAvailability, type GymAvailability } from "../shared/availability.mjs";
 import { BattleDiscussion } from "./BattleDiscussion";
+import { attackLimit, DEFAULT_ATTACKS_PER_DAY, describeRelease, MAX_ATTACKS_PER_DAY, ticketsReleased, type TicketRelease } from "../shared/ticket-rules.mjs";
 import { DayGates } from "./DayGates";
 import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
@@ -240,6 +241,7 @@ export default function BattlePlanner({
   const datamineStart = datamineBattleStart(challenge);
   // A saved start wins; otherwise the datamine's battle start drives the event day.
   const effectiveStart = plan.startAt ?? datamineStart;
+  const rules = planTicketRules(plan);
   const currentDay = autoDay ? eventDay(effectiveStart, clock) : null;
   // Before the event starts (day 0) keep planning against the chosen day.
   const day = currentDay && currentDay > 0 ? currentDay : manualDay;
@@ -258,7 +260,7 @@ export default function BattlePlanner({
   async function load(onlyIfUnchanged = false) {
     void loadAvailability();
     const startedAtEpoch = editEpoch.current;
-    const workspace = await fetchBattleWorkspace(challenge.id);
+    const workspace = await fetchBattleWorkspace(challenge);
     if (
       onlyIfUnchanged &&
       (interaction.current || startedAtEpoch !== editEpoch.current)
@@ -274,7 +276,7 @@ export default function BattlePlanner({
   }
   useEffect(() => {
     let disposed = false;
-    fetchBattleWorkspace(challenge.id)
+    fetchBattleWorkspace(challenge)
       .then((data) => {
         if (!disposed) {
           setPlan(data.plan);
@@ -397,7 +399,7 @@ export default function BattlePlanner({
     // currentDay: entries expire as the event goes on.
     [availability, effectiveStart, currentDay],
   );
-  // Days for attempts without one, from ticket income, circuit order and availability (never before today).
+  // Days for attempts without one, from tickets, circuit order, availability and the daily limit (never before today).
   const schedule = useMemo(
     () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1, availableDays }),
     [plan, reports, challenge.leaders, currentDay, availableDays],
@@ -650,7 +652,7 @@ export default function BattlePlanner({
                 <option key={d} value={d}>
                   {d === 0
                     ? "Before event"
-                    : `Day ${d}: ${ticketsReleased(d)} tickets received`}
+                    : rules.release === "all" ? `Day ${d}` : `Day ${d}: ${ticketsReleased(d, rules.release)} tickets received`}
                 </option>
               ))}
             </select>
@@ -762,14 +764,43 @@ export default function BattlePlanner({
                   }}
                 />
               </label>
+              <label className="field">
+                <span>Tickets arrive</span>
+                <select
+                  aria-label="Tickets arrive"
+                  value={plan.strategy?.ticketRelease ?? ""}
+                  onChange={(e) => change({ ...plan, strategy: { ...(plan.strategy ?? emptyStrategy()), ticketRelease: (e.target.value || null) as TicketRelease | null } })}
+                >
+                  <option value="">{planTicketRules({ ...plan, strategy: undefined }).release === "all" ? "Auto: all on day 1" : "Auto: 12, then 3 a day"}</option>
+                  <option value="all">All 30 tickets on day 1</option>
+                  <option value="daily">12 on day 1, then 3 a day</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Attacks per player per day</span>
+                <input
+                  aria-label="Attacks per player per day"
+                  type="number"
+                  min="1"
+                  max={MAX_ATTACKS_PER_DAY}
+                  placeholder={rules.release === "all" ? `${DEFAULT_ATTACKS_PER_DAY} (default)` : "No limit"}
+                  value={plan.strategy?.attacksPerDay ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value === "" ? null : Number(e.target.value);
+                    if (value !== null && (!Number.isInteger(value) || value < 1 || value > MAX_ATTACKS_PER_DAY)) return;
+                    change({ ...plan, strategy: { ...(plan.strategy ?? emptyStrategy()), attacksPerDay: value } });
+                  }}
+                />
+              </label>
             </div>
             <p className="helper">
               Circuits after the goal are tentative: shown with their own ticket totals, and scheduled
-              only with the tickets left once a leader's goal circuits are done. Leave the goal blank to
+              only with the tickets left once every leader's goal circuits are done. Leave the goal blank to
               commit to every circuit shown.
             </p>
             <p className="helper">
-              12 tickets on day 1, then 3 per day through day 7. The start
+              Players get {describeRelease(rules.release)}. The daily limit counts attacks and setup
+              runs, whatever tickets they use; attempts past it move to the player's next day. Give a player who can do more or less their own limit in Players & Tickets. The start
               timestamp is the first reset; later days begin every 24 hours.
               Leave blank to select the day manually.
             </p>
@@ -878,6 +909,8 @@ export default function BattlePlanner({
                   <th>Available now</th>
                   <th>Planned by day {day}</th>
                   <th>After scheduled</th>
+                  <th>Attacks on day {day}</th>
+                  <th>Daily attack limit</th>
                   <th>Unscheduled</th>
                   <th>Strategy target</th>
                   <th>{tentativeShown ? "Goal committed / 30" : "Event committed / 30"}</th>
@@ -902,6 +935,29 @@ export default function BattlePlanner({
                         className={b.afterScheduled < 0 ? "budget-danger" : ""}
                       >
                         {b.afterScheduled}
+                      </td>
+                      <td className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
+                        {b.attacksToday}
+                      </td>
+                      <td>
+                        {isAdmin ? (
+                          <input
+                            aria-label={`Daily attack limit for ${member.displayName}`}
+                            type="number"
+                            min="1"
+                            max={MAX_ATTACKS_PER_DAY}
+                            style={{ width: "5.5rem" }}
+                            placeholder={rules.attacksPerDay === null ? "None" : String(rules.attacksPerDay)}
+                            value={rules.playerAttacksPerDay[member.id] ?? ""}
+                            disabled={busy}
+                            onChange={(e) => {
+                              const value = Number(e.target.value);
+                              if (e.target.value !== "" && (!Number.isInteger(value) || value < 1 || value > MAX_ATTACKS_PER_DAY)) return;
+                              const { [member.id]: _own, ...others } = rules.playerAttacksPerDay;
+                              change({ ...plan, strategy: { ...(plan.strategy ?? emptyStrategy()), playerAttacksPerDay: e.target.value === "" ? others : { ...others, [member.id]: value } } });
+                            }}
+                          />
+                        ) : attackLimit(rules, member.id) ?? "None"}
                       </td>
                       <td>{b.unscheduled}</td>
                       <td>
@@ -929,7 +985,7 @@ export default function BattlePlanner({
                           ? `${-b.eventRemaining} tickets over event budget. `
                           : ""}
                         {b.unscheduled > 0
-                          ? "Choose days for unscheduled work."
+                          ? "Some planned work has no day; see Day by day in Battle Progress."
                           : ""}
                       </td>
                     </tr>
@@ -939,8 +995,8 @@ export default function BattlePlanner({
           </div>
           <h3>Upcoming work</h3>
           <p className="helper">
-            Attempts without a day count on the earliest day their player can
-            afford them and is available (circuit order, 12 tickets on day 1, +3 a day).
+            Attempts without a day count on the earliest day that fits circuit order and their
+            player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day unless they have their own limit` : ""} ({describeRelease(rules.release)}).
             Tickets below consider actual spending through the selected day.
           </p>
           {(["goal", "tentative"] as const).flatMap((scope) => [
@@ -954,7 +1010,7 @@ export default function BattlePlanner({
             )
             .map(({ cell, attempt: a }) => {
               const b = playerBudget(plan, reports, a.memberId, day, schedule);
-              const earliest = earliestAffordableDay(b.spent + a.tickets);
+              const earliest = b.affordableFrom(a.tickets);
               return (
                 <button
                   className="upcoming-row"
@@ -975,14 +1031,16 @@ export default function BattlePlanner({
                     · C{cell.circuit} · {a.purpose} · {a.tickets} tickets
                   </span>
                   <span>
-                    {a.day ? `Planned day ${a.day}` : "Unscheduled"} ·{" "}
+                    {dayLabel(a, schedule)}
                     {!a.memberId
-                      ? "Assign a player"
+                      ? " · Assign a player"
                       : earliest === null
-                        ? "Beyond event budget"
-                        : earliest <= day
-                          ? "Affordable now"
-                          : `Needs day ${earliest} income`}
+                        ? " · Beyond event budget"
+                        : rules.release === "all"
+                          ? ""
+                          : earliest <= day
+                            ? " · Affordable now"
+                            : ` · Needs day ${earliest} income`}
                   </span>
                 </button>
               );
@@ -1031,7 +1089,7 @@ export default function BattlePlanner({
                   {!running.length && next && (
                     <span>
                       {nextAttempt
-                        ? `${memberName(nextAttempt.memberId)} ? ${nextAttempt.tickets}t ? ${!nextAttempt.memberId ? "assign player" : ready ? "affordable today" : "waiting for tickets"}`
+                        ? `${memberName(nextAttempt.memberId)} · ${nextAttempt.tickets}t · ${!nextAttempt.memberId ? "assign player" : !ready ? "waiting for tickets" : dayLabel(nextAttempt, schedule)}`
                         : "Plan the next rotation or record an unplanned attempt"}
                     </span>
                   )}
@@ -1039,7 +1097,7 @@ export default function BattlePlanner({
               );
             })}
           </div>
-          <DayGates challenge={challenge} schedule={schedule} problems={availabilityProblems(plan, schedule)} availabilityError={availabilityError} currentDay={currentDay && currentDay > 0 ? currentDay : null}
+          <DayGates challenge={challenge} schedule={schedule} rules={rules} problems={scheduleProblems(plan, schedule)} availabilityError={availabilityError} currentDay={currentDay && currentDay > 0 ? currentDay : null}
             memberName={memberName} onSelect={(s, c) => selectBattle(s, c)} />
         </section>
       ) : (

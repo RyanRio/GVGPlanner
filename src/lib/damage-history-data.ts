@@ -35,7 +35,7 @@ export async function fetchEarlierDamage(current: Pick<GymChallenge, "id" | "cre
       roundNumber: r.round_number, points: Number(r.points), middleHp: Number(r.middle_hp), sideHp: Number(r.side_hp),
     }));
     if (!roundStats.length) continue;
-    const [{ plan, reports }, scores] = await Promise.all([fetchBattleWorkspace(row.id), fetchRunScores(row.id)]);
+    const [{ plan, reports }, scores] = await Promise.all([fetchBattleWorkspace({ id: row.id, datamine: null }), fetchRunScores(row.id)]);
     if (!reports.length) continue;
     out.push({ challengeId: row.id, name: row.name, cells: summarizeChallenge({ roundStats }, plan, reports, scores) });
   }

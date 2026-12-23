@@ -1,27 +1,30 @@
 import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import { mapBattleWorkspace } from "./battle-plan-mapping";
-import type { BattlePlan, BattleReport } from "./battle-plan";
+import { datamineBattleStart, type BattlePlan, type BattleReport } from "./battle-plan";
+import type { GymChallenge } from "../types";
 
 export async function fetchBattleWorkspace(
-  challengeId: string,
+  challenge: Pick<GymChallenge, "id" | "datamine">,
 ): Promise<{ plan: BattlePlan; reports: BattleReport[] }> {
   if (!supabase) throw new Error("Supabase is not configured.");
+  const datamineStart = datamineBattleStart(challenge);
   const guest = guestSnapshot();
-  if (guest) return mapBattleWorkspace(guest.workspace as Parameters<typeof mapBattleWorkspace>[0]);
+  if (guest) return mapBattleWorkspace(guest.workspace as Parameters<typeof mapBattleWorkspace>[0], datamineStart);
   const { data, error } = await supabase.rpc("read_battle_workspace", {
-    p_challenge_id: challengeId,
+    p_challenge_id: challenge.id,
   });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Challenge is unavailable.");
-  return mapBattleWorkspace(data);
+  return mapBattleWorkspace(data, datamineStart);
 }
 export async function saveBattlePlan(challengeId: string, plan: BattlePlan) {
   if (!supabase) throw new Error("Supabase is not configured.");
+  const { datamineStart: _datamineStart, ...stored } = plan;
   const { error } = await supabase.rpc("save_battle_plan", {
     p_challenge_id: challengeId,
     p_expected_version: plan.version,
-    p_plan: plan,
+    p_plan: stored,
   });
   if (error) throw new Error(error.message);
 }

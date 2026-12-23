@@ -5,7 +5,7 @@ import type {
   BattleAttempt,
   RotationPreset,
 } from "./battle-plan";
-export function mapBattleWorkspace(data: RawBattleWorkspace): {
+export function mapBattleWorkspace(data: RawBattleWorkspace, datamineStart: string | null): {
   plan: BattlePlan;
   reports: BattleReport[];
 } {
@@ -14,6 +14,7 @@ export function mapBattleWorkspace(data: RawBattleWorkspace): {
       ? {
           version: data.plan.version,
           startAt: data.plan.start_at,
+          datamineStart,
           circuitCount: data.plan.circuit_count,
           presets: data.plan.presets,
           strategy: data.plan.strategy,
@@ -25,7 +26,7 @@ export function mapBattleWorkspace(data: RawBattleWorkspace): {
             attempts: c.attempts,
           })),
         }
-      : emptyBattlePlan(),
+      : { ...emptyBattlePlan(), datamineStart },
     reports: data.reports.map((r) => ({
       id: r.id,
       revision: r.revision,

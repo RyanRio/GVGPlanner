@@ -24,7 +24,7 @@ export const timeZoneOf = (context, memberId) =>
   (context.availability ?? []).find((p) => p.memberId === memberId)?.timezone ?? null;
 export const entriesOf = (context, memberId) => availabilityOf(context).entries.filter((e) => e.memberId === memberId);
 
-/** Next event-day boundary (the daily ticket reset), when the plan has a start. */
+/** Next event-day boundary (the daily reset), when the plan has a start. */
 export function nextReset(workspace, now = Date.now()) {
   const start = Date.parse(workspace?.plan?.start_at ?? "");
   if (!Number.isFinite(start)) return null;

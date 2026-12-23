@@ -33,7 +33,8 @@ const context = {
 };
 const workspace = () =>
   mapWorkspace({
-    plan: { start_at: null, circuit_count: 15 },
+    // No. 5's daily tickets, with no event start.
+    plan: { start_at: null, circuit_count: 15, strategy: { ticketRelease: "daily" } },
     cells: [{ leader_slot: 1, circuit: 1, attempts: [a] }],
     reports: [],
   });
@@ -190,7 +191,8 @@ test("without a saved start, event days count from the datamine's Battle start (
   const { withEventStart } = await import("../src/domain.mjs");
   const ctx = withEventStart({
     challenge: { schedule: [{ phase: "Prep", start: "1/12/2026 06:00:00" }, { phase: "Battle", start: "3/12/2026 06:00:00" }] },
-    workspace: { plan: { start_at: null, circuit_count: 15 }, cells: [], reports: [] },
+    workspace: { // No. 5's daily tickets, with no event start.
+    plan: { start_at: null, circuit_count: 15, strategy: { ticketRelease: "daily" } }, cells: [], reports: [] },
   });
   assert.equal(ctx.workspace.plan.start_at, "2026-12-03T06:00:00.000Z");
   const w = mapWorkspace(ctx.workspace);
@@ -209,4 +211,13 @@ test("before the event starts, read-only views use day 1; reporting still refuse
   assert.equal(viewDay(w, undefined, before), 1);
   assert.equal(viewDay(w, 3, before), 3);
   assert.throws(() => dayFor(w, undefined, before), /has not started/);
+});
+test("a battle with every ticket on day 1: all 30 received, attacks spread by the daily limit", () => {
+  const w = workspace();
+  w.plan = { ...w.plan, strategy: undefined };
+  w.cells[0].attempts = Array.from({ length: 5 }, (_, i) => ({ ...a, id: `n${i}`, day: null }));
+  const schedule = workspaceSchedule(w);
+  assert.deepEqual(w.cells[0].attempts.map((x) => scheduledDay(schedule, x)), [1, 1, 1, 1, 2]);
+  const b = ticketBudget(w, "adam", 1, schedule);
+  assert.deepEqual([b.received, b.available, b.scheduled, b.total], [30, 30, 12, 15]);
 });

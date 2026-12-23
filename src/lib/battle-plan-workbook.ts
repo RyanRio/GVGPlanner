@@ -1,8 +1,10 @@
 import XLSX from "xlsx-js-style";
+import { describeRelease, EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
 import type { GymChallenge, ImportedMember, PairCatalog } from "../types";
 import {
   activeReport,
   battleRule,
+  planTicketRules,
   playerBudget,
   cellReports,
 } from "./battle-plan";
@@ -180,14 +182,16 @@ export function buildBattlePlanWorkbook(
       r.updatedAt ?? "",
     ]),
   ];
+  const rules = planTicketRules(plan);
   const settings = [
     ["Challenge", challenge.name],
     ["Plan version", plan.version],
-    ["Day 1 reset (UTC)", plan.startAt ?? "Not configured"],
+    ["Day 1 reset (UTC)", plan.startAt ?? plan.datamineStart ?? "Not configured"],
     ["Circuits", plan.circuitCount],
-    ["Starting tickets", 12],
-    ["Daily tickets on days 2–7", 3],
-    ["Total tickets per player", 30],
+    ["Tickets received", describeRelease(rules.release)],
+    ["Attacks per player per day", rules.attacksPerDay ?? "No limit"],
+    ["Players with their own daily limit", Object.entries(rules.playerAttacksPerDay).map(([id, n]) => `${name(id)}: ${n}`).join(", ")],
+    ["Total tickets per player", EVENT_TICKETS],
     [
       "Accounting",
       "Actual in-progress/completed usage replaces planned commitments; skipped/void usage is zero.",

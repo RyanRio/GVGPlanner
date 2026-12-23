@@ -8,7 +8,6 @@ import {
   applyBulk,
   cloneAttempts,
   emptyBattlePlan,
-  earliestAffordableDay,
   eventDay,
   getCell,
   goalCircuit,
@@ -18,8 +17,8 @@ import {
   newAttempt,
   nextCircuit,
   playerBudget,
+  scheduleProblems,
   replaceCell,
-  ticketsReleased,
 } from "../../src/lib/battle-plan";
 import type { BattleReport } from "../../src/lib/battle-plan";
 import type { GymChallenge } from "../../src/types";
@@ -56,18 +55,12 @@ const report = (
   hp: { center: null, left: null, right: null },
   notes: "",
 });
-test("income is 12 then six grants of 3, with explicit UTC reset boundaries", () => {
-  assert.deepEqual(
-    Array.from({ length: 8 }, (_, i) => ticketsReleased(i)),
-    [0, 12, 15, 18, 21, 24, 27, 30],
-  );
+test("event days have explicit UTC reset boundaries", () => {
   const start = "2026-11-21T07:00:00Z";
   assert.equal(eventDay(start, Date.parse(start) - 1), 0);
   assert.equal(eventDay(start, Date.parse(start) + 86400000), 2);
   assert.equal(eventDay(start, Date.parse(start) + 20 * 86400000), 7);
   assert.equal(eventDay(null), null);
-  assert.equal(earliestAffordableDay(20), 4);
-  assert.equal(earliestAffordableDay(31), null);
 });
 test("preparation drafts never assert a known battle rule or rotation", () => {
   const draft = {
@@ -130,10 +123,12 @@ test("actual tickets replace commitments; skipped costs nothing and void reopens
   );
   assert.equal(activeReport([report(a.id, "void")], a.id), undefined);
 });
+// No. 5: 12 tickets on day 1, then 3 a day.
+const dailyPlan = () => ({ ...emptyBattlePlan(), datamineStart: "2026-12-03T06:00:00.000Z" });
 test("future spending and unscheduled commitments do not consume today's income", () => {
   const a = { ...attempt(), day: 3 },
     b = { ...attempt(), day: null };
-  const plan = replaceCell(emptyBattlePlan(), {
+  const plan = replaceCell(dailyPlan(), {
     ...getCell(emptyBattlePlan(), 1, 1),
     attempts: [a, b],
   });
@@ -146,7 +141,7 @@ test("future spending and unscheduled commitments do not consume today's income"
 });
 test("scheduled commitments detect daily bottlenecks independently from event totals", () => {
   const attempts = Array.from({ length: 5 }, attempt);
-  const plan = replaceCell(emptyBattlePlan(), {
+  const plan = replaceCell(dailyPlan(), {
     ...getCell(emptyBattlePlan(), 1, 1),
     attempts,
   });
@@ -252,7 +247,7 @@ test("a clear releases unused commitments for everyone; voiding the clear restor
 });
 test("workbook includes actual spend, scheduled budgets, unplanned and void records", () => {
   const a = attempt();
-  const plan = replaceCell(emptyBattlePlan(), {
+  const plan = replaceCell(dailyPlan(), {
     ...getCell(emptyBattlePlan(), 1, 1),
     attempts: [a],
   });
@@ -330,4 +325,24 @@ test("circuits after the goal are tentative: counted apart from the goal budget"
   // No goal (or a goal past the circuits shown): everything is goal work.
   assert.equal(goalCircuit({ ...plan, strategy: { ...plan.strategy, goalCircuit: null } }), 16);
   assert.equal(goalCircuit({ ...plan, strategy: { ...plan.strategy, goalCircuit: 40 } }), 16);
+});
+
+test("all tickets on day 1: every ticket is available at once and the budget counts the day's attacks", () => {
+  const plan = replaceCell({ ...emptyBattlePlan(), datamineStart: "2027-02-03T06:00:00.000Z" }, {
+    ...getCell(emptyBattlePlan(), 1, 1),
+    attempts: Array.from({ length: 6 }, () => ({ ...attempt(), day: null })),
+  });
+  const schedule = planSchedule(plan, [], { leaderSlots: [1] });
+  const day1 = playerBudget(plan, [], "adam", 1, schedule);
+  assert.deepEqual([day1.released, day1.scheduled, day1.attacksToday, day1.breaches, day1.eventRemaining], [30, 12, 4, [], 12]);
+  assert.deepEqual([playerBudget(plan, [], "adam", 2, schedule).attacksToday, day1.affordableFrom(3), day1.affordableFrom(31)], [2, 1, null]);
+});
+
+test("scheduleProblems says whether availability or the daily limit is in the way", () => {
+  const attempts = Array.from({ length: 3 }, () => ({ ...attempt(), day: 7 }));
+  const plan = { ...replaceCell(emptyBattlePlan(), { ...getCell(emptyBattlePlan(), 1, 1), attempts }),
+    strategy: { allocations: [], dayOneMemberIds: [], notes: "", attacksPerDay: 2 } };
+  assert.deepEqual(scheduleProblems(plan, planSchedule(plan, [])).map((p) => [p.day, p.cause]), [[7, "limit"]]);
+  assert.deepEqual(scheduleProblems(plan, planSchedule(plan, [], { availableDays: new Map([["adam", []]]) })).map((p) => [p.day, p.cause]),
+    [[7, "availability"], [7, "availability"], [7, "availability"]]);
 });
