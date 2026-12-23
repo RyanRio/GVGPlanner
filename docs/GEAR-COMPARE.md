@@ -26,4 +26,4 @@ Boosts multiply both sets equally, so they change the damage shown and not which
 
 ## Terrain
 
-The terrain list is the engine's own (`TERRAIN_TYPE_IDS`). Psychic Terrain appears once `vendor/battleplanner` points at a version that supports it.
+The terrain list is the engine's own (`TERRAIN_TYPE_IDS`), so it only offers terrains the engine calculates.
