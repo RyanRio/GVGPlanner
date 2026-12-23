@@ -77,11 +77,14 @@ export interface RoleProposal {
   withoutEngine: number;
 }
 
-/** The last circuit before any leader's battle has a rule; clearers take over after it. */
+/**
+ * The last circuit before any leader's battle has a rule; clearers take over after it. A preparation draft only knows some of the rules,
+ * so its first known one doesn't mean the circuits before it have none: they are taken as free up to C3, as in every Gym Battle so far.
+ */
 export function earlyCircuits(challenge: GymChallenge, circuitCount: number) {
   for (let circuit = 1; circuit <= circuitCount; circuit++) {
     const ruled = challenge.leaders.some((l) => { const rule = battleRuleKey(challenge, circuit, l.slotNumber); return rule && !/^no rules?$/i.test(rule.trim()); });
-    if (ruled) return circuit - 1;
+    if (ruled) return challenge.notes?.startsWith("[Preparation draft]") ? Math.min(UNRULED_CIRCUITS, circuit - 1) : circuit - 1;
   }
   return Math.min(UNRULED_CIRCUITS, circuitCount);
 }
