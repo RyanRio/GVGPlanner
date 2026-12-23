@@ -22,7 +22,9 @@ test("No. 6 draft: notice types, leaders named by weakness, assumed stats, rules
   assert.equal(draftKnownRule([args.p_modifier_1], no6.superEffectiveFrom - 1), "");
   assert.match(draftKnownRule([args.p_modifier_1], no6.superEffectiveFrom), /not super effective/);
   // Both clauses are ones the damage check models.
-  const at = (c: number) => draftKnownRule([args.p_modifier_1], c).split("; ").filter(Boolean).map((r) => mapBattleRule(r)?.damage?.kind);
+  const withBonus = draftSaveArgs(parseChallengeDraft({ ...no6, superEffectiveBonusFrom: 7 }), rounds);
+  assert.doesNotMatch(args.p_modifier_1, /↑5/);
+  const at = (c: number) => draftKnownRule([withBonus.p_modifier_1], c).split("; ").filter(Boolean).map((r) => mapBattleRule(r)?.damage?.kind);
   assert.deepEqual([3, 4, 6, 7, 15].map(at), [[], ["super-effective-only"], ["super-effective-only"],
     ["super-effective-only", "super-effective-power-bonus"], ["super-effective-only", "super-effective-power-bonus"]]);
 });

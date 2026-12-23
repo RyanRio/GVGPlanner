@@ -126,7 +126,7 @@ npm.cmd run import:gvg-local -- --apply --into auto
 
 ## Pasio Gym Battle No. 6 (draft from the in-game notice)
 
-The 2.76 notice gives the eight weakness types, the dates and the Extra Battle rules, but not the leaders, HP or which battle gets which rule. `scripts/data/no6-draft.json` holds what it says; the draft names leaders by weakness ("Ice-Weak"), takes HP and stats from No. 5 as an assumption (`statsFrom`), applies the supereffective-only rule from the circuit in `superEffectiveFrom`, and leaves the other rules pending. Whatever the notice does not mention is assumed to stay as in No. 5, including the +50% supereffective power from circuit 7 (`superEffectiveBonusFrom`):
+The 2.76 notice gives the eight weakness types, the dates and the Extra Battle rules, but not the leaders, HP or which battle gets which rule. `scripts/data/no6-draft.json` holds what it says; the draft names leaders by weakness ("Ice-Weak"), takes HP and stats from No. 5 as an assumption (`statsFrom`), applies the supereffective-only rule from the circuit in `superEffectiveFrom`, and leaves the other rules pending. No. 5's +50% supereffective power is assumed to be gone; to add it back, set `superEffectiveBonusFrom` to its first circuit:
 
 ```powershell
 npm.cmd run agent -- challenge-draft scripts/data/no6-draft.json --remote           # preview
