@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { MemberBuild, OpenBuild } from "./lib/battle-builds";
 import type { CatalogPair, GymChallenge, PairCatalog } from "./types";
 import { entryRebuffs, entrySupports, extraRoleLabels, extraRolesOf, isGeneralistSection, pokemonTypes, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageProfile, forAllTypes, typesLabel, type TeamPurpose, type TeamTemplate } from "./lib/team-planning";
@@ -79,6 +80,9 @@ export function TeamEditor({
   challenge,
   catalog,
   typeCatalog,
+  builds = [],
+  canBuild = false,
+  onOpenBuild,
   onSave,
   onCancel,
 }: {
@@ -87,6 +91,10 @@ export function TeamEditor({
   challenge?: GymChallenge;
   catalog: PairCatalog;
   typeCatalog: TypePairEntry[];
+  builds?: readonly MemberBuild[];
+  /** Whether this login can save gym builds. */
+  canBuild?: boolean;
+  onOpenBuild?: OpenBuild;
   onSave: (team: TeamTemplate) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -142,7 +150,8 @@ export function TeamEditor({
       </div>
       <div className="slot-editor">
         {team.slots.map((s, i) => (
-          <label className="field" key={i}>
+          <div className="slot-editor-pair" key={i}>
+          <label className="field">
             <span>Pair {i + 1}</span>
             <select
               value={s.pairId}
@@ -160,6 +169,17 @@ export function TeamEditor({
             </select>
             {s.alternates.length > 0 && <small>or {s.alternates.map((a) => shortLabel(catalog.byId.get(a), a)).join(", ")}</small>}
           </label>
+          {s.pairId && onOpenBuild && (() => {
+            const saved = builds.filter((b) => b.pairId === s.pairId);
+            const hasGym = saved.some((b) => b.memberSlug === null);
+            return (
+              <div className="button-row">
+                {canBuild && !hasGym && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId: s.pairId, start: "gym" })}>New gym build</button>}
+                {saved.length > 0 && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId: s.pairId, start: "list" })}>Builds ({saved.length})</button>}
+              </div>
+            );
+          })()}
+          </div>
         ))}
       </div>
       {chosen.length > 0 && team.purpose === "attack" && (

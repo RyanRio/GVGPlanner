@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRuleKey } from "./lib/battle-plan";
 import { formatDamage, summarizeChallenge, type RunScore } from "./lib/damage-log";
@@ -21,6 +21,7 @@ import {
   type TeamTemplate,
 } from "./lib/team-planning";
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate } from "./lib/team-templates-data";
+import type { BuildRequest, OpenBuild } from "./lib/battle-builds";
 import { fetchBuildAccess, type BuildAccess } from "./lib/member-builds-data";
 import { supabaseGearStore } from "./lib/gear-sets-data";
 import { fetchCalculatedEstimates, type CalculatedEstimate } from "./lib/simulations-data";
@@ -35,18 +36,16 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 // The engine-backed views load on first open (BattlePlanner engine + data stay out of the main bundle).
 const DamageCheck = lazy(() => import("./DamageCheck"));
 const BuildManager = lazy(() => import("./BuildManager"));
+const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Simulator = lazy(() => import("./Simulator"));
 const GearManager = lazy(() => import("./GearManager"));
 
 type Step = "pairs" | "teams" | "fielding" | "damage" | "simulator" | "builds" | "gear";
-const steps: [Step, string, string][] = [
-  ["pairs", "1", "Relevant pairs"],
-  ["teams", "2", "Teams"],
-  ["fielding", "3", "Who can field"],
-  ["damage", "4", "Damage check"],
-  ["simulator", "5", "Simulator"],
-  ["builds", "6", "Builds"],
-  ["gear", "7", "Gear"],
+/** Only the first group is a sequence, so only it is numbered; the others are tools to open at any time. */
+const stepGroups: { label: string; numbered?: boolean; steps: [Step, string][] }[] = [
+  { label: "Plan teams", numbered: true, steps: [["pairs", "Relevant pairs"], ["teams", "Teams"], ["fielding", "Who can field"]] },
+  { label: "Test a team", steps: [["damage", "Damage check"], ["simulator", "Simulator"]] },
+  { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
@@ -67,6 +66,10 @@ export function TeamsWorkbench({
   const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<TeamTemplate | null>(null);
   const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
+  const [buildRequest, setBuildRequest] = useState<BuildRequest | null>(null);
+  // Guests can't read builds, so nothing offers them the build window.
+  const isGuest = guestSnapshot() !== null;
+  const openBuild: OpenBuild | undefined = isGuest ? undefined : setBuildRequest;
   const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
@@ -156,11 +159,18 @@ export function TeamsWorkbench({
           </select>
         </label>
       </div>
-      <nav className="stepper" aria-label="Planning steps">
-        {steps.map(([key, n, label]) => (
-          <button key={key} type="button" className={`step ${step === key ? "active" : ""}`} onClick={() => setStep(key)}>
-            <span className="step-n">{n}</span>{label}
-          </button>
+      <nav className="stepper" aria-label="Team library views">
+        {stepGroups.map((group) => (
+          <div key={group.label} className="step-group" role="group" aria-label={group.label}>
+            {group.steps.map(([key, label], i) => (
+              <Fragment key={key}>
+                {group.numbered && i > 0 && <span className="step-arrow" aria-hidden="true">›</span>}
+                <button type="button" className={`step ${step === key ? "active" : ""}`} aria-current={step === key ? "page" : undefined} onClick={() => setStep(key)}>
+                  {group.numbered && <span className="step-n">{i + 1}</span>}{label}
+                </button>
+              </Fragment>
+            ))}
+          </div>
         ))}
       </nav>
       {loadError && <p className="warning">{loadError}</p>}
@@ -182,7 +192,9 @@ export function TeamsWorkbench({
                       .sort((a, b) => buildLabel(b.owned!).localeCompare(buildLabel(a.owned!), undefined, { numeric: true }));
                     return (
                       <tr key={`${p.usefulType}-${p.pairId}`}>
-                        <td><span className="pair-cell"><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</span></td>
+                        <td>{openBuild
+                          ? <button type="button" className="pair-cell pair-open" title="Open its builds" onClick={() => openBuild({ pairId: p.pairId, start: "list" })}><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</button>
+                          : <span className="pair-cell"><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</span>}</td>
                         <td>{p.usefulType === leader.weaknessType ? damageLabels[p.damageCategory] + extraRolesOf(p).map((r) => ` + ${extraRoleLabels[r]}`).join("") : p.usefulType}<small>{catalog.byId.get(p.pairId)?.roleLabel}</small></td>
                         <td className="num">{owners.length}</td>
                         <td className="builds">{owners.slice(0, 6).map(({ m, owned }) => `${m.displayName} ${buildLabel(owned!)}${buildAccess.builds.some((b) => b.pairId === p.pairId && b.memberSlug === m.id) ? " ★" : ""}`).join(" · ") || "—"}</td>
@@ -207,6 +219,9 @@ export function TeamsWorkbench({
               challenge={challenge}
               catalog={catalog}
               typeCatalog={typeCatalog}
+              builds={buildAccess.builds}
+              canBuild={isAdmin}
+              onOpenBuild={openBuild}
               onCancel={() => setEditing(null)}
               onSave={async (team) => { await save(team); setEditing(null); }}
             />
@@ -233,6 +248,8 @@ export function TeamsWorkbench({
                       members={members}
                       values={teamDamage(team, cells, earlier)}
                       isAdmin={isAdmin}
+                      builds={buildAccess.builds}
+                      onOpenBuild={openBuild}
                       onEdit={() => setEditing(team)}
                       onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
@@ -256,7 +273,8 @@ export function TeamsWorkbench({
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
           <DamageCheck key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} />
+            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
+            isAdmin={isAdmin} onOpenBuild={openBuild} />
         </Suspense>
       )}
 
@@ -264,14 +282,16 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
           <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} circuitCount={plan.circuitCount} teams={leaderTeams}
             members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
-            isAdmin={isAdmin} isGuest={guestSnapshot() !== null} onEstimatesChanged={reloadCalculated} />
+            isAdmin={isAdmin} isGuest={isGuest} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated} />
         </Suspense>
       )}
 
       {step === "builds" && (
         <Suspense fallback={<p className="helper">Loading builds…</p>}>
-          <BuildManager pairIds={[...pairRows.map((p) => p.pairId), ...leaderTeams.flatMap((t) => t.slots.flatMap((s) => [s.pairId, ...s.alternates]))].filter(Boolean)}
-            members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onChanged={reloadBuilds} />
+          {openBuild ? (
+            <BuildManager key={leader?.weaknessType} leaderType={leader?.weaknessType ?? ""} leaderTypes={[...new Set(challenge.leaders.map((l) => l.weaknessType))].filter(Boolean)}
+              teams={templates} typeCatalog={typeCatalog} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onOpenBuild={openBuild} />
+          ) : <p className="empty-state">Guests can't see saved builds.</p>}
         </Suspense>
       )}
 
@@ -282,12 +302,18 @@ export function TeamsWorkbench({
         </Suspense>
       )}
 
+      {buildRequest && (
+        <Suspense fallback={null}>
+          <PairBuildDialog request={buildRequest} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin}
+            onChanged={reloadBuilds} onClose={() => setBuildRequest(null)} />
+        </Suspense>
+      )}
     </section>
   );
 }
 
 function TeamCard({
-  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, onEdit, onDuplicate, onDelete, onSaveEstimates, onDamageCheck, onSimulate, calculated,
+  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, builds, onOpenBuild, onEdit, onDuplicate, onDelete, onSaveEstimates, onDamageCheck, onSimulate, calculated,
 }: {
   team: TeamTemplate;
   challenge: GymChallenge;
@@ -298,6 +324,8 @@ function TeamCard({
   members: ImportedMember[];
   values: ReturnType<typeof teamDamage>;
   isAdmin: boolean;
+  builds: BuildAccess["builds"];
+  onOpenBuild?: OpenBuild;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -325,12 +353,21 @@ function TeamCard({
         <strong>{team.name}</strong>
       </header>
       <div className="team-slots-row">
-        {team.slots.map((s, i) => (
-          <span key={i} className="slot-chip" title={[catalog.byId.get(s.pairId)?.label, ...s.alternates.map((a) => `or ${catalog.byId.get(a)?.label ?? a}`)].join("\n")}>
+        {team.slots.map((s, i) => {
+          const pairs = [catalog.byId.get(s.pairId)?.label, ...s.alternates.map((a) => `or ${catalog.byId.get(a)?.label ?? a}`)].join("\n");
+          const face = <>
             <TeamPreview team={[s.pairId]} catalog={catalog} />
             <small>{shortLabel(catalog.byId.get(s.pairId), s.pairId)}{s.alternates.length ? ` +${s.alternates.length}` : ""}</small>
-          </span>
-        ))}
+          </>;
+          if (!onOpenBuild) return <span key={i} className="slot-chip" title={pairs}>{face}</span>;
+          const saved = builds.filter((b) => b.pairId === s.pairId);
+          const status = saved.some((b) => b.memberSlug === null) ? "Gym build" : saved.length ? `${saved.length} build${saved.length === 1 ? "" : "s"}` : isAdmin ? "Add build" : "No build";
+          return (
+            <button key={i} type="button" className="slot-chip slot-open" title={`${pairs}\n\nOpen its builds`} onClick={() => onOpenBuild({ pairId: s.pairId, start: "list" })}>
+              {face}<small className={saved.length ? "slot-built" : "slot-unbuilt"}>{status}</small>
+            </button>
+          );
+        })}
       </div>
       <dl className="team-stats">
         <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={damageValueTitle(v3)}>

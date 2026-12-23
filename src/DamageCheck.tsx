@@ -80,7 +80,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
           </div>
           <div className="damage-compare">
             <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated}
-              note="A run's damage is the sum of its moves. Plan the rotation in the Simulator step; its total can be saved as the calculated estimate." />
+              note="A run's damage is the sum of its moves. Plan the rotation in the Simulator tab; its total can be saved as the calculated estimate." />
             <div>
               <strong>Assumptions</strong>
               <ul>{result.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul>

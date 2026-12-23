@@ -1,8 +1,8 @@
 // Shared setup for the engine views (Damage check, Simulator): team, member roster, per-slot pair and saved build,
 // circuit, tickets and the enemy state after setup.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import { buildOwners, buildSummary, defaultBuildFor } from "./lib/battle-builds";
+import { buildSummary, defaultBuildFor, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
 import type { DamageCheckSlot, TeamGearInput } from "./lib/battle-engine";
 import { needsAffectedTarget } from "./lib/battle-engine-bridge";
 import { gearChoiceFor, gearChoiceText, gearTypeId } from "../shared/gear-sets.mjs";
@@ -21,9 +21,12 @@ export interface TeamSetupProps {
   catalog: PairCatalog;
   access: BuildAccess;
   initialTeamId: string | null;
+  isAdmin: boolean;
+  /** Opens the build window; absent for guests, who can't read builds. */
+  onOpenBuild?: OpenBuild;
 }
 
-export function useTeamSetup({ challenge, slot, circuitCount, teams, members, catalog, access, initialTeamId }: TeamSetupProps) {
+export function useTeamSetup({ challenge, slot, circuitCount, teams, members, catalog, access, initialTeamId, isAdmin, onOpenBuild }: TeamSetupProps) {
   const attackTeams = useMemo(() => teams.filter((t) => t.slots.length === 3), [teams]);
   const [teamId, setTeamId] = useState(initialTeamId && attackTeams.some((t) => t.id === initialTeamId) ? initialTeamId : attackTeams[0]?.id ?? "");
   const team = attackTeams.find((t) => t.id === teamId) ?? null;
@@ -53,7 +56,14 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
     const pairs = team.slots.map((s, i) => fit?.slots[i]?.pairId ?? s.pairId);
     setPairChoice(pairs);
     setBuildChoice(pairs.map((p) => defaultBuildFor(access.builds, memberSlug || null, p)?.id ?? ROSTER_ONLY));
-  }, [team, member, memberSlug, access.builds]);
+    // Saving a build must not reset the other slots; see below.
+  }, [team, member, memberSlug]);
+  const buildsBefore = useRef(access.builds);
+  useEffect(() => {
+    const before = buildsBefore.current;
+    buildsBefore.current = access.builds;
+    if (before !== access.builds) setBuildChoice((prev) => keepBuildChoices(prev, pairChoice, before, access.builds, memberSlug || null));
+  }, [access.builds]);
 
   const doc = useMemo(() => {
     try { return buildChallengeExport({ challenge, circuitCount, exportedAt: "", source: "local" }); } catch { return null; }
@@ -84,7 +94,7 @@ export function useTeamSetup({ challenge, slot, circuitCount, teams, members, ca
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
     circuit, setCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected,
-    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear,
+    pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild,
   };
 }
 export type TeamSetup = ReturnType<typeof useTeamSetup>;
@@ -135,7 +145,7 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
       </div>
       {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
       <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>
-      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear step.</p>}
+      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}. Choose a member's gear per team in the Gear tab.</p>}
       <SlotPickers setup={s} />
     </>
   );
@@ -143,14 +153,13 @@ export function TeamSetupControls({ setup, showUnit = true, extra }: { setup: Te
 
 function SlotPickers({ setup: s }: { setup: TeamSetup }) {
   if (!s.team) return null;
-  const memberName = (slug: string | null) => (slug ? s.members.find((m) => m.id === slug)?.displayName ?? slug : "Standard");
+  const memberName = (slug: string | null) => (slug ? s.members.find((m) => m.id === slug)?.displayName ?? slug : "Gym");
   return (
     <div className="damage-slots">
       {s.team.slots.map((slot, i) => {
         const pairId = s.pairChoice[i] ?? slot.pairId;
         const owned = s.member?.pairs.find((p) => p.pairId === pairId);
         const options = s.access.builds.filter((b) => b.pairId === pairId);
-        const haveBuilds = buildOwners(s.access.builds, pairId).map(memberName);
         const chosen = s.buildChoice[i] ? s.buildById.get(s.buildChoice[i]!) : undefined;
         return (
           <div key={i} className="damage-slot">
@@ -171,10 +180,29 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
                 {options.map((b) => <option key={b.id} value={b.id}>{memberName(b.memberSlug)}: {b.name}{b.isDefault ? " ★" : ""}</option>)}
               </select></label>
             {chosen && <small>{buildSummary(chosen)}</small>}
-            <small className="muted-text">{haveBuilds.length ? `Saved builds: ${haveBuilds.join(", ")}` : "No saved builds yet"}</small>
+            {s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
+              s.setBuildChoice((prev) => prev.map((id, j) => (j === i ? b.id : id)));
+            }} /> : <small className="muted-text">Guests can't see saved builds</small>}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Add or change the slot's build without leaving the setup; a saved build is picked for the slot. */
+function SlotBuildButtons({ setup: { access, isAdmin, onOpenBuild }, pairId, chosen, builds, onSaved }: {
+  setup: TeamSetup; pairId: string; chosen: MemberBuild | undefined; builds: MemberBuild[]; onSaved: (build: MemberBuild) => void;
+}) {
+  const open = (start: "list" | "gym" | "mine" | MemberBuild) => onOpenBuild!({ pairId, start, onSaved });
+  const canEdit = chosen && (isAdmin || (chosen.memberSlug !== null && chosen.memberSlug === access.mySlug));
+  if (!builds.length && !isAdmin && !access.mySlug) return <small className="muted-text">No saved builds yet</small>;
+  return (
+    <div className="button-row">
+      {canEdit && <button className="ghost-button" type="button" onClick={() => open(chosen)}>Edit build</button>}
+      {isAdmin && <button className="ghost-button" type="button" onClick={() => open("gym")}>New gym build</button>}
+      {!isAdmin && access.mySlug && <button className="ghost-button" type="button" onClick={() => open("mine")}>New build</button>}
+      {builds.length > 0 && <button className="ghost-button" type="button" onClick={() => open("list")}>All builds ({builds.length})</button>}
     </div>
   );
 }
