@@ -64,6 +64,8 @@ Each player has a timezone (an IANA place such as `America/New_York`, so dayligh
 3. Busy beats tentative, and tentative beats free.
 4. Below all of that sits a default night in the player's own time: 10 PM–midnight tentative, midnight–6 AM away, 6–8 AM tentative. Any recorded free window overrides it.
 
+**How it affects the plan's days**: attempts without a day only go on event days (24 hours from the event start) with some free, maybe or unscheduled time; the default night alone doesn't count. A day set by hand is kept and flagged. Players with no timezone or no live entries can be scheduled any day. `/gvg plan` previews name attempts with no suitable day.
+
 Logic: `shared/availability.mjs` (`npm.cmd run test:availability`). Tables and Discord RPCs: migration `20261203020000_member_availability.sql`. Bulk import and a gym-wide view: `npm.cmd run agent -- availability` and `availability-import <file.json>` (preview; `--apply` saves; only previously imported entries are replaced).
 
 ### Run screenshots

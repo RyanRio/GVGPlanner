@@ -6,9 +6,9 @@ import type {
 import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
-import { scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
+import { describeUnfit, scheduleAttempts, type Schedule, type ScheduledDay } from "../../shared/attempt-schedule.mjs";
 export type { Schedule, ScheduledDay, DayStatus, Gate } from "../../shared/attempt-schedule.mjs";
-export { describeGate, isStalled } from "../../shared/attempt-schedule.mjs";
+export { describeGate, describeUnfit, isStalled } from "../../shared/attempt-schedule.mjs";
 export type { OpeningStep, OpeningCrewMember } from "../../shared/opening-lineup.mjs";
 
 export interface BattleAttempt {
@@ -258,10 +258,10 @@ export function pendingBattleAttempts(
 /**
  * Event day for every attempt: reported day, the day set by hand (a floor), or the earliest day
  * the member's tickets allow in circuit order (see shared/attempt-schedule.mjs). fromDay keeps
- * open attempts off days already past.
+ * open attempts off days already past; availableDays keeps them on days the member can play.
  */
-export function planSchedule(plan: BattlePlan, reports: BattleReport[], options: { leaderSlots?: number[]; fromDay?: number } = {}): Schedule {
-  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, goalCircuit: goalCircuit(plan), leaderSlots: options.leaderSlots, fromDay: options.fromDay });
+export function planSchedule(plan: BattlePlan, reports: BattleReport[], options: { leaderSlots?: number[]; fromDay?: number; availableDays?: Map<string, number[]> } = {}): Schedule {
+  return scheduleAttempts({ cells: plan.cells, reports, circuitCount: plan.circuitCount, goalCircuit: goalCircuit(plan), leaderSlots: options.leaderSlots, fromDay: options.fromDay, availableDays: options.availableDays });
 }
 /** The day an attempt is played on: scheduled when known, else the day set by hand. */
 export const attemptDay = (attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) =>
@@ -269,8 +269,17 @@ export const attemptDay = (attempt: Pick<BattleAttempt, "id" | "day">, schedule?
 export function dayLabel(attempt: Pick<BattleAttempt, "id" | "day">, schedule?: Schedule) {
   const s: ScheduledDay | undefined = schedule?.days.get(attempt.id);
   if (!s) return attempt.day ? `day ${attempt.day}` : "unscheduled";
-  if (s.day === null) return "doesn't fit in tickets";
-  return `day ${s.day}${s.source === "auto" ? " (auto)" : s.late ? ` (set ${attempt.day})` : ""}`;
+  if (s.day === null) return describeUnfit(s);
+  return `day ${s.day}${s.source === "auto" ? " (auto)" : s.late ? ` (set ${attempt.day})` : ""}${s.away ? " (not available)" : ""}`;
+}
+/** Open attempts availability gets in the way of: no day at all, or set by hand on a day the member is away. */
+export function availabilityProblems(plan: BattlePlan, schedule: Schedule) {
+  return plan.cells.flatMap((cell) =>
+    cell.attempts.flatMap((attempt) => {
+      const s = schedule.days.get(attempt.id);
+      return s?.away || s?.reason === "availability" ? [{ cell, attempt, day: s.day }] : [];
+    }),
+  );
 }
 export function earliestAffordableDay(tickets: number): number | null {
   for (let day = 1; day <= 7; day++)

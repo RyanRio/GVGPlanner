@@ -1,4 +1,4 @@
-import { describeGate, type DayStatus, type Schedule } from "./lib/battle-plan";
+import { describeGate, type BattleAttempt, type BattleCell, type DayStatus, type Schedule } from "./lib/battle-plan";
 import type { GymChallenge } from "./types";
 
 /**
@@ -7,9 +7,12 @@ import type { GymChallenge } from "./types";
  * The leader furthest behind each day is highlighted: it's what holds the gym back.
  * With a goal circuit, tentative circuits after it get their own table (leftover tickets only).
  */
-export function DayGates({ challenge, schedule, currentDay, memberName, onSelect }: {
+export function DayGates({ challenge, schedule, problems, availabilityError, currentDay, memberName, onSelect }: {
   challenge: GymChallenge;
   schedule: Schedule;
+  /** Attempts availability gets in the way of; day null = no suitable day exists. */
+  problems: { cell: BattleCell; attempt: BattleAttempt; day: number | null }[];
+  availabilityError: boolean;
   currentDay: number | null;
   memberName: (id: string) => string;
   onSelect: (slot: number, circuit: number) => void;
@@ -49,9 +52,26 @@ export function DayGates({ challenge, schedule, currentDay, memberName, onSelect
     <section className="day-gates">
       <h3>Day by day{goal ? ` · goal C${goal}` : ""}</h3>
       <p className="helper">
-        Attempts without a day go on the earliest day their player has the tickets, in circuit order (12 on day 1, +3 a day). Each cell is the last circuit
+        Attempts without a day go on the earliest day their player has the tickets and is available, in circuit order (12 on day 1, +3 a day). Each cell is the last circuit
         whose planned attempts are done by the end of that day, and what stops the next one. The leader furthest behind each day is highlighted.
       </p>
+      {availabilityError ? <p className="helper" role="status">Players' availability couldn't be loaded, so these days ignore it.</p> : null}
+      {problems.length ? (
+        <div className="day-gates-problems" role="status">
+          <strong>Availability conflicts</strong>
+          <ul>
+            {problems.map(({ cell, attempt, day }) => (
+              <li key={attempt.id}>
+                <button type="button" className="link-button inline" onClick={() => onSelect(cell.leaderSlot, cell.circuit)}>
+                  {name(cell.leaderSlot)} C{cell.circuit}
+                </button>{" "}
+                · {memberName(attempt.memberId)} ({attempt.tickets}t):{" "}
+                {day === null ? "no suitable day. Later attempts for this leader wait for it." : `set for day ${day}, when they aren't available.`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {table(schedule.timeline, false)}
       {goal && schedule.tentativeTimeline?.length ? (
         <>

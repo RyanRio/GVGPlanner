@@ -16,7 +16,7 @@ READ
   status                                 leaders, next circuit, plan version, ticket use (goal vs tentative)
   show --leader L [--circuit C | --from C --to C]   planned attempts per battle
   rules --leader L                       battle rule (parameter) for every circuit
-  schedule [--from-day D]                per event day: how far each leader gets on available tickets
+  schedule [--from-day D]                per event day: how far each leader gets on tickets and availability
                                          and what stops it (days are automatic; a hand-set day is a floor)
   outlook                                same as the Outlook tab: gym-wide current circuit (the gate), its
                                          open battles, the next circuit's runs per leader, tickets per member
@@ -203,6 +203,7 @@ const bp = await import("../src/lib/battle-plan");
 const outlookLib = await import("../src/lib/outlook");
 const tp = await import("../src/lib/team-planning");
 const av = await import("../shared/availability.mjs");
+const availabilityData = await import("../src/lib/availability-data");
 if (!supabase) throw new Error("Supabase is not configured.");
 
 await signIn(supabase);
@@ -231,7 +232,12 @@ try {
   const leaderName = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
   const pairLabel = (id: string) => catalog.get(id)?.label ?? id;
   const today = bp.eventDay(plan.startAt);
-  const schedule = bp.planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: has("from-day") ? num("from-day") : Math.max(1, today ?? 1) });
+  const gymAvailability = await availabilityData.fetchGymAvailability().catch((e: Error) => {
+    console.error(`[availability not loaded (${e.message}); days ignore it]`);
+    return null;
+  });
+  const availableDays = gymAvailability ? av.eventAvailability(gymAvailability, plan.startAt ?? bp.datamineBattleStart(challenge)) : undefined;
+  const schedule = bp.planSchedule(plan, reports, { availableDays, leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: has("from-day") ? num("from-day") : Math.max(1, today ?? 1) });
   const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
 
   async function commitPlan(next: BattlePlan, notes: string[]) {
@@ -246,17 +252,11 @@ try {
   type BattlePlan = typeof plan;
 
   async function readAvailability(): Promise<import("./lib/agent-ops").CurrentAvailability> {
-    const [p, e] = await Promise.all([
-      supabase!.from("gym_member_availability").select("member_slug,timezone,note"),
-      supabase!.from("gym_member_schedule_entries").select("*").order("created_at"),
-    ]);
-    const error = p.error ?? e.error;
-    if (error) throw new Error(`Availability tables unavailable (${error.message}). Apply migration 20261203020000_member_availability.sql first.`);
-    return {
-      profiles: (p.data ?? []).map((r: { member_slug: string; timezone: string | null; note: string | null }) => ({ memberId: r.member_slug, timezone: r.timezone, note: r.note })),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      entries: (e.data ?? []).map((r: any) => ({ ...av.normalizeEntry(r), id: r.id, memberId: r.member_slug, source: r.source })),
-    };
+    try {
+      return (await availabilityData.fetchGymAvailability()) as import("./lib/agent-ops").CurrentAvailability;
+    } catch (e) {
+      throw new Error(`Availability tables unavailable (${(e as Error).message}). Apply migration 20261203020000_member_availability.sql first.`);
+    }
   }
 
   switch (command) {
@@ -322,14 +322,16 @@ try {
         day: d.day,
         leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
       }));
-      out({ fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
+      const conflicts = bp.availabilityProblems(plan, schedule).map(({ cell, attempt: a, day }) => ({ leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
+      out({ availabilityConflicts: conflicts, fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
         [
-          `Days from tickets${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
+          `Days from tickets and availability${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
           ...rows.map((d) => [
             `Day ${d.day}`,
             ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
           ].join("\n")),
-          unfit.length ? `\nDon't fit in the event's tickets: ${unfit.join("; ")}` : "",
+          unfit.length ? `\nDon't fit in the event: ${unfit.join("; ")}` : "",
+          conflicts.length ? `\nAvailability conflicts:\n${conflicts.map((c) => `  ${c.leader} C${c.circuit} ${c.member} ${c.tickets}t: ${c.day === null ? "no suitable day" : `set for day ${c.day}, not available then`}`).join("\n")}` : "",
           ...(tentativeRows.length
             ? [
                 `\nTentative circuits (after C${schedule.goalCircuit}), on the tickets left after the goal:`,

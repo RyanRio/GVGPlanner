@@ -10,6 +10,8 @@
 // Leaders compete for a member's tickets; within a day the leader on the lowest circuit goes first.
 // - With a goal circuit, later circuits are tentative: they are scheduled only after every goal
 //   circuit (all leaders), from the day a leader's goal circuits are done, with the tickets left.
+// - With availableDays, an attempt only gets a day its member can play. A day set by hand is kept even
+//   then (flagged `away`). Members missing from the map can play any day.
 
 const MAX_DAY = 7;
 export const ticketsReleased = (day) => (day < 1 ? 0 : 12 + 3 * (Math.min(MAX_DAY, day) - 1));
@@ -54,6 +56,8 @@ export function scheduleAttempts(input) {
     committed.set(m, row);
   };
 
+  const canPlay = (m, d) => !m || (input.availableDays?.get(m)?.includes(d) ?? true);
+
   // Per leader: its planned battles in circuit order, as a queue of open attempts.
   const slots = [...new Set(input.leaderSlots ?? cells.map((c) => c.leaderSlot))].sort((a, b) => a - b);
   const lastCircuit = input.circuitCount ?? Math.max(0, ...cells.map((c) => c.circuit));
@@ -87,6 +91,8 @@ export function scheduleAttempts(input) {
     return queue;
   };
 
+  const unfit = (reason, tentative) => ({ day: null, source: "auto", ...(reason ? { reason } : {}), ...(tentative ? { tentative: true } : {}) });
+
   /** Places queued attempts day by day; returns each day's progress. */
   function run(group, tentative) {
     /** @type {import('./attempt-schedule.d.mts').DayStatus[]} */
@@ -102,11 +108,14 @@ export function scheduleAttempts(input) {
           const { attempt } = l.queue[l.position];
           if (attempt.day && attempt.day > day) continue;
           if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day)) continue;
+          const away = !canPlay(attempt.memberId, day);
+          if (away && attempt.day !== day) continue;
           if (attempt.memberId) commit(attempt.memberId, day, attempt.tickets);
           days.set(attempt.id, {
             day,
             source: attempt.day ? "planned" : "auto",
             ...(attempt.day && attempt.day < day ? { late: true } : {}),
+            ...(away ? { away: true } : {}),
             ...(tentative ? { tentative: true } : {}),
           });
           l.position += 1;
@@ -127,8 +136,12 @@ export function scheduleAttempts(input) {
         }),
       });
     }
-    // Attempts that never fit in the event.
-    for (const l of group) for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, { day: null, source: "auto", ...(tentative ? { tentative: true } : {}) });
+    // Attempts that never fit in the event. If the tickets were there, availability stopped the first one.
+    for (const l of group) {
+      const next = l.queue[l.position]?.attempt;
+      l.noDay = Boolean(next?.memberId) && total(next.memberId) + next.tickets <= ticketsReleased(MAX_DAY);
+      for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, unfit(l.noDay && (q.attempt === next ? "availability" : "waiting"), tentative));
+    }
     return timeline;
   }
 
@@ -142,10 +155,10 @@ export function scheduleAttempts(input) {
     const stretch = leaders.map((l) => {
       const finished = l.position === l.queue.length;
       const queue = queueFor(l.slot, goal + 1, lastCircuit);
-      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: l.lastDay, lastDay: l.lastDay, blocked: !finished, waiting: finished ? [] : queue };
+      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: l.lastDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay, waiting: finished ? [] : queue };
     });
     tentativeTimeline = run(stretch, true);
-    for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, { day: null, source: "auto", tentative: true });
+    for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, unfit(l.goalNoDay && "waiting", true));
   }
 
   function gateFor(next, day) {
@@ -154,6 +167,10 @@ export function scheduleAttempts(input) {
     if (a.day && a.day > day) return { circuit: next.circuit, reason: "planned-day", memberId: a.memberId, tickets: a.tickets, day: a.day };
     if (!a.memberId) return { circuit: next.circuit, reason: "unassigned", tickets: a.tickets };
     const left = ticketsReleased(day) - used(a.memberId, day);
+    if (a.tickets <= left && !canPlay(a.memberId, day)) {
+      const readyDay = input.availableDays?.get(a.memberId)?.find((d) => d > day) ?? null;
+      return { circuit: next.circuit, reason: "availability", memberId: a.memberId, tickets: a.tickets, readyDay };
+    }
     const needTotal = total(a.memberId) + a.tickets;
     return { circuit: next.circuit, reason: "tickets", memberId: a.memberId, tickets: a.tickets, available: left, readyDay: needTotal > 30 ? null : dayAffording(used(a.memberId, day) + a.tickets) };
   }
@@ -169,8 +186,17 @@ export function describeGate(gate, memberLabel = (id) => id) {
   if (gate.reason === "goal-first") return `${at}: waits for the goal circuits`;
   if (gate.reason === "unassigned") return `${at}: ${gate.tickets}t attempt has no player`;
   if (gate.reason === "planned-day") return `${at}: ${memberLabel(gate.memberId)} is set for day ${gate.day}`;
+  if (gate.reason === "availability")
+    return `${at}: ${memberLabel(gate.memberId)} isn't available` + (gate.readyDay ? ` (next on day ${gate.readyDay})` : " on any day left");
   return `${at}: ${memberLabel(gate.memberId)} needs ${gate.tickets}t, has ${Math.max(0, gate.available)}` +
     (gate.readyDay ? ` (enough on day ${gate.readyDay})` : " (over 30 for the event)");
+}
+
+/** Why an attempt has no day, for UI, bot and CLI. */
+export function describeUnfit(scheduled) {
+  if (scheduled?.reason === "availability") return "no day the player is available";
+  if (scheduled?.reason === "waiting") return "waits for an attempt with no available day";
+  return "doesn't fit in tickets";
 }
 
 /**

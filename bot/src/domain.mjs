@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { consumedLineupAttempts } from "../../shared/opening-lineup.mjs";
 import { scheduleAttempts } from "../../shared/attempt-schedule.mjs";
+import { eventAvailability } from "../../shared/availability.mjs";
 import { battleStartFromSchedule } from "../../shared/event-start.mjs";
 
 /**
@@ -100,9 +101,10 @@ export function pendingAttempts(workspace, memberId) {
 }
 /**
  * Event days for the plan's attempts: reported day, the day set by hand (a floor), or the earliest
- * day the player's tickets allow in circuit order. Open attempts never land before today.
+ * day the player's tickets allow in circuit order. Open attempts never land before today, and with
+ * availability ({ profiles, entries }) only on days the player can play.
  */
-export function workspaceSchedule(workspace, now = Date.now()) {
+export function workspaceSchedule(workspace, now = Date.now(), availability = null) {
   let today = 1;
   try {
     today = Math.max(1, dayFor(workspace, undefined, now));
@@ -119,6 +121,7 @@ export function workspaceSchedule(workspace, now = Date.now()) {
     // Circuits after the plan's goal are tentative: scheduled with the tickets left after the goal.
     goalCircuit: workspace.plan?.strategy?.goalCircuit ?? undefined,
     fromDay: today,
+    availableDays: availability ? eventAvailability(availability, workspace.plan?.start_at, now) : undefined,
   });
 }
 /** Day an attempt is played: its scheduled day, else the day set by hand. */
