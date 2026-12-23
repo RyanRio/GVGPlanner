@@ -1,5 +1,5 @@
 import { validateChallengeForm } from "./lib/challenge-form";
-import { ThemeToggle } from "./ThemeToggle";
+import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
@@ -607,7 +607,7 @@ function App() {
             </div>
             <div className="header-actions">
               <span className={`status-pill ${error ? "error" : "ready"}`}>{error || status}</span>
-              <ThemeToggle />
+              <SettingsButton />
             </div>
           </div>
 

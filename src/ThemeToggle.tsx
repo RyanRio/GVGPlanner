@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "dark";
 const KEY = "gvg-theme";
-const order: Theme[] = ["system", "light", "dark"];
-const labels: Record<Theme, string> = { system: "Theme: auto", light: "Theme: light", dark: "Theme: dark" };
+const options: [Theme, string][] = [["system", "Automatic"], ["light", "Light"], ["dark", "Dark"]];
 
 function readTheme(): Theme {
   try {
@@ -13,34 +12,30 @@ function readTheme(): Theme {
     return "system";
   }
 }
-
-/** Applies a saved theme before React renders, so there is no flash of the wrong palette. */
-export function applyStoredTheme() {
-  const theme = readTheme();
+function applyTheme(theme: Theme) {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
 }
 
-export function ThemeToggle() {
+/** Applies a saved theme before React renders, so there is no flash of the wrong palette. */
+export const applyStoredTheme = () => applyTheme(readTheme());
+
+export function ThemeChoice() {
   const [theme, setTheme] = useState<Theme>(readTheme);
-  useEffect(() => {
-    if (theme === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = theme;
+  const choose = (next: Theme) => {
+    setTheme(next);
+    applyTheme(next);
     try {
-      if (theme === "system") window.localStorage.removeItem(KEY);
-      else window.localStorage.setItem(KEY, theme);
+      if (next === "system") window.localStorage.removeItem(KEY);
+      else window.localStorage.setItem(KEY, next);
     } catch {
       /* storage unavailable: theme still applies for this visit */
     }
-  }, [theme]);
+  };
   return (
-    <button
-      type="button"
-      className="ghost-button theme-toggle"
-      title="Switch between automatic, light and dark themes"
-      onClick={() => setTheme(order[(order.indexOf(theme) + 1) % order.length])}
-    >
-      {labels[theme]}
-    </button>
+    <label className="field"><span>Theme</span>
+      <select value={theme} onChange={(e) => choose(e.target.value as Theme)}>
+        {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
   );
 }

@@ -30,21 +30,25 @@ type EstRow = { team_template_id: string; challenge_id: string; leader_slot: num
 
 const need = () => { if (!supabase) throw new Error("Supabase is not configured."); return supabase; };
 
+const SIM_COLUMNS = "id, challenge_id, leader_slot, circuit, team_template_id, member_id, pair_ids, tickets, name, per_enemy, total_max, battleplanner_commit, data_version, created_by, created_at";
+const mapSim = (r: SimRow): SavedSimulation => ({ id: r.id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit, teamId: r.team_template_id,
+  memberId: r.member_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, perEnemy: r.per_enemy, totalMax: Number(r.total_max),
+  battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at });
+
 export async function fetchSimulations(challengeId: string, leaderSlot: number): Promise<SavedSimulation[]> {
   if (guestSnapshot()) return [];
-  const { data, error } = await need().from("gym_battle_simulations")
-    .select("id, challenge_id, leader_slot, circuit, team_template_id, member_id, pair_ids, tickets, name, per_enemy, total_max, battleplanner_commit, data_version, created_by, created_at")
+  const { data, error } = await need().from("gym_battle_simulations").select(SIM_COLUMNS)
     .eq("challenge_id", challengeId).eq("leader_slot", leaderSlot).order("created_at", { ascending: false });
   if (error) throw error;
-  return (data as SimRow[]).map((r) => ({ id: r.id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit, teamId: r.team_template_id,
-    memberId: r.member_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, perEnemy: r.per_enemy, totalMax: Number(r.total_max),
-    battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at }));
+  return (data as SimRow[]).map(mapSim);
 }
 
-export async function fetchSimulationReference(id: string): Promise<unknown> {
-  const { data, error } = await need().from("gym_battle_simulations").select("reference").eq("id", id).single();
+/** One saved rotation with its battle, for opening it from the list or a shared link; null when it was deleted (or for guests). */
+export async function fetchSimulation(id: string): Promise<(SavedSimulation & { reference: unknown }) | null> {
+  if (guestSnapshot()) return null;
+  const { data, error } = await need().from("gym_battle_simulations").select(`${SIM_COLUMNS}, reference`).eq("id", id).maybeSingle();
   if (error) throw error;
-  return (data as { reference: unknown }).reference;
+  return data ? { ...mapSim(data as SimRow), reference: (data as { reference: unknown }).reference } : null;
 }
 
 export async function saveSimulation(input: Omit<SavedSimulation, "id" | "createdBy" | "createdAt"> & { reference: unknown }): Promise<string> {

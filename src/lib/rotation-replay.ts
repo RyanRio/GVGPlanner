@@ -1,0 +1,202 @@
+// A rotation = the recorded steps of a simulated battle (who used what, on whom, and which procs happened). This plays the
+// same steps again from another start: other builds, or the same builds with the steps edited. Pure: the engine is passed in.
+//
+// The engine has no clock for the move gauge: it only spends it. So a move that costs more than is left waits for the gauge it
+// lacks (withGauge), and the waiting is counted. Any other step a build can't do (no MP left, sync countdown not at 0, a move it
+// doesn't have) is skipped and flagged, never guessed around, and the rest goes on. Comparing players, a sync move whose countdown
+// isn't at 0 yet comes as soon as it is (delaySync), as a player would do it.
+import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
+import type { DamageStats } from "./damage-distribution";
+import type { EnemySetupState } from "./battle-engine-bridge";
+
+type Engine = Pick<typeof import("@battleplanner/engine"),
+  "previewAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
+
+interface StepBase { label: string; actorId: string; note: string; durationSeconds: number; observed: number | null }
+export type RotationStep = StepBase & (
+  | { kind: "action"; actionId: string; targetId: string | null; selected: string[] }
+  | { kind: "hp"; percent: number }
+  | { kind: "form"; form: string }
+  | { kind: "condition"; enemyId: string; condition: string }
+  | { kind: "fainted"; enemyId: string; fainted: boolean }
+  | { kind: "unsupported" });
+
+/** The steps of a recorded battle. Events are told apart by the labels BattlePlanner's session module gives them. */
+export function rotationSteps(session: BattleSession): RotationStep[] {
+  return session.history.map((turn): RotationStep => {
+    const { action } = turn;
+    const base = { label: action.label, actorId: action.actorPairId, note: turn.note, durationSeconds: turn.durationSeconds, observed: turn.observedDamage };
+    if (session.actions.some((a) => a.id === action.id && a.actorPairId === action.actorPairId))
+      return { ...base, kind: "action", actionId: action.id, targetId: turn.targetId, selected: [...turn.selectedOutcomeIds] };
+    const hp = action.label.match(/^HP ([\d.]+)%$/);
+    if (hp) return { ...base, kind: "hp", percent: Number(hp[1]) };
+    if (action.label.startsWith("Form: ")) return { ...base, kind: "form", form: action.label.slice(6) };
+    const field = action.label.match(/ (fainted|back on the field)$/);
+    if (field && session.enemies.some((e) => e.id === action.actorPairId)) return { ...base, kind: "fainted", enemyId: action.actorPairId, fainted: field[1] === "fainted" };
+    const enemy = session.enemies.find((e) => action.label.startsWith(`${e.label} `) && action.label.endsWith(" ended"));
+    if (enemy) return { ...base, kind: "condition", enemyId: enemy.id, condition: action.label.slice(enemy.label.length + 1, -" ended".length) };
+    return { ...base, kind: "unsupported" };
+  });
+}
+
+/** The same battle before its first step. */
+export function rewindSession(session: BattleSession): BattleSession {
+  const enemies = structuredClone(session.initialEnemies);
+  const first = enemies.find((e) => !e.fainted) ?? enemies[0]!;
+  return { ...session, battle: structuredClone(session.initialBattle), enemies, target: first.id, history: [],
+    context: { ...session.context, enemy: first } as BattleSession["context"] };
+}
+
+export interface ReplayedStep {
+  status: "done" | "skipped";
+  notes: string[];
+  /** Gauge the player had to wait for before this move. */
+  waited: number;
+  /** Position in the replayed session's history; null when skipped. */
+  turn: number | null;
+  /** Outcomes that were ticked although they were down to chance. */
+  chance: string[];
+}
+
+/** Preview an action, first waiting for the gauge it lacks. Commit the preview on the returned session. */
+export function withGauge(engine: Pick<Engine, "previewAction">, session: BattleSession, action: SessionAction): { session: BattleSession; preview: ActionPreview; waited: number } {
+  try {
+    return { session, preview: engine.previewAction(session, action), waited: 0 };
+  } catch (e) {
+    const short = message(e).match(/needs (\d+) gauge; only (\d+)/);
+    if (!short) throw e;
+    const ready = { ...session, battle: { ...session.battle, moveGauge: Number(short[1]) } };
+    return { session: ready, preview: engine.previewAction(ready, action), waited: Number(short[1]) - Number(short[2]) };
+  }
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+const COUNTDOWN = /cannot sync with \d+ countdown/;
+
+export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false } = {}): { session: BattleSession; steps: ReplayedStep[] } {
+  let session = start;
+  const play = (step: RotationStep): ReplayedStep => {
+    const notes: string[] = [];
+    const chance: string[] = [];
+    let waited = 0;
+    const before = session.history.length;
+    try {
+      if (step.kind === "action") {
+        const action = session.actions.find((a) => a.id === step.actionId && a.actorPairId === step.actorId);
+        if (!action) throw new Error("This build doesn't have the move.");
+        let from = session;
+        if (step.targetId && step.targetId !== from.target && from.enemies.some((e) => e.id === step.targetId && !e.fainted)) from = engine.setTarget(from, step.targetId);
+        const ready = withGauge(engine, from, action);
+        const { preview } = ready;
+        const offered = new Set(preview.outcomes.map((o) => o.id));
+        const selected = [...new Set([...engine.defaultSelection(preview), ...step.selected.filter((id) => offered.has(id))])];
+        const missing = step.selected.filter((id) => !offered.has(id)).length;
+        if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
+        chance.push(...preview.outcomes.filter((o) => o.optional && selected.includes(o.id)).map((o) => o.id));
+        session = engine.commitAction(ready.session, preview, { selected, observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
+        waited = ready.waited;
+      } else if (step.kind === "hp") session = engine.recordHp(session, step.actorId, step.percent);
+      else if (step.kind === "form") session = engine.recordForm(session, step.actorId, step.form);
+      else if (step.kind === "condition") {
+        if (session.enemies.find((e) => e.id === step.enemyId)?.conditions.includes(step.condition)) session = engine.clearEnemyCondition(session, step.enemyId, step.condition);
+        else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance };
+      } else if (step.kind === "fainted") {
+        if (Boolean(session.enemies.find((e) => e.id === step.enemyId)?.fainted) !== step.fainted) session = engine.toggleFainted(session, step.enemyId);
+      } else throw new Error("This kind of event can't be replayed.");
+    } catch (e) {
+      return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance };
+    }
+    return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance };
+  };
+  const replayed: ReplayedStep[] = [];
+  let late: number[] = [];
+  steps.forEach((step, i) => {
+    replayed[i] = play(step);
+    if (delaySync && replayed[i].status === "skipped" && COUNTDOWN.test(replayed[i].notes[0] ?? "")) late.push(i);
+    else if (step.kind === "action") {
+      late = late.filter((j) => {
+        const again = play(steps[j]!);
+        if (again.status === "skipped") return true;
+        replayed[j] = { ...again, notes: [`Ready only after step ${i + 1}.`, ...again.notes] };
+        return false;
+      });
+    }
+  });
+  return { session, steps: replayed };
+}
+
+/** Average damage of one recorded turn per enemy (each enemy rolls on its own; no HP cap). */
+export function turnDamage(turn: BattleSession["history"][number]): Record<string, number> {
+  return Object.fromEntries(turn.perEnemy.map((hit) => [hit.targetId,
+    hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2]));
+}
+
+export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number }
+export interface RotationRun {
+  /** Averages, capped at each enemy's HP. */
+  total: number;
+  center: number;
+  sides: number;
+  stats: DamageStats;
+  /** Gauge waited for over the whole rotation. */
+  waited: number;
+  enemies: { id: string; label: string; mean: number; maxHp: number | null }[];
+  steps: RunStep[];
+}
+
+/**
+ * What the comparison shows of a replayed rotation. `baseline` = the recorded rotation's own replay: an effect that was certain
+ * there but is down to chance here is called out, since the replay lets it happen.
+ */
+export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: readonly RotationStep[], dealt: { perEnemy: Record<string, DamageStats>; total: DamageStats },
+  baseline?: ReturnType<typeof replayRotation>): RotationRun {
+  const { session } = replay;
+  const enemies = session.enemies.map((e) => ({ id: e.id, label: e.label, mean: dealt.perEnemy[e.id]?.mean ?? 0, maxHp: e.maxHp ?? null }));
+  return {
+    total: enemies.reduce((s, e) => s + e.mean, 0), center: enemies[0]?.mean ?? 0, sides: enemies.slice(1).reduce((s, e) => s + e.mean, 0),
+    stats: dealt.total, enemies, waited: replay.steps.reduce((s, r) => s + r.waited, 0),
+    steps: replay.steps.map((r, i) => {
+      const step = steps[i]!;
+      const notes = [...r.notes];
+      const hits = r.turn === null ? {} : turnDamage(session.history[r.turn]!);
+      if (baseline) {
+        const lucky = r.chance.filter((id) => step.kind === "action" && step.selected.includes(id) && !baseline.steps[i]?.chance.includes(id)).length;
+        if (lucky) notes.push(`${lucky} effect${lucky > 1 ? "s are" : " is"} down to chance with this build.`);
+      }
+      if (step.kind === "fainted" && step.fainted) {
+        const enemy = enemies.find((e) => e.id === step.enemyId);
+        const dealtSoFar = session.history.slice(0, r.turn ?? undefined).reduce((s, turn) => s + (turnDamage(turn)[step.enemyId] ?? 0), 0);
+        if (enemy?.maxHp && dealtSoFar < enemy.maxHp) notes.push(`${enemy.label} wouldn't have fainted yet: ${Math.floor((dealtSoFar / enemy.maxHp) * 100)}% of its HP is gone.`);
+      }
+      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0) };
+    }),
+  };
+}
+
+/** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */
+export interface RotationStart { enemySetup: EnemySetupState }
+
+export function readRotationStart(reference: unknown): RotationStart | null {
+  const raw = (reference as { gvgplanner?: { enemySetup?: unknown } } | null)?.gvgplanner?.enemySetup;
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
+  return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true } };
+}
+
+/**
+ * The enemy state after setup of a rotation saved before it was stored: what the recorded start has beyond `plain`, the same
+ * builds' start without any setup. (Drops the team causes on entry are in both, so they aren't counted twice.)
+ */
+export function inferEnemySetup(recorded: BattleSession, plain: BattleSession): EnemySetupState {
+  const [a, b] = [recorded.initialEnemies[0]!, plain.initialEnemies[0]!];
+  const type = recorded.context.weaknessTypeId;
+  const rebuff = (e: typeof a) => e.typeRebuffRanks[type] ?? 0;
+  const rules = (e: typeof a) => ((e as { damageRules?: { kind: string }[] }).damageRules ?? []).some((r) => r.kind === "no-damage-unless-affected");
+  const drop = (x: number, y: number) => Math.max(-6, Math.min(0, x - y));
+  return {
+    defenseRank: drop(a.defenseRank, b.defenseRank), specialDefenseRank: drop(a.specialDefenseRank, b.specialDefenseRank),
+    rebuffRanks: Math.max(0, Math.min(3, rebuff(b) - rebuff(a))), affected: rules(b) && !rules(a),
+  };
+}
