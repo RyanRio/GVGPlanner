@@ -199,6 +199,11 @@ The production build offers **Sign in with Discord**. A gym officer uses the exi
 
 Run the local [Discord web access integration test](scripts/lib/discord-web-access.integration.sql) with a seeded gym and a challenge. Its fixtures roll back.
 
+## Roster page
+- Members edit their own pairs (move level or superawakening, stars, EX role, grid energy) on **Roster**; admins can edit anyone's. Changes are collected and saved together through `save_member_roster_pairs`, which leaves unlisted pairs alone. Apply migration `20261223010000_roster_pair_edits.sql` before deploying the page.
+- **Import** takes the code from SyncPairsTracker's Backup > Export code and shows what would change first. Pairs missing from the code are kept unless you untick that. **Export** gives a code its Import code reads, including pairs from the last import that this site doesn't list.
+- `npm run test:roster-edit` covers the values, import/export and search; `scripts/lib/roster-edit.integration.sql` covers saving and access in a rolled-back transaction.
+
 ## Bulk roster import
 - `npm run import:rosters -- --project-ref <project-ref> [--apply] ["<directory>"]` recursively imports every SyncPairsTracker `.json` export in a folder (default `mastersofdiscord`) into local Supabase **and** the hosted project.
 - Without `--apply` it only previews matched/unmatched counts per target; nothing is written. Each target matches pairs against its own `sync_pairs` catalog, so sync the hosted catalog first.

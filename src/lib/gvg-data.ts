@@ -1,5 +1,6 @@
 import { buildGymChallengePayload, type GymChallengeInput } from "./challenge-form";
 import { guestSnapshot } from "./guest";
+import type { RosterRow } from "./roster-edit";
 import { supabase } from "./supabase";
 import type {
   CatalogPair,
@@ -77,7 +78,7 @@ export async function fetchCatalog() {
   const { data, error } = await supabase
     .from("sync_pairs")
     .select(
-      "id, display_label, trainer_name, trainer_alt, pokemon_name, pokemon_form, role_category, role_label, ex_role_category, ex_role_label, type, region, acquisition, premium_category, image_paths, tags"
+      "id, display_label, trainer_name, trainer_alt, pokemon_name, pokemon_form, role_category, role_label, ex_role_category, ex_role_label, type, region, acquisition, premium_category, image_paths, tags, star_rarity, release_date, superawakening:metadata->sync_pair_superawakening"
     )
     .order("display_label");
 
@@ -104,7 +105,10 @@ export async function fetchCatalog() {
       imagePaths: Array.isArray(pair.image_paths)
         ? pair.image_paths.filter((value): value is string => typeof value === "string")
         : [],
-      tags: Array.isArray(pair.tags) ? pair.tags.filter((value): value is string => typeof value === "string") : []
+      tags: Array.isArray(pair.tags) ? pair.tags.filter((value): value is string => typeof value === "string") : [],
+      starRarity: pair.star_rarity ?? undefined,
+      releaseDate: pair.release_date ?? undefined,
+      superawakening: typeof pair.superawakening === "boolean" ? pair.superawakening : undefined
     });
   });
 
@@ -215,28 +219,60 @@ export async function fetchImportedMembers(catalogRequest: PairCatalog | Promise
   });
 }
 
+/** Replaces a member's whole roster (adding the member if new) and records the import. */
 export async function importMemberRoster(
-  member: ImportedMember,
-  rawPayload: Record<string, string>
+  member: Pick<ImportedMember, "id" | "displayName">,
+  rows: RosterRow[],
+  rawPayload: Record<string, string>,
+  unmatchedKeys: string[]
 ) {
   if (!supabase) throw new Error("Supabase is not configured.");
-
-  const payload = member.pairs.map((pair) => ({
-    pair_id: pair.pairId,
-    sync_level: pair.syncLevel,
-    is_ex: pair.isEx,
-    raw_value: pair.rawValue
-  }));
 
   const { error } = await supabase.rpc("import_member_roster", {
     p_member_slug: member.id,
     p_display_name: member.displayName,
     p_raw_payload: rawPayload,
-    p_imported_pairs: payload,
-    p_unmatched_keys: member.unmatchedKeys
+    p_imported_pairs: rows,
+    p_unmatched_keys: unmatchedKeys
   });
 
   if (error) throw error;
+}
+
+/** Adds, changes and removes the given pairs together; the rest of the roster is left alone. */
+export async function saveRosterPairs(memberId: string, rows: RosterRow[]) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.rpc("save_member_roster_pairs", { p_member_id: memberId, p_changes: rows });
+  if (error) throw error;
+}
+
+/** The file of a member's latest import, as it was uploaded. */
+export async function fetchLastImport(memberId: string): Promise<Record<string, unknown>> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase.from("roster_imports").select("raw_payload").eq("member_id", memberId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return (data?.raw_payload ?? {}) as Record<string, unknown>;
+}
+
+export interface RosterAccess {
+  /** Roster member slug -> row id, for writes. */
+  memberIds: Map<string, string>;
+  /** The roster member the signed-in account is linked to; null for shared logins and admins without a link. */
+  mySlug: string | null;
+}
+
+export async function fetchRosterAccess(): Promise<RosterAccess> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  if (guestSnapshot()) return { memberIds: new Map(), mySlug: null };
+  const [members, me] = await Promise.all([
+    supabase.from("gym_roster_members").select("id, member_slug"),
+    supabase.rpc("current_roster_member_id")
+  ]);
+  if (members.error) throw members.error;
+  if (me.error) throw me.error;
+  const memberIds = new Map((members.data as { id: string; member_slug: string }[]).map((m) => [m.member_slug, m.id]));
+  return { memberIds, mySlug: [...memberIds].find(([, id]) => id === me.data)?.[0] ?? null };
 }
 
 export async function deleteRosterMember(memberSlug: string) {

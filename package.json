@@ -40,6 +40,7 @@
     "test:run-result": "node --test shared/run-result.test.mjs",
     "test:damage-chain": "node --test shared/damage-chain.test.mjs",
     "test:schedule": "node --test shared/attempt-schedule.test.mjs shared/ticket-rules.test.mjs",
+    "test:roster-edit": "tsx --test scripts/lib/roster-edit.test.ts",
     "test:roster-import": "node --test scripts/lib/roster-import.test.mjs",
     "test:availability": "node --test shared/availability.test.mjs",
     "test:challenge-export": "node --test shared/challenge-export.test.mjs",
