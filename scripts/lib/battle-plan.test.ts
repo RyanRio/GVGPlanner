@@ -77,6 +77,10 @@ test("preparation drafts never assert a known battle rule or rotation", () => {
   assert.match(battleRule(draft, 1, 1), /pending/);
   assert.match(battleRule(draft, 7, 1), /pending/);
   assert.equal(battleRuleKey(draft, 7, 1), "");
+  // The announced super-effective-only rule is known from its circuit; the rest stays pending.
+  const announced = { ...draft, modifiers: { ...challenge.modifiers, modifier1: "Rules pending datamine; zero damage when not super effective from circuit 4" } };
+  assert.deepEqual([1, 3, 4, 15].map((c) => battleRuleKey(announced, c, 1)), ["", "", "zero damage when not super effective", "zero damage when not super effective"]);
+  assert.match(battleRule(announced, 7, 1), /pending.*not super effective/i);
 });
 test("high-level ticket targets do not fabricate pending attempts or spending", () => {
   const plan = {

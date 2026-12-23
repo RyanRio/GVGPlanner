@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseGvgDatamine } from './gvg-datamine.mjs';
+import { alignLeadersToSlots, latestGymBattlePath, parseGvgDatamine } from './gvg-datamine.mjs';
 
 const repo = fileURLToPath(new URL('../../vendor/pokemas-datamine', import.meta.url));
 const source = { path: '2.73/🥊 Pasio Gym Battle No. 4.txt' };
@@ -59,4 +59,23 @@ test('No. 5 maps Kanto leaders onto the preparation draft weakness order', { ski
   assert.equal(result.rounds[14].middle_hp, 80110800);
   assert.equal(result.rounds[29].middle_hp, 80110800);
   assert.equal(result.schedule.find((s) => s.phase === 'Battle').start, '3/12/2026 06:00:00');
+});
+
+test('picks the newest Gym Battle file', () => {
+  assert.equal(latestGymBattlePath(['2.71/🥊 Pasio Gym Battle No. 3.txt', '2.100/🥊 Pasio Gym Battle No. 7', no5.path, '2.76/👤 Trainer.txt']), '2.100/🥊 Pasio Gym Battle No. 7');
+  assert.throws(() => latestGymBattlePath(['2.76/👤 Trainer.txt']), /No Gym Battle file/);
+});
+
+test('leaders move to the slots of an existing draft, with their own rules', () => {
+  const original = parseGvgDatamine(text, source);
+  const slots = original.leaders.map((l) => l.weakness_type).sort().map((weakness_type, i) => ({ slot_number: i + 1, weakness_type }));
+  const aligned = alignLeadersToSlots(original, slots);
+  assert.deepEqual(aligned.leaders.map((l) => [l.slot_number, l.weakness_type]), slots.map((s) => [s.slot_number, s.weakness_type]));
+  for (const [i, tier] of aligned.tiers.entries()) for (const [j, leader] of tier.leaders.entries()) {
+    assert.equal(leader.slot_number, j + 1);
+    const { slot_number: _a, ...now } = leader;
+    const { slot_number: _b, ...before } = original.tiers[i].leaders.find((l) => l.leader_name === leader.leader_name);
+    assert.deepEqual(now, before);
+  }
+  assert.throws(() => alignLeadersToSlots(original, slots.map((s, i) => (i ? s : { ...s, weakness_type: 'Normal' }))), /weakness mismatch/);
 });

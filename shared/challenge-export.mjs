@@ -2,7 +2,7 @@
 // circuit × leader with the enemy units (HP, stats, weakness, passives), the rule text and the
 // ticket table, plus the pairs the gym flagged for each leader and for setup. Pure: no I/O, no
 // member data. Consumers must check `schema` before reading.
-import { roundParameter } from "./battle-rule.mjs";
+import { draftKnownRule, roundParameter } from "./battle-rule.mjs";
 
 export const CHALLENGE_EXPORT_SCHEMA = "gvgplanner.challenge.v1";
 
@@ -70,7 +70,8 @@ export function buildChallengeExport({ challenge, circuitCount, setupPairs, expo
     for (const leader of leaders) {
       const entry = tier?.leaders?.find((l) => l.slot_number === leader.slotNumber) ?? null;
       let rule = null;
-      if (!draft) {
+      if (draft) rule = draftKnownRule(modifiers, circuit) || null;
+      else {
         try { rule = roundParameter(datamine, modifiers, circuit, leader.slotNumber); } catch { rule = null; }
       }
       battles.push({

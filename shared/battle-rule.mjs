@@ -26,6 +26,18 @@ export function roundParameter(datamine, modifiers, round, slot) {
   return rule;
 }
 
+/**
+ * What a preparation draft already knows about a battle's rule, "" when nothing. The game announces the super-effective-only
+ * rule ahead of time; the draft keeps it in its modifiers as "zero damage when not super effective from circuit N" (N = overall
+ * circuit). Which battle gets which other rule is only known from the datamine, so that is never filled in here.
+ * @param {string[]} modifiers
+ * @param {number} round circuit number
+ */
+export function draftKnownRule(modifiers, round) {
+  const m = String(modifiers?.[0] ?? "").match(/(zero damage when not super effective) from circuit (\d+)/i);
+  return m && round >= Number(m[2]) ? m[1] : "";
+}
+
 /** Short rule text for chat posts ("Physical only"); "" when the battle has no rule. */
 export function shortRuleLabel(rule) {
   const text = String(rule ?? "").trim();
