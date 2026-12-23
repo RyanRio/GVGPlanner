@@ -15,7 +15,8 @@ Build a collaborative planner for Pokemon Masters EX Pasio Gym Battles, starting
 - Model data around gyms, members, roster snapshots, and sync pair ownership records.
 
 ## Data Rules
-- SyncPairsTracker is the current source of truth for pair metadata and asset naming.
+- Brybry's game data, through BattlePlanner's `pair-catalog.json`, is the source of truth for which pairs exist and their type, role, themes and dates.
+- SyncPairsTracker is the source of truth for pair ids, names, icons and tags.
 - Avoid storing only display names; keep a canonical pair id plus denormalized labels for UI.
 - Design imports so a member can refresh their roster without destroying history.
 

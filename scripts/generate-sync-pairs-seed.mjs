@@ -1,20 +1,20 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mergeEarlyPairs } from "./lib/early-pairs.mjs";
+import { mergePairSources } from "./lib/pair-sources.mjs";
+import { readBattlePlanner, readDataminePairs } from "./lib/pair-source-files.mjs";
 
 const tracker = JSON.parse(await readFile(
   new URL("../../GauntletPlanner/SyncPairsTracker/js/syncpairs.json", import.meta.url),
   "utf8"
 ));
-// Datamined pairs SyncPairsTracker does not list yet. Stops here, before writing, if an early id turned out wrong.
-const early = mergeEarlyPairs(
-  tracker.SYNCPAIRS,
-  JSON.parse(await readFile(new URL("./data/early-sync-pairs.json", import.meta.url), "utf8"))
-);
-const SYNCPAIRS = early.pairs;
-if (early.added.length) console.log(`Added ${early.added.length} pair(s) SyncPairsTracker does not list yet: ${early.added.join(", ")}`);
-if (early.adopted.length) console.log(`Now in SyncPairsTracker, safe to delete from scripts/data/early-sync-pairs.json: ${early.adopted.join(", ")}`);
+// Brybry's game data (through BattlePlanner) says which pairs exist; SyncPairsTracker gives ids, names, icons and tags.
+// Stops here, before writing, if the two give a pair different ids.
+const sources = mergePairSources(tracker.SYNCPAIRS, readBattlePlanner("pair-catalog.json").pairs, readDataminePairs());
+const SYNCPAIRS = sources.pairs;
+if (sources.added.length) console.log(`Not in SyncPairsTracker yet, added from Brybry (no icons or tags): ${sources.added.join(", ")}`);
+if (sources.changed.length) console.log(`Brybry's data replaced SyncPairsTracker's:\n  ${sources.changed.join("\n  ")}`);
+if (sources.unknownScout.length) console.log(`Scout unknown, filed as general: ${sources.unknownScout.join(", ")}. Update the datamine: npm.cmd run datamine:sync -- --latest`);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -124,7 +124,7 @@ const values = SYNCPAIRS.map((pair) => {
     sync_pair_icon: pair.syncPairIcon ?? null,
     internal_trainer_name: pair.internalTrainerName ?? null,
     internal_pokemon_name: pair.internalPokemonName ?? null,
-    ...(early.added.includes(id) ? { early: true } : {})
+    ...(sources.added.includes(id) ? { early: true } : {})
   };
 
   return [
