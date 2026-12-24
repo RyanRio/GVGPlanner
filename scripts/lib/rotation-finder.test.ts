@@ -55,7 +55,8 @@ for (const [name, seen, rotation] of [["Electric conga, opener", 3_230_000, open
 test("the grass conga clears circuit 4, and without its Head Starts the step that fails is named", { skip }, async () => {
   const grass = named("Grass conga, first run");
   const { session, steps } = play(await start(grass), grass);
-  assert.deepEqual(steps.filter((s) => s.status === "skipped"), []);
+  assert.deepEqual(steps.filter((s) => s.status === "skipped" && !s.over), []);
+  assert.ok(steps.some((s) => s.over));
   for (const e of session.enemies) assert.ok(damageDealt(session).perEnemy[e.id]!.mean > e.maxHp! * 0.999, e.label);
   const without = play(await start(grass, true), grass).steps.find((s) => s.status === "skipped")!;
   assert.match(without.notes[0]!, /countdown/);

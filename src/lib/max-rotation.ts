@@ -7,6 +7,7 @@ import type { ImportedPair, PairCatalog } from "../types";
 import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
 import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationStart } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
+import { healthOf, startHealth, type EnemyHealth } from "./enemy-health";
 import { knownEnemySetup, knownSlots, knownSteps } from "./known-rotations";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
@@ -33,6 +34,8 @@ export interface MaxRun extends RotationRun {
   details: Omit<SimulationStart, "session">;
   enemySetup: EnemySetupState;
   figures: EnemyFigure[];
+  /** What the enemies have left at the end. */
+  health: EnemyHealth[];
   /** The steps as they are in the rotation; `steps` says how each went. */
   played: RotationStep[];
   gear: string;
@@ -42,6 +45,8 @@ export interface MaxRun extends RotationRun {
   notes: string[];
   found: boolean;
 }
+
+const isDown = (e: EnemyHealth | undefined) => Boolean(e && (e.down || e.gone >= 0.5));
 
 type OwnBuild = Pick<RotationRecipe["builds"][number], "pairId" | "moveLevel" | "gridCellIds" | "luckySkillId">;
 
@@ -116,9 +121,12 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const run = summarizeRun(replay, steps, dealt);
   const full: Record<string, number> = {};
   for (const turn of replay.session.history) for (const [id, damage] of Object.entries(turnDamage(turn))) full[id] = (full[id] ?? 0) + damage;
+  const health = healthOf(replay.session).at(-1)?.health ?? startHealth(replay.session);
   return {
-    ...run, kit, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false, rows: recipe?.rows ?? null,
-    figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, full: full[e.id] ?? 0, min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),
+    ...run, kit, health, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false, rows: recipe?.rows ?? null,
+    figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, 
+      // One that is counted as down, or is in most cases, gets no more damage, although its average may be just short of its HP.
+      full: Math.max(full[e.id] ?? 0, isDown(health.find((h) => h.id === e.id)) ? e.maxHp ?? 0 : 0), min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),
     notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
   };
 }

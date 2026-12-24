@@ -9,7 +9,7 @@ import { teamScore, type TeamScore } from "../../shared/team-forecast.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
-import { DISTRIBUTION_ASSUMPTION, damageDistribution, rollStats, rollsFromRange, type DamageStats, type RollHit } from "./damage-distribution";
+import { DISTRIBUTION_ASSUMPTION, damageDistribution, hitRolls, rollStats, type DamageStats, type RollHit } from "./damage-distribution";
 import {
   buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
   type BattleContext, type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
@@ -388,7 +388,7 @@ export async function sessionFromReference(raw: unknown): Promise<BattleSession>
  */
 export function damageDealt(session: BattleSession): { perEnemy: Record<string, DamageStats>; total: DamageStats } {
   const hits: RollHit[] = session.history.flatMap((turn) => turn.perEnemy.map((hit) => ({
-    enemyId: hit.targetId, rolls: hit.rolls?.length ? hit.rolls.map((r) => r.damage) : rollsFromRange(hit.range),
+    enemyId: hit.targetId, rolls: hitRolls(hit),
   })));
   const hpCaps = Object.fromEntries(session.enemies.map((e) => [e.id, e.maxHp ?? null]));
   return damageDistribution(hits, { hpCaps });

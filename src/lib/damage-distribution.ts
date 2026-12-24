@@ -157,6 +157,12 @@ export function damageDistribution(hits: readonly RollHit[], options: Distributi
   return { total, perEnemy };
 }
 
+/** The game counts at most this much for one move or sync on one enemy. */
+export const HIT_CAP = 9_999_999;
+/** The rolls of one recorded hit; those saved without a list get 11 spread over their range. */
+export const hitRolls = (hit: { range: readonly [number, number]; rolls?: readonly { damage: number }[] }): number[] =>
+  (hit.rolls?.length ? hit.rolls.map((r) => r.damage) : rollsFromRange(hit.range)).map((d) => Math.min(HIT_CAP, d));
+
 /**
  * 11 evenly spaced rolls between a recorded min and max: the fallback for battle references saved without their roll
  * lists (damage is linear in the roll factor, so this matches the engine's rolls up to rounding).

@@ -7,6 +7,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild, type MemberBuild } from "../../src/lib/battle-builds";
 import { damageDealt, prepareTeam, startPreparedSimulation, type EnginePair, type SimulationBattle } from "../../src/lib/battle-engine";
 import { atLevel, missingPairs, playerTeam, recordedRun, rotationBattle, rotationOf, runPlayer } from "../../src/lib/rotation-compare";
+import { withFaintPick } from "../../src/lib/enemy-health";
 import { readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair } from "../../src/types";
 import { moveLevel } from "../../shared/team-fielding.mjs";
@@ -140,4 +141,28 @@ test("a step that can't be done is skipped and named", { skip }, async () => {
 
 test("a rotation needs its exact pairs", () => {
   assert.deepEqual(missingPairs({ pairIds: IDS }, member("p", [5, 5])), [IDS[2]]);
+});
+
+test("moves stop hitting an enemy that is down, and the choice is saved with the rotation", { skip }, async () => {
+  const { engine } = kit!;
+  const recorded = await record([5, 5, 5], await gymBuilds());
+  const steps = rotationSteps(recorded).map((s) => (s.kind === "action" ? { ...s, targetId: "enemy" } : s));
+  const open = replayRotation(engine, rewindSession(recorded), steps).session;
+  // The first hit on the center that spreads or not: give the center an HP in the middle of its rolls.
+  const at = open.history.findIndex((t) => t.perEnemy.some((h) => h.targetId === "enemy"));
+  const rolls = open.history[at]!.perEnemy.find((h) => h.targetId === "enemy")!.rolls!.map((r) => r.damage);
+  const start = rewindSession(recorded);
+  const withHp = { ...start, enemies: start.enemies.map((e, i) => (i ? e : { ...e, maxHp: rolls[5]! })), initialEnemies: start.initialEnemies.map((e, i) => (i ? e : { ...e, maxHp: rolls[5]! })) };
+  const play = (down: boolean) => replayRotation(engine, withHp, steps.map((s, i) => (i === at && s.kind === "action" ? { ...s, selected: withFaintPick(s.selected, "enemy", down) } : s)));
+  const fainted = play(true), survived = play(false);
+  const hitsLater = (r: typeof fainted) => r.session.history.slice(at + 1).filter((t) => t.perEnemy.some((h) => h.targetId === "enemy")).length;
+  assert.equal(hitsLater(fainted), 0);
+  assert.ok(hitsLater(survived) >= 1);
+  assert.match(fainted.steps[at]!.luck.at(-1)!, /% chance: Center faints/);
+  // The next hit goes to a side.
+  assert.ok(fainted.session.history.slice(at + 1).some((t) => t.perEnemy.some((h) => h.targetId === "enemy-2")));
+  assert.ok(rotationSteps(fainted.session).some((s) => s.kind === "action" && s.selected.includes("faint:enemy:down")));
+  // Fewer enemies on the field, so a move that hits all of them loses less to its spread.
+  assert.equal(fainted.session.history[at]!.after.opponentsOnField, 2);
+  assert.deepEqual(replayRotation(engine, rewindSession(fainted.session), rotationSteps(fainted.session)).session.enemies, fainted.session.enemies);
 });

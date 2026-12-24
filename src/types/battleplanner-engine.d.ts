@@ -84,6 +84,8 @@ declare module "@battleplanner/engine" {
   export interface SessionBattle {
     actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
+    /** Enemies that haven't fainted. */
+    opponentsOnField?: number;
     /** Physical/Special Break by enemy id. The engine has no enemy moves, so a Break never ends in it. */
     opponentBreaks?: Record<string, Partial<Record<"physical" | "special", { multiplier: number; remainingMoves: number }>>>;
   }

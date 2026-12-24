@@ -122,7 +122,7 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
                     const change = cell && base > 0 && key !== RECORDED ? Math.round((cell.damage / base - 1) * 100) : 0;
                     return (
                       <td key={key} className="num">
-                        {!cell ? "…" : cell.status === "skipped" ? <span className="rot-bad">Not possible</span> : cell.damage > 0 ? formatDamage(cell.damage) : "–"}
+                        {!cell ? "…" : cell.over ? "–" : cell.status === "skipped" ? <span className="rot-bad">Not possible</span> : cell.damage > 0 ? formatDamage(cell.damage) : "–"}
                         {change !== 0 && cell?.status === "done" && <small className={change < 0 ? "rot-bad" : "rot-good"}>{change > 0 ? "+" : "−"}{Math.abs(change)}%</small>}
                         {cell?.notes.map((n, j) => <small key={j} className="rot-note">{n}</small>)}
                       </td>
@@ -149,7 +149,7 @@ function Row({ name, run, most, recorded, investment, noBuild = [], pairIds, cat
   name: string; run: PlayerRun | null; most: number; recorded: PlayerRun; investment?: string[]; noBuild?: string[]; pairIds: string[]; catalog: PairCatalog;
   selected?: boolean; onSelect?: () => void; onRemove?: () => void; error?: string;
 }) {
-  const skipped = run?.steps.filter((s) => s.status === "skipped").length ?? 0;
+  const skipped = run?.steps.filter((s) => s.status === "skipped" && !s.over).length ?? 0;
   const flags = [
     skipped ? `${skipped} step${skipped > 1 ? "s" : ""} not possible` : "",
     run && run.waited > recorded.waited ? `waits for ${run.waited - recorded.waited} more gauge` : "",
