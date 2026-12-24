@@ -6,18 +6,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { damageDealt, loadBattleKit, sessionFromReference, startSimulation, type BattleKit, type SimulationStart } from "./lib/battle-engine";
-import { startingSyncBuffs, type EnemySetupState } from "./lib/battle-engine-bridge";
+import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { knownEnemySetup, knownRotationsFor, knownSlots, knownSteps, type KnownRotation } from "./lib/known-rotations";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
 import { rotationOf } from "./lib/rotation-compare";
 import { readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
+import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import { useDeveloperMode } from "./lib/settings";
-import { dealtAverage, estimateChange, simulationUnitDamage, type EnemyDealt } from "./lib/simulation-estimates";
+import { enemiesDealt, rotationRecord, rotationReference, type RotationOrigin } from "./lib/rotation-record";
+import { estimateChange, simulationUnitDamage } from "./lib/simulation-estimates";
 import { DamageFigure } from "./DamageFigure";
 import {
-  deleteSimulation, fetchSimulation, fetchSimulations, saveCalculatedEstimate, saveSimulation,
-  type CalculatedEstimate, type SavedSimulation,
+  fetchSimulation, saveCalculatedEstimate, saveSimulation, type CalculatedEstimate,
 } from "./lib/simulations-data";
 import { teamDamage, type EarlierDamage, type TicketCount } from "./lib/team-planning";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
@@ -31,29 +32,17 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
 
 /** What the open rotation is, apart from its battle. */
-interface Origin {
-  slot: number; circuit: number; teamId: string | null; tickets: TicketCount;
-  /** gym_roster_members id of the player it was started with. */
-  memberId: string | null;
-  /** The enemy after setup, as it was entered; null for rotations saved before it was stored. */
-  enemySetup: EnemySetupState | null;
+interface Origin extends RotationOrigin {
   /** A battle file that isn't known to be from this Gym Battle: it can't be started again with other builds. */
   imported: boolean;
 }
 type Details = Omit<SimulationStart, "session">;
-
-/* ---------- shared links: ?rotation=<id> ---------- */
-const linkedRotation = () => new URLSearchParams(window.location.search).get("rotation");
-function rotationLink(id: string | null, extra: Record<string, string> = {}): string {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set("rotation", id); else url.searchParams.delete("rotation");
-  for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
-  return url.toString();
-}
-const showRotationInUrl = (id: string | null) => window.history.replaceState(null, "", rotationLink(id));
+/** A battle handed over by the Rotations tab. */
+export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin: RotationOrigin; details: Details | null; name: string }
 
 export default function Simulator(props: TeamSetupProps & {
   cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; onEstimatesChanged: () => Promise<void>;
+  opened: OpenedRotation | null; onOpened: () => void; onSaved: () => Promise<void>; onRotations: () => void;
 }) {
   const developer = useDeveloperMode();
   const setup = useTeamSetup(props);
@@ -67,7 +56,6 @@ export default function Simulator(props: TeamSetupProps & {
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState<SavedSimulation[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [name, setName] = useState("");
@@ -75,12 +63,9 @@ export default function Simulator(props: TeamSetupProps & {
   const [linked] = useState(linkedRotation);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function reloadSaved() {
-    try { setSaved(await fetchSimulations(challenge.id, props.slot)); } catch (e) { setError(message(e)); }
-  }
-  useEffect(() => { void reloadSaved(); }, [challenge.id, props.slot]);
   useEffect(() => {
-    if (linked) void openSaved(linked);
+    if (props.opened) { show({ ...props.opened, origin: { ...props.opened.origin, imported: false }, id: null }); props.onOpened(); }
+    else if (linked) void openSaved(linked);
     // Leaving the simulator (or changing the leader) closes the rotation, so the address shouldn't name it any more.
     return () => showRotationInUrl(null);
   }, []);
@@ -136,10 +121,7 @@ export default function Simulator(props: TeamSetupProps & {
   // Battle files can hold events this page can't play again; their steps stay as they are.
   const editable = steps.every((s) => s.kind !== "unsupported");
   const dealt = useMemo(() => (session ? damageDealt(session) : null), [session]);
-  const perEnemy: EnemyDealt[] = session ? session.enemies.map((e) => {
-    const d = dealt?.perEnemy[e.id];
-    return { enemyId: e.id, label: e.label, min: d?.min ?? 0, max: d?.max ?? 0, maxHp: e.maxHp ?? null, mean: d?.mean ?? 0, p25: d?.p25 ?? 0, p50: d?.p50 ?? 0, p75: d?.p75 ?? 0 };
-  }) : [];
+  const perEnemy = session ? enemiesDealt(session) : [];
   const unitDamage = simulationUnitDamage(perEnemy);
   const team = origin ? props.teams.find((t) => t.id === origin.teamId) ?? null : null;
   const exported = useMemo(() => {
@@ -173,10 +155,9 @@ export default function Simulator(props: TeamSetupProps & {
     });
   }
   const event = (change: (s: BattleSession) => BattleSession) => void run(() => { if (session) { const next = change(session); update(next, next.history.length > session.history.length ? next.history.length - 1 : selected); } });
-  const exportJson = () => ({ ...kit!.engine.toReference(session!), ...(origin?.enemySetup ? { gvgplanner: { enemySetup: origin.enemySetup } } : {}) });
   function download() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(exportJson(), null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rotationReference(kit!, session!, origin!.enemySetup), null, 2)], { type: "application/json" }));
     a.download = `${(name || "rotation").replace(/[^\w.-]+/g, "_")}.battle-reference.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -184,13 +165,9 @@ export default function Simulator(props: TeamSetupProps & {
   async function save() {
     await run(async () => {
       if (!kit || !session || !origin) return;
-      const id = await saveSimulation({
-        challengeId: challenge.id, leaderSlot: origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId,
-        pairIds: session.builds.map((b) => b.pair.trackerPairId), tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy,
-        totalMax: perEnemy.reduce((s, e) => s + e.max, 0), battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: exportJson(),
-      });
+      const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name }));
       setSavedId(id); showRotationInUrl(id);
-      await reloadSaved();
+      await props.onSaved();
     });
   }
   async function copyLink(id: string) {
@@ -201,7 +178,7 @@ export default function Simulator(props: TeamSetupProps & {
     });
   }
 
-  if (!setup.attackTeams.length && !linked) return <p className="empty-state">Save a three-pair team first. Rotations start from a saved team.</p>;
+  if (!setup.attackTeams.length && !linked && !props.opened && !session) return <p className="empty-state">Save a three-pair team first. Rotations start from a saved team.</p>;
   const known = knownRotationsFor(setup.slots?.map((s) => s.pairId) ?? []);
   const hidden = <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />;
 
@@ -209,28 +186,8 @@ export default function Simulator(props: TeamSetupProps & {
     return (
       <div className="step-body simulator">
         {error && <p className="warning" role="alert">{error}</p>}
-        {saved.length > 0 && (
-          <section>
-            <h3 className="rot-heading">Saved rotations</h3>
-            <ul className="rot-cards">
-              {saved.map((sim) => (
-                <li key={sim.id} className="rot-card">
-                  <button type="button" className="rot-open" disabled={busy} onClick={() => void openSaved(sim.id)}>
-                    <TeamPreview team={sim.pairIds} catalog={catalog} />
-                    <strong>{sim.name || "Untitled"}</strong>
-                    <span>{formatDamage(sim.perEnemy.reduce((s, e) => s + dealtAverage(e), 0))} damage</span>
-                    <small>C{sim.circuit} · {count(sim.tickets, "ticket")} · {new Date(sim.createdAt).toLocaleDateString()}{developer ? ` · data ${sim.dataVersion}` : ""}</small>
-                  </button>
-                  {props.isAdmin && <button className="link-button" type="button" aria-label={`Delete ${sim.name || "Untitled"}`}
-                    onClick={() => { if (window.confirm(`Delete "${sim.name}"?`)) void run(async () => { await deleteSimulation(sim.id); await reloadSaved(); }); }}>Delete</button>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {setup.attackTeams.length > 0 && (
           <section>
-            {saved.length > 0 && <h3 className="rot-heading">New rotation</h3>}
             <TeamSetupControls setup={setup} showUnit={false} extra={
               <label className="field"><span>Enemies</span>
                 <select value={opponents} onChange={(e) => setOpponents(Number(e.target.value) as 1 | 2 | 3)}>
@@ -239,6 +196,7 @@ export default function Simulator(props: TeamSetupProps & {
             {!setup.center && <p className="warning">C{setup.circuit} has no enemy stats for this leader yet.</p>}
             <div className="button-row">
               <button className="primary-button" type="button" disabled={busy || !setup.slots || !setup.center} onClick={() => void start()}>{busy ? "Loading…" : "Start rotation"}</button>
+              <button className="ghost-button" type="button" onClick={props.onRotations}>See saved rotations</button>
               {developer && <button className="ghost-button" type="button" onClick={() => fileInput.current?.click()}>Import battle file</button>}
               {hidden}
             </div>

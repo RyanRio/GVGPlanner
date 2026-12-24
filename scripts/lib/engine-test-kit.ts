@@ -23,6 +23,6 @@ export async function testKit(): Promise<BattleKit> {
     passiveNames: new Map(), passiveTexts: new Map(), gridMechanics: new Map(),
     crosswalk: (ids) => buildPairCrosswalk(ids, index),
     loadPair: async (id) => json(`pairs/${id}.json`) as EnginePair,
-    gearCatalog: async () => null,
+    gearCatalog: async () => engine.loadGearCatalog(json("gear-catalog.json")),
   };
 }

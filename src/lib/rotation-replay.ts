@@ -177,6 +177,31 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
   };
 }
 
+/** A rotation without its battle: enough to play it again with other builds. Stored next to the reference, whose turns are far bigger. */
+export interface RotationRecipe {
+  enemySetup: EnemySetupState;
+  steps: RotationStep[];
+  builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null }[];
+  /** From the rotation finder, so nobody has tried it. */
+  found: boolean;
+}
+
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found,
+  builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
+});
+
+/** The recipe of a saved rotation's `gvgplanner` part; null for one saved before recipes were stored. */
+export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
+  const raw = gvgplanner as Partial<Record<keyof RotationRecipe, unknown>> | null;
+  const start = readRotationStart({ gvgplanner: raw });
+  if (!start || !Array.isArray(raw?.steps) || !Array.isArray(raw.builds)) return null;
+  const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
+  const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
+    && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
+  return valid ? { ...start, steps, builds, found: raw.found === true } : null;
+}
+
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */
 export interface RotationStart { enemySetup: EnemySetupState }
 

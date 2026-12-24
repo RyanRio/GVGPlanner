@@ -12,6 +12,10 @@ interface KnownStep { pair: string; move: number | "sync"; ally?: string }
 interface KnownBuild { luckySkillId: number; /** Left out: the player's own grid. */ gridCellIds?: readonly number[] }
 export interface KnownRotation {
   name: string;
+  /** Runs played after each other: the first one, then the other again and again. */
+  chain: { name: string; run: "first" | "next" };
+  /** The leaders it is for, by weakness type; "any" = its damage isn't supereffective, so it does the same everywhere. */
+  leaderType: string | "any";
   pairIds: readonly string[];
   tickets: 1 | 2 | 3;
   steps: readonly KnownStep[];
@@ -19,6 +23,8 @@ export interface KnownRotation {
   builds: Readonly<Record<string, KnownBuild>>;
   /** What the runs before it leave on the enemies: type rebuff by engine type id. */
   carriedRebuffs?: Readonly<Record<number, number>>;
+  /** Worked out by the engine only. */
+  untried?: boolean;
   note: string;
 }
 
@@ -42,15 +48,15 @@ const GRASS_STEPS: readonly KnownStep[] = [
 
 export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
   {
-    name: "Electric conga, opener", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
-    note: "Ryan's order. First run.",
+    name: "Electric conga, opener", chain: { name: "Electric conga", run: "first" }, leaderType: "any", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
+    note: "Ryan's order.",
     steps: [
       { pair: BLUE, move: 435 }, { pair: RED, move: 13659 }, { pair: BLUE, move: "sync" }, { pair: HILBERT, move: 6149 }, { pair: RED, move: ORIGINAL_THUNDER },
       { pair: BLUE, move: 10216 }, { pair: RED, move: "sync" }, { pair: HILBERT, move: 10209, ally: RED }, { pair: RED, move: GLORIOUS_THUNDER },
     ],
   },
   {
-    name: "Electric conga, next runs", pairIds: [JULIANA, HILBERT, RED], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [JULIANA]: JULIANA_BUILD },
+    name: "Electric conga, next runs", chain: { name: "Electric conga", run: "next" }, leaderType: "any", pairIds: [JULIANA, HILBERT, RED], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [JULIANA]: JULIANA_BUILD },
     carriedRebuffs: { [ELECTRIC]: 2 },
     note: "Ryan's order. Starts with the −2 Electric rebuff Blue leaves on the enemies in the opener. If A Path to Victory! gets its MP back, use it on Red again instead of Stellar Shine!: about 16% more damage on Glorious Thunder.",
     steps: [
@@ -59,14 +65,14 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     ],
   },
   {
-    name: "Grass conga, first run", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
-    note: "From the rotation finder, not tried in game yet. The second Almighty Syrup Bomb is only for circuits above 4.",
+    name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
+    untried: true, note: "The second Almighty Syrup Bomb is only for circuits above 4.",
   },
   {
-    name: "Grass conga, next runs", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
+    name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
     // One on entry and one with the first sync, every run; the next entry brings it to the limit of 3.
     carriedRebuffs: { [GRASS]: 2 },
-    note: "The same order. Starts with the −2 Grass rebuff Kieran leaves on the enemies in the first run.",
+    untried: true, note: "The same order. Starts with the −2 Grass rebuff Kieran leaves on the enemies in the first run.",
   },
 ];
 

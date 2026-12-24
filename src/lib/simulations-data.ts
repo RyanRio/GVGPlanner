@@ -1,6 +1,7 @@
 // gym_battle_simulations and gym_team_calculated_estimates. Guests read neither.
 import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
+import { readRecipe, type RotationRecipe } from "./rotation-replay";
 import type { EnemyDealt, EstimateKey } from "./simulation-estimates";
 
 export interface SavedSimulation {
@@ -19,26 +20,29 @@ export interface SavedSimulation {
   dataVersion: string;
   createdBy: string;
   createdAt: string;
+  /** What is needed to play it with other builds; null for older ones, which need their whole battle (fetchSimulation). */
+  recipe: RotationRecipe | null;
 }
 export interface CalculatedEstimate extends EstimateKey { center: number; side: number; simulationId: string | null; updatedAt: string }
 
 type SimRow = { id: string; challenge_id: string; leader_slot: number; circuit: number; team_template_id: string | null; member_id: string | null;
   pair_ids: string[]; tickets: 1 | 2 | 3; name: string; per_enemy: EnemyDealt[]; total_max: number; battleplanner_commit: string | null;
-  data_version: string; created_by: string; created_at: string };
+  data_version: string; created_by: string; created_at: string; gvgplanner: unknown };
 type EstRow = { team_template_id: string; challenge_id: string; leader_slot: number; circuit: number; tickets: 1 | 2 | 3; center: number; side: number;
   simulation_id: string | null; updated_at: string };
 
 const need = () => { if (!supabase) throw new Error("Supabase is not configured."); return supabase; };
 
-const SIM_COLUMNS = "id, challenge_id, leader_slot, circuit, team_template_id, member_id, pair_ids, tickets, name, per_enemy, total_max, battleplanner_commit, data_version, created_by, created_at";
+const SIM_COLUMNS = "id, challenge_id, leader_slot, circuit, team_template_id, member_id, pair_ids, tickets, name, per_enemy, total_max, battleplanner_commit, data_version, created_by, created_at, gvgplanner:reference->gvgplanner";
 const mapSim = (r: SimRow): SavedSimulation => ({ id: r.id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit, teamId: r.team_template_id,
   memberId: r.member_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, perEnemy: r.per_enemy, totalMax: Number(r.total_max),
-  battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at });
+  battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at, recipe: readRecipe(r.gvgplanner) });
 
-export async function fetchSimulations(challengeId: string, leaderSlot: number): Promise<SavedSimulation[]> {
+/** The Gym Battle's saved rotations, newest first; all leaders unless one is given. */
+export async function fetchSimulations(challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> {
   if (guestSnapshot()) return [];
-  const { data, error } = await need().from("gym_battle_simulations").select(SIM_COLUMNS)
-    .eq("challenge_id", challengeId).eq("leader_slot", leaderSlot).order("created_at", { ascending: false });
+  const query = need().from("gym_battle_simulations").select(SIM_COLUMNS).eq("challenge_id", challengeId);
+  const { data, error } = await (leaderSlot === undefined ? query : query.eq("leader_slot", leaderSlot)).order("created_at", { ascending: false });
   if (error) throw error;
   return (data as SimRow[]).map(mapSim);
 }
@@ -51,7 +55,7 @@ export async function fetchSimulation(id: string): Promise<(SavedSimulation & { 
   return data ? { ...mapSim(data as SimRow), reference: (data as { reference: unknown }).reference } : null;
 }
 
-export async function saveSimulation(input: Omit<SavedSimulation, "id" | "createdBy" | "createdAt"> & { reference: unknown }): Promise<string> {
+export async function saveSimulation(input: Omit<SavedSimulation, "id" | "createdBy" | "createdAt" | "recipe"> & { reference: unknown }): Promise<string> {
   const { data, error } = await need().from("gym_battle_simulations").insert({
     challenge_id: input.challengeId, leader_slot: input.leaderSlot, circuit: input.circuit, team_template_id: input.teamId, member_id: input.memberId,
     pair_ids: input.pairIds, tickets: input.tickets, name: input.name, reference: input.reference, per_enemy: input.perEnemy,
