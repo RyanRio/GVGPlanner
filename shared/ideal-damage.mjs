@@ -224,17 +224,49 @@ export function battleAttacks(kit, pair, attack) {
 }
 /** When an attack is best prepared: a sync move is the first one if it can be, a move comes after the pair's own sync if it still works then. */
 export const preparedState = (attack, entry) => ({ afterFirstSync: attack === "move" ? entry.after.length > 0 : !entry.before.length });
+/** What an MP-restoring passive says about attacks, once its text is on one line. Chances and restores that hang on other actions are left out. */
+const RESTORED = "Restores (one|two|three) MP (?:of|for) (?:the user's )?(buddy move|moves?|the user(?:'s Pokémon)?|[A-Z][^.]*?)";
+const SYNC_USED = "(?:after your team's sync pair uses their|after using (?:its|the user's)|the first time (?:its|the user's)) sync move";
+const RESTORED_BY_SYNC = new RegExp(`${RESTORED} ${SYNC_USED}`, "g");
+const RESTORED_BY_USE = new RegExp(`${RESTORED} the first time (?:that move is successful|it uses that move|the remaining MP for that move is zero) each battle`, "g");
+const RESTORED_IN_LIST = new RegExp(`all of the following effects ${SYNC_USED}: .*?${RESTORED}\\.`, "g");
+const AMOUNTS = { one: 1, two: 2, three: 3 };
+
 /**
- * The best way to use moves `count` times, among `attacks` ({ follows, … }): one move again and again, or, when another move takes its place, that one
- * from the second time on. `value(attack)` = damage of one use. Returns [{ attack, uses }].
+ * How often a build can use a move ({ move, before } of battleAttacks) around one sync move of its own: its MP plus what the build's passives, grid
+ * included, certainly restore by using the move or that sync move. Infinity for a move without MP.
+ */
+export function usesOf(kit, build, { move, before }) {
+  if (!move.uses) return Infinity;
+  const restored = (text, pattern) => [...text.matchAll(pattern)].filter(([, , what]) => (what === "buddy move" ? move.group === "Buddy" : /^(moves?|the user)/.test(what) || what === move.name))
+    .reduce((sum, [, amount]) => sum + AMOUNTS[amount], 0);
+  let uses = move.uses;
+  for (const id of new Set(passiveIds(build, kit))) {
+    const text = String(kit.passiveTexts.get(id)?.description ?? "").replace(/\s+/g, " ").replace(/’/g, "'");
+    if (!text.includes("MP")) continue;
+    uses += restored(text, RESTORED_BY_USE);
+    // The sync move gives nothing back to a move the pair only gets with it.
+    if (before.length) uses += restored(text, RESTORED_BY_SYNC) + restored(text, RESTORED_IN_LIST);
+  }
+  return uses;
+}
+
+/**
+ * The best way to use attacks `count` times, among `attacks` ({ move, follows, limit, … }). Each one is used at most `limit` times (no limit when left
+ * out). An attack another one takes the place of is used once, and the other one only after it. `value(attack)` = damage of one use.
+ * Returns [{ attack, uses }], with fewer uses than `count` when the attacks run out.
  */
 export function bestMoves(attacks, count, value) {
-  const plans = attacks.filter((a) => !a.follows).map((attack) => {
-    const next = attacks.find((a) => a.follows?.id === attack.move.id);
-    return next ? [{ attack, uses: 1 }, { attack: next, uses: count - 1 }] : [{ attack, uses: count }];
-  });
-  const total = (plan) => plan.reduce((sum, x) => sum + x.uses * value(x.attack), 0);
-  return plans.reduce((a, b) => (total(b) > total(a) ? b : a), []);
+  const replaced = new Set(attacks.flatMap((a) => (a.follows ? [a.follows.id] : [])));
+  const search = (left, used) => attacks.reduce((best, attack) => {
+    const times = used.get(attack) ?? 0;
+    const limit = replaced.has(attack.move.id) ? Math.min(1, attack.limit ?? 1) : attack.limit ?? Infinity;
+    if (times >= limit || (attack.follows && ![...used.keys()].some((a) => a.move.id === attack.follows.id))) return best;
+    const next = new Map(used).set(attack, times + 1), rest = left > 1 ? search(left - 1, next) : { total: 0, used: next };
+    const total = value(attack) + rest.total;
+    return total > best.total ? { total, used: rest.used } : best;
+  }, { total: 0, used });
+  return [...search(count, new Map()).used].map(([attack, uses]) => ({ attack, uses }));
 }
 
 /** Conditions and lowered stats an enemy can't get are left out of what a team sets up. */

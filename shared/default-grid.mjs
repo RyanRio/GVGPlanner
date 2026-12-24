@@ -2,14 +2,14 @@
 // makes a better one. Damage dealers get the grid that raises their sync move and best move most (BattlePlanner's engine, prepared as in
 // shared/ideal-damage.mjs); other pairs get the cells that help the team, rated by simple rules. See docs/DEFAULT-BUILDS.md.
 // Pure: BattlePlanner's engine and data are passed in as `kit`.
-import { attacksOf, battleAttacks, bestMoves, blankBuild, DEFAULT_SETUP, evaluateIdeal, maxedBuild, preparedState } from "./ideal-damage.mjs";
+import { attacksOf, battleAttacks, bestMoves, blankBuild, DEFAULT_SETUP, evaluateIdeal, maxedBuild, preparedState, usesOf } from "./ideal-damage.mjs";
 import { isFreeCell, pruneSelection } from "./sync-grid.mjs";
 import { newBuild } from "./member-builds.mjs";
 
 export const DEFAULT_BUILD_NAME = "Default build";
 /** Super Powered 3 (moves and sync +30%), the lucky skill Ryan uses for every damage comparison. */
 const SUPER_POWERED_3 = 13016403;
-/** Uses of the best move counted next to one sync move, as in shared/team-forecast.mjs. */
+/** Uses of the best moves counted next to one sync move, as in shared/team-forecast.mjs. */
 const MOVES_PER_SYNC = 2;
 const SUPPORT_ROLE = 2;
 
@@ -55,7 +55,7 @@ export function defaultGrid(kit, pair, { category = null, moveLevel = 5 } = {}) 
     const team = [maxedBuild(pair, setup), blankBuild(pair, setup), blankBuild(pair, setup)].map((b) => ({ ...b, moveLevel }));
     const evaluate = (a, cells, only) => evaluateIdeal(kit, [{ ...team[0], selectedGridCellIds: cells }, team[1], team[2]], a.move, a.setup, { ...a.state, only });
     const prepared = (attack) => battleAttacks(kit, pair, attack).map((entry) => {
-      const a = { ...entry, setup: { ...setup, attack }, state: preparedState(attack, entry) };
+      const a = { ...entry, limit: usesOf(kit, team[0], entry), setup: { ...setup, attack }, state: preparedState(attack, entry) };
       const plain = evaluate(a, [], null);
       return { ...a, plain: plain.max, only: { field: plain.field, status: plain.status, form: plain.form } };
     });
@@ -85,6 +85,6 @@ export function defaultGrid(kit, pair, { category = null, moveLevel = 5 } = {}) 
 export function defaultGymBuild(pairId, grid, { isDefault = true } = {}) {
   return {
     ...newBuild(pairId, null, DEFAULT_BUILD_NAME), isDefault, gridCellIds: [...grid.cellIds], luckySkillId: grid.kind === "damage" ? SUPER_POWERED_3 : null,
-    notes: grid.kind === "damage" ? `Made automatically: best grid for ${grid.attacks.join(" and ")} at 5/5.` : "Made automatically for a support pair by simple rules (team effects first): please check it.",
+    notes: grid.kind === "damage" ? `Made automatically: best grid for ${new Intl.ListFormat("en-US").format(grid.attacks)} at 5/5.` : "Made automatically for a support pair by simple rules (team effects first): please check it.",
   };
 }

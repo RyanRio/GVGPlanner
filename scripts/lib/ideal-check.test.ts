@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
-import { DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, idealDamage, maxedBuild } from "../../shared/ideal-damage.mjs";
+import { battleAttacks, bestMoves, DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, idealDamage, maxedBuild, usesOf } from "../../shared/ideal-damage.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { gridCutText, runIdealCheck, runTeamScore, type BattleKit, type DamageCheckSlot, type EngineIndexPair, type EnginePair } from "../../src/lib/battle-engine";
 import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
@@ -181,4 +181,43 @@ test("the ranking counts The Original Thunder once and Glorious Thunder once", {
   const score = await runTeamScore(input, kit!);
   assert.deepEqual(score.dealers, [0]);
   assert.ok(Math.abs(score.center - each("Grown Up So Much Thunderbolt") - each("The Original Thunder") - each("Glorious Thunder")) < 1);
+});
+
+test("the best way to use two moves keeps to every move's uses", () => {
+  const attack = (id: number, damage: number, limit?: number, follows: { id: number } | null = null) => ({ move: { id }, damage, limit, follows });
+  const pick = (...attacks: ReturnType<typeof attack>[]) => Object.fromEntries(bestMoves(attacks as never, 2, (a: any) => a.damage).map((x: any) => [x.attack.move.id, x.uses]));
+  assert.deepEqual(pick(attack(1, 5), attack(2, 3)), { 1: 2 });
+  assert.deepEqual(pick(attack(1, 5, 1), attack(2, 3), attack(3, 2)), { 1: 1, 2: 1 });
+  assert.deepEqual(pick(attack(1, 5, 2), attack(2, 3)), { 1: 2 });
+  assert.deepEqual(pick(attack(1, 5, 1)), { 1: 1 }, "nothing left to use");
+  assert.deepEqual(pick(attack(1, 5, 1), attack(2, 4, 1, { id: 1 }), attack(3, 3)), { 1: 1, 2: 1 }, "the move that takes its place comes after it");
+  assert.deepEqual(pick(attack(1, 2, 1), attack(2, 9, 1, { id: 1 }), attack(3, 6)), { 3: 2 }, "not worth a weak first move");
+  assert.deepEqual(pick(attack(1, 5, 3), attack(2, 1, 1, { id: 1 }), attack(3, 3)), { 1: 1, 3: 1 }, "a move that makes way is used once");
+  assert.deepEqual(pick(), {});
+});
+test("a move's uses: its MP plus what the pair certainly gets back around its own sync move", { skip }, async () => {
+  const uses = async (id: string, moveLevel: number, cells: number[] = []) => {
+    const pair = await kit!.loadPair(kit!.crosswalk([id]).byGvgId.get(id)!);
+    const build = { ...maxedBuild(pair as never), moveLevel, superawakeningLevel: 0, selectedGridCellIds: cells };
+    return Object.fromEntries(battleAttacks(kit as never, pair, "move").map((a: any) => [a.move.name, usesOf(kit as never, build, a)]));
+  };
+  // A free grid cell from 4/5 restores the buddy move with the first sync move.
+  assert.deepEqual([(await uses("002|0095|2", 3))["Almighty Stone Edge"], (await uses("002|0095|2", 4))["Almighty Stone Edge"]], [1, 2]);
+  assert.equal((await uses("002|0095|2", 3))["Almighty Rock Slide"], Infinity);
+  assert.equal((await uses("109|0612", 1))["Dark Black Outrage"], 2, "restored after the team's sync moves");
+  assert.equal((await uses("066|0244", 1))["Entrapping Blaze Flare Blitz"], 2, "restored as one of several effects");
+  assert.equal((await uses("084|0025|2", 5))["Glorious Thunder"], 1);
+  const red = await kit!.loadPair(kit!.crosswalk(["084|0025|2"]).byGvgId.get("084|0025|2")!) as any;
+  const named = (name: string) => red.grid.filter((c: any) => kit!.passiveTexts.get(kit!.mechanics.gridAbilities.get(c.abilityId)?.passiveSkillId)?.name === name).map((c: any) => c.cellId);
+  assert.equal((await uses("084|0025|2", 5, named("1st Move: Restore MP 1")))["Glorious Thunder"], 2);
+});
+test("a one-use move counts once in the ranking and the next best move fills in: Arc Suit Brock at 3/5", { skip }, async () => {
+  const ids = ["002|0095|2", "198|0272", "093|0205"], input = teamAgainst(ids, "Rock");
+  input.slots[0] = { ...input.slots[0]!, roster: atLevel(null, ids[0]!, 3) as ImportedPair };
+  const attacks = (await runIdealCheck(input, kit!)).pairs.find((p) => p.pairId === ids[0])!.attacks;
+  const each = (name: string) => average(attacks.find((a) => a.attack.name === name)!.later!), sync = attacks.find((a) => a.attack.kind === "sync")!;
+  const score = await runTeamScore(input, kit!);
+  assert.deepEqual(score.dealers, [0]);
+  assert.ok(each("Almighty Stone Edge") > each("Almighty Rock Slide"));
+  assert.ok(Math.abs(score.center - average(sync.first!) - each("Almighty Stone Edge") - each("Almighty Rock Slide")) < 1);
 });
