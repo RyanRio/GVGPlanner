@@ -35,7 +35,7 @@ import { PlayerTeams } from "./PlayerTeams";
 import { newTeam, TeamEditor } from "./TeamEditor";
 import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
-import { rotationsForLeader, usesTeam } from "./lib/rotation-list";
+import { rotationsForLeader, usesTeam, type RotationPlace } from "./lib/rotation-list";
 import { damageOf, maxKey, maxJobs, useMaxRuns } from "./lib/max-runs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import type { OpenedRotation } from "./Simulator";
@@ -116,7 +116,7 @@ export function TeamsWorkbench({
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const [simulations, setSimulations] = useState<SavedSimulation[] | null>(null);
   /** The rotation to open in the Rotations tab, and the battle to open in the simulator. */
-  const [rotationPick, setRotationPick] = useState<{ id: string; slot: number } | null>(null);
+  const [rotationPick, setRotationPick] = useState<RotationPlace | null>(null);
   const [openedBattle, setOpenedBattle] = useState<OpenedRotation | null>(null);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
@@ -396,7 +396,7 @@ export function TeamsWorkbench({
           <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
             members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
             isAdmin={isAdmin} isGuest={isGuest} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated}
-            opened={openedBattle} onOpened={() => setOpenedBattle(null)} onSaved={reloadSimulations} onRotations={() => setStep("rotations")} />
+            opened={openedBattle} onOpened={() => setOpenedBattle(null)} onSaved={reloadSimulations} onRotations={(place) => { setRotationPick(place ?? null); setStep("rotations"); }} />
         </Suspense>
       )}
 

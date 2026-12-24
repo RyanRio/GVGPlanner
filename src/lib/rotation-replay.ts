@@ -199,10 +199,12 @@ export interface RotationRecipe {
   found: boolean;
   /** Steps (from 0) that start a row of the timeline, set by hand; left out: the usual rule (rotation-rows.ts). */
   rows?: number[];
+  /** The rotation this is a newer version of (`lineOf` in rotation-list.ts); null: a rotation of its own. Left out by saves from before versions. */
+  line?: string | null;
 }
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false, rows?: number[]): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}),
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line }: Partial<Pick<RotationRecipe, "found" | "rows" | "line">> = {}): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
 
@@ -215,7 +217,7 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
   const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
-  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}) } : null;
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */

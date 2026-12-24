@@ -324,21 +324,16 @@ export interface SimulationStart {
 
 const ENEMY_LABELS = ["Center", "Left side", "Right side"];
 
-/**
- * A battle session for a GVG battle: center plus up to two sides, sharing the center's Def / Sp. Def / weakness
- * (the engine's model; a differing side is called out), each with its own max HP from the circuit.
- */
-export async function startSimulation(input: SimulationBattle & { slots: DamageCheckSlot[]; gear?: TeamGearInput }): Promise<SimulationStart> {
-  return startPreparedSimulation(await prepareTeam(input.slots, input.gear), input);
-}
-
 /** The battle a simulation runs in, apart from the team. */
 export interface SimulationBattle {
   center: ExportUnit; side: ExportUnit | null; battle: BattleContext; opponentCount: 1 | 2 | 3;
   setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[];
 }
 
-/** startSimulation for a team whose builds are ready (the rotation comparison prepares one per player). */
+/**
+ * A battle session for a GVG battle: center plus up to two sides, sharing the center's Def / Sp. Def / weakness
+ * (the engine's model; a differing side is called out), each with its own max HP from the circuit.
+ */
 export function startPreparedSimulation(team: PreparedTeam, input: SimulationBattle): SimulationStart {
   const { kit, builds } = team;
   const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup, input.battle);

@@ -5,7 +5,7 @@ import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { damageDealt, prepareTeam, startPreparedSimulation, type SimulationBattle } from "../../src/lib/battle-engine";
-import { KNOWN_ROTATIONS, knownEnemySetup, knownRotationsFor, knownSlots, knownSteps, type KnownRotation } from "../../src/lib/known-rotations";
+import { KNOWN_ROTATIONS, knownEnemySetup, knownSlots, knownSteps, type KnownRotation } from "../../src/lib/known-rotations";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
 import { replayRotation, turnDamage } from "../../src/lib/rotation-replay";
@@ -40,12 +40,6 @@ async function start(rotation: KnownRotation, ownBuilds = false) {
 }
 const named = (name: string) => KNOWN_ROTATIONS.find((r) => r.name === name)!;
 const play = (session: Awaited<ReturnType<typeof start>>, rotation: KnownRotation) => replayRotation(kit!.engine, session, knownSteps(kit!.engine, session, rotation));
-
-test("known rotations are offered for their exact team, in any order", () => {
-  assert.equal(knownRotationsFor(["065|0145", "084|0025|2", "067|0642"])[0]!.name, "Electric conga, opener");
-  assert.deepEqual(knownRotationsFor(["084|0025|2", "067|0642", "165|0101"]), []);
-  assert.deepEqual(knownRotationsFor([]), []);
-});
 
 const opener = named("Electric conga, opener");
 /** The opener when Glory of Leadership! doesn't get its MP back. */

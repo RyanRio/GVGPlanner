@@ -1,4 +1,4 @@
-// Rotations the gym knows by heart, offered when their exact team is picked in the simulator. Moves are game ids; a pair's sync
+// Rotations the gym knows by heart, listed in the Rotations tab. The gym's own version replaces one when somebody edits it. Moves are game ids; a pair's sync
 // move is "sync", because it can change with the pair's form.
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import { newBuild } from "./battle-builds";
@@ -83,7 +83,8 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
   },
 ];
 
-export const knownRotationsFor = (pairIds: readonly string[]) => KNOWN_ROTATIONS.filter((r) => r.pairIds.length === pairIds.length && r.pairIds.every((id) => pairIds.includes(id)));
+/** One run of a chain by its full name, as the simulator titles it. */
+export const knownRunName = ({ chain }: Pick<KnownRotation, "chain">) => `${chain.name}, ${chain.run === "first" ? "first run" : "next runs"}`;
 
 /** The team's slots with the rotation's grids and lucky skills; levels, potential and gear stay the player's. */
 export const knownSlots = (rotation: KnownRotation, slots: readonly DamageCheckSlot[]): DamageCheckSlot[] => slots.map((slot) => {
