@@ -3,8 +3,8 @@
 //   cell = { cellId, abilityId, energyCost, orbCost, requiredMoveLevel, x, y, z }   (cube hex coordinates, x+y+z=0)
 // The rules mirror BattlePlanner's src/engine/grid.ts (validateGridSelection / gridEnergyLimit) exactly:
 // * energy limit = 60 + 2 × move level (superawakening adds no energy);
-// * every 0-energy cell is always on and is a root; a selected cell must connect to a root through active cells
-//   (adjacent = cube distance 1);
+// * a selected cell must connect to the center through active cells (adjacent = cube distance 1);
+// * a 0-energy cell turns on by itself once it is connected in the same way;
 // * a selected cell needs move level >= its requiredMoveLevel.
 // scripts/lib/sync-grid.test.ts checks parity with the engine and PoMaTools round-trips.
 import { effectivePotential } from "./member-builds.mjs";
@@ -17,21 +17,25 @@ export function gridEnergyLimit(moveLevel) {
 export const hexDistance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
 export const adjacent = (a, b) => hexDistance(a, b) === 1;
 export const isFreeCell = (cell) => cell.energyCost === 0;
-/** Why tapping a free cell does nothing: it needs no neighbour and no energy, only its move level. */
-const freeCellReason = (cell, moveLevel) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel} (this grid is at ${moveLevel})` : "Free cell: always on");
+/** Why a free cell can't be tapped on or off: it turns on by itself once it is unlocked and connected. */
+const freeCellReason = (cell, moveLevel, on) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel} (this grid is at ${moveLevel})`
+  : on ? "Free cell: on while it is connected" : "Free, but not connected yet: it turns on when you select a cell next to it");
 
-/** Cell ids reachable from the 0-energy roots through `active` cells. */
-function reachableIds(active) {
-  const reachable = new Set(active.filter(isFreeCell).map((c) => c.cellId));
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const cell of active) {
-      if (reachable.has(cell.cellId)) continue;
-      if (active.some((o) => reachable.has(o.cellId) && adjacent(cell, o))) { reachable.add(cell.cellId); changed = true; }
-    }
-  }
-  return reachable;
+/** The six cells around the center (and a center cell, where the data has one) need no active neighbour. */
+const touchesCenter = (cell) => Math.max(Math.abs(cell.x), Math.abs(cell.y), Math.abs(cell.z)) <= 1;
+
+/**
+ * Ids of the cells that are on: selected or free, unlocked at the move level, and joined to the center through other cells that are on.
+ * In the game data every cell outside the first ring, free or not, needs an active neighbour. Same as BattlePlanner's connectedGridCells.
+ */
+export function connectedCells(pair, selectedCellIds, moveLevel) {
+  const selected = new Set(selectedCellIds);
+  const waiting = new Set(pair.grid.filter((c) => c.requiredMoveLevel <= moveLevel && (isFreeCell(c) || selected.has(c.cellId))));
+  const on = [...waiting].filter(touchesCenter);
+  for (const cell of on) waiting.delete(cell);
+  // `on` grows while it is walked.
+  for (const cell of on) for (const next of waiting) if (adjacent(cell, next)) { waiting.delete(next); on.push(next); }
+  return new Set(on.map((c) => c.cellId));
 }
 
 /** Same result and messages as BattlePlanner validateGridSelection. */
@@ -48,8 +52,8 @@ export function validateGrid(pair, selectedCellIds, moveLevel, energyLimit = gri
   for (const cell of selected) if (cell.requiredMoveLevel > moveLevel) errors.push(`Grid cell ${cell.cellId} requires move level ${cell.requiredMoveLevel}.`);
   const energy = selected.reduce((sum, c) => sum + c.energyCost, 0);
   if (energy > energyLimit) errors.push(`Grid uses ${energy} energy; limit is ${energyLimit}.`);
-  const reachable = reachableIds([...pair.grid.filter(isFreeCell), ...selected]);
-  for (const cell of selected) if (!reachable.has(cell.cellId)) errors.push(`Grid cell ${cell.cellId} is disconnected from the center.`);
+  const reachable = connectedCells(pair, unique, moveLevel);
+  for (const cell of selected) if (cell.requiredMoveLevel <= moveLevel && !reachable.has(cell.cellId)) errors.push(`Grid cell ${cell.cellId} is disconnected from the center.`);
   return { valid: errors.length === 0, energy, errors };
 }
 
@@ -61,8 +65,8 @@ export function gridState(pair, selectedCellIds, moveLevel) {
   const limit = gridEnergyLimit(moveLevel);
   const validation = validateGrid(pair, selectedCellIds, moveLevel, limit);
   const selected = new Set(selectedCellIds);
-  const active = pair.grid.filter((c) => isFreeCell(c) || selected.has(c.cellId));
-  const reachable = reachableIds(active);
+  const reachable = connectedCells(pair, selected, moveLevel);
+  const on = pair.grid.filter((c) => reachable.has(c.cellId));
   const problems = new Map();
   for (const cell of pair.grid) {
     if (!selected.has(cell.cellId)) continue;
@@ -74,29 +78,27 @@ export function gridState(pair, selectedCellIds, moveLevel) {
   function selectReason(cell) {
     if (cell.requiredMoveLevel > moveLevel) return `Unlocks at move level ${cell.requiredMoveLevel}`;
     if (cell.energyCost > remaining) return `Needs ${cell.energyCost} energy; ${Math.max(0, remaining)} left`;
-    if (!active.some((o) => reachable.has(o.cellId) && adjacent(cell, o))) return "Not next to an active cell";
+    if (!on.some((o) => adjacent(cell, o))) return "Not next to an active cell";
     return null;
   }
   return {
     energy: validation.energy, limit, remaining, valid: validation.valid, errors: validation.errors,
-    active: new Set(pair.grid.filter((c) => (isFreeCell(c) && c.requiredMoveLevel <= moveLevel) || selected.has(c.cellId)).map((c) => c.cellId)),
+    active: new Set([...reachable, ...pair.grid.filter((c) => selected.has(c.cellId)).map((c) => c.cellId)]),
     problems, addable,
     /** Why an unselected cell can't be added now (null = it can). */
     whyNot: (cellId) => {
       const cell = pair.grid.find((c) => c.cellId === cellId);
       if (!cell) return "Unknown cell";
-      if (isFreeCell(cell)) return freeCellReason(cell, moveLevel);
+      if (isFreeCell(cell)) return freeCellReason(cell, moveLevel, reachable.has(cellId));
       if (selected.has(cellId)) return null;
       return selectReason(cell);
     },
   };
 }
 
-/** Drop selected cells that no longer connect to a root (keeps order). */
-function dropDisconnected(pair, ids) {
-  const byId = new Map(pair.grid.map((c) => [c.cellId, c]));
-  const selected = ids.map((id) => byId.get(id)).filter(Boolean);
-  const reachable = reachableIds([...pair.grid.filter(isFreeCell), ...selected]);
+/** Drop selected cells that no longer connect to the center (keeps order). */
+function dropDisconnected(pair, ids, moveLevel) {
+  const reachable = connectedCells(pair, ids, moveLevel);
   return ids.filter((id) => reachable.has(id));
 }
 
@@ -110,10 +112,9 @@ export function toggleCell(pair, selectedCellIds, moveLevel, cellId) {
   if (!cell) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason: "Unknown cell" };
   if (selectedCellIds.includes(cellId)) {
     const without = selectedCellIds.filter((id) => id !== cellId);
-    const kept = dropDisconnected(pair, without);
+    const kept = dropDisconnected(pair, without, moveLevel);
     return { selection: kept, changed: true, added: false, removed: [cellId, ...without.filter((id) => !kept.includes(id))], reason: null };
   }
-  if (isFreeCell(cell)) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason: freeCellReason(cell, moveLevel) };
   const reason = gridState(pair, selectedCellIds, moveLevel).whyNot(cellId);
   if (reason) return { selection: selectedCellIds, changed: false, added: false, removed: [], reason };
   return { selection: [...selectedCellIds, cellId], changed: true, added: true, removed: [], reason: null };
@@ -126,10 +127,10 @@ export function toggleCell(pair, selectedCellIds, moveLevel, cellId) {
 export function pruneSelection(pair, selectedCellIds, moveLevel) {
   const byId = new Map(pair.grid.map((c) => [c.cellId, c]));
   let ids = [...new Set(selectedCellIds)].filter((id) => byId.has(id) && byId.get(id).requiredMoveLevel <= moveLevel);
-  ids = dropDisconnected(pair, ids);
+  ids = dropDisconnected(pair, ids, moveLevel);
   const limit = gridEnergyLimit(moveLevel);
   const energy = (list) => list.reduce((s, id) => s + byId.get(id).energyCost, 0);
-  while (energy(ids) > limit) ids = dropDisconnected(pair, ids.slice(0, -1));
+  while (energy(ids) > limit) ids = dropDisconnected(pair, ids.slice(0, -1), moveLevel);
   return { selection: ids, removed: selectedCellIds.filter((id) => !ids.includes(id)) };
 }
 
@@ -184,14 +185,20 @@ function shortLines(text, width = 9) {
   return out;
 }
 
+/** The moves a pair's grid texts can name: its own, then every move that only grids name (`moveNames` of mechanics.json: form, max and learned moves). */
+export const gridTextMoves = (pair, moveNames = {}) => [...pair.moves, ...(pair.syncMove ? [pair.syncMove] : []),
+  ...Object.entries(moveNames).map(([id, name]) => ({ id: Number(id), name }))];
+
 /**
- * Text for one cell. `mechanic` from mechanics.json gridAbilities; `moves` = pair.moves (+ sync move);
+ * Text for one cell. `mechanic` from mechanics.json gridAbilities; `moves` = gridTextMoves();
  * `passives` maps passive id -> { name, description }.
  * Returns { kind, title, detail, lines } (lines = up to two short lines for the hex).
  */
 export function describeCell(mechanic, moves, passives) {
   const kind = cellKind(mechanic);
   const moveName = (id) => moves.find((m) => m.id === id)?.name ?? `Move ${id}`;
+  // "The Original Thunder" reads "Original", not "The".
+  const shortMove = (m) => shortLines(m.replace(/^The /, ""))[0];
   const passive = (id) => passives.get(id) ?? { name: `Passive ${id}`, description: "" };
   if (!mechanic) return { kind, title: "Unknown cell", detail: "No effect data for this cell.", lines: ["?"] };
   switch (mechanic.kind) {
@@ -201,15 +208,15 @@ export function describeCell(mechanic, moves, passives) {
     }
     case "move-power-add": {
       const m = moveName(mechanic.moveId);
-      return { kind, title: `${m}: power +${mechanic.value}`, detail: `Increases the base power of ${m} by ${mechanic.value}.`, lines: [shortLines(m)[0], `+${mechanic.value}`] };
+      return { kind, title: `${m}: power +${mechanic.value}`, detail: `Increases the base power of ${m} by ${mechanic.value}.`, lines: [shortMove(m), `+${mechanic.value}`] };
     }
     case "move-accuracy-add": {
       const m = moveName(mechanic.moveId);
-      return { kind, title: `${m}: accuracy +${mechanic.value}`, detail: `Increases the accuracy of ${m} by ${mechanic.value}.`, lines: [shortLines(m)[0], `Acc+${mechanic.value}`] };
+      return { kind, title: `${m}: accuracy +${mechanic.value}`, detail: `Increases the accuracy of ${m} by ${mechanic.value}.`, lines: [shortMove(m), `Acc+${mechanic.value}`] };
     }
     case "learn-move": {
       const m = moveName(mechanic.moveId);
-      return { kind, title: `Learn ${m}`, detail: `The sync pair learns ${m}.`, lines: ["Learn", shortLines(m)[0]] };
+      return { kind, title: `Learn ${m}`, detail: `The sync pair learns ${m}.`, lines: ["Learn", shortMove(m)] };
     }
     case "passive-reference":
     case "additional-move-effect": {
@@ -363,11 +370,11 @@ export function pomaIndicesToCellIds(pair, indices) {
  * A one-pair PoMaTools link for a build. `build` = { level, potential, moveLevel, superawakening, isEx,
  * exRoleUnlocked, luckySkillId } (missing = 200 / 0 / 5 / 0 / no / no / none). Gear: PoMaTools defaults
  * (GVGPlanner's gear model is not PoMaTools' per-stat gear). PoMaTools only shows a cell as on when the link lists it,
- * so the unlocked free cells, which builds leave out, are added.
+ * so the free cells that are on, which builds leave out, are added.
  */
 export function pomaToolsLinkFor(pair, cellIds, build = {}) {
   const moveLevel = build.moveLevel ?? 5, chosen = new Set(cellIds);
-  const free = pair.grid.filter((c) => isFreeCell(c) && c.requiredMoveLevel <= moveLevel && !chosen.has(c.cellId)).map((c) => c.cellId);
+  const free = [...connectedCells(pair, cellIds, moveLevel)].filter((id) => !chosen.has(id));
   const data = encodePomaToolsSnapshot([{
     trainerId: pair.id, level: build.level ?? 200, potential: effectivePotential(build.potential ?? 0, build.isEx),
     moveLevel, superawakeningLevel: build.superawakening ?? 0,
@@ -377,7 +384,7 @@ export function pomaToolsLinkFor(pair, cellIds, build = {}) {
   return POMATOOLS_BASE + data;
 }
 
-/** The slot for `pair` in a PoMaTools link, with its paid grid cells as cell ids (free cells are always on). Throws if the link has no such pair. */
+/** The slot for `pair` in a PoMaTools link, with its paid grid cells as cell ids (free cells turn on by themselves). Throws if the link has no such pair. */
 export function importPomaToolsForPair(linkOrData, pair, label = pair.displayName ?? pair.id) {
   const slots = decodePomaToolsLink(linkOrData).filter(Boolean);
   const slot = slots.find((s) => s.trainerId === pair.id);

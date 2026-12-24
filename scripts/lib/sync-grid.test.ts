@@ -7,7 +7,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import {
   cellIdsToPomaIndices, decodePomaToolsLink, describeCell, encodePomaToolsSnapshot, gridEnergyLimit, gridState, hexLayout,
-  importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell, validateGrid, type GridPair,
+  gridTextMoves, importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell, validateGrid, type GridPair,
 } from "../../shared/sync-grid.mjs";
 import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
 
@@ -85,11 +85,17 @@ test("removing a cell also removes cells only connected through it", () => {
   assert.deepEqual(s, [2, 3]);
   assert.match(toggleCell(pair, s, 5, 4).reason ?? "", /Needs 70 energy; 66 left/);
   assert.equal(toggleCell(pair, s, 2, 5).reason, "Unlocks at move level 3");
-  assert.equal(toggleCell(pair, s, 5, 1).reason, "Free cell: always on");
-  // A free cell far from everything is on without a neighbour, and only its move level can lock it.
-  const island: GridPair = { id: "2", grid: [...pair.grid, { cellId: 9, abilityId: "a", energyCost: 0, requiredMoveLevel: 4, x: 5, y: -5, z: 0 }] };
-  assert.ok(gridState(island, [], 4).active.has(9));
-  assert.ok(!gridState(island, [], 3).active.has(9));
+  assert.equal(toggleCell(pair, s, 5, 1).reason, "Free cell: on while it is connected");
+  // A free cell away from the center turns on, and connects others, only once a path reaches it (game data: a neighbour must be active).
+  const island: GridPair = { id: "2", grid: [...pair.grid, { cellId: 9, abilityId: "a", energyCost: 0, requiredMoveLevel: 4, x: 4, y: -4, z: 0 },
+    { cellId: 10, abilityId: "a", energyCost: 1, requiredMoveLevel: 1, x: 5, y: -5, z: 0 }] };
+  assert.ok(!gridState(island, [], 5).active.has(9));
+  assert.match(toggleCell(island, [], 5, 9).reason ?? "", /^Free, but not connected yet/);
+  assert.equal(toggleCell(island, [], 5, 10).reason, "Not next to an active cell");
+  assert.ok(gridState(island, [2, 3], 5).active.has(9));
+  assert.ok(!gridState(island, [2, 3], 3).active.has(9));
+  assert.deepEqual(toggleCell(island, [2, 3], 5, 10).selection, [2, 3, 10]);
+  assert.deepEqual(pruneSelection(island, [10], 5), { selection: [], removed: [10] });
   assert.equal(toggleCell(island, [], 3, 9).reason, "Free, but unlocks at move level 4 (this grid is at 3)");
   const removed = toggleCell(pair, s, 5, 2);
   assert.deepEqual(removed.selection, []);
@@ -158,4 +164,15 @@ test("layout and cell text", { skip }, () => {
   assert.equal(effect.kind, "effect");
   assert.equal(effect.detail, "Raises crits.");
   assert.equal(describeCell(undefined, [], passives).kind, "other");
+});
+
+test("every move a grid names has its real name", { skip }, () => {
+  const { gridAbilities, moveNames } = JSON.parse(readFileSync(join("public", "battle-data", "mechanics.json"), "utf8"));
+  const mechanics = new Map(gridAbilities.map((g: { abilityId: string; mechanic: unknown }) => [g.abilityId, g.mechanic]));
+  for (const file of readdirSync(pairsDir)) {
+    const pair = loadPair(file.replace(/\.json$/, "")) as GridPair & { moves: Array<{ id: number; name: string }>; syncMove: { id: number; name: string } | null };
+    const moves = gridTextMoves(pair, moveNames);
+    for (const cell of pair.grid) assert.doesNotMatch(describeCell(mechanics.get(cell.abilityId) as never, moves, new Map()).title, /Move \d/, `${pair.displayName} ${cell.cellId}`);
+    if (pair.id === "10365000000") assert.ok(pair.grid.some((c) => describeCell(mechanics.get(c.abilityId) as never, moves, new Map()).title === "Glorious Thunder: power +500"));
+  }
 });

@@ -117,7 +117,7 @@ export function applyPomaSnapshot(build, snapshots, pair, label) {
   const cells = snap.selectedGridIndices.flatMap((i) => {
     const cell = pair.grid[i];
     if (!cell) throw new Error(`${label} has no grid cell at PoMaTools index ${i}.`);
-    // Links list the free cells too; they are always on, so a build stores only the paid ones.
+    // Links list the free cells too; they turn on by themselves, so a build stores only the paid ones.
     return cell.energyCost === 0 ? [] : [cell.cellId];
   });
   // Rarity 6 in a link is EX.

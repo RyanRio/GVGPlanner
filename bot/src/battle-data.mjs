@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
-import { describeCell } from "../../shared/sync-grid.mjs";
+import { describeCell, gridTextMoves } from "../../shared/sync-grid.mjs";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -88,10 +88,11 @@ export function createBattleData({ battleDataDir = "", root = repoRoot, importer
   /** What each grid cell does (mechanics.json): { mechanics: abilityId → mechanic, passives: id → { name, description } }. */
   function loadGridTexts() {
     gridTexts ??= readFile(join(dataDir, "mechanics.json"), "utf8").then((raw) => {
-      const { gridAbilities, passives } = JSON.parse(raw);
+      const { gridAbilities, passives, moveNames } = JSON.parse(raw);
       return {
         mechanics: new Map(gridAbilities.map((g) => [g.abilityId, g.mechanic])),
         passives: new Map(passives.map((p) => [p.id, { name: p.name, description: p.description }])),
+        moveNames,
       };
     });
     gridTexts.catch(() => { gridTexts = null; });
@@ -102,7 +103,7 @@ export function createBattleData({ battleDataDir = "", root = repoRoot, importer
     /** A pair's sync grid for pictures: { pair, cells: cellId → describeCell() }. Throws (with a reason) when unavailable. */
     async grid(pairId) {
       const [pair, texts] = await Promise.all([enginePair(pairId), loadGridTexts()]);
-      const moves = [...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])];
+      const moves = gridTextMoves(pair, texts.moveNames);
       return { pair, cells: new Map(pair.grid.map((c) => [c.cellId, describeCell(texts.mechanics.get(c.abilityId), moves, texts.passives)])) };
     },
     /**

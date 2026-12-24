@@ -3,6 +3,7 @@
 //
 // Numbers come from BattlePlanner's engine, passed in as `kit`; this file only decides which conditions a team can reach, from the
 // game's own move and passive texts. Pure: no files, no network, no Discord.
+import { connectedCells } from "./sync-grid.mjs";
 
 /** The most one hit can do in the game; higher results are cut to this. */
 export const DAMAGE_CAP = 9_999_999;
@@ -80,7 +81,7 @@ export function effectsInText(text) {
 
 const passiveIds = (build, kit) => {
   const cells = new Map(build.pair.grid.map((c) => [c.cellId, c.abilityId]));
-  const grid = [...build.pair.grid.filter((c) => c.energyCost === 0 && c.requiredMoveLevel <= build.moveLevel).map((c) => c.cellId), ...build.selectedGridCellIds];
+  const grid = [...connectedCells(build.pair, build.selectedGridCellIds, build.moveLevel), ...build.selectedGridCellIds];
   return [...build.pair.passiveSkillIds, ...(build.superawakeningLevel === 5 ? build.pair.superawakening?.passiveSkillIds ?? [] : []),
     ...new Set(grid).values().map((id) => kit.mechanics.gridAbilities.get(cells.get(id))?.passiveSkillId).filter(Boolean)];
 };

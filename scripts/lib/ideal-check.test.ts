@@ -80,6 +80,7 @@ test("levels come from the roster", { skip }, async () => {
   assert.equal(gridCutText({ label: "Florian & Ogerpon", build: null, owner: "Ryan" }, { settings: { moveLevel: 1 }, sources: { moveLevel: "roster" } } as never, 8),
     "Florian & Ogerpon is 1/5 on Ryan's roster, so 8 grid cells of the build can't be used.");
   assert.match(gridCutText({ label: "A", build: { name: "Mine" } as never }, { settings: { moveLevel: 2 }, sources: { moveLevel: "build" } } as never, 1), /in the build "Mine", so 1 grid cell /);
+  assert.match(gridCutText({ label: "A", build: { name: "Mine" } as never }, { settings: { moveLevel: 5 }, sources: { moveLevel: "build" } } as never, 3), /3 grid cells .*aren't connected/);
 });
 
 const average = (r: { min: number; max: number }) => (Math.min(r.min, DAMAGE_CAP) + Math.min(r.max, DAMAGE_CAP)) / 2;
