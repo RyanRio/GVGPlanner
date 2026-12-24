@@ -151,6 +151,11 @@ export function moveTiming(move) {
 }
 const isDamaging = (move) => move && (move.category === "Physical" || move.category === "Special") && move.basePower > 0;
 export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group) && moveTiming(m).usable) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
+/** Attack moves that take another move's place once that one has been used (Glorious Thunder after The Original Thunder): [{ move, after }]. Moves of other forms are left out. */
+export const replacementAttacks = (pair) => (pair.inBattleMoves ?? []).filter((x) => x.forms === null && x.replaces !== null && isDamaging(x.move) && moveTiming(x.move).usable)
+  .map((x) => ({ move: x.move, after: pair.moves.find((m) => m.id === x.replaces)?.name }));
+/** The attacks the card and the damage check list. Rankings and default grids count the moves the pair starts with (attacksOf). */
+const listedAttacks = (pair, attack) => [...attacksOf(pair, attack), ...(attack === "move" ? replacementAttacks(pair).map((x) => x.move) : [])];
 
 /** Conditions and lowered stats an enemy can't get are left out of what a team sets up. */
 const immuneTo = (enemy, kind) => new Set((kind === "stat" ? enemy.statDropImmunities : enemy.conditionImmunities) ?? []);
@@ -299,9 +304,10 @@ export function powerBoosts(kit, builds, evaluation) {
 }
 
 /** What to know about a move's number, in words. */
-function moveNotes(move) {
+function moveNotes(pair, move) {
   const chance = /chance \((\d+)%\) of increasing this attack.s power by (\d+)%/.exec(move.description);
-  return [...(move.uses > 0 ? [`${move.uses} ${move.uses === 1 ? "use" : "uses"}`] : []), ...(chance ? [`without its ${chance[1]}% chance of ${chance[2]}% more power`] : [])];
+  const after = replacementAttacks(pair).find((x) => x.move.id === move.id)?.after;
+  return [...(after ? [`once ${after} has been used`] : []), ...(move.uses > 0 ? [`${move.uses} ${move.uses === 1 ? "use" : "uses"}`] : []), ...(chance ? [`without its ${chance[1]}% chance of ${chance[2]}% more power`] : [])];
 }
 
 /** One attack's results. `builds` have the grids for it. */
@@ -322,7 +328,7 @@ function attackRow(kit, builds, move, setup) {
   return {
     shown,
     row: {
-      attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(move) : [] },
+      attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(builds[0].pair, move) : [] },
       first: first && { ...summary(first), buffsToCap: buffsToCap(first, false) },
       later: later && { ...summary(later), buffsToCap: buffsToCap(later, true) },
       conditions: [
@@ -347,7 +353,7 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
   const setup = { ...DEFAULT_SETUP, ...given };
   for (const [key, [low, high]] of Object.entries(SETUP_LIMITS)) if (!Number.isFinite(setup[key]) || setup[key] < low || setup[key] > high) throw new Error(`${key} must be from ${low} to ${high}.`);
   const isMove = setup.attack === "move";
-  const attacks = attacksOf(pair, setup.attack);
+  const attacks = listedAttacks(pair, setup.attack);
   if (!attacks.length) throw new Error(`${pair.displayName} has no ${isMove ? "attack" : "sync"} move that deals damage.`);
   let team = partners, source = "chosen";
   // The usual teams are picked for syncs; a move often wants other partners.
@@ -385,7 +391,7 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
 export function teamIdealDamage(kit, builds, given = {}) {
   return builds.map((focal, index) => {
     const team = [focal, ...builds.filter((_, i) => i !== index)];
-    const rows = (attack) => attacksOf(focal.pair, attack).map((move) => {
+    const rows = (attack) => listedAttacks(focal.pair, attack).map((move) => {
       const { row, shown } = attackRow(kit, team, move, { ...DEFAULT_SETUP, ...given, attack });
       return { ...row, targetsHit: shown.evaluation.targetsHit };
     });

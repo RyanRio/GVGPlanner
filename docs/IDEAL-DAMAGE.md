@@ -35,6 +35,9 @@ Supereffective ↑ Next often comes from a move with a single use. Both rows ass
 - "Before own sync" and "After own sync" are the pair's own first sync; the partners have synced already. "Any time" means it makes no difference.
 - The team is searched for the strongest move, at the moment it is best prepared: after the pair's own sync where the move still works then. The usual
   teams are not used, because they are picked for syncs.
+- A move that takes another one's place after that one is used is listed too (Red (1996)'s Glorious Thunder, once The Original Thunder has been used).
+  Moves a pair only has in another form, such as Tera Blasts and Mega forms' moves, aren't listed yet. The player ranking and default grids still count only the
+  moves a pair starts with.
 - A move is assumed to be active. One that needs the pair's own sync or Mega Evolution first has no "Before" bar; one that needs a max move is left out.
 - The number of uses is on the card. A chance of extra power (Almighty Energy Ball: 50% chance of 50% more) is named but not counted.
 
