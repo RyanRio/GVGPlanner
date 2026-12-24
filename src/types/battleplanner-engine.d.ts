@@ -119,17 +119,21 @@ declare module "@battleplanner/engine" {
     outcomes: OutcomeOption[];
   }
   export interface BattleReference { schemaVersion: 1 | 2; app: string; builds: Array<{ pairId: string; pairName: string }>; totals: { calculatedDamage: number; observedDamage: number | null; elapsedSeconds: number }; turns: unknown[]; [key: string]: unknown }
-  export function startSession(setup: {
+  export interface SessionSetup {
     builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[];
-  }): BattleSession;
+  }
+  export function startSession(setup: SessionSetup): BattleSession;
   /** Whether the pair has the move at this point: some moves need a form, or appear after the move they replace. */
   export function hasMove(battle: SessionBattle, action: SessionAction): boolean;
   /** A move that uses "up to N" gauge slots, at that many slots. */
   export function resolveVariableGaugeAction(action: SessionAction, gaugeUsed: number): SessionAction;
-  export function searchRotation(start: BattleSession, options: { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; enemyHp?: readonly number[];
-    settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }): {
-    session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number }>; perEnemy: number[]; total: number; gauge: number };
+  export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; enemyHp?: readonly number[];
+    settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }
+  export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number }>; perEnemy: number[]; total: number; gauge: number }
+  export function searchRotation(start: BattleSession, options: RotationSearchOptions): RotationResult;
+  /** searchRotation that also changes the sync grids of the three pairs, starting from the ones in `setup`. */
+  export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number }): RotationResult & { builds: SessionBuild[] };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
   export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;

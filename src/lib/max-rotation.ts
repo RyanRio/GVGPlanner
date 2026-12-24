@@ -5,7 +5,7 @@ import type { ExportBattle, TicketRow } from "../../shared/challenge-export.mjs"
 import { gearChoiceText, gearTypeId, teamGearChoice } from "../../shared/gear-sets.mjs";
 import type { ImportedPair, PairCatalog } from "../types";
 import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
-import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationStart } from "./battle-engine";
+import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationDetails } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { healthOf, startHealth, type EnemyHealth } from "./enemy-health";
 import type { BuildAccess } from "./member-builds-data";
@@ -31,7 +31,7 @@ export interface MaxRun extends RotationRun {
   kit: BattleKit;
   /** The battle after the last step. */
   session: BattleSession;
-  details: Omit<SimulationStart, "session">;
+  details: SimulationDetails;
   enemySetup: EnemySetupState;
   figures: EnemyFigure[];
   /** What the enemies have left at the end. */
@@ -112,7 +112,7 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const recipe = await savedRecipe(source.saved, ctx);
   const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
   const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
-  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
+  const { session: start, setup: _, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
   const { steps } = recipe;
   const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
   const dealt = damageDealt(replay.session);

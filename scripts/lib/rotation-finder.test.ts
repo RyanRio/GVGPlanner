@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
-import { damageDealt, prepareTeam, startPreparedSimulation, type SimulationBattle } from "../../src/lib/battle-engine";
+import { damageDealt, prepareTeam, startFrom, startPreparedSimulation, type SimulationBattle } from "../../src/lib/battle-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
-import { findSteps } from "../../src/lib/rotation-finder";
+import { betterFind, findSteps, findWithGrids } from "../../src/lib/rotation-finder";
 import { replayRotation, turnDamage } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { ImportedPair } from "../../src/types";
@@ -23,7 +23,8 @@ const GRIDS: Record<string, number[]> = {
 };
 
 /** A Grass leader, one ticket; `hp` is the center's, circuit 4 unless given. */
-async function start(rotation: Rotation, ownBuilds = false, hp = 7_983_360, weakness = "Grass", syncDamagePercent = 4) {
+const start = async (...args: Parameters<typeof prepare>) => (await prepare(...args)).session;
+async function prepare(rotation: Rotation, ownBuilds = false, hp = 7_983_360, weakness = "Grass", syncDamagePercent = 4) {
   const slots = await Promise.all(rotation.pairIds.map(async (pairId) => {
     const pair = await kit!.loadPair(kit!.crosswalk([pairId]).byGvgId.get(pairId)!);
     const base = Math.floor(pair.grid[0]!.cellId / 1000) * 1000;
@@ -39,7 +40,7 @@ async function start(rotation: Rotation, ownBuilds = false, hp = 7_983_360, weak
     ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }] };
   const team = await prepareTeam(slots, undefined, kit!);
   assert.deepEqual(team.gridProblems, []);
-  return startPreparedSimulation(team, battle).session;
+  return startPreparedSimulation(team, battle);
 }
 const named = (name: string) => starterRotations().find((r) => r.name === name) as Rotation;
 const play = (session: Awaited<ReturnType<typeof start>>, rotation: Rotation) => replayRotation(kit!.engine, session, rotation.recipe.steps);
@@ -115,4 +116,26 @@ test("the finder's order can be sent to a worker, replays completely and beats n
   const replayed = replayRotation(kit!.engine, session, structuredClone(steps));
   assert.deepEqual(replayed.steps.filter((s) => s.status === "skipped"), []);
   assert.ok(damageDealt(replayed.session).total.mean > 1_000_000);
+});
+
+test("the finder with grids does more than the order alone, and its order replays with the grids it returns", { skip }, async () => {
+  const { session, setup } = await prepare(named("Grass conga, first run"), true, 200_000_000, "Ice");
+  const effort = { beamWidth: 9, tries: 200 };
+  const total = (from: typeof session, steps: Parameters<typeof replayRotation>[2]) => {
+    const replayed = replayRotation(kit!.engine, from, steps);
+    assert.deepEqual(replayed.steps.filter((s) => s.status === "skipped"), []);
+    return damageDealt(replayed.session).total.mean;
+  };
+  const found = findWithGrids(kit!.engine, setup, 6, 1, { ...effort, rounds: 2, gridTries: 60 });
+  const builds = setup.builds.map((b, i) => ({ ...(b as object), selectedGridCellIds: found.grids![i]! })) as unknown as typeof setup.builds;
+  const best = total(startFrom(kit!.engine, { ...setup, builds }), found.steps);
+  assert.ok(Math.abs(best / found.total - 1) < 0.001, `${best} ${found.total}`);
+  assert.ok(best > total(session, findSteps(kit!.engine, { session, maxActions: 6 }, effort)));
+});
+
+test("of several searches the most damage counts, then the fewest actions", () => {
+  const found = (total: number, actions: number) => ({ total, grids: null, steps: Array(actions).fill(null) });
+  assert.equal(betterFind(found(10, 3), found(20, 9)).total, 20);
+  assert.equal(betterFind(found(20, 9), found(20, 7)).steps.length, 7);
+  assert.equal(betterFind(found(20, 7), found(20, 9)).steps.length, 7);
 });

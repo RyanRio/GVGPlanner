@@ -1,34 +1,71 @@
-// Finds a strong move order for a started battle (Simulator › Find a rotation). The search is BattlePlanner's searchRotation; it
-// takes several seconds, so it runs in a worker (rotation-finder-worker.ts) and only the order comes back, to be played here like
-// any other rotation. No clock: the number of actions is the user's estimate of how long the team survives.
-import type { BattleSession } from "@battleplanner/engine";
+// Finds a strong move order for a team with BattlePlanner's search. In the simulator (Find a rotation) the builds are the user's, so only
+// the order is looked for. In the Rotations tab everyone is at full investment, so the sync grids are searched too: the best grid
+// depends on the order. It takes a while, so it runs in workers (rotation-finder-worker.ts) and only the order and the grids come
+// back, to be played here like any other rotation. No clock: the number of actions is the user's estimate of how long the team survives.
+import type { BattleSession, RotationResult, SessionSetup } from "@battleplanner/engine";
 import { settleByAverage } from "./enemy-health";
 import type { RotationStep } from "./rotation-replay";
 
 export const FINDER_ACTIONS = { min: 4, max: 16, usual: 9 } as const;
+/** Searches with grids that run side by side; the best one counts, because a single one can get stuck. */
+const SEARCHES = 4;
 
-export interface FinderQuery { session: BattleSession; maxActions: number }
-export type FinderReply = { steps: RotationStep[] } | { error: string };
+/** `setup` without the mechanics, which are large and which a worker loads itself. */
+export type FinderSetup = Omit<SessionSetup, "lookup">;
+export type FinderQuery = { maxActions: number } & ({ session: BattleSession } | { setup: FinderSetup; seed: number });
+export interface FoundRotation {
+  steps: RotationStep[];
+  /** Sync grid cells per pair, in the team's order, most important first; null = the builds were left alone. */
+  grids: number[][] | null;
+  /** Average damage, none counted past an enemy's HP. */
+  total: number;
+}
+export type FinderReply = { found: FoundRotation } | { error: string };
 
-type Search = Pick<typeof import("@battleplanner/engine"), "searchRotation">;
+type Search = Pick<typeof import("@battleplanner/engine"), "searchRotation" | "searchRotationAndGrids">;
+interface Effort { beamWidth?: number; tries?: number; rounds?: number; gridTries?: number }
 
-/** The search itself. Gauge isn't enforced, as a player waits for it; damage past an enemy's HP doesn't count, and
+const stepsOf = (found: RotationResult): RotationStep[] => found.steps.map(({ action }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id,
+  targetId: found.session.initialEnemies[0]!.id, selected: [], note: "", durationSeconds: 0, observed: null }));
+
+/** The search for an order. Gauge isn't enforced, as a player waits for it; damage past an enemy's HP doesn't count, and
  *  an enemy leaves the field once average damage brings it down, so the order moves on to the others. */
-export function findSteps(engine: Search, { session, maxActions }: FinderQuery, effort: { beamWidth?: number; tries?: number } = {}): RotationStep[] {
-  const hp = session.enemies.map((e) => e.maxHp ?? 0);
+export function findSteps(engine: Search, { session, maxActions }: { session: BattleSession; maxActions: number }, effort: Effort = {}): RotationStep[] {
   const found = engine.searchRotation({ ...session, battle: { ...session.battle, enforceGauge: false } },
-    { maxActions, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 2500, enemyHp: hp, settle: settleByAverage });
-  return found.steps.map(({ action }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id, targetId: session.target,
-    selected: [], note: "", durationSeconds: 0, observed: null }));
+    { maxActions, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 2500, enemyHp: session.enemies.map((e) => e.maxHp ?? 0), settle: settleByAverage });
+  return stepsOf(found).map((step) => ({ ...step, targetId: session.target }));
 }
 
-/** findSteps off the page's own thread. `cancel` stops it; the promise then never settles. */
-export function startFinder(query: FinderQuery): { steps: Promise<RotationStep[]>; cancel: () => void } {
+/** The search for an order and the grids for it, on the same terms. */
+export function findWithGrids(engine: Search, setup: SessionSetup, maxActions: number, seed: number, effort: Effort = {}): FoundRotation {
+  const found = engine.searchRotationAndGrids({ ...setup, enforceGauge: false },
+    { maxActions, seed, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 1500, rounds: effort.rounds ?? 6, gridTries: effort.gridTries ?? 300, enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
+  return { steps: stepsOf(found), grids: found.builds.map((b) => b.selectedGridCellIds), total: found.total };
+}
+
+/** The one with more damage; of two that do the same, the shorter one. */
+export const betterFind = (a: FoundRotation, b: FoundRotation) => (b.total > a.total + 1 || (Math.abs(b.total - a.total) <= 1 && b.steps.length < a.steps.length) ? b : a);
+
+/** One query off the page's own thread. `cancel` stops it; the promise then never settles. */
+function runWorker(query: FinderQuery): { found: Promise<FoundRotation>; cancel: () => void } {
   const worker = new Worker(new URL("./rotation-finder-worker.ts", import.meta.url), { type: "module" });
-  const steps = new Promise<RotationStep[]>((resolve, reject) => {
+  const found = new Promise<FoundRotation>((resolve, reject) => {
     worker.onerror = (e) => reject(new Error(e.message || "The damage engine could not be started."));
-    worker.onmessage = ({ data }: MessageEvent<FinderReply>) => ("error" in data ? reject(new Error(data.error)) : resolve(data.steps));
+    worker.onmessage = ({ data }: MessageEvent<FinderReply>) => ("error" in data ? reject(new Error(data.error)) : resolve(data.found));
     worker.postMessage(query);
   }).finally(() => worker.terminate());
-  return { steps, cancel: () => worker.terminate() };
+  return { found, cancel: () => worker.terminate() };
+}
+
+export function startFinder(query: { session: BattleSession; maxActions: number }): { steps: Promise<RotationStep[]>; cancel: () => void } {
+  const { found, cancel } = runWorker(query);
+  return { steps: found.then((f) => f.steps), cancel };
+}
+
+/** Several searches with grids side by side, one processor core left free for the page. */
+export function startGridFinder({ lookup: _, ...setup }: SessionSetup, maxActions: number): { found: Promise<FoundRotation>; cancel: () => void } {
+  const searches = Array.from({ length: Math.max(1, Math.min(SEARCHES, (navigator.hardwareConcurrency || 2) - 1)) }, (_none, i) => runWorker({ setup, maxActions, seed: i + 1 }));
+  const cancel = () => searches.forEach((s) => s.cancel());
+  const found = Promise.all(searches.map((s) => s.found)).then((all) => all.reduce(betterFind), (e) => { cancel(); throw e; });
+  return { found, cancel };
 }

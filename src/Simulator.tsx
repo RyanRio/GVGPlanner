@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import { damageDealt, loadBattleKit, sessionFromReference, type BattleKit, type SimulationStart } from "./lib/battle-engine";
+import { damageDealt, loadBattleKit, sessionFromReference, type BattleKit, type SimulationDetails } from "./lib/battle-engine";
 import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { allDown, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
@@ -41,7 +41,7 @@ interface Origin extends RotationOrigin {
   /** A battle file that isn't known to be from this Gym Battle: it can't be started again with other builds. */
   imported: boolean;
 }
-type Details = Omit<SimulationStart, "session">;
+type Details = SimulationDetails;
 /** A battle handed over by the Rotations tab. */
 export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin: RotationOrigin; details: Details | null; name: string; /** Rows set by hand; null = the usual rule. */ rows: number[] | null;
   /** The rotation that saving updates (lineOf in lib/rotation-list.ts); null = a new one. */
@@ -124,7 +124,7 @@ export default function Simulator(props: TeamSetupProps & {
       if (!center || !battle) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
       const k = await loadBattleKit();
       const full = await Promise.all(slots.map((s) => maxSlot(k, s.pairId, s.label, { builds: s.build ? [{ ...s.build, memberSlug: null, isDefault: true }] : [] })));
-      const { session: fresh, gear: _, ...rest } = await startAtMax(k, full, team, enemySetup, tickets, { battles: exported.battles, slot: props.slot, circuit, ticketTable: exported.tickets,
+      const { session: fresh, setup: _setup, gear: _, ...rest } = await startAtMax(k, full, team, enemySetup, tickets, { battles: exported.battles, slot: props.slot, circuit, ticketTable: exported.tickets,
         leaderType: setup.weaknessType, access: props.access, catalog, cheer: false }, opponents);
       show({ session: fresh, kit: k, details: rest, id: null, rows: null, line: null, found: false, name: `${team.name} · C${circuit}`.slice(0, 80),
         origin: { slot: props.slot, circuit, teamId: team.id, tickets, enemySetup, imported: false, memberId: null } });
