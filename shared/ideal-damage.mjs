@@ -95,10 +95,13 @@ function buildEffects(build, kit, { focal, afterFirstSync }) {
     out.push({ ...now, from });
     if (!focal || afterFirstSync) out.push({ ...later, from });
   };
-  for (const move of build.pair.moves) add(move.description, move.name);
+  const { before, after } = battleForms(kit, build.pair), synced = !focal || afterFirstSync;
+  const forms = (synced ? [...before, ...after] : before).map((f) => f.name).filter(Boolean);
+  const gained = (build.pair.inBattleMoves ?? []).filter((x) => x.forms === null || x.forms.some((f) => forms.includes(f))).map((x) => x.move);
   // What the sync move itself does happens after its damage.
-  if (build.pair.syncMove && (!focal || afterFirstSync)) add(build.pair.syncMove.description, build.pair.syncMove.name);
-  for (const id of passiveIds(build, kit)) { const text = kit.passiveTexts.get(id); if (text) add(text.description, text.name); }
+  for (const move of [...build.pair.moves, ...(build.pair.syncMove ? [build.pair.syncMove] : []), ...gained]) if (synced || (move !== build.pair.syncMove && move.group !== "Sync")) add(move.description, move.name);
+  const formPassives = (build.pair.forms ?? []).filter((f) => forms.includes(f.name)).flatMap((f) => f.passiveSkillIds);
+  for (const id of new Set([...passiveIds(build, kit), ...formPassives])) { const text = kit.passiveTexts.get(id); if (text) add(text.description, text.name); }
   return out;
 }
 
@@ -150,21 +153,99 @@ export function moveTiming(move) {
   };
 }
 const isDamaging = (move) => move && (move.category === "Physical" || move.category === "Special") && move.basePower > 0;
+/** The attacks a pair starts a battle with; battleAttacks has those of its forms too. */
 export const attacksOf = (pair, attack) => (attack === "move" ? pair.moves.filter((m) => isDamaging(m) && !/max/i.test(m.group) && moveTiming(m).usable) : isDamaging(pair.syncMove) ? [pair.syncMove] : []);
-/** Attack moves that take another move's place once that one has been used (Glorious Thunder after The Original Thunder): [{ move, after }]. Moves of other forms are left out. */
-export const replacementAttacks = (pair) => (pair.inBattleMoves ?? []).filter((x) => x.forms === null && x.replaces !== null && isDamaging(x.move) && moveTiming(x.move).usable)
-  .map((x) => ({ move: x.move, after: pair.moves.find((m) => m.id === x.replaces)?.name }));
-/** The attacks the card and the damage check list. Rankings and default grids count the moves the pair starts with (attacksOf). */
-const listedAttacks = (pair, attack) => [...attacksOf(pair, attack), ...(attack === "move" ? replacementAttacks(pair).map((x) => x.move) : [])];
+/* ---------------- Forms ---------------- */
+
+const STELLAR = 99;
+const teraTypeId = (name) => (name === "Stellar" ? STELLAR : typeId(name));
+const START = { name: null, tera: null };
+
+/**
+ * The forms a pair fights in: `before` and `after` its own first sync move, each a list of { name, tera } to choose from (usually one; Deoxys can pick).
+ * name = null: the form it is listed in. Taken from the engine's rules: Sync Terastallizing or changing form on entry or with the first sync move, and
+ * Mega Evolving with the sync move. Moves that change form ("Change into Attack Forme") are read from their text.
+ */
+export function battleForms(kit, pair) {
+  if (!pair.forms?.length) return { before: [START], after: [START] };
+  const cache = (kit.formCache ??= new Map());
+  if (cache.has(pair.id)) return cache.get(pair.id);
+  const find = (test) => pair.forms.find(test)?.name;
+  const react = (form, on) => {
+    const effects = kit.engine.pairInForm(pair, form.name ?? undefined).passiveSkillIds.flatMap((id) => kit.mechanics.passives.get(id) ?? [])
+      .filter((m) => m.kind === "spec-rule" && m.rule.kind === "trigger" && m.rule.on.kind === on).flatMap((m) => m.rule.effects);
+    return effects.reduce((now, e) => {
+      if (e.kind === "change-form") return { ...now, name: e.form };
+      if (e.kind !== "sync-terastallize") return now;
+      const teras = pair.forms.filter((f) => f.kind === "tera");
+      const own = teras.find((f) => f.name.includes(`Tera Type: ${e.type}`) || f.name.endsWith(` ${e.type} Form`)) ?? (teras.length === 1 ? teras[0] : null);
+      return { name: own?.name ?? now.name, tera: teraTypeId(e.type) };
+    }, form);
+  };
+  const picked = pair.moves.flatMap((m) => /Change into (.+?) until the end of battle/.exec(String(m.description).replace(/\s+/g, " "))?.[1] ?? []).flatMap((to) => find((f) => f.name.endsWith(to)) ?? []);
+  const before = [react(START, "entry"), ...picked.map((name) => ({ name, tera: null }))];
+  const synced = (/Become Mega/i.test(pair.syncMove?.description ?? "") && find((f) => f.kind === "mega")) || find((f) => f.name.includes("Post-Sync Move"));
+  const after = before.map((form) => (synced ? { ...form, name: synced } : react(form, "sync-used")));
+  const forms = { before, after };
+  cache.set(pair.id, forms);
+  return forms;
+}
+const has = (list, form) => list.includes(form.name ?? "");
+/** The forms among `forms` in which the pair has this move or sync move. */
+function formsWith(kit, pair, move, forms) {
+  const inBattle = (pair.inBattleMoves ?? []).find((x) => x.move.id === move.id);
+  // "Replaces … sync move … just before using its Water-type moves": the pair changes form by itself.
+  const swaps = pair.forms?.some((f) => f.kind === "sync-variant") && pair.passiveSkillIds.some((id) => /sync move just before using its/.test(String(kit.passiveTexts?.get(id)?.description ?? "").replace(/\s+/g, " ")));
+  if (swaps) {
+    const name = inBattle ? inBattle.forms?.[0] : move.id === pair.syncMove?.id ? pair.baseForm : pair.forms.find((f) => f.name.endsWith(`: ${typeName(move.typeId)}`))?.name;
+    return [{ name: !name || name === pair.baseForm ? null : name, tera: null }];
+  }
+  if (inBattle) return inBattle.forms === null ? forms : forms.filter((f) => has(inBattle.forms, f));
+  const replaced = (pair.inBattleMoves ?? []).filter((x) => x.replaces === move.id && x.forms);
+  return forms.filter((f) => !replaced.some((x) => has(x.forms, f)));
+}
+
+/**
+ * Every attack a pair can have in a battle: [{ move, before, after, follows }]. `before` / `after` = the forms it can be used in before and after the
+ * pair's own first sync move (empty = not then). `follows` = the move it takes the place of once that one has been used (Glorious Thunder after The
+ * Original Thunder).
+ */
+export function battleAttacks(kit, pair, attack) {
+  const forms = battleForms(kit, pair), isMove = attack === "move";
+  const gained = (pair.inBattleMoves ?? []).filter((x) => (x.move.group === "Sync") !== isMove && (x.forms === null || pair.forms))
+    // The engine counts Terapagos's Stellar moves as its own type too.
+    .map((x) => ({ move: x.move.typeId === STELLAR ? { ...x.move, typeId: pair.typeId } : x.move, follows: x.forms === null ? pair.moves.find((m) => m.id === x.replaces) ?? null : null }));
+  return [...(isMove ? pair.moves : pair.syncMove ? [pair.syncMove] : []).map((move) => ({ move, follows: null })), ...gained]
+    .filter(({ move }) => isDamaging(move) && (!isMove || (!/max/i.test(move.group) && moveTiming(move).usable)))
+    .map((x) => {
+      const timing = isMove ? moveTiming(x.move) : { before: true, after: true };
+      return { ...x, before: timing.before ? formsWith(kit, pair, x.move, forms.before) : [], after: timing.after ? formsWith(kit, pair, x.move, forms.after) : [] };
+    }).filter((x) => x.before.length || x.after.length);
+}
+/** When an attack is best prepared: a sync move is the first one if it can be, a move comes after the pair's own sync if it still works then. */
+export const preparedState = (attack, entry) => ({ afterFirstSync: attack === "move" ? entry.after.length > 0 : !entry.before.length });
+/**
+ * The best way to use moves `count` times, among `attacks` ({ follows, … }): one move again and again, or, when another move takes its place, that one
+ * from the second time on. `value(attack)` = damage of one use. Returns [{ attack, uses }].
+ */
+export function bestMoves(attacks, count, value) {
+  const plans = attacks.filter((a) => !a.follows).map((attack) => {
+    const next = attacks.find((a) => a.follows?.id === attack.move.id);
+    return next ? [{ attack, uses: 1 }, { attack: next, uses: count - 1 }] : [{ attack, uses: count }];
+  });
+  const total = (plan) => plan.reduce((sum, x) => sum + x.uses * value(x.attack), 0);
+  return plans.reduce((a, b) => (total(b) > total(a) ? b : a), []);
+}
 
 /** Conditions and lowered stats an enemy can't get are left out of what a team sets up. */
 const immuneTo = (enemy, kind) => new Set((kind === "stat" ? enemy.statDropImmunities : enemy.conditionImmunities) ?? []);
 
 /**
  * Best evaluation of one attack over the team's field and status choices (only one weather, terrain or zone, and one status, at a time).
- * `only` = { field, status } of an earlier result: just that choice, for searches that evaluate an attack many times.
+ * `only` = { field, status, form } of an earlier result: just that choice, for searches that evaluate an attack many times.
  * `setup.target` = { enemy, weaknessTypeId, weather, count }: a real opponent of a battle instead of the plain boss, with its own Def, protections,
  * battle rules and weather, `count` of them on the field. Results are per target.
+ * The attacker is in the form it has the move in, the best one if it can choose; its partners are in the forms they have after their sync moves.
  */
 export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false, syncBuffs = setup.syncBuffs, only = null } = {}) {
   const { engine, mechanics } = kit;
@@ -174,24 +255,29 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
   cond.statuses = cond.statuses.filter((x) => !noCondition.has(x));
   cond.interference = cond.interference.filter((x) => !noCondition.has(x));
   cond.lowered = cond.lowered.filter((key) => !noDrop.has(key.replace(/Rank$/, "")));
-  const isSync = builds[0].pair.syncMove?.id === move.id;
-  let pairs = builds.map((b) => b.pair);
-  // A pair that Mega Evolves with its sync move attacks in its Mega form, and stays in it.
-  const mega = isSync || afterFirstSync ? /Become Mega/i.test(builds[0].pair.syncMove?.description ?? "") && builds[0].pair.forms?.find((f) => f.kind === "mega") : null;
-  if (mega) pairs = [engine.pairInForm(pairs[0], mega.name), pairs[1], pairs[2]];
-  const team = builds.map((b, i) => ({ ...b, pair: pairs[i] }));
+  const isSync = builds[0].pair.syncMove?.id === move.id || move.group === "Sync";
+  const all = battleForms(kit, builds[0].pair);
+  // A pair that Mega Evolves with its sync move is in its Mega form for that move already.
+  const mega = isSync && all.after.some((f) => builds[0].pair.forms?.some((x) => x.kind === "mega" && x.name === f.name));
+  const formChoices = only ? [only.form] : mega && !afterFirstSync ? all.after : formsWith(kit, builds[0].pair, move, afterFirstSync ? all.after : all.before);
+  if (!formChoices.length) throw new Error(`${builds[0].pair.displayName} doesn't have ${move.name} ${afterFirstSync ? "after" : "before"} its first sync move.`);
+  const partners = builds.slice(1).map((b) => ({ ...b, pair: engine.pairInForm(b.pair, battleForms(kit, b.pair).after[0].name ?? undefined) }));
   const type = move.typeId;
   const category = move.category === "Physical" ? "physical" : "special";
   const superEffective = !target || type === target.weaknessTypeId;
   // Whoever went before lowers the rebuff of the type the opponent is weak to.
   const rebuff = Math.min(3, (superEffective ? setup.rebuff : 0) + (cond.rebuffs[type] ?? 0));
-  // The engine adds the attacker's own entry rebuffs by itself; the enemy's rank is stated so that the sum is `rebuff`.
-  const byEngine = pairs[0].passiveSkillIds.concat(passiveIds(team[0], kit).filter((id) => !pairs[0].passiveSkillIds.includes(id)))
-    .flatMap((id) => mechanics.passives.get(id) ?? []).filter((m) => m.kind === "type-rebuff-change" && m.target === "opponents" && m.type === typeName(type)).reduce((sum, m) => sum - m.ranks, 0);
   const circleIds = [...cond.circles.keys()];
-  const uses = Object.fromEntries(pairs[0].moves.filter((m) => m.uses > 0).map((m) => [m.name, m.uses]));
+  const uses = Object.fromEntries(builds[0].pair.moves.filter((m) => m.uses > 0).map((m) => [m.name, m.uses]));
   const multistrike = engine.multistrikeOf(move);
-  const run = (field, status) => engine.evaluateAttack({
+  const inForm = formChoices.map((form) => {
+    const team = [{ ...builds[0], pair: engine.pairInForm(builds[0].pair, form.name ?? undefined) }, ...partners], pairs = team.map((b) => b.pair);
+    // The engine adds the attacker's own entry rebuffs by itself; the enemy's rank is stated so that the sum is `rebuff`.
+    const byEngine = pairs[0].passiveSkillIds.concat(passiveIds(team[0], kit).filter((id) => !pairs[0].passiveSkillIds.includes(id)))
+      .flatMap((id) => mechanics.passives.get(id) ?? []).filter((m) => m.kind === "type-rebuff-change" && m.target === "opponents" && m.type === typeName(type)).reduce((sum, m) => sum - m.ranks, 0);
+    return { form, team, pairs, byEngine };
+  });
+  const run = ({ form, team, pairs, byEngine }, field, status) => engine.evaluateAttack({
     focal: team[0], partners: [team[1], team[2]], moveId: move.id,
     enemy: {
       defense: BOSS.defense, specialDefense: BOSS.specialDefense, statReductionMitigations: { defense: BOSS.undone, specialDefense: BOSS.undone }, ...foe,
@@ -210,17 +296,18 @@ export function evaluateIdeal(kit, builds, move, setup, { afterFirstSync = false
       circleDamageBoost: engine.circleMultiplier(circleIds, category, pairs) - 1, alliedCircleActive: circleIds.length > 0, alliedCircleIds: circleIds,
       opponentDamageFields: cond.damageFields, moveUsesByName: uses, syncsUsed: afterFirstSync ? 1 : 0,
       ...(!isSync && cond.breaks.includes(category) ? { targetMoveBreaks: { [category]: 1.5 } } : {}),
+      ...(form.tera ? { syncTeraTypeId: form.tera } : {}),
       ...(multistrike ? { hits: multistrike.max } : {}),
     },
   }, mechanics);
   let best = null;
   // A field that boosts nothing leaves the damage alone, so ties keep the earlier choice: none.
-  for (const field of only ? [only.field] : [null, ...cond.fields]) for (const status of only ? [only.status] : [null, ...cond.statuses]) {
-    const evaluation = run(field, status);
+  for (const attacker of inForm) for (const field of only ? [only.field] : [null, ...cond.fields]) for (const status of only ? [only.status] : [null, ...cond.statuses]) {
+    const evaluation = run(attacker, field, status);
     const max = evaluation.scoreRolls.at(-1).damage / evaluation.targetsHit;
-    if (!best || max > best.max) best = { max, min: evaluation.scoreRolls[0].damage / evaluation.targetsHit, evaluation, field, status };
+    if (!best || max > best.max) best = { max, min: evaluation.scoreRolls[0].damage / evaluation.targetsHit, evaluation, field, status, form: attacker.form, team: attacker.team };
   }
-  return { ...best, conditions: cond, rebuff, superEffective, circles: circleIds.filter((id) => engine.circleMultiplier([id], category, pairs) > 1), category };
+  return { ...best, conditions: cond, rebuff, superEffective, circles: circleIds.filter((id) => engine.circleMultiplier([id], category, best.team.map((b) => b.pair)) > 1), category };
 }
 
 /** Grids that serve this attack: first the partners' team-wide boosts, then the attacker's own. */
@@ -304,31 +391,31 @@ export function powerBoosts(kit, builds, evaluation) {
 }
 
 /** What to know about a move's number, in words. */
-function moveNotes(pair, move) {
+function moveNotes({ move, follows }, form) {
   const chance = /chance \((\d+)%\) of increasing this attack.s power by (\d+)%/.exec(move.description);
-  const after = replacementAttacks(pair).find((x) => x.move.id === move.id)?.after;
-  return [...(after ? [`once ${after} has been used`] : []), ...(move.uses > 0 ? [`${move.uses} ${move.uses === 1 ? "use" : "uses"}`] : []), ...(chance ? [`without its ${chance[1]}% chance of ${chance[2]}% more power`] : [])];
+  return [...(follows ? [`once ${follows.name} has been used`] : []), ...(form.name && !form.tera ? [`as ${form.name}`] : []),
+    ...(move.uses > 0 ? [`${move.uses} ${move.uses === 1 ? "use" : "uses"}`] : []), ...(chance ? [`without its ${chance[1]}% chance of ${chance[2]}% more power`] : [])];
 }
 
 /** One attack's results. `builds` have the grids for it. */
-function attackRow(kit, builds, move, setup) {
-  const isMove = setup.attack === "move", timing = isMove ? moveTiming(move) : { before: true, after: true };
+function attackRow(kit, builds, entry, setup) {
+  const isMove = setup.attack === "move", { move } = entry;
   const at = (afterFirstSync) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync });
   // Sync buffs until even the lowest roll reaches the cap; the engine multiplies by 1 + buffs / 2, so every step only adds damage.
-  const buffsToCap = ({ field, status }, afterFirstSync) => {
-    const caps = (syncBuffs) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync, syncBuffs, only: { field, status } }).min >= DAMAGE_CAP;
+  const buffsToCap = ({ field, status, form }, afterFirstSync) => {
+    const caps = (syncBuffs) => evaluateIdeal(kit, builds, move, setup, { afterFirstSync, syncBuffs, only: { field, status, form } }).min >= DAMAGE_CAP;
     let low = 0, high = 60;
     if (!caps(high)) return null;
     while (low < high) { const middle = (low + high) >> 1; if (caps(middle)) high = middle; else low = middle + 1; }
     return low;
   };
-  const first = timing.before ? at(false) : null, later = timing.after ? at(true) : null;
+  const first = entry.before.length ? at(false) : null, later = entry.after.length ? at(true) : null;
   // The conditions on the card: a sync's are the first one's, a move's those of its best moment.
-  const shown = isMove ? later ?? first : first;
+  const shown = isMove ? later ?? first : first ?? later;
   return {
     shown,
     row: {
-      attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(builds[0].pair, move) : [] },
+      attack: { name: move.name, typeId: move.typeId, category: shown.category, kind: setup.attack, power: move.basePower, notes: isMove ? moveNotes(entry, first && first.form.name !== shown.form.name ? { name: null } : shown.form) : [] },
       first: first && { ...summary(first), buffsToCap: buffsToCap(first, false) },
       later: later && { ...summary(later), buffsToCap: buffsToCap(later, true) },
       conditions: [
@@ -336,10 +423,10 @@ function attackRow(kit, builds, move, setup) {
         ...(isMove && shown.conditions.breaks.includes(shown.category) ? [`${shown.category === "physical" ? "Physical" : "Special"} Move Break`] : []),
         ...(shown.superEffective && shown.conditions.superEffectiveNext ? ["Supereffective ↑ Next"] : []), ...(shown.status ? [`target ${shown.status}`] : []),
       ],
-      boosts: powerBoosts(kit, builds, shown.evaluation),
+      boosts: powerBoosts(kit, shown.team, shown.evaluation),
       grid: gridSkills(kit, builds[0]),
       steps: shown.evaluation.damage.trace.map((t) => ({ label: t.label, operation: t.operation, output: t.output })),
-      incomplete: [...new Set([...notCalculated(kit, builds), ...shown.evaluation.warnings.filter((w) => w.code === "unsupported-move-power").map((w) => w.message)])],
+      incomplete: [...new Set([...notCalculated(kit, shown.team), ...shown.evaluation.warnings.filter((w) => w.code === "unsupported-move-power").map((w) => w.message)])],
     },
   };
 }
@@ -353,7 +440,8 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
   const setup = { ...DEFAULT_SETUP, ...given };
   for (const [key, [low, high]] of Object.entries(SETUP_LIMITS)) if (!Number.isFinite(setup[key]) || setup[key] < low || setup[key] > high) throw new Error(`${key} must be from ${low} to ${high}.`);
   const isMove = setup.attack === "move";
-  const attacks = listedAttacks(pair, setup.attack);
+  // A sync move that only Mega Evolution brings has no first use, which the card is about.
+  const attacks = battleAttacks(kit, pair, setup.attack).filter((a) => isMove || a.before.length);
   if (!attacks.length) throw new Error(`${pair.displayName} has no ${isMove ? "attack" : "sync"} move that deals damage.`);
   let team = partners, source = "chosen";
   // The usual teams are picked for syncs; a move often wants other partners.
@@ -363,24 +451,25 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
   }
   if (team && (team.length !== 2 || new Set([pair.id, ...team.map((p) => p.id)]).size !== 3)) throw new Error("A team is the pair plus two different partners.");
   // A move is prepared best once the pair's own first sync has set up its part, so its team and grid are chosen for then.
-  const stateOf = (move) => ({ afterFirstSync: isMove && moveTiming(move).after });
+  const stateOf = (entry) => preparedState(setup.attack, entry);
   if (!team) {
     source = "found";
     // One search, for the attack that is strongest without partners: a search takes seconds.
-    const alone = (move) => evaluateIdeal(kit, [maxedBuild(pair, setup), blankBuild(pair, setup), blankBuild(pair, setup)], move, setup, stateOf(move)).max;
+    const alone = (entry) => evaluateIdeal(kit, [maxedBuild(pair, setup), blankBuild(pair, setup), blankBuild(pair, setup)], entry.move, setup, stateOf(entry)).max;
     const main = attacks.reduce((a, b) => (alone(b) > alone(a) ? b : a));
-    team = findTeam(kit, pair, main, setup, stateOf(main)).slice(1).map((b) => b.pair);
+    team = findTeam(kit, pair, main.move, setup, stateOf(main)).slice(1).map((b) => b.pair);
   }
-  const options = attacks.map((move) => {
-    const builds = withGrids(kit, [pair, ...team].map((p) => maxedBuild(p, setup)), move, setup, stateOf(move));
-    return { builds, ...attackRow(kit, builds, move, setup) };
+  const options = attacks.map((entry) => {
+    const builds = withGrids(kit, [pair, ...team].map((p) => maxedBuild(p, setup)), entry.move, setup, stateOf(entry));
+    return { builds, ...attackRow(kit, builds, entry, setup) };
   }).sort((a, b) => strongest(b.row) - strongest(a.row));
   const [{ builds, shown, row }, ...others] = options;
   return {
     pairId: pair.trackerPairId, name: pair.displayName, typeId: pair.typeId, setup, source, ...row,
     team: builds.slice(1).map((b) => ({ pairId: b.pair.trackerPairId, name: b.pair.displayName, gives: partnerRole(b, shown) })),
     awakening: builds[0].superawakeningLevel,
-    others: others.map((o) => o.row),
+    // The card has one block for a pair's syncs: the strongest, when it has several.
+    others: isMove ? others.map((o) => o.row) : [],
   };
 }
 
@@ -391,11 +480,11 @@ export function idealDamage(kit, pair, { setup: given = {}, partners = null } = 
 export function teamIdealDamage(kit, builds, given = {}) {
   return builds.map((focal, index) => {
     const team = [focal, ...builds.filter((_, i) => i !== index)];
-    const rows = (attack) => listedAttacks(focal.pair, attack).map((move) => {
-      const { row, shown } = attackRow(kit, team, move, { ...DEFAULT_SETUP, ...given, attack });
+    const rows = (attack) => battleAttacks(kit, focal.pair, attack).map((entry) => {
+      const { row, shown } = attackRow(kit, team, entry, { ...DEFAULT_SETUP, ...given, attack });
       return { ...row, targetsHit: shown.evaluation.targetsHit };
     });
-    return { index, attacks: [...rows("sync"), ...rows("move").sort((a, b) => strongest(b) - strongest(a))] };
+    return { index, attacks: [...rows("sync").sort((a, b) => strongest(b) - strongest(a)), ...rows("move").sort((a, b) => strongest(b) - strongest(a))] };
   }).sort((a, b) => Math.max(0, ...b.attacks.map(strongest)) - Math.max(0, ...a.attacks.map(strongest)));
 }
 

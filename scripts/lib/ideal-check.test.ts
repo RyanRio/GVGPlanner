@@ -139,3 +139,46 @@ test("Red (1996)'s Glorious Thunder is listed next to the move it replaces", { s
     partners: await Promise.all(team.slice(1).map((id) => kit!.loadPair(kit!.crosswalk(team).byGvgId.get(id)!))) });
   assert.equal(card.attack.name, "Glorious Thunder");
 });
+
+/** A team at 5/5 with the same gear for everyone. */
+const teamAgainst = (ids: string[], weakness: string) => ({
+  slots: ids.map((pairId): DamageCheckSlot => ({ ...slots()[1]!, pairId, label: pairId, roster: atLevel(null, pairId, 5) as ImportedPair, build: { ...slots()[1]!.build!, pairId } })),
+  unit: unit({ weakness }), battle: { rule: null, units: [unit({ weakness })] }, syncBuffs: 5,
+});
+const attacksOfPair = async (ids: string[], weakness: string) => {
+  const { attacks } = (await runIdealCheck(teamAgainst(ids, weakness), kit!)).pairs.find((p) => p.pairId === ids[0])!;
+  return (name: string) => attacks.find((a) => a.attack.name === name);
+};
+test("a Tera Blast counts from the start and reaches all opponents: Dendra", { skip }, async () => {
+  const named = await attacksOfPair(["257|0308", "084|0025", "111|0815|2"], "Fighting"), blast = named("Amber Tera Blast")!;
+  assert.ok(blast.first!.max > 0 && blast.later!.max > 0);
+  assert.equal(blast.targetsHit, 3);
+  assert.deepEqual(blast.incomplete, []);
+  assert.equal(named("Searing Spirit Focus Blast")!.targetsHit, 1);
+  // Half as strong again while Sync Terastallized, and +20% for each of six Attack ranks: 1.5 x 2.2.
+  assert.match(blast.steps.find((s) => s.label === "Move multiplier")!.operation, /× 3\.3/);
+  const score = await runTeamScore(teamAgainst(["257|0308", "084|0025", "111|0815|2"], "Fighting"), kit!);
+  assert.ok(score.sides > score.center, "her Tera Blast carries the sides");
+});
+test("Mega moves come with the pair's own sync, and the moves they replace go: Arc Suit Blue", { skip }, async () => {
+  const named = await attacksOfPair(["065|0018|2", "065|0149", "084|0025|2"], "Flying"), mega = named("Almighty Air Slash")!, replaced = named("Air Slash")!;
+  assert.equal(mega.first, null);
+  assert.ok(mega.later!.max > 0 && mega.attack.notes.includes("as Mega Pidgeot"));
+  assert.ok(replaced.first!.max > 0);
+  assert.equal(replaced.later, null);
+});
+test("a sync move that a form changes is the one that is used: Terapagos", { skip }, async () => {
+  const named = await attacksOfPair(["224|1024", "084|0025", "111|0815|2"], "Normal"), sync = named("Ancient Indigo Disk Tera Starstorm")!;
+  assert.equal(sync.attack.power, 600);
+  assert.equal(named("Rainbow Jewel Tera Starstorm")!.first, null);
+  // Stellar Form: ×1.5 for the Tera type and doubled power, less the loss for hitting all three.
+  const { first, later } = named("Tera Starstorm")!;
+  assert.ok(Math.abs(later!.max / first!.max - 1.5) < 0.01);
+});
+test("the ranking counts The Original Thunder once and Glorious Thunder once", { skip }, async () => {
+  const input = teamAgainst(["084|0025|2", "065|0145", "067|0642"], "Electric"), named = await attacksOfPair(input.slots.map((s) => s.pairId), "Electric");
+  const each = (name: string) => average(named(name)!.later!);
+  const score = await runTeamScore(input, kit!);
+  assert.deepEqual(score.dealers, [0]);
+  assert.ok(Math.abs(score.center - each("Grown Up So Much Thunderbolt") - each("The Original Thunder") - each("Glorious Thunder")) < 1);
+});
