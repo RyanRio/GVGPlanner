@@ -1,22 +1,26 @@
 // The build window: one pair's saved builds and their editor (progress, lucky skill, gear numbers, sync grid), opened
 // over whatever needs a build (team cards, the team editor, damage check, simulator, Builds tab). Everyone sees every
 // build; Discord-linked members edit their own and copy others'; admins edit any build and the gym's.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildProblems, buildSummary, copyBuild, effectivePotential, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";
 import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
 import type { MoveLevel, Superawakening } from "./lib/battle-engine-bridge";
 import { deleteMemberBuild, saveMemberBuild, setDefaultMemberBuild, type BuildAccess } from "./lib/member-builds-data";
+import { rotationBuildsFor, sameSetup } from "./lib/rotation-builds";
+import type { SavedSimulation } from "./lib/simulations-data";
 import SyncGridEditor from "./SyncGridEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 
 const cloneBuild = (b: MemberBuild): MemberBuild => ({ ...b, gridCellIds: [...b.gridCellIds], gear: { ...b.gear } });
 
-export default function PairBuildDialog({ request, members, catalog, access, isAdmin, onChanged, onClose }: {
+export default function PairBuildDialog({ request, members, catalog, access, simulations, isAdmin, onChanged, onClose }: {
   request: BuildRequest;
   members: ImportedMember[];
   catalog: PairCatalog;
   access: BuildAccess;
+  /** Saved rotations, whose builds are listed too. */
+  simulations: readonly SavedSimulation[];
   isAdmin: boolean;
   onChanged: () => Promise<void>;
   onClose: () => void;
@@ -24,6 +28,8 @@ export default function PairBuildDialog({ request, members, catalog, access, isA
   const { pairId, start } = request;
   const me = access.mySlug;
   const forPair = access.builds.filter((b) => b.pairId === pairId);
+  // One the gym has saved is listed as a gym build only.
+  const fromRotations = useMemo(() => rotationBuildsFor(pairId, simulations).filter(({ build }) => !access.builds.some((b) => b.pairId === pairId && b.memberSlug === null && sameSetup(b, build))), [pairId, simulations, access.builds]);
   const owners = members.filter((m) => m.pairs.some((p) => p.pairId === pairId));
   const canWrite = (slug: string | null) => isAdmin || (slug !== null && slug === me);
   const memberName = (slug: string | null) => (slug ? members.find((m) => m.id === slug)?.displayName ?? slug : "the gym");
@@ -32,7 +38,7 @@ export default function PairBuildDialog({ request, members, catalog, access, isA
     if (start === "gym" && isAdmin) return startBuild(access.builds, pairId, null);
     if (start === "mine" && me) return startBuild(access.builds, pairId, me);
     // Nothing to list yet: go straight to a new build.
-    return forPair.length ? null : isAdmin ? startBuild(access.builds, pairId, null) : me ? startBuild(access.builds, pairId, me) : null;
+    return forPair.length || fromRotations.length ? null : isAdmin ? startBuild(access.builds, pairId, null) : me ? startBuild(access.builds, pairId, me) : null;
   });
   const [openedInEditor] = useState(editing !== null);
   const [busy, setBusy] = useState(false);
@@ -40,6 +46,11 @@ export default function PairBuildDialog({ request, members, catalog, access, isA
   const ref = useRef<HTMLDialogElement>(null);
   const dirty = useRef(false);
   const onDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
+
+  // Names for the lucky skills of the rotations' builds.
+  const [luckySkills, setLuckySkills] = useState<BattleKit["engine"]["LUCKY_SKILLS"]>([]);
+  useEffect(() => { if (fromRotations.length) loadBattleKit().then((k) => setLuckySkills(k.engine.LUCKY_SKILLS), () => { /* listed without a name */ }); }, [fromRotations.length]);
+  const luckyName = (id: number) => luckySkills.find((s) => s.id === id)?.name ?? "lucky skill";
 
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
 
@@ -126,6 +137,24 @@ export default function PairBuildDialog({ request, members, catalog, access, isA
                 </div>
               </section>
             ))}
+            {fromRotations.length > 0 && (
+              <section className="build-group">
+                <h3>From rotations</h3>
+                <div className="build-grid">
+                  {fromRotations.map(({ rotations, build }) => (
+                    <article key={build.id} className="build-card">
+                      <header><strong>{rotations.join(" · ")}</strong></header>
+                      <p>{build.gridCellIds.length} grid cells{build.luckySkillId ? ` · ${luckyName(build.luckySkillId)}` : ""}</p>
+                      <p className="helper">Used in Rotations. See its grid there under Builds, or save it as a build here.</p>
+                      <div className="button-row">
+                        {isAdmin && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit(cloneBuild(build))}>Save as gym build…</button>}
+                        {me && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit({ ...cloneBuild(build), memberSlug: me })}>Copy to my builds…</button>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
             <p className="helper">Owned by {owners.length ? owners.map((m) => `${m.displayName}${forPair.some((b) => b.memberSlug === m.id) ? " ★" : ""}`).join(", ") : "nobody"}{owners.length ? " (★ has a saved build)" : ""}.</p>
           </div>
         )}

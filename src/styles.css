@@ -1207,6 +1207,13 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-figures { display: grid; gap: 3px; padding-top: 6px; }
 .verdict-clears { background: var(--ok-soft); color: var(--ok); }
 .verdict-maybe { background: var(--warn-soft); color: var(--warn); }
+.rotation-builds { display: grid; gap: 20px; }
+.rotation-build { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.rotation-build > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.rotation-build h4, .rotation-build header p { margin: 0; }
+.rotation-build header .button-row { margin-left: auto; }
+.rotation-build summary { cursor: pointer; }
+.rotation-build details[open] > summary { margin-bottom: 10px; }
 .rotation-conditions { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
 .rotation-conditions:empty { display: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

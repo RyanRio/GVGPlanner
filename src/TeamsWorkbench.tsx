@@ -385,7 +385,7 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
           {isGuest || simulations === null ? <p className="empty-state">{isGuest ? "Guests can't see rotations." : "Loading rotations…"}</p> : (
             <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
-              simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations}
+              simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} onOpenBuild={openBuild}
               onEdit={(battle) => { onSelectBattle(battle.origin.slot, battle.origin.circuit); setDamageTeamId(battle.origin.teamId); setOpenedBattle(battle); setStep("simulator"); }} />
           )}
         </Suspense>
@@ -418,7 +418,7 @@ export function TeamsWorkbench({
 
       {buildRequest && (
         <Suspense fallback={null}>
-          <PairBuildDialog request={buildRequest} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin}
+          <PairBuildDialog request={buildRequest} members={members} catalog={catalog} access={buildAccess} simulations={simulations ?? []} isAdmin={isAdmin}
             onChanged={reloadBuilds} onClose={() => setBuildRequest(null)} />
         </Suspense>
       )}
