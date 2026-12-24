@@ -18,8 +18,8 @@ type Result = { team: PlayerTeam; run: PlayerRun } | { error: string };
 const RECORDED = "recorded";
 const MOST_COLUMNS = 3;
 
-export function RotationCompare({ kit, rotation, battle, opponentCount, enemySetup, tickets, ticketTable, team, leaderType, members, access, catalog, developer }: {
-  kit: BattleKit; rotation: Rotation; battle: ExportBattle; opponentCount: 1 | 2 | 3; enemySetup: EnemySetupState | null; tickets: TicketCount; ticketTable: readonly TicketRow[];
+export function RotationCompare({ kit, rotation, recordedName = "This rotation", battle, opponentCount, enemySetup, tickets, ticketTable, team, leaderType, members, access, catalog, developer }: {
+  kit: BattleKit; rotation: Rotation; /** What the row the others are compared with is called. */ recordedName?: string; battle: ExportBattle; opponentCount: 1 | 2 | 3; enemySetup: EnemySetupState | null; tickets: TicketCount; ticketTable: readonly TicketRow[];
   team: TeamTemplate | null; leaderType: string | null; members: ImportedMember[]; access: BuildAccess; catalog: PairCatalog; developer: boolean;
 }) {
   const [mode, setMode] = useState<BuildMode>("own");
@@ -72,7 +72,7 @@ export function RotationCompare({ kit, rotation, battle, opponentCount, enemySet
   const mine = access.mySlug && able.some((m) => m.id === access.mySlug) ? access.mySlug : rows[0]?.p.key;
   const columns = (shown ?? (mine ? [mine] : [])).filter((key) => players.some((p) => p.key === key));
   const toggle = (key: string) => setShown(columns.includes(key) ? columns.filter((k) => k !== key) : [...columns, key].slice(-MOST_COLUMNS));
-  const nameOf = (key: string) => { const p = players.find((x) => x.key === key); return p ? `${p.member.displayName}${p.tried ? " (tried)" : ""}` : "This rotation"; };
+  const nameOf = (key: string) => { const p = players.find((x) => x.key === key); return p ? `${p.member.displayName}${p.tried ? " (tried)" : ""}` : recordedName; };
   const short = (id: string) => shortLabel(catalog.byId.get(id), id);
   const lacking = members.length - able.length;
 
@@ -88,7 +88,7 @@ export function RotationCompare({ kit, rotation, battle, opponentCount, enemySet
       </div>
       {error && <p className="warning" role="alert">{error}</p>}
       <ul className={`rot-rows ${tried.length ? "has-tried" : ""}`}>
-        <Row name="This rotation" run={recorded.run} most={most} recorded={recorded.run} pairIds={rotation.pairIds} catalog={catalog}
+        <Row name={recordedName} run={recorded.run} most={most} recorded={recorded.run} pairIds={rotation.pairIds} catalog={catalog}
           investment={rotation.session.builds.map((b) => `${b.moveLevel + (b.superawakeningLevel ?? 0)}${b.isEx ? "EX" : ""}${b.exRoleUnlocked ? "R" : ""}`)} />
         {rows.map(({ p, result }) => (
           <Row key={p.key} name={nameOf(p.key)} most={most} recorded={recorded.run} pairIds={rotation.pairIds} catalog={catalog} selected={columns.includes(p.key)} onSelect={() => toggle(p.key)}

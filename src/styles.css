@@ -1081,12 +1081,6 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rot-sides: #3987e5; } }
 .simulator .battle-team-strip { margin: 0; }
 .rot-heading { margin: 0; font-size: 1rem; }
-.rot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
-.rot-card { position: relative; }
-.rot-card > .link-button { position: absolute; top: 12px; right: 12px; }
-.rot-open { display: grid; gap: 4px; justify-items: start; width: 100%; height: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.rot-open:hover { border-color: var(--accent); }
-.rot-open strong { overflow-wrap: anywhere; }
 .rot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rot-title { flex: 1 1 220px; display: grid; min-width: 0; color: var(--muted); font-size: 0.88rem; }
 .rot-title input { min-width: 0; padding: 2px 6px; margin-left: -7px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--ink); font-family: var(--font-serif); font-size: 1.15rem; }
@@ -1176,12 +1170,46 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rot-try-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 12px; margin-top: 10px; }
 .rot-try-body fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .rot-try-body legend { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; }
+.rotation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.rotation-bar .helper { margin: 0; }
+.rotation-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rotation-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rotation-row:hover { border-color: var(--accent); }
+.rotation-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
+.rotation-title .clear-badge { align-self: center; }
+.rotation-total { display: grid; justify-items: end; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rotation-total strong { font-size: 1.15rem; }
+.rotation-run { grid-column: 1 / -1; display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: start; gap: 12px; }
+.rotation-team { display: grid; gap: 2px; }
+.rotation-figures { display: grid; gap: 3px; padding-top: 6px; }
+.verdict-clears { background: var(--ok-soft); color: var(--ok); }
+.verdict-maybe { background: var(--warn-soft); color: var(--warn); }
+.rotation-conditions { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
+.rotation-conditions:empty { display: none; }
+.rotation-steps { max-width: 620px; }
+.rotation-steps .rot-step { cursor: default; }
+.rotation-steps .rot-step:hover { background: none; }
+.rotations .rot-target { cursor: default; }
+.rotation-missing { display: grid; gap: 10px; }
+.rotation-missing :is(.helper) { margin: 0; }
+.rotation-missing input { width: 6rem; }
+.rotation-missing .button-row { align-items: end; }
+.rotation-missing ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rotation-missing li { display: flex; align-items: center; gap: 12px; }
+.rotation-missing li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.team-rotations { display: grid; gap: 4px; }
+.team-rotations button { display: flex; justify-content: space-between; gap: 10px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
+.team-rotations button:hover { border-color: var(--accent); }
+.team-rotations strong { font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) {
   .rot-editor { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .rot-enemies { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; }
   .rot-target { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 8px 6px; }
+  .rotation-run { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rotation-team { display: flex; align-items: center; gap: 8px; }
+  .rotation-figures > .rot-row-bar { grid-row: auto; }
   .rot-target small { white-space: normal; }
   .rot-enemy > .rot-marks { padding: 0 8px 8px; }
   .rot-enemy .rot-marks .link-button { margin-left: 0; padding: 4px 0; }

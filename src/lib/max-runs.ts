@@ -1,0 +1,74 @@
+// Works out rotations at full investment (max-rotation.ts) one after the other, for the Rotations tab and the team cards. The damage
+// engine only loads once there is something to work out.
+import { useEffect, useState } from "react";
+import type { ChallengeExport } from "../../shared/challenge-export.mjs";
+import type { GymChallenge, PairCatalog } from "../types";
+import type { MaxContext, MaxRun } from "./max-rotation";
+import type { BuildAccess } from "./member-builds-data";
+import { damagePerTicket, type RotationEntry, type RotationRunSource } from "./rotation-list";
+
+export type MaxResult = MaxRun | { error: string };
+export interface MaxJob { key: string; cacheKey: string; source: RotationRunSource; context: MaxContext }
+
+export const maxKey = (entry: Pick<RotationEntry, "slot">, run: Pick<RotationRunSource, "key">) => `${entry.slot}|${run.key}`;
+
+export function maxJobs(entries: readonly RotationEntry[], { exported, challenge, circuit, access, catalog, cheer }: {
+  exported: ChallengeExport; challenge: GymChallenge; circuit: number; access: BuildAccess; catalog: PairCatalog; cheer: boolean;
+}): MaxJob[] {
+  return entries.flatMap((entry) => entry.runs.map((source): MaxJob => ({
+    key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, circuit, cheer, source.team?.id, source.team?.defaultGear].join("|"),
+    context: { battles: exported.battles, slot: entry.slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === entry.slot)?.weaknessType ?? "", access, catalog, cheer },
+  })));
+}
+
+/** Results by enemy data, then builds; both are replaced when they change, which drops the old figures. */
+const cache = new WeakMap<object, WeakMap<object, Map<string, MaxResult>>>();
+function resultsFor({ battles, access }: MaxContext): Map<string, MaxResult> {
+  const byAccess = cache.get(battles) ?? new WeakMap<object, Map<string, MaxResult>>();
+  cache.set(battles, byAccess);
+  const results = byAccess.get(access) ?? new Map<string, MaxResult>();
+  byAccess.set(access, results);
+  return results;
+}
+
+/** `jobs` must keep its identity while nothing changed. Results appear one by one. */
+export function useMaxRuns(jobs: readonly MaxJob[]): ReadonlyMap<string, MaxResult> {
+  const [results, setResults] = useState<ReadonlyMap<string, MaxResult>>(new Map());
+  useEffect(() => {
+    let stale = false;
+    const done = new Map<string, MaxResult>();
+    const open: MaxJob[] = [];
+    for (const job of jobs) {
+      const known = resultsFor(job.context).get(job.cacheKey);
+      if (known) done.set(job.key, known); else open.push(job);
+    }
+    setResults(new Map(done));
+    if (open.length) void (async () => {
+      let drawn = performance.now();
+      const engine = import("./max-rotation");
+      for (const job of open) {
+        let result: MaxResult;
+        try {
+          result = await (await engine).playAtMax(job.source, job.context);
+          resultsFor(job.context).set(job.cacheKey, result);
+        } catch (e) { result = { error: e instanceof Error ? e.message : String(e) }; }
+        if (stale) return;
+        done.set(job.key, result);
+        if (performance.now() - drawn < 40 && job !== open.at(-1)) continue;
+        setResults(new Map(done));
+        await new Promise((resolve) => setTimeout(resolve));
+        drawn = performance.now();
+      }
+    })();
+    return () => { stale = true; };
+  }, [jobs]);
+  return results;
+}
+
+/** A rotation's damage per ticket; undefined while a run is still being worked out, null when one can't be. */
+export function damageOf(entry: RotationEntry, result: (run: RotationRunSource) => MaxResult | undefined): number | null | undefined {
+  const runs = entry.runs.map((r) => ({ r, result: result(r) }));
+  if (runs.some((x) => !x.result)) return undefined;
+  if (runs.some((x) => "error" in x.result!)) return null;
+  return damagePerTicket(runs.map((x) => ({ total: (x.result as MaxRun).total, tickets: x.r.tickets })));
+}

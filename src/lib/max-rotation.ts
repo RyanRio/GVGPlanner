@@ -1,0 +1,120 @@
+// A rotation with everyone at full investment: 5/5, EX and EX role, superawakening 5, the gym's builds and gear. It is played on a
+// chosen circuit (rotation-replay.ts), so a planner sees what is possible before looking at who can do it.
+import type { BattleSession } from "@battleplanner/engine";
+import type { ExportBattle, TicketRow } from "../../shared/challenge-export.mjs";
+import { gearChoiceText, gearTypeId, teamGearChoice } from "../../shared/gear-sets.mjs";
+import type { ImportedPair, PairCatalog } from "../types";
+import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
+import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationStart } from "./battle-engine";
+import type { EnemySetupState } from "./battle-engine-bridge";
+import { knownEnemySetup, knownSlots, knownSteps } from "./known-rotations";
+import type { BuildAccess } from "./member-builds-data";
+import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
+import type { EnemyFigure, RotationRunSource } from "./rotation-list";
+import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
+import { fetchSimulation, type SavedSimulation } from "./simulations-data";
+import type { TeamTemplate, TicketCount } from "./team-planning";
+
+export interface MaxContext {
+  battles: readonly ExportBattle[];
+  slot: number;
+  circuit: number;
+  ticketTable: readonly TicketRow[];
+  leaderType: string;
+  access: BuildAccess;
+  catalog: PairCatalog;
+  /** Every run has a cheer, also those that were made without one. */
+  cheer: boolean;
+}
+export interface MaxRun extends RotationRun {
+  kit: BattleKit;
+  /** The battle after the last step. */
+  session: BattleSession;
+  details: Omit<SimulationStart, "session">;
+  enemySetup: EnemySetupState;
+  figures: EnemyFigure[];
+  /** The steps as they are in the rotation; `steps` says how each went. */
+  played: RotationStep[];
+  gear: string;
+  /** What keeps the figure from being the pairs' best: a missing grid. */
+  notes: string[];
+  found: boolean;
+}
+
+type OwnBuild = Pick<RotationRecipe["builds"][number], "pairId" | "moveLevel" | "gridCellIds" | "luckySkillId">;
+
+/**
+ * A pair at full investment. The rotation's own grid is kept when it was made for 5/5, since its order can depend on it; otherwise
+ * the gym's default build is used, and the rotation's smaller grid only when the gym has none.
+ */
+export async function maxSlot(kit: BattleKit, pairId: string, label: string, access: Pick<BuildAccess, "builds">, own?: OwnBuild): Promise<DamageCheckSlot> {
+  const engineId = kit.crosswalk([pairId]).byGvgId.get(pairId);
+  if (!engineId) throw new Error(`No battle data for ${label}.`);
+  const pair = await kit.loadPair(engineId);
+  const gym = defaultBuildFor(access.builds, null, pairId);
+  const useOwn = own && own.gridCellIds.length > 0 && (own.moveLevel === 5 || !gym);
+  const base = useOwn ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null } : gym;
+  return {
+    pairId, label, owner: "the full-investment", roster: atLevel(null, pairId, "superawakening" in pair && pair.superawakening ? 10 : 5) as ImportedPair,
+    build: base && { ...base, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null, level: 200, potential: 20 },
+  };
+}
+
+const battleOf = (ctx: Pick<MaxContext, "battles" | "slot">, circuit: number) => ctx.battles.find((b) => b.circuit === circuit && b.slot === ctx.slot) ?? null;
+function battleInput(ctx: MaxContext, circuit: number, tickets: TicketCount): Omit<SimulationBattle, "setup"> {
+  const battle = battleOf(ctx, circuit);
+  const center = battle?.units.find((u) => u.position === "center");
+  if (!battle || !center) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
+  return { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, opponentCount: 3, tickets, ticketTable: ctx.ticketTable };
+}
+
+const loaded = new Map<string, Promise<RotationRecipe>>();
+/** A saved rotation's steps. Those saved before steps were stored apart are read from their whole battle, once per page. */
+export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<RotationRecipe> {
+  if (sim.recipe) return Promise.resolve(sim.recipe);
+  if (!loaded.has(sim.id)) {
+    const load = (async () => {
+      const full = await fetchSimulation(sim.id);
+      if (!full) throw new Error("This rotation was deleted.");
+      const [kit, session] = await Promise.all([loadBattleKit(), sessionFromReference(full.reference)]);
+      const setup = readRotationStart(full.reference)?.enemySetup
+        ?? rotationBattle(kit, rotationOf(session, (id) => id), { ...battleInput(ctx, sim.circuit, sim.tickets), opponentCount: session.context.opponentCount }, null).battle.setup;
+      return recipeOf(session, setup);
+    })();
+    loaded.set(sim.id, load);
+    load.catch(() => loaded.delete(sim.id));
+  }
+  return loaded.get(sim.id)!;
+}
+
+/** The battle before the first step, for a team at full investment. */
+export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext) {
+  const attackTypeId = gearTypeId(ctx.leaderType);
+  const choice = teamGearChoice({
+    team: team ?? { id: "", slots: slots.map(({ pairId }) => ({ pairId })) }, sets: ctx.access.gearSets ?? [], choices: ctx.access.teamGear ?? [], memberSlug: null,
+    manualNumbers: slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(ctx.catalog.byId.get(id)?.type),
+  });
+  const prepared = await prepareTeam(slots, { choice, attackTypeId }, kit);
+  return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets), setup }), gear: gearChoiceText(choice) };
+}
+
+export async function playAtMax(source: RotationRunSource, ctx: MaxContext, loadedKit?: BattleKit): Promise<MaxRun> {
+  const kit = loadedKit ?? await loadBattleKit();
+  const recipe = source.saved ? await savedRecipe(source.saved, ctx) : null;
+  const made = source.known ? knownEnemySetup(source.known, {}) : recipe!.enemySetup;
+  const setup = ctx.cheer ? { ...made, cheer: true } : made;
+  let slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe?.builds.find((b) => b.pairId === id))));
+  if (source.known) slots = knownSlots(source.known, slots);
+  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, ctx);
+  const steps = source.known ? knownSteps(kit.engine, start, source.known) : recipe!.steps;
+  const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
+  const dealt = damageDealt(replay.session);
+  const run = summarizeRun(replay, steps, dealt);
+  const full: Record<string, number> = {};
+  for (const turn of replay.session.history) for (const [id, damage] of Object.entries(turnDamage(turn))) full[id] = (full[id] ?? 0) + damage;
+  return {
+    ...run, kit, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false,
+    figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, full: full[e.id] ?? 0, min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),
+    notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
+  };
+}

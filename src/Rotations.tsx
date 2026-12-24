@@ -1,0 +1,335 @@
+// Builds & Damage › Rotations: every rotation the gym knows or saved, best damage per ticket first, with everyone at full investment
+// (lib/max-rotation.ts), so a planner sees what is possible before asking who can do it. One opens into its steps and into what each
+// player would make of it; changing it happens in the simulator.
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChallengeExport } from "../shared/challenge-export.mjs";
+import { battleRuleKey } from "./lib/battle-plan";
+import { loadBattleKit } from "./lib/battle-engine";
+import { formatDamage } from "./lib/damage-log";
+import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
+import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
+import type { BuildAccess } from "./lib/member-builds-data";
+import { rotationOf } from "./lib/rotation-compare";
+import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
+import { clearVerdict, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
+import { rotationRecord } from "./lib/rotation-record";
+import { replayRotation } from "./lib/rotation-replay";
+import { useDeveloperMode } from "./lib/settings";
+import { deleteSimulation, saveSimulation, type SavedSimulation } from "./lib/simulations-data";
+import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type TicketCount } from "./lib/team-planning";
+import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
+import type { TypePairEntry } from "./lib/type-pair-catalog";
+import { RotationCompare } from "./RotationCompare";
+import type { OpenedRotation } from "./Simulator";
+import { TeamPreview } from "./TeamPreview";
+import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
+const list = new Intl.ListFormat("en-US");
+const isRun = (r: MaxResult | undefined): r is MaxRun => Boolean(r && "session" in r);
+const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.enemies.length - 1) : 0);
+const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skipped").length;
+const usedActions = (run: MaxRun) => run.played.filter((s, i) => s.kind === "action" && run.steps[i]!.status === "done").length;
+
+interface Pick { id: string; slot: number }
+
+export default function Rotations({ challenge, exported, circuit, circuitCount, onSelectBattle, slot, templates, typeCatalog, simulations, members, catalog, access, isAdmin, pick, onPicked, onChanged, onEdit }: {
+  challenge: GymChallenge; exported: ChallengeExport | null; circuit: number; circuitCount: number; slot: number;
+  onSelectBattle: (slot: number, circuit: number) => void;
+  templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: SavedSimulation[]; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
+  /** Opened from a team card. */
+  pick: Pick | null; onPicked: () => void;
+  /** After a rotation was saved or deleted. */
+  onChanged: () => Promise<void>;
+  onEdit: (battle: OpenedRotation) => void;
+}) {
+  const [leader, setLeader] = useState<number | "all">(pick?.slot ?? "all");
+  const [tickets, setTickets] = useState<TicketCount | "any">("any");
+  const [cheer, setCheer] = useState(false);
+  const [open, setOpen] = useState<Pick | null>(pick);
+  const [error, setError] = useState("");
+  const [linked] = useState(linkedRotation);
+
+  useEffect(() => {
+    if (pick) onPicked();
+    else if (linked) {
+      const sim = simulations.find((s) => s.id === linked);
+      if (sim) { setOpen({ id: `saved:${sim.id}`, slot: sim.leaderSlot }); onSelectBattle(sim.leaderSlot, sim.circuit); }
+      else setError("The linked rotation was deleted or belongs to another Gym Battle.");
+    }
+    return () => showRotationInUrl(null);
+  }, []);
+  useEffect(() => { showRotationInUrl(open?.id.startsWith("saved:") ? open.id.slice(6) : null); }, [open]);
+
+  const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
+  const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? []).filter((e) => tickets === "any" || e.runs.some((r) => r.tickets === tickets)), [byLeader, leader, tickets]);
+  const openEntry = open ? byLeader.get(open.slot)?.find((e) => e.id === open.id) ?? null : null;
+  const shown = useMemo(() => (openEntry ? [openEntry] : entries), [openEntry, entries]);
+  const jobs = useMemo(() => (exported ? maxJobs(shown, { exported, challenge, circuit, access, catalog, cheer }) : []), [shown, exported, challenge, circuit, access, catalog, cheer]);
+  const results = useMaxRuns(jobs);
+  const resultOf = (entry: RotationEntry, run: RotationRunSource) => results.get(maxKey(entry, run));
+  const leaderOf = (s: number) => challenge.leaders.find((l) => l.slotNumber === s);
+
+  const ranked = entries.map((entry) => ({ entry, damage: damageOf(entry, (r) => resultOf(entry, r)) })).sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
+  // A rotation for any leader is listed once, under the leader it does most against.
+  const rows = ranked.filter(({ entry }, i) => leader !== "all" || !entry.anyLeader || ranked.findIndex((x) => x.entry.id === entry.id) === i);
+  const most = Math.max(1, ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); return isRun(x) ? x.total / r.tickets : 0; })));
+
+  const controls = (
+    <div className="damage-controls">
+      {!openEntry && <label className="field"><span>Leader</span>
+        <select value={leader} onChange={(e) => { const next = e.target.value === "all" ? "all" : Number(e.target.value); setLeader(next); if (next !== "all") onSelectBattle(next, circuit); }}>
+          <option value="all">All leaders</option>
+          {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
+        </select></label>}
+      <label className="field"><span>Circuit</span>
+        <select value={circuit} onChange={(e) => onSelectBattle(slot, Number(e.target.value))}>{Array.from({ length: circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>
+      {!openEntry && <label className="field"><span>Tickets per run</span>
+        <select value={tickets} onChange={(e) => setTickets(e.target.value === "any" ? "any" : Number(e.target.value) as TicketCount)}>
+          <option value="any">Any</option>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}
+        </select></label>}
+      <label className="field"><span>Cheer</span>
+        <select value={cheer ? "1" : "0"} onChange={(e) => setCheer(e.target.value === "1")}><option value="0">As planned</option><option value="1">Always +50%</option></select></label>
+    </div>
+  );
+
+  if (openEntry) {
+    const target = leaderOf(openEntry.slot);
+    return (
+      <div className="step-body rotations">
+        {error && <p className="warning" role="alert">{error}</p>}
+        <RotationDetail key={openEntry.id} entry={openEntry} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
+          exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit}
+          onDelete={async (id) => { await deleteSimulation(id); setOpen(null); await onChanged(); }} />
+      </div>
+    );
+  }
+  const without = leader === "all" ? [] : teamsForLeader(templates, challenge, leader).filter((t) => t.purpose === "attack" && t.slots.length === 3
+    && !(byLeader.get(leader) ?? []).some((e) => e.runs.some((r) => r.team?.id === t.id || teamHasPairs(t, r.pairIds)))
+    && teamFitsBattle(t, damageProfile(t, typeCatalog, catalog.byId), battleRuleKey(challenge, circuit, leader), leaderOf(leader)?.weaknessType ?? ""));
+  return (
+    <div className="step-body rotations">
+      {error && <p className="warning" role="alert">{error}</p>}
+      {controls}
+      <div className="rotation-bar">
+        <p className="helper">Average damage per ticket with every pair at 5/5 EX, EX role and full superawakening, and the gym's builds and gear.</p>
+        <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
+      </div>
+      {rows.length ? (
+        <ol className="rotation-list">
+          {rows.map(({ entry, damage }) => (
+            <li key={`${entry.slot}${entry.id}`}>
+              <button type="button" className="rotation-row" onClick={() => setOpen({ id: entry.id, slot: entry.slot })}>
+                <RotationRow entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} leader={leader === "all" ? `${leaderOf(entry.slot)?.leaderName} · ${leaderOf(entry.slot)?.weaknessType} weak` : ""}
+                  leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} />
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="empty-state">No rotations {leader === "all" ? "yet. Pick a leader to find some for its teams, or build one in the simulator." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
+      {leader === "all" ? rows.length > 0 && <p className="helper">Pick a leader to find rotations for teams that have none.</p>
+        : without.length > 0 && exported && (
+          <FindMissing key={`${leader}-${circuit}`} teams={without} catalog={catalog} onSaved={onChanged} find={(team, actions, onCancel) => findRotation({ team, actions, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
+        )}
+    </div>
+  );
+}
+
+function Verdict({ entry, result }: { entry: RotationEntry; result: (run: RotationRunSource) => MaxResult | undefined }) {
+  const runs = entry.runs.map(result);
+  if (!runs.every(isRun)) return null;
+  const { kind, text } = clearVerdict(runs.map((r) => r.figures));
+  return <span className={`clear-badge verdict-${kind}`}>{text}</span>;
+}
+
+/** What the run needs beforehand, and what keeps its figure from being certain. */
+function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; untried: boolean; skipped: number } {
+  const needs = runNeeds(run.enemySetup, leaderType, source.known?.chain.run === "next");
+  return { needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.known?.untried ?? run.found, skipped: skippedSteps(run) };
+}
+
+function RotationRow({ entry, damage, result, most, leader, leaderType, catalog }: {
+  entry: RotationEntry; damage: number | null | undefined; result: (run: RotationRunSource) => MaxResult | undefined; most: number; leader: string; leaderType: string; catalog: PairCatalog;
+}) {
+  return (
+    <>
+      <span className="rotation-title"><strong>{entry.name}</strong>{leader && <small>{leader}</small>}<Verdict entry={entry} result={result} /></span>
+      <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket</small></span>
+      {entry.runs.map((source) => {
+        const run = result(source);
+        const width = (n: number) => ({ width: `${(n / source.tickets / most) * 100}%` });
+        const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
+        return (
+          <span key={source.key} className="rotation-run">
+            <span className="rotation-team"><TeamPreview team={[...source.pairIds]} catalog={catalog} />{source.label && <small>{source.label}</small>}</span>
+            {run && "error" in run ? <span className="rot-row-error">{run.error}</span> : (
+              <span className="rotation-figures">
+                <span className="rot-row-bar">{isRun(run) && <><span className="center" style={width(run.center)} />{run.sides > 0 && <span className="sides" style={width(run.sides)} />}</>}</span>
+                {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
+                {notes?.needs && <small>{notes.needs}</small>}
+                {notes?.untried && <small>Not tried in game yet</small>}
+                {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function RotationDetail({ entry, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, onError, onClose, onEdit, onDelete }: {
+  entry: RotationEntry; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
+  exported: ChallengeExport; challengeId: string; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
+  onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; onDelete: (id: string) => Promise<void>;
+}) {
+  const developer = useDeveloperMode();
+  const [runKey, setRunKey] = useState(entry.runs[0]!.key);
+  const [tab, setTab] = useState<"steps" | "players">("steps");
+  const [copied, setCopied] = useState(false);
+  const source = entry.runs.find((r) => r.key === runKey) ?? entry.runs[0]!;
+  const run = result(source);
+  const battle = exported.battles.find((b) => b.circuit === circuit && b.slot === entry.slot) ?? null;
+  const rotation = useMemo(() => (isRun(run) ? rotationOf(run.session, (id) => catalog.byId.get(id)?.label ?? id) : null), [run, catalog]);
+  const saved = source.saved;
+  const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
+  const copy = () => void navigator.clipboard.writeText(rotationLink(saved!.id, { plan: challengeId, tool: "rotations" }))
+    .then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, (e) => onError(message(e)));
+  return (
+    <>
+      <header className="rot-head">
+        <TeamPreview team={[...source.pairIds]} catalog={catalog} />
+        <div className="rot-title"><h3 className="rot-heading">{entry.name}</h3><span>{leaderName} C{circuit} · {count(source.tickets, "ticket")} <Verdict entry={entry} result={result} /></span></div>
+        <div className="button-row">
+          <button className="primary-button" type="button" disabled={!isRun(run)} onClick={() => {
+            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, name: `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 80),
+              origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: run.enemySetup } });
+          }}>Edit in simulator</button>
+          {saved && <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>}
+          {saved && isAdmin && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${entry.name}"?`)) onDelete(saved.id).catch((e) => onError(message(e))); }}>Delete</button>}
+          <button className="ghost-button" type="button" onClick={onClose}>All rotations</button>
+        </div>
+      </header>
+      {controls}
+      {entry.runs.length > 1 && (
+        <div className="tab-row" role="tablist" aria-label="Run">
+          {entry.runs.map((r) => <button key={r.key} type="button" role="tab" aria-selected={r === source} className={`tab-button ${r === source ? "active" : ""}`} onClick={() => setRunKey(r.key)}>{r.label}</button>)}
+        </div>
+      )}
+      {!run ? <p className="helper">Working out the damage…</p> : !isRun(run) ? <p className="warning">{run.error}</p> : (
+        <>
+          <div className="rot-enemies">
+            {run.figures.map((e) => (
+              <article key={e.label} className="rot-enemy">
+                <div className="rot-target">
+                  <strong>{e.label}</strong>
+                  <span>{formatDamage(e.mean)}{e.maxHp ? <small> of {formatDamage(e.maxHp)}</small> : null}</span>
+                  {e.maxHp ? <span className="hp-bar" aria-label={`${Math.round((e.mean / e.maxHp) * 100)}% of its HP`}><span style={{ width: `${Math.min(100, (e.mean / e.maxHp) * 100)}%` }} /></span> : null}
+                </div>
+              </article>
+            ))}
+          </div>
+          <ul className="rotation-conditions">
+            {notes!.needs && <li>{notes!.needs}.</li>}
+            {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
+            {source.known?.note && <li>{source.known.note}</li>}
+            {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}
+            {run.notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+          <div className="tab-row" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "steps"} className={`tab-button ${tab === "steps" ? "active" : ""}`} onClick={() => setTab("steps")}>Steps</button>
+            <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
+          </div>
+          {tab === "steps" ? (
+            <section className="rot-steps rotation-steps" aria-label="Steps">
+              <ol>
+                {run.played.map((step, i) => {
+                  const pair = run.session.builds.find((b) => b.pair.id === step.actorId)?.pair;
+                  const done = run.steps[i]!;
+                  return (
+                    <li key={i}>
+                      <div className="rot-step">
+                        <span className="rot-n">{i + 1}</span>
+                        {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
+                        <span className="rot-step-name">{step.label}{step.note && <small>{step.note}</small>}{done.notes.map((n, j) => <small key={j}>{n}</small>)}</span>
+                        <span className="num">{done.status === "skipped" ? <span className="rot-bad">Not possible</span> : done.damage > 0 ? formatDamage(done.damage) : ""}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : rotation && battle && (
+            <RotationCompare kit={run.kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={3} enemySetup={run.enemySetup} tickets={source.tickets} ticketTable={exported.tickets} team={source.team}
+              leaderType={leaderType} members={members} access={access} catalog={catalog} developer={developer} />
+          )}
+          {developer && (
+            <details className="rot-more"><summary>How this was calculated</summary>
+              <ul><li>Gear: {run.gear}.</li>{run.details.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></details>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Looks for a rotation with the damage engine, everyone at full investment and nothing prepared, and saves it for the gym. */
+async function findRotation({ team, actions, slot, circuit, challenge, exported, access, catalog, onCancel }: {
+  team: TeamTemplate; actions: number; slot: number; circuit: number; challenge: GymChallenge; exported: ChallengeExport; access: BuildAccess; catalog: PairCatalog; onCancel: (cancel: () => void) => void;
+}): Promise<void> {
+  const kit = await loadBattleKit();
+  const context = { battles: exported.battles, slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", access, catalog, cheer: false };
+  const slots = await Promise.all(team.slots.map((s) => maxSlot(kit, s.pairId, catalog.byId.get(s.pairId)?.label ?? s.pairId, access)));
+  const { session } = await startAtMax(kit, slots, team, {}, 1, context);
+  const search = startFinder({ session, maxActions: actions });
+  onCancel(search.cancel);
+  const played = replayRotation(kit.engine, session, await search.steps).session;
+  const record = rotationRecord({ challengeId: challenge.id, kit, session: played, name: team.name, found: true, origin: { slot, circuit, teamId: team.id, tickets: 1, memberId: null, enemySetup: {} } });
+  if (!record.totalMax) throw new Error("no move does damage here");
+  await saveSimulation(record);
+}
+
+/** Teams without a rotation, and a button that finds one for each. */
+function FindMissing({ teams, catalog, find, onSaved }: {
+  teams: TeamTemplate[]; catalog: PairCatalog; find: (team: TeamTemplate, actions: number, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
+}) {
+  const [actions, setActions] = useState<number>(FINDER_ACTIONS.usual);
+  const [running, setRunning] = useState<{ name: string; at: number; of: number } | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  // Stopping ends the search that runs; `turn` tells an old run that it was stopped.
+  const turn = useRef(0);
+  const cancel = useRef<() => void>(() => {});
+  const stop = () => { turn.current++; cancel.current(); setRunning(null); };
+  useEffect(() => () => { turn.current++; cancel.current(); }, []);
+  async function start(list: TeamTemplate[]) {
+    const mine = ++turn.current;
+    setProblems([]);
+    for (const [i, team] of list.entries()) {
+      setRunning({ name: team.name, at: i + 1, of: list.length });
+      try {
+        await find(team, actions, (c) => { cancel.current = c; if (turn.current !== mine) c(); });
+        if (turn.current === mine) await onSaved();
+      } catch (e) { if (turn.current === mine) setProblems((p) => [...p, `${team.name}: ${message(e)}`]); }
+      if (turn.current !== mine) return;
+    }
+    setRunning(null);
+  }
+  const valid = actions >= FINDER_ACTIONS.min && actions <= FINDER_ACTIONS.max;
+  return (
+    <section className="rotation-missing">
+      <h3 className="rot-heading">Teams without a rotation</h3>
+      <p className="helper">The engine can look for a strong 1-ticket order at full investment, about half a minute per team, and save it for the gym. It has no clock, so say how many actions a team gets.</p>
+      <div className="button-row">
+        <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
+        {running ? <><span role="status">Searching for {running.name}{running.of > 1 ? ` (${running.at} of ${running.of})` : ""}…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></>
+          : teams.length > 1 && <button className="primary-button" type="button" disabled={!valid} onClick={() => void start(teams)}>Find for all {teams.length}</button>}
+      </div>
+      {problems.length > 0 && <p className="warning" role="alert">No rotation saved. {problems.join(". ")}.</p>}
+      <ul>{teams.map((t) => (
+        <li key={t.id}><TeamPreview team={t.slots.map((s) => s.pairId)} catalog={catalog} /><span>{t.name}</span>
+          <button className="ghost-button" type="button" disabled={running !== null || !valid} aria-label={`Find a rotation for ${t.name}`} onClick={() => void start([t])}>Find a rotation</button></li>
+      ))}</ul>
+    </section>
+  );
+}
