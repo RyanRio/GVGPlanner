@@ -5,8 +5,12 @@
 // lacks (withGauge), and the waiting is counted. Any other step a build can't do (no MP left, sync countdown not at 0, a move it
 // doesn't have) is skipped and flagged, never guessed around, and the rest goes on. Comparing players, a sync move whose countdown
 // isn't at 0 yet comes as soon as it is (delaySync), as a player would do it.
+//
+// Enemies whose HP is used up leave the field (enemy-health.ts): moves aimed at them go to the next one standing, and what comes after
+// the last one fell is left out.
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
-import type { DamageStats } from "./damage-distribution";
+import { hitRolls, type DamageStats } from "./damage-distribution";
+import { allDown, faintLuck, isFaintPick, isGamble, readTurn, healthOf, settleTurn, startHealth, type FaintCall } from "./enemy-health";
 import type { EnemySetupState } from "./battle-engine-bridge";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
@@ -54,6 +58,10 @@ export interface ReplayedStep {
   waited: number;
   /** Position in the replayed session's history; null when skipped. */
   turn: number | null;
+  /** Left out because every enemy was down already. */
+  over: boolean;
+  /** Enemies this may have brought down. */
+  calls: FaintCall[];
   /** Outcomes that were ticked although they were down to chance. */
   chance: string[];
   /** Those outcomes in words, each with its chance. */
@@ -89,11 +97,14 @@ const COUNTDOWN = /cannot sync with \d+ countdown/;
 
 export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false } = {}): { session: BattleSession; steps: ReplayedStep[] } {
   let session = start;
+  let health = healthOf(start).at(-1)?.health ?? startHealth(start);
   const play = (step: RotationStep): ReplayedStep => {
     const notes: string[] = [];
     const chance: string[] = [];
     let luck: string[] = [];
     let waited = 0;
+    let calls: FaintCall[] = [];
+    if (step.kind !== "fainted" && allDown(session)) return { status: "skipped", notes: ["Every enemy is down already."], waited: 0, turn: null, chance: [], luck: [], calls, over: true };
     const before = session.history.length;
     try {
       if (step.kind === "action") {
@@ -105,25 +116,35 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
         const { preview } = ready;
         const offered = new Set(preview.outcomes.map((o) => o.id));
         const selected = [...new Set([...engine.defaultSelection(preview), ...step.selected.filter((id) => offered.has(id))])];
-        const missing = step.selected.filter((id) => !offered.has(id)).length;
+        const picks = step.selected.filter(isFaintPick);
+        const missing = step.selected.filter((id) => !offered.has(id)).length - picks.length;
         if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
         const lucky = preview.outcomes.filter((o) => o.optional && selected.includes(o.id));
         chance.push(...lucky.map((o) => o.id));
         luck = lucky.map((o) => luckText(o.label));
-        session = engine.commitAction(ready.session, preview, { selected, observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
+        session = engine.commitAction(ready.session, preview, { selected: [...selected, ...picks], observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
         waited = ready.waited;
+        const aimed = from.enemies.find((e) => e.id === step.targetId);
+        if (aimed?.fainted && preview.hitIds.length === 1) notes.push(`${aimed.label} is down, so it goes to ${from.enemies.find((e) => e.id === preview.hitIds[0])?.label}.`);
+        ({ session, health, calls } = settleTurn(session, health));
+        luck.push(...calls.filter(isGamble).map(faintLuck));
       } else if (step.kind === "hp") session = engine.recordHp(session, step.actorId, step.percent);
       else if (step.kind === "form") session = engine.recordForm(session, step.actorId, step.form);
       else if (step.kind === "condition") {
         if (session.enemies.find((e) => e.id === step.enemyId)?.conditions.includes(step.condition)) session = engine.clearEnemyCondition(session, step.enemyId, step.condition);
-        else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance, luck };
+        else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance, luck, calls, over: false };
       } else if (step.kind === "fainted") {
-        if (Boolean(session.enemies.find((e) => e.id === step.enemyId)?.fainted) !== step.fainted) session = engine.toggleFainted(session, step.enemyId);
+        // Only an enemy without a known HP comes back: the others went down by the damage.
+        const enemy = session.enemies.find((e) => e.id === step.enemyId);
+        if (enemy && Boolean(enemy.fainted) !== step.fainted && (step.fainted || !enemy.maxHp)) {
+          session = engine.toggleFainted(session, step.enemyId);
+          health = readTurn(health, session.history.at(-1)!).health;
+        }
       } else throw new Error("This kind of event can't be replayed.");
     } catch (e) {
-      return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance: [], luck: [] };
+      return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance: [], luck: [], calls: [], over: false };
     }
-    return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance, luck };
+    return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance, luck, calls, over: false };
   };
   const replayed: ReplayedStep[] = [];
   let late: number[] = [];
@@ -144,11 +165,10 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
 
 /** Average damage of one recorded turn per enemy (each enemy rolls on its own; no HP cap). */
 export function turnDamage(turn: BattleSession["history"][number]): Record<string, number> {
-  return Object.fromEntries(turn.perEnemy.map((hit) => [hit.targetId,
-    hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2]));
+  return Object.fromEntries(turn.perEnemy.map((hit) => { const rolls = hitRolls(hit); return [hit.targetId, rolls.reduce((s, r) => s + r, 0) / rolls.length]; }));
 }
 
-export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number; /** Position in the battle's history; null when skipped. */ turn: number | null; waited: number; /** What had to happen by chance. */ luck: string[] }
+export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number; /** Position in the battle's history; null when skipped. */ turn: number | null; waited: number; /** What had to happen by chance. */ luck: string[]; /** Left out because every enemy was down already. */ over: boolean }
 export interface RotationRun {
   /** Averages, capped at each enemy's HP. */
   total: number;
@@ -179,13 +199,14 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
       if (baseline) {
         const lucky = r.chance.filter((id) => step.kind === "action" && step.selected.includes(id) && !baseline.steps[i]?.chance.includes(id)).length;
         if (lucky) notes.push(`${lucky} effect${lucky > 1 ? "s are" : " is"} down to chance with this build.`);
+        notes.push(...r.calls.filter(isGamble).map((c) => `Counts on a ${faintLuck(c)}.`));
       }
       if (step.kind === "fainted" && step.fainted) {
         const enemy = enemies.find((e) => e.id === step.enemyId);
         const dealtSoFar = session.history.slice(0, r.turn ?? undefined).reduce((s, turn) => s + (turnDamage(turn)[step.enemyId] ?? 0), 0);
         if (enemy?.maxHp && dealtSoFar < enemy.maxHp) notes.push(`${enemy.label} wouldn't have fainted yet: ${Math.floor((dealtSoFar / enemy.maxHp) * 100)}% of its HP is gone.`);
       }
-      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0), turn: r.turn, waited: r.waited, luck: r.luck };
+      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0), turn: r.turn, waited: r.waited, luck: r.luck, over: r.over };
     }),
   };
 }

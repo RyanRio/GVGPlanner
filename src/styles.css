@@ -1086,7 +1086,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .rot-title input { min-width: 0; padding: 2px 6px; margin-left: -7px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--ink); font-family: var(--font-serif); font-size: 1.15rem; }
 .rot-title input:hover, .rot-title input:focus { border-color: var(--line-strong); background: var(--surface); }
 .rot-title select { padding: 1px 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
-.rot-enemies { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rot-enemies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .rot-enemies small { display: inline; }
 .rot-enemy { display: grid; min-width: 0; align-content: start; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .rot-enemy.targeted { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -1094,6 +1094,30 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .rot-enemy > .rot-marks, .rot-enemy > .damage-figure { padding: 0 12px 10px; }
 .rot-target { display: grid; width: 100%; min-width: 0; grid-template-columns: 1fr auto; gap: 6px; align-items: baseline; padding: 10px 12px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rot-target .hp-bar { grid-column: 1 / -1; display: block; width: 100%; }
+.rot-target .hp-track, .rot-target > small { grid-column: 1 / -1; }
+/* Health left: the fill ends at the average, the error bar spans the low and high rolls. */
+.hp-left { font-variant-numeric: tabular-nums; }
+.hp-left small { display: inline; }
+.hp-track { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--surface-3); }
+.hp-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--ok); }
+.hp-range { position: absolute; top: -2px; bottom: -2px; min-width: 2px; border: solid var(--ink); border-width: 0 1.5px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 1.5px no-repeat; }
+.hp-list { display: grid; align-content: start; gap: 6px; min-width: 0; font-size: 0.82rem; }
+.hp-list ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.hp-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; min-width: 0; }
+.hp-list .hp-left { text-align: right; }
+.hp-list .hp-track { grid-column: 1 / -1; }
+.rot-steps .hp-list { padding: 4px 8px 8px; }
+.rot-steps .hp-list ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rot-steps .hp-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; }
+.rot-steps .hp-list .hp-left { text-align: left; }
+.rot-steps .hp-list small { display: block; font-size: 0.72rem; }
+.rot-steps .hp-list .hp-track { grid-row: 2; }
+.hp-list .down { color: var(--muted); }
+.faint-choice { margin: 0; padding: 6px 12px 12px; border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); }
+.faint-choice legend { padding: 0 4px; font-weight: 600; }
+.faint-choice button { min-height: 44px; }
+.faint-choice small { display: block; color: inherit; font-weight: 400; }
+.rot-next { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .rot-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.78rem; }
 .rot-state { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 16px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .rot-state > span:not(.badge) { display: grid; line-height: 1.25; }
@@ -1217,6 +1241,12 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .step-more > .button-row { padding: 6px 10px 0; }
 .step-more > .button-row .ghost-button { padding: 5px 10px; font-size: 0.82rem; }
 .tl-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tl-main { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: start; gap: 16px; }
+.tl-start > .hp-list ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tl-then { padding-top: 4px; border-top: 1px dashed var(--line-strong); color: var(--muted); font-size: 0.76rem; }
+.tl-open h4 { margin: 4px 0 0; font-size: 0.86rem; }
+.tl-open h4 small { font-weight: 400; }
+.tl-open .hp-list { max-width: 480px; }
 .tl-tiles > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tl-tiles > li > :last-child { flex: 1; }
 .tl-tiles > .after-lost { grid-column-start: 1; }
@@ -1264,11 +1294,12 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .team-rotations button:hover { border-color: var(--accent); }
 .team-rotations strong { font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) {
+  .tl-main { grid-template-columns: minmax(0, 1fr) 170px; }
   .tl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rot-editor { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  .rot-enemies { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; }
+  .rot-enemies { gap: 6px; }
   .rot-target { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 8px 6px; }
   .rotation-run { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rotation-team { display: flex; align-items: center; gap: 8px; }
@@ -1284,7 +1315,13 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
   .rot-row-bar { grid-column: 1 / -1; grid-row: 2; }
   .rot-row-levels { grid-column: 1 / -1; grid-row: 3; }
   .tl-row, .tl-start { padding: 10px; }
+  .tl-main { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .tl-tiles { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tl-row .hp-list ul, .tl-start .hp-list ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .tl-row .hp-list li { grid-template-columns: minmax(0, 1fr); gap: 3px; align-content: start; }
+  .tl-row .hp-list .hp-left { text-align: left; }
+  .tl-row .hp-list .hp-left small { display: block; }
+  .tl-row .hp-list .hp-track { grid-row: 2; }
   .tl-split, .tl-attack .ghost-button, .step-more > .button-row .ghost-button { min-height: 44px; }
   .step-handle { width: 44px; min-height: 44px; }
   .step-more { padding-left: 0; }

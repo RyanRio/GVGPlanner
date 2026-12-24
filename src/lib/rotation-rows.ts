@@ -2,6 +2,7 @@
 // row ends in. States and countdown come from the engine. Where the enemies attack does NOT: the engine has no clock and no enemy
 // turns, so rows follow the rule in `usualRows`, or what a planner set by hand.
 import type { BattleSession, SessionBattle, SessionEnemy, SessionPairState, SessionTurn } from "@battleplanner/engine";
+import { healthOf, startHealth, type EnemyHealth, type TurnHealth } from "./enemy-health";
 import { GEAR_TYPE_NAMES } from "../../shared/gear-sets.mjs";
 
 /** The most actions before the enemies attack: a quad queue, so a sync move and three more. */
@@ -260,7 +261,7 @@ export const startCountdown = (battle: SessionBattle) => ({ from: FULL_COUNTDOWN
 export const syncCountdownReasons = (turn: Pick<SessionTurn, "before" | "after">) => reasons(turn.after.history.slice(turn.before.history.length), /^first-sync:countdown:(.+):(\d+)$/);
 
 /* ---------- the timeline ---------- */
-export interface TimelineStep { index: number; turn: SessionTurn | null; /** The enemies' attack right before this step is lost to flinching. */ lostBefore: boolean }
+export interface TimelineStep { index: number; turn: SessionTurn | null; /** The enemies after it. */ after: TurnHealth | null; /** Enemies it brought down. */ downed: string[]; /** The enemies' attack right before this step is lost to flinching. */ lostBefore: boolean }
 export interface TimelineRow {
   steps: TimelineStep[];
   /** Countdown at the start, then before and after each sync move, then at the end. */
@@ -268,8 +269,10 @@ export interface TimelineRow {
   buffs: [number, number];
   damage: number;
   state: EffectLine[];
+  /** What the enemies have left at its end. */
+  health: EnemyHealth[];
 }
-export interface Timeline { rows: TimelineRow[]; /** The rows the rule gives. */ usual: number[]; starts: number[]; /** The step before which the enemies stop flinching. */ flinchEnd: number; start: { state: EffectLine[]; countdown: ReturnType<typeof startCountdown> } }
+export interface Timeline { rows: TimelineRow[]; /** The rows the rule gives. */ usual: number[]; starts: number[]; /** The step before which the enemies stop flinching. */ flinchEnd: number; start: { health: EnemyHealth[]; state: EffectLine[]; countdown: ReturnType<typeof startCountdown> } }
 
 /** Conditions that are over at a step although the engine still has them. */
 export const hiddenAt = (step: number, flinchEnd: number): ReadonlySet<string> => new Set(step >= flinchEnd ? ["status:Flinching"] : []);
@@ -278,6 +281,8 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
   const pairIds = session.builds.map((b) => b.pair.id);
   const baseForms = Object.fromEntries(session.builds.map((b) => [b.pair.id, b.pair.baseForm]));
   const turns = steps.map((s) => (s.turn === null ? null : session.history[s.turn] ?? null));
+  const health = healthOf(session), full = startHealth(session);
+  let left = full;
   const usual = usualRows(rowSteps(steps.map((s, i) => ({ kind: s.kind, turn: turns[i]! }))));
   const starts = custom ? [...custom] : usual.starts;
   const opening: Snapshot = { battle: session.initialBattle, enemies: session.initialEnemies };
@@ -290,6 +295,11 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
     const own = Array.from({ length: to - from }, (_, k) => from + k);
     const countdown = [before.battle.syncCountdown];
     let last = countdown[0]!;
+    const played = own.map((index): TimelineStep => {
+      const at = steps[index]!.turn, after = at === null ? null : health[at] ?? null, was = left;
+      if (after) left = after.health;
+      return { index, turn: turns[index] ?? null, after, downed: left.filter((e, i) => e.down && !was[i]!.down).map((e) => e.label), lostBefore: index > from && usual.lost.includes(index) };
+    });
     for (const i of own) {
       const turn = turns[i];
       if (!turn) continue;
@@ -299,12 +309,12 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
     }
     if (last !== countdown.at(-1)) countdown.push(last);
     return {
-      steps: own.map((index) => ({ index, turn: turns[index] ?? null, lostBefore: index > from && usual.lost.includes(index) })), countdown,
+      steps: played, countdown, health: left,
       buffs: [before.battle.syncBuffRanks, now.battle.syncBuffRanks], damage: own.reduce((s, i) => s + steps[i]!.damage, 0),
       state: stateLines(now, before, pairIds, baseForms, hiddenAt(to - 1, flinchEnd)),
     };
   });
-  return { rows, usual: usual.starts, starts, flinchEnd, start: { state: stateLines(opening, opening, pairIds, baseForms), countdown: startCountdown(session.initialBattle) } };
+  return { rows, usual: usual.starts, starts, flinchEnd, start: { health: full, state: stateLines(opening, opening, pairIds, baseForms), countdown: startCountdown(session.initialBattle) } };
 }
 
 /** The row starts after splitting before a step, or joining a step's row with the one above. */

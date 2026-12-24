@@ -25,6 +25,7 @@ import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { RotationCompare } from "./RotationCompare";
 import { RotationTimeline } from "./RotationTimeline";
 import type { OpenedRotation } from "./Simulator";
+import { HealthBar, HealthFigure } from "./HealthList";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -33,7 +34,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : (e as { messag
 const list = new Intl.ListFormat("en-US");
 const isRun = (r: MaxResult | undefined): r is MaxRun => Boolean(r && "session" in r);
 const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.enemies.length - 1) : 0);
-const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skipped").length;
+const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skipped" && !s.over).length;
+const unneeded = (run: MaxRun) => run.steps.filter((s) => s.over).length;
 const usedActions = (run: MaxRun) => run.played.filter((s, i) => s.kind === "action" && run.steps[i]!.status === "done").length;
 
 export default function Rotations({ challenge, exported, circuit, circuitCount, onSelectBattle, slot, templates, typeCatalog, simulations, members, catalog, access, isAdmin, pick, onPicked, onChanged, onEdit }: {
@@ -246,19 +248,17 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
       {!run ? <p className="helper">Working out the damage…</p> : !isRun(run) ? <p className="warning">{run.error}</p> : (
         <>
           <div className="rot-enemies">
-            {run.figures.map((e) => (
-              <article key={e.label} className="rot-enemy">
-                <div className="rot-target">
-                  <strong>{e.label}</strong>
-                  <span>{formatDamage(e.mean)}{e.maxHp ? <small> of {formatDamage(e.maxHp)}</small> : null}</span>
-                  {e.maxHp ? <span className="hp-bar" aria-label={`${Math.round((e.mean / e.maxHp) * 100)}% of its HP`}><span style={{ width: `${Math.min(100, (e.mean / e.maxHp) * 100)}%` }} /></span> : null}
-                </div>
+            {run.health.map((e) => (
+              <article key={e.id} className="rot-enemy">
+                <div className="rot-target"><strong>{e.label}</strong><HealthFigure enemy={e} /><HealthBar enemy={e} />{e.maxHp && <small>of {formatDamage(e.maxHp)} at the end</small>}</div>
               </article>
             ))}
           </div>
           <ul className="rotation-conditions">
             {notes!.needs && <li>{notes!.needs}.</li>}
             {notes!.luck && <li>{notes!.luck}.</li>}
+            {source.known?.chain.run === "next" && <li>Shown with the enemies at full health, so the damage of the run before isn't taken off.</li>}
+            {unneeded(run) > 0 && <li>Every enemy is down before the last {count(unneeded(run), "step")}, so {unneeded(run) === 1 ? "it isn't" : "they aren't"} counted.</li>}
             {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
             {source.known && (saved ? <li>{editedText(saved)}, so it differs from the order the site came with.</li> : <li>{source.known.note}</li>)}
             {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}

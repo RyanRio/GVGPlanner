@@ -1,6 +1,7 @@
 // A rotation as a vertical timeline: a card per stretch between two enemy attacks (lib/rotation-rows.ts), with its actions side by
 // side, what each one changed and spent, and the state the card ends in. Where the enemies attack is a rule, so the breaks can be moved.
 import { useMemo, useState } from "react";
+import { HealthList } from "./HealthList";
 import { TeamPreview } from "./TeamPreview";
 import type { MaxRun } from "./lib/max-rotation";
 import { formatDamage } from "./lib/damage-log";
@@ -88,6 +89,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
       <div className="tl-start">
         <strong>Start</strong>
         <span className="tl-cd" title="Sync countdown">Sync CD {countdown.to}{countdown.to !== countdown.from && <small> = {countdown.from}{countdown.reasons.map((r) => ` − ${r.less} ${r.name.replace(/^Debut: .*/, "Debut")}`).join("")}</small>}</span>
+        <HealthList health={timeline.start.health} title="Enemy health" />
         {lines(state, SHOWN.line)}
       </div>
       <ol className="tl-rows">
@@ -102,7 +104,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
                 <span className="tl-buffs">Sync buffs {row.buffs[0] === row.buffs[1] ? row.buffs[1] : row.buffs.join(" → ")}</span>
                 <span className="tl-damage">{row.damage > 0 ? formatDamage(row.damage) : ""}</span>
               </header>
-              <Tiles row={row} render={(step, k) => (
+              <div className="tl-main"><Tiles row={row} render={(step, k) => (
                 <Tile step={step} run={run} catalog={catalog} pairIds={pairs.map((p) => p.id)} baseForms={baseForms} nameOf={nameOf} best={best} open={open === step.index} editing={editing} dragged={drag?.step === step.index}
                   grip={editing && run.played.length > 1 ? { ...handle(step.index), onKeyDown: (e) => {
                     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -112,12 +114,16 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
                     window.requestAnimationFrame(() => document.getElementById(id)?.focus());
                   } } : null}
                   onToggle={() => setOpen(open === step.index ? null : step.index)} onSplit={editing && k > 0 ? () => setDraft(toggleRow(draft, step.index)) : null} />
-              )} />
-              {row.steps.map(({ index, turn }) => open === index && turn && (
+              )} /><HealthList health={row.health} title="Health left after this row" /></div>
+              {row.steps.map(({ index, turn, after }) => open === index && turn && (
                 <div key={index} id={`tl-step-${index}`} className="tl-open">
-                  <p><strong>After {run.played[index]!.label}</strong>
+                  <p><strong>{run.played[index]!.label}</strong>
                     {turn.perEnemy.length > 0 && <span>{Object.entries(turnDamage(turn)).map(([id, d]) => `${run.session.enemies.find((e) => e.id === id)?.label ?? id} ${formatDamage(d)}`).join(" · ")}</span>}
                     {turn.action.kind === "sync" && <span>Sync CD back to 9{syncCountdownReasons(turn).map((x) => ` − ${x.less} ${x.name}`).join("")}</span>}</p>
+                  <h4>{turn.perEnemy.length > 0 ? "Active when it hit" : "Active when it was used"}</h4>
+                  {lines(stateLines({ battle: turn.before, enemies: turn.enemiesBefore }, { battle: turn.before, enemies: turn.enemiesBefore }, pairs.map((p) => p.id), baseForms, hiddenAt(index, timeline.flinchEnd)), Infinity)}
+                  <h4>Afterwards{" "}<small>New or changed effects are colored.</small></h4>
+                  {after && turn.perEnemy.length > 0 && <HealthList health={after.health} />}
                   {lines(stateLines({ battle: turn.after, enemies: turn.enemiesAfter }, { battle: turn.before, enemies: turn.enemiesBefore }, pairs.map((p) => p.id), baseForms, hiddenAt(index, timeline.flinchEnd)), Infinity)}
                   {developer && <p className="helper">Gauge {turn.before.moveGauge} → {turn.after.moveGauge}. {turn.range ? `Damage ${formatDamage(turn.range[0])} to ${formatDamage(turn.range[1])}. ` : ""}{turn.outcomes.join("; ")}</p>}
                 </div>
@@ -179,11 +185,13 @@ function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, edit
         {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : null}
         <span className="tl-move">{sync && <b>Sync</b>}{played.label.replace(/ → .*$/, "")}{target && <small>on {target}</small>}</span>
         <span className="tl-figures">
-          <strong>{result.status === "skipped" ? <span className="rot-bad">Not possible</span> : result.damage > 0 ? formatDamage(result.damage) : ""}</strong>
+          <strong>{result.over ? <span className="muted-text">Not needed</span> : result.status === "skipped" ? <span className="rot-bad">Not possible</span> : result.damage > 0 ? formatDamage(result.damage) : ""}</strong>
           {turn && played.kind === "action" && <small title="Sync countdown after this action">CD {turn.after.syncCountdown}</small>}
         </span>
       </span>
       {spent.length > 0 && <span className="tl-fx"><small>Used</small>{spent.map((e) => <Chip key={e.key} effect={e} kind="spent" />)}</span>}
+      {(shown.length > 0 || step.downed.length > 0) && <span className="tl-then">Then{spent.length > 0 || (turn?.perEnemy.length ?? 0) > 0 ? ", after the hit" : ""}</span>}
+      {step.downed.length > 0 && <span className="tl-fx"><strong>{step.downed.join(", ")} down</strong></span>}
       {shown.map((l) => <span key={`${l.side}${l.who}`} className="tl-fx"><small>{nameOf(l)}</small>{l.effects.map((e) => <Chip key={e.key} effect={e} kind={`${l.side} new`} />)}</span>)}
       {hidden > 0 && <small>+{hidden} more</small>}
       {result.luck.map((l) => <small key={l} className="tl-note">Counts on a {l}</small>)}
