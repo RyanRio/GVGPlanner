@@ -72,7 +72,7 @@ test("the worker writes it as the site does", { skip: findBattlePlannerRoot() ? 
   const [entry] = rotationEntries(starters);
   const names = Object.fromEntries(catalog.map((p) => [p.id, p.label.split(" & ")[0]]));
   const texts = await writeRotations({ runs: entry.runs, builds: [], names });
-  assert.match(texts[0], /^Blue Discharge, Red I Better Go!\n\nBlue sync, Hilbert Wildbolt Storm \(1 SMUN\), .*\n\nRed sync, Hilbert A Path to Victory! on Red, .*Red Glorious Thunder \(9 SMUN\)$/);
+  assert.match(texts[0], /^Blue Discharge, Red TM \(I Better\)\n\nBlue sync, Hilbert Wildbolt \(1 SMUN\), .*\n\nRed sync, Hilbert TM \(Path on Red\), .*Red Glorious \(9 SMUN\)$/);
   assert.match(texts[1], /^Juliana sync/);
   await assert.rejects(writeRotations({ runs: [{ ...entry.runs[0], recipe: {} }], builds: [], names }), /without its steps/);
 });

@@ -60,7 +60,7 @@ The date and the opt-in list are kept on the bot host in `bot/state/datamine.jso
 
 `/rotation`: a menu of the gym's saved rotations (those for every Gym Battle, then the current one's). Picking one shows it as text, only to you; **Post in this channel** posts it for everyone. A chain such as a conga shows its first run and its next runs.
 
-- The text is the site's *Copy as text*: a new line for every enemy attack, an empty line before each sync move, and in brackets the Special, Physical or Sync Moves Up Next (SMUN, PMUN, SyMUN) a hit uses, with every pair at full investment.
+- The text is the site's *Copy as text*: a new line for every enemy attack, an empty line before each sync move, attacks by their first word, trainer moves as TM, and in brackets the Special, Physical or Sync Moves Up Next (SMUN, PMUN, SyMUN) a hit uses, with every pair at full investment.
 - Needs the `vendor/battleplanner` checkout, Node 23.6 or newer, and the migration `20261224220000_bot_reads_rotations.sql`.
 
 ### Builds and the team library
