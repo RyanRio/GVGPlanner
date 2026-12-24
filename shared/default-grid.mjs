@@ -2,7 +2,7 @@
 // makes a better one. Damage dealers get the grid that raises their sync move and best move most (BattlePlanner's engine, prepared as in
 // shared/ideal-damage.mjs); other pairs get the cells that help the team, rated by simple rules. See docs/DEFAULT-BUILDS.md.
 // Pure: BattlePlanner's engine and data are passed in as `kit`.
-import { attacksOf, blankBuild, DEFAULT_SETUP, evaluateIdeal, maxedBuild, moveTiming } from "./ideal-damage.mjs";
+import { attacksOf, battleAttacks, bestMoves, blankBuild, DEFAULT_SETUP, evaluateIdeal, maxedBuild, preparedState } from "./ideal-damage.mjs";
 import { isFreeCell, pruneSelection } from "./sync-grid.mjs";
 import { newBuild } from "./member-builds.mjs";
 
@@ -54,13 +54,12 @@ export function defaultGrid(kit, pair, { category = null, moveLevel = 5 } = {}) 
     const setup = { ...DEFAULT_SETUP, awakening: 0 };
     const team = [maxedBuild(pair, setup), blankBuild(pair, setup), blankBuild(pair, setup)].map((b) => ({ ...b, moveLevel }));
     const evaluate = (a, cells, only) => evaluateIdeal(kit, [{ ...team[0], selectedGridCellIds: cells }, team[1], team[2]], a.move, a.setup, { ...a.state, only });
-    const strongest = (attack) => attacksOf(pair, attack).map((move) => {
-      const a = { move, setup: { ...setup, attack }, state: { afterFirstSync: attack === "move" && moveTiming(move).after } };
+    const prepared = (attack) => battleAttacks(kit, pair, attack).map((entry) => {
+      const a = { ...entry, setup: { ...setup, attack }, state: preparedState(attack, entry) };
       const plain = evaluate(a, [], null);
-      return { ...a, plain: plain.max, only: { field: plain.field, status: plain.status } };
-    }).reduce((a, b) => (a && a.plain >= b.plain ? a : b), null);
-    const sync = strongest("sync"), move = strongest("move");
-    const chosen = [...(sync ? [{ ...sync, weight: 1 }] : []), ...(move ? [{ ...move, weight: MOVES_PER_SYNC }] : [])];
+      return { ...a, plain: plain.max, only: { field: plain.field, status: plain.status, form: plain.form } };
+    });
+    const chosen = [...bestMoves(prepared("sync"), 1, (a) => a.plain), ...bestMoves(prepared("move"), MOVES_PER_SYNC, (a) => a.plain)].map((x) => ({ ...x.attack, weight: x.uses }));
     attacks = chosen.map((a) => a.move.name);
     const damage = (cells) => chosen.reduce((sum, a) => sum + a.weight * evaluate(a, cells, a.only).max, 0);
     const base = damage([]);

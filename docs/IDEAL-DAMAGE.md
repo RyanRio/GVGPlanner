@@ -36,10 +36,23 @@ Supereffective ↑ Next often comes from a move with a single use. Both rows ass
 - The team is searched for the strongest move, at the moment it is best prepared: after the pair's own sync where the move still works then. The usual
   teams are not used, because they are picked for syncs.
 - A move that takes another one's place after that one is used is listed too (Red (1996)'s Glorious Thunder, once The Original Thunder has been used).
-  Moves a pair only has in another form, such as Tera Blasts and Mega forms' moves, aren't listed yet. The player ranking and default grids still count only the
-  moves a pair starts with.
 - A move is assumed to be active. One that needs the pair's own sync or Mega Evolution first has no "Before" bar; one that needs a max move is left out.
 - The number of uses is on the card. A chance of extra power (Almighty Energy Ball: 50% chance of 50% more) is named but not counted.
+
+## Forms
+
+`battleForms` works out which form a pair fights in, from the engine's rules for its passives and from its moves' texts. `battleAttacks` lists every attack
+of those forms:
+
+- Pairs that Sync Terastallize on entry (Dendra, Kieran & Hydrapple) are in that form from the start, with its passives, the ×1.5 on moves of their Tera
+  type, and their Tera Blast. Pairs that do so with their first sync move (Anniversary Florian) get these after it.
+- Mega Evolution comes with the pair's own sync move. Mega forms' moves only count after it, and the moves they replace only before it.
+- Terapagos is in Terastal Form from the start and in Stellar Form after its first sync move.
+- Champion Calem's and Serena's Greninja have both of their sync moves. A pair that picks its form with a move (Deoxys) gets the best one for each attack.
+- Partners are in the forms they have after their sync moves, and what those forms' moves and passives set up counts for the team.
+
+Not counted: Giovanni & Mewtwo's and Zinnia & Rayquaza's Mega forms (their sync move's text doesn't mention Mega Evolution and the simulator doesn't apply
+it), forms that need a max move, and Klara & Slowbro's physical Shell Side Arm.
 
 ## Power boosts
 
@@ -84,7 +97,8 @@ Builds & Damage › Damage check opens on the same prepared state (`runIdealChec
 
 Everyone who has all three pairs is ranked beside it (`src/PlayerRanking.tsx`) by one figure (`teamScore` in `shared/team-forecast.mjs`): one sync plus two of
 the best move from each damage dealer, at average rolls, on every opponent hit (the bar splits center and sides). A team has a second damage dealer when
-that pair does at least two thirds of the best one's damage with every pair at 5/5, like Arc Suit Brock (one target) with Perrin (all three). The Pair
+that pair does at least two thirds of the best one's damage with every pair at 5/5, like Arc Suit Brock (one target) with Perrin (all three). When a move takes the best one's
+place after its use, each counts once: The Original Thunder and Glorious Thunder. The Pair
 Catalog doesn't decide it: it lists Perrin as a support. The sides are taken to have the center's defenses and passives. A team with two damage
 dealers is credited with twice the attacks, so it compares players on one team better than teams with each other. Up to three players can be pinned and compared attack by attack. "Team by player" (`?tool=grid`,
 `src/TeamPlayerGrid.tsx`) shows the same figure for all of a leader's attack teams. Each player gets their own default build and gear, else the gym's.

@@ -19,7 +19,7 @@ export function resultText(result) {
 }
 /** The bars of one attack: [label, result]. A move the pair's own sync doesn't change needs only one. */
 export function barsOf(row) {
-  if (row.attack.kind === "sync") return [["First sync", row.first], ["Later syncs", row.later]];
+  if (row.attack.kind === "sync") return [["First sync", row.first], ["Later syncs", row.later]].filter(([, result]) => result);
   if (row.first && row.later && row.first.min === row.later.min && row.first.max === row.later.max) return [["Any time", row.first]];
   return [["Before own sync", row.first], ["After own sync", row.later]].filter(([, result]) => result);
 }
