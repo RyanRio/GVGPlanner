@@ -12,7 +12,7 @@ With several rules on one leader, a member's figure is the average over those ci
 
 ## A member's figure for a leader
 
-1. **Investment.** For every on-type team the member can field, BattlePlanner's engine works out one prepared sync move plus two uses of the best move,
+1. **Investment.** For every on-type team the member can field, BattlePlanner's engine works out one prepared sync move plus two of the best moves (none more often than its MP allows),
    on the center, for each of the team's one or two damage dealers (chosen as in the Damage check), at the member's own move levels (6 to 10 = superawakening). Prepared means the state of the bot's `/compare` card
    ([IDEAL-DAMAGE.md](IDEAL-DAMAGE.md)). EX and EX role are taken as given; saved builds and gear are not used. An open place in a two-pair team brings nothing.
 2. **Recorded damage.** Where a team has recorded runs or a manual estimate, the recorded center damage belongs to the levels of the members who ran it,

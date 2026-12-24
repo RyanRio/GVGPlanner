@@ -96,11 +96,23 @@ Builds & Damage › Damage check opens on the same prepared state (`runIdealChec
 - Every attack of all three pairs. "Always caps from" is shown up to 20 sync buffs.
 
 Everyone who has all three pairs is ranked beside it (`src/PlayerRanking.tsx`) by one figure (`teamScore` in `shared/team-forecast.mjs`): one sync plus two of
-the best move from each damage dealer, at average rolls, on every opponent hit (the bar splits center and sides). A team has a second damage dealer when
-that pair does at least two thirds of the best one's damage with every pair at 5/5, like Arc Suit Brock (one target) with Perrin (all three). When a move takes the best one's
-place after its use, each counts once: The Original Thunder and Glorious Thunder. The Pair
+the best moves from each damage dealer, at average rolls, on every opponent hit (the bar splits center and sides). A team has a second damage dealer when
+that pair does at least two thirds of the best one's damage with every pair at 5/5, like Arc Suit Brock (one target) with Perrin (all three). The Pair
 Catalog doesn't decide it: it lists Perrin as a support. The sides are taken to have the center's defenses and passives. A team with two damage
 dealers is credited with twice the attacks, so it compares players on one team better than teams with each other. Up to three players can be pinned and compared attack by attack. "Team by player" (`?tool=grid`,
 `src/TeamPlayerGrid.tsx`) shows the same figure for all of a leader's attack teams. Each player gets their own default build and gear, else the gym's.
+
+The same rule picks the two moves for every pair, here, in the role suggestions and for default grids (`bestMoves` and `usesOf` in `shared/ideal-damage.mjs`);
+nothing is set for a pair or move by name:
+
+- A move counts at most as often as its MP allows. The rest goes to the pair's next best move. A move without MP can count twice.
+- MP the pair certainly gets back is added, read from its passives, superawakening and the build's grid: by using the move ("1st Move: Restore MP 1") or by its
+  own sync move ("Team S-Move: Restore B-Move MP 9"), the latter only for a move it already has before that sync move. Arc Suit Brock has one Almighty Stone Edge
+  up to 3/5 and two from 4/5, where a free grid cell restores it.
+- Not added: chances (MP Refresh) and MP restored by some other action, such as a trainer move or a terrain.
+- A move that takes another one's place after its use (`replaces` with no form in the pair data) counts only after that one, which counts once. Today only The
+  Original Thunder and Glorious Thunder are like that.
+- Every use is valued at the moment the move is best prepared, also one that would come before the sync move.
+- The role suggestions choose the moves before they pick a grid, so MP cells there count only when they are free.
 
 "Conditions: Battle start" shows the first action of the battle instead, with the enemy state entered by hand.

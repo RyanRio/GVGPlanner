@@ -12,7 +12,7 @@ import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 
 export const MOST_PINS = 3;
-export const SCORE_TEXT = `one sync and ${MOVES_PER_SYNC} of the best move from each damage dealer, on all three opponents`;
+export const SCORE_TEXT = `one sync and ${MOVES_PER_SYNC} of the best moves from each damage dealer (no move more often than its MP allows), on all three opponents`;
 export interface RankedPlayer extends PlayerInput { member: ImportedMember }
 type Battle = Pick<IdealCheckInput, "unit" | "battle" | "syncBuffs">;
 

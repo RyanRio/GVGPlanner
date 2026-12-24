@@ -6,7 +6,7 @@ A default build is a normal `gym_member_builds` row without a member, so everyth
 
 `shared/default-grid.mjs` works the grid out for 5/5 (70 energy):
 
-- **Damage dealers** get the grid that raises one sync move plus two uses of the best move most, with BattlePlanner's engine, the prepared state of `docs/IDEAL-DAMAGE.md`, no partners and no superawakening. Attacks of the pair's other forms count (`docs/IDEAL-DAMAGE.md`, Forms), and a move that takes the best one's place after its use has the second use. Left-over energy goes to whatever else helps.
+- **Damage dealers** get the grid that raises one sync move plus two of the best moves most, with BattlePlanner's engine, the prepared state of `docs/IDEAL-DAMAGE.md`, no partners and no superawakening. Attacks of the pair's other forms count (`docs/IDEAL-DAMAGE.md`, Forms), and no move counts more often than its MP allows: the next best one has the second use then. Left-over energy goes to whatever else helps.
 - **Support pairs** get cells by rough rules: effects for the whole team first, then move gauge and MP, then rebuffs and effects on opponents, then healing and protection. These need a person's check, and the build's note says so.
 
 The Pair Catalog decides which of the two a pair is; a pair it doesn't list goes by its role.

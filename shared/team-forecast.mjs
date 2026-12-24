@@ -1,9 +1,9 @@
 // What a member's own investment does to a saved team's damage: its damage dealers with everything prepared (shared/ideal-damage.mjs),
 // at the move levels the member has. Used to compare members and teams with each other, never as the damage a run will do.
 // Pure: BattlePlanner's engine and data are passed in as `kit`. See docs/ROLE-ALLOCATION.md.
-import { battleAttacks, bestMoves, blankBuild, DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, maxedBuild, preparedState } from "./ideal-damage.mjs";
+import { battleAttacks, bestMoves, blankBuild, DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, maxedBuild, preparedState, usesOf } from "./ideal-damage.mjs";
 
-/** Uses of a damage dealer's best move counted next to one sync move. A move that takes its place after the first use has the second one. */
+/** Moves of a damage dealer counted next to one sync move: its best one, and the next best once that one's uses are spent (bestMoves). */
 export const MOVES_PER_SYNC = 2;
 /** A second pair counts as a damage dealer from this share of the best one's damage; supports with an attack of their own stay below it. */
 const SECOND_DEALER = 2 / 3;
@@ -33,7 +33,7 @@ function pairDamage(kit, builds, index, given, counted = () => true) {
   const damageOf = (kind) => battleAttacks(kit, builds[index].pair, kind).filter(counted).map((entry) => {
     const result = evaluateIdeal(kit, team, entry.move, { ...SETUP, ...given, attack: kind }, preparedState(kind, entry));
     const each = average(result), sides = each * (result.evaluation.targetsHit - 1);
-    return { ...entry, center: each, sides, total: each + sides };
+    return { ...entry, limit: usesOf(kit, team[0], entry), center: each, sides, total: each + sides };
   });
   const used = [...bestMoves(damageOf("sync"), 1, (a) => a.total), ...bestMoves(damageOf("move"), MOVES_PER_SYNC, (a) => a.total)];
   const count = (part) => sumOf(used, (x) => x.uses * x.attack[part]);
@@ -57,7 +57,7 @@ function countedPairs(scores, dealers, value) {
 }
 
 /**
- * Center damage of one prepared sync move plus MOVES_PER_SYNC of the best move, by each of the team's damage dealers. `members` = [{ pair, level }],
+ * Center damage of one prepared sync move plus MOVES_PER_SYNC of the best moves, by each of the team's damage dealers. `members` = [{ pair, level }],
  * one to three pairs. null when none of them has an attack that counts. Grids: the best for the attack at that move level.
  */
 export function forecastTeam(kit, members, battle) {
@@ -75,7 +75,7 @@ export function forecastTeam(kit, members, battle) {
   const candidates = members.map((focal, index) => {
     const builds = ledBy(own, index);
     const attacks = (kind) => battleAttacks(kit, focal.pair, kind).filter(counts(battle)).map((entry) => {
-      const attack = { ...entry, focal, builds, setup: { ...SETUP, attack: kind, target }, state: preparedState(kind, entry) };
+      const attack = { ...entry, limit: usesOf(kit, builds[0], entry), focal, builds, setup: { ...SETUP, attack: kind, target }, state: preparedState(kind, entry) };
       const plain = evaluate(attack, []);
       return { ...attack, plain: average(plain), only: { field: plain.field, status: plain.status, form: plain.form } };
     });
@@ -99,7 +99,7 @@ export function forecastTeam(kit, members, battle) {
 
 /**
  * What a team as it is (levels, grids and gear of `builds`) does to `setup.target` with everything prepared: one sync move plus MOVES_PER_SYNC of the
- * best move, by each of its damage dealers, on every opponent hit. Average rolls, each hit cut to the cap. A move counts at the moment it is best
+ * best moves, by each of its damage dealers, on every opponent hit. Average rolls, each hit cut to the cap. A move counts at the moment it is best
  * prepared, and the sides are taken to be like the target.
  */
 export function teamScore(kit, builds, given = {}) {
