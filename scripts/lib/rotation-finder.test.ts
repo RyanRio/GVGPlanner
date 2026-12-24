@@ -21,16 +21,16 @@ const GRIDS: Record<string, number[]> = {
 };
 
 /** A Grass leader, one ticket; `hp` is the center's, circuit 4 unless given. */
-async function start(rotation: KnownRotation, ownBuilds = false, hp = 7_983_360) {
+async function start(rotation: KnownRotation, ownBuilds = false, hp = 7_983_360, weakness = "Grass", syncDamagePercent = 4) {
   const slots = await Promise.all(rotation.pairIds.map(async (pairId) => {
     const pair = await kit!.loadPair(kit!.crosswalk([pairId]).byGvgId.get(pairId)!);
     const base = Math.floor(pair.grid[0]!.cellId / 1000) * 1000;
     return { pairId, label: pairId, roster: atLevel(null, pairId, "superawakening" in pair ? 10 : 5) as ImportedPair,
       build: { ...newBuild(pairId, null, "Gym build"), isDefault: true, luckySkillId: 13016403, gridCellIds: (GRIDS[pairId] ?? []).map((c) => base + c),
-        gear: { attack: 0, specialAttack: 100, moveDamagePercent: 20, syncDamagePercent: 4 } } };
+        gear: { attack: 0, specialAttack: 100, moveDamagePercent: 20, syncDamagePercent } } };
   }));
   const unit = (position: "center" | "sides", hp: number): ExportUnit => ({ position, hp, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300,
-    weakness: "Grass", focus: null, passives: [], adjustments: [], damageReduction: null });
+    weakness, focus: null, passives: [], adjustments: [], damageReduction: null });
   const units = [unit("center", hp), unit("sides", hp / 2)];
   const battle: SimulationBattle = { center: units[0]!, side: units[1]!, battle: { rule: null, units }, opponentCount: 3, setup: knownEnemySetup(rotation, {}), tickets: 1,
     ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }] };
@@ -71,6 +71,15 @@ test("later grass runs start with Kieran's rebuff and do more damage", { skip },
   const sync = [first!, next!].map((s) => Object.values(turnDamage(s.history.filter((turn) => turn.action.kind === "sync")[1]!)));
   assert.equal(sync[0]!.length, 3);
   sync[0]!.forEach((damage, i) => assert.ok(sync[1]![i]! > damage * 1.2, `${damage} ${sync[1]![i]}`));
+});
+
+test("Kieran's first sync is Ryan's PoMaTools calculation (2026-12-24), where Grass is neutral", { skip }, async () => {
+  const conga = named("Grass conga, first run");
+  const opened = await start(conga, false, 7_983_360, "Electric", 20);
+  const { session } = replayRotation(kit!.engine, opened, knownSteps(kit!.engine, opened, conga).slice(0, 5));
+  const sync = kit!.engine.previewAction(session, session.actions.find((a) => a.kind === "sync" && a.actorPairId === session.history[0]!.action.actorPairId)!);
+  const { rolls, movePower, attack, defense } = sync.damage!.damage;
+  assert.deepEqual([movePower, attack, defense, rolls[0]!.damage, rolls.at(-1)!.damage], [4784, 1513, 64, 1_178_999, 1_309_999]);
 });
 
 test("the grass conga brings everyone down in circuits 5 and 6 too", { skip }, async () => {
