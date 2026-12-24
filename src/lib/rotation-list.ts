@@ -2,7 +2,7 @@
 // damage means for a planner. Pure and without the engine, so the Teams page can list them too; the damage at full investment
 // comes from max-rotation.ts.
 import { gearTypeName } from "../../shared/gear-sets.mjs";
-import { lineOf, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
+import { lineOf, rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import type { GymChallenge } from "../types";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import type { SharedRotation } from "./rotation-replay";
@@ -80,7 +80,7 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
       continue;
     }
     if (shared.leaderType !== "any" && shared.leaderType !== leader.weaknessType && !team) continue;
-    const entry = chains.get(shared.chain) ?? { id: `shared:${shared.chain}`, name: shared.chain, slot, runs: [], anyLeader: shared.leaderType === "any", attackType: shared.attackType };
+    const entry = chains.get(shared.chain) ?? { id: rotationId(line, shared), name: shared.chain, slot, runs: [], anyLeader: shared.leaderType === "any", attackType: shared.attackType };
     entry.runs = [...entry.runs, { ...run, label: runLabel(shared), team }].sort((a, b) => runOrder(a.shared) - runOrder(b.shared));
     chains.set(shared.chain, entry);
   }

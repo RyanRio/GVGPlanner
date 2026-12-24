@@ -163,9 +163,9 @@ export function createBackend(config) {
     },
     /** Sync pair catalog [{ id, label }] (SyncPairsTracker canonical ids), cached for an hour. */
     pairCatalog: cached(60 * 60_000, async () => {
-      const { data, error } = await client.from("sync_pairs").select("id,display_label,primary_image_path").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
+      const { data, error } = await client.from("sync_pairs").select("id,display_label,primary_image_path,type").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Pair catalog unavailable.");
-      return data.map((p) => ({ id: p.id, label: p.display_label, image: p.primary_image_path }));
+      return data.map((p) => ({ id: p.id, label: p.display_label, image: p.primary_image_path, type: p.type }));
     }),
     /** Roster players with their current pairs [{ id (slug), name, active, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
     rosters: cached(2 * 60_000, async () => {
@@ -201,6 +201,14 @@ export function createBackend(config) {
         .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
       return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
+    },
+    /** The folders the gym made for them. None before their migration: the folders per type don't need it. */
+    async rotationFolders() {
+      const { data, error } = await client.from("gym_rotation_folders").select("id,name,first_circuit,last_circuit,gym_rotation_folder_entries(rotation)")
+        .eq("gym_id", config.gymId).abortSignal(AbortSignal.timeout(15000));
+      if (error?.code === "PGRST205") return [];
+      if (error) throw new Error("Rotation folders unavailable.");
+      return data.map((f) => ({ id: f.id, name: f.name, firstCircuit: f.first_circuit, lastCircuit: f.last_circuit, rotations: f.gym_rotation_folder_entries.map((e) => e.rotation) }));
     },
     async build(id) {
       const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")

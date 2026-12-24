@@ -58,10 +58,10 @@ The date and the opt-in list are kept on the bot host in `bot/state/datamine.jso
 
 ### Rotations
 
-`/rotation`: a menu of the gym's saved rotations (those for every Gym Battle, then the current one's). Picking one shows it as text, only to you; **Post in this channel** posts it for everyone. A chain such as a conga shows its first run and its next runs.
+`/rotation`: pick a folder, then one of its rotations (those for every Gym Battle, then the current one's). The gym's own folders, made on the site's Rotations tab, come first, then one per type; every rotation is in the one of its type and can be in any of the others too. Picking a rotation shows it as text, only to you; **Post in this channel** posts it for everyone. A chain such as a conga shows its first run and its next runs.
 
 - The text is the site's *Copy as text*: a new line for every enemy attack, an empty line before each sync move, attacks by their first word, trainer moves as TM, and in brackets the Special, Physical or Sync Moves Up Next (SMUN, PMUN, SyMUN) a hit uses, with every pair at full investment.
-- Needs the `vendor/battleplanner` checkout, Node 23.6 or newer, and the migration `20261224220000_bot_reads_rotations.sql`.
+- Needs the `vendor/battleplanner` checkout, Node 23.6 or newer, and the migration `20261224220000_bot_reads_rotations.sql`. Without `20261224230000_rotation_folders.sql` there are only the folders per type.
 
 ### Builds and the team library
 

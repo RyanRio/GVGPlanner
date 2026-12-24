@@ -1,8 +1,9 @@
-// /rotation: a menu of the gym's saved rotations. Picking one shows it as text, only to whoever picked it, and a button posts it in the
+// /rotation: a menu of the gym's folders of saved rotations, then of the rotations in the one picked. Picking one shows it as text, only to whoever picked it, and a button posts it in the
 // channel. The text is the site's own ("Copy as text", src/lib/rotation-text.ts), written in a worker thread (rotation-worker.mjs).
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, SlashCommandBuilder, StringSelectMenuBuilder } from "discord.js";
-import { rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
+import { rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
+import { rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { tidy } from "./card-kit.mjs";
 import { pairLabel } from "./pairs.mjs";
@@ -12,12 +13,20 @@ export const ROTATION_COMMAND = "rotation";
 export const ROTATION_PREFIX = "gvgr1:";
 const PAGE = 25;
 const LIMIT = 1900;
+const MORE = "more:";
 const KEEP_MS = 5 * 60_000;
 
 export const rotationCommand = new SlashCommandBuilder()
   .setName(ROTATION_COMMAND)
   .setDescription("Pick one of the gym's saved rotations to read it as text or post it here")
   .setDMPermission(false);
+
+/** The folders that have something to pick, each with its rotations in the order of `entries`. */
+export function filledFolders(entries, saved, own, catalog, leaders = []) {
+  const typeOf = new Map(catalog.map((p) => [p.id, p.type])), weaknessOf = new Map(leaders.map((l) => [l.slot, l.weakness]));
+  const types = rotationTypes(saved, { typeOf: (id) => typeOf.get(id), weaknessOf: (slot) => weaknessOf.get(slot) });
+  return rotationFolders(types, own).filter((f) => f.rotations.length).map((f) => ({ ...f, entries: entries.filter((e) => f.rotations.includes(e.id)) }));
+}
 
 /** "Red (1996) & Pikachu" → "Red (1996)". */
 const trainer = (catalog, id) => tidy(pairLabel(catalog, id).split(" & ")[0]);
@@ -32,9 +41,9 @@ export function rotationEntries(saved, leaders = []) {
   const entries = new Map();
   for (const [line, versions] of rotationVersions(saved)) {
     const shared = sharedOf(versions), newest = versions[0], leader = leaders.find((l) => l.slot === newest.leaderSlot);
-    const id = shared ? `shared:${shared.chain}` : line;
+    const id = rotationId(line, shared);
     const entry = entries.get(id) ?? {
-      name: shared?.chain ?? (newest.name || "Untitled"), slot: shared ? 0 : newest.leaderSlot ?? 0, runs: [], ids: new Set(),
+      id, name: shared?.chain ?? (newest.name || "Untitled"), slot: shared ? 0 : newest.leaderSlot ?? 0, runs: [], ids: new Set(),
       target: !shared ? leader?.name ?? `Leader ${newest.leaderSlot}` : shared.leaderType === "any" ? "Any leader" : `${shared.leaderType}-weak leaders`,
     };
     versions.forEach((v) => entry.ids.add(v.id));
@@ -46,19 +55,33 @@ export function rotationEntries(saved, leaders = []) {
 
 const pairsOf = (run, catalog) => run.pairIds.map((id) => shortTrainer(trainer(catalog, id))).join(", ");
 
-/** The menu, 25 rotations a page, and the button that posts the one shown. */
-export function rotationMenu(entries, catalog, { page = 0, shown = null } = {}) {
+/** The folders as options, with those past Discord's 25 behind a last one that shows the next ones. */
+function folderRow(folders, open, page) {
+  const paged = folders.length > PAGE, size = paged ? PAGE - 1 : PAGE;
+  const pages = Math.ceil(folders.length / size);
+  const at = page ?? (open ? Math.floor(folders.indexOf(open) / size) : 0);
+  const options = folders.slice(at * size, (at + 1) * size).map((f) => ({
+    label: f.name, description: `${f.circuits ? `${f.circuits} · ` : ""}${count(f.entries.length, "rotation")}`, value: f.key, default: f === open }));
+  if (paged) options.push({ label: "More folders", description: `Page ${at + 1} of ${pages}`, value: `${MORE}${(at + 1) % pages}` });
+  return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}folder`).setPlaceholder("Pick a folder").addOptions(options));
+}
+
+/** The menus: the folders, and once one is open its rotations, 25 a page, and the button that posts the one shown. */
+export function rotationMenu(folders, catalog, { folder = null, folderPage = null, page = 0, shown = null } = {}) {
+  const rows = [folderRow(folders, folder, folderPage)];
+  if (!folder) return rows;
+  const { entries, key } = folder;
   const pages = Math.max(1, Math.ceil(entries.length / PAGE));
   const at = Math.min(Math.max(0, page), pages - 1);
-  const rows = [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}pick:${at}`).setPlaceholder("Pick a rotation")
+  rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}pick:${at}:${key}`).setPlaceholder(`Pick a rotation in ${folder.name}`)
     .addOptions(entries.slice(at * PAGE, (at + 1) * PAGE).map((e) => ({
       label: e.name.slice(0, 100), description: `${e.target} · ${count(e.runs[0].tickets, "ticket")} · ${pairsOf(e.runs[0], catalog)}`.slice(0, 100), value: e.runs[0].id, default: e === shown,
-    }))))];
+    })))));
   const buttons = [];
   if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary));
   if (pages > 1) buttons.push(
-    new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at - 1}`).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(at === 0),
-    new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at + 1}`).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1));
+    new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at - 1}:${key}`).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(at === 0),
+    new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at + 1}:${key}`).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1));
   if (buttons.length) rows.push(new ActionRowBuilder().addComponents(...buttons));
   return rows;
 }
@@ -88,8 +111,9 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
   const written = new Map();
 
   async function load(context) {
-    const [saved, catalog] = await Promise.all([backend.rotations(context.challenge?.id ?? null), backend.pairCatalog()]);
-    return { catalog, entries: rotationEntries(saved, context.challenge?.leaders ?? []) };
+    const [saved, catalog, own] = await Promise.all([backend.rotations(context.challenge?.id ?? null), backend.pairCatalog(), backend.rotationFolders()]);
+    const leaders = context.challenge?.leaders ?? [], entries = rotationEntries(saved, leaders);
+    return { catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders) };
   }
   async function messagesOf(entry, catalog) {
     const key = entry.runs.map((r) => r.id).join();
@@ -103,33 +127,38 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     }
     return rotationMessages(entry, written.get(key).texts, catalog);
   }
-  const menu = (entries, catalog, options) => (entries.length
-    ? { content: "Pick a rotation. Only you see it until you post it.", components: rotationMenu(entries, catalog, options), allowedMentions: { parse: [] } }
+  /** With one folder there is nothing to choose, so it is open. */
+  const menu = (folders, catalog, { folder = folders.length === 1 ? folders[0] : null, ...options } = {}) => (folders.length
+    ? { content: `Pick a ${folder ? "rotation" : "folder"}. Only you see it until you post it.`, components: rotationMenu(folders, catalog, { folder, ...options }), allowedMentions: { parse: [] } }
     : { content: "The gym has no saved rotations yet. Save one on the site, under Builds & Damage.", components: [], allowedMentions: { parse: [] } });
 
   return {
     async command(interaction, context) {
-      const { entries, catalog } = await load(context);
-      await interaction.editReply(menu(entries, catalog));
+      const { folders, catalog } = await load(context);
+      await interaction.editReply(menu(folders, catalog));
     },
     async component(interaction, { context }) {
       const [action, page, id] = interaction.customId.slice(ROTATION_PREFIX.length).split(":");
       await interaction.deferUpdate();
-      const { entries, catalog } = await load(await context());
-      if (action === "page") {
-        await interaction.editReply(menu(entries, catalog, { page: Number(page) }));
+      const { entries, folders, catalog } = await load(await context());
+      const value = interaction.values?.[0];
+      // Gone when it was deleted or emptied meanwhile, or never there in a menu from before folders: then the folders are shown again.
+      const folder = folders.find((f) => f.key === (action === "folder" ? value : id));
+      if (action === "folder" || action === "page") {
+        const more = action === "folder" && value.startsWith(MORE) ? { folderPage: Number(value.slice(MORE.length)) } : {};
+        await interaction.editReply(menu(folders, catalog, { folder, page: action === "page" ? Number(page) : 0, ...more }));
         return;
       }
-      const wanted = action === "pick" ? interaction.values?.[0] : id;
-      const entry = entries.find((e) => e.ids.has(wanted));
+      const entry = entries.find((e) => e.ids.has(action === "pick" ? value : id));
       if (!entry) throw new Error("This rotation was deleted. Run /rotation again.");
       const messages = await messagesOf(entry, catalog);
       if (action === "post") {
         for (const content of messages) await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [] } });
         return;
       }
+      const from = folder?.entries.includes(entry) ? folder : folders.find((f) => f.entries.includes(entry));
       const more = messages.length > 1 ? `\n…and ${count(messages.length - 1, "more message")} when posted.` : "";
-      await interaction.editReply({ content: messages[0] + more, components: rotationMenu(entries, catalog, { page: Number(page), shown: entry }), allowedMentions: { parse: [] } });
+      await interaction.editReply({ content: messages[0] + more, components: rotationMenu(folders, catalog, { folder: from, page: Math.floor(from.entries.indexOf(entry) / PAGE), shown: entry }), allowedMentions: { parse: [] } });
     },
   };
 }
