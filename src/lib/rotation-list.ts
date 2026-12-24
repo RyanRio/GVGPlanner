@@ -30,8 +30,22 @@ export interface RotationEntry {
   name: string;
   slot: number;
   runs: RotationRunSource[];
-  /** Its damage isn't supereffective, so it is listed under every leader. */
+  /** Made for neutral damage, so it is listed under every leader. */
   anyLeader: boolean;
+  /** The type most of its damage has; null when nobody said. */
+  attackType: string | null;
+}
+
+/** Whether a rotation of this type does neutral damage to a leader: said next to its figures. */
+export const isNeutral = ({ attackType }: Pick<RotationEntry, "attackType">, weaknessType: string) => attackType !== null && weaknessType !== "" && attackType !== weaknessType;
+
+/**
+ * Every rotation once, best first. One for any leader stands under the leader that shows what it is made for: neutral damage. Where only
+ * supereffective hits count that is nothing, and then under the leader it does most against.
+ */
+export function onePerRotation<T extends { entry: RotationEntry; damage: number | null | undefined }>(ranked: readonly T[], weaknessOf: (slot: number) => string): T[] {
+  const place = (id: string) => ranked.find(({ entry, damage }) => entry.id === id && damage && isNeutral(entry, weaknessOf(entry.slot))) ?? ranked.find(({ entry }) => entry.id === id);
+  return ranked.filter((row) => !row.entry.anyLeader || place(row.entry.id) === row);
 }
 
 /** Whether the team can be exactly these pairs, alternates included. */
@@ -45,7 +59,7 @@ export function teamHasPairs(team: Pick<TeamTemplate, "slots">, pairIds: readonl
 /* ---------- versions ---------- */
 // Saved rotations are never changed in the database. Saving one again adds a row that names the rotation it belongs to (its line), and
 // the newest row counts. A line is "known:<name>" for a rotation from known-rotations.ts and "saved:<id of its first row>" for others.
-const lineOfKnown = (known: KnownRotation) => `known:${known.name}`;
+export const lineOfKnown = (known: KnownRotation) => `known:${known.name}`;
 export function lineOf(sim: Pick<SavedSimulation, "id" | "name" | "pairIds" | "recipe">): string {
   if (sim.recipe?.line) return sim.recipe.line;
   // Edits of a known run from before there were versions (2026-12-24) were saved apart, under the run's own name.
@@ -83,12 +97,12 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
     const versions = lines.get(lineOfKnown(known)) ?? [];
     const team = teamOf(known.pairIds);
     if (known.leaderType !== "any" && known.leaderType !== leader.weaknessType && !team) continue;
-    const entry = chains.get(known.chain.name) ?? { id: `known:${known.chain.name}`, name: known.chain.name, slot, runs: [], anyLeader: known.leaderType === "any" };
+    const entry = chains.get(known.chain.name) ?? { id: `known:${known.chain.name}`, name: known.chain.name, slot, runs: [], anyLeader: known.leaderType === "any", attackType: known.attackType };
     entry.runs.push({ key: lineOfKnown(known), label: known.chain.run === "first" ? "First run" : "Next runs", pairIds: known.pairIds, tickets: versions[0]?.tickets ?? known.tickets, team, known, saved: versions[0] ?? null, versions });
     chains.set(known.chain.name, entry);
   }
   const own = [...lines].map(([line, versions]) => ({ line, versions, s: versions[0]! })).filter(({ line, s }) => s.leaderSlot === slot && !KNOWN_ROTATIONS.some((k) => lineOfKnown(k) === line)).map(({ line, versions, s }): RotationEntry => ({
-    id: line, name: s.name || "Untitled", slot, anyLeader: false,
+    id: line, name: s.name || "Untitled", slot, anyLeader: false, attackType: null,
     runs: [{ key: line, label: "", pairIds: s.pairIds, tickets: s.tickets, team: templates.find((t) => t.id === s.teamId) ?? teamOf(s.pairIds), known: null, saved: s, versions }],
   }));
   return [...chains.values(), ...own];

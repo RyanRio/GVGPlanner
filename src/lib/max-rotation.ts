@@ -21,6 +21,7 @@ export interface MaxContext {
   slot: number;
   circuit: number;
   ticketTable: readonly TicketRow[];
+  /** The leader's weakness type; gear is chosen for it. */
   leaderType: string;
   access: BuildAccess;
   catalog: PairCatalog;
@@ -114,7 +115,7 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const setup = ctx.cheer ? { ...made, cheer: true } : made;
   let slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe?.builds.find((b) => b.pairId === id))));
   if (known) slots = knownSlots(known, slots);
-  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, ctx);
+  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.known?.attackType ?? ctx.leaderType });
   const steps = known ? knownSteps(kit.engine, start, known) : recipe!.steps;
   const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
   const dealt = damageDealt(replay.session);

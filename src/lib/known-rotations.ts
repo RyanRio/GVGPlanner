@@ -20,8 +20,10 @@ export interface KnownRotation {
   name: string;
   /** Runs played after each other: the first one, then the other again and again. */
   chain: { name: string; run: "first" | "next" };
-  /** The leaders it is for, by weakness type; "any" = its damage isn't supereffective, so it does the same everywhere. */
+  /** The leaders it is for, by weakness type; "any" = made for neutral damage, so it is listed under every leader. */
   leaderType: string | "any";
+  /** The type most of its damage has: its gear, and whether a leader takes it as supereffective. */
+  attackType: string;
   pairIds: readonly string[];
   tickets: 1 | 2 | 3;
   steps: readonly KnownStep[];
@@ -43,22 +45,23 @@ const cells = (pair: number, ids: number[]) => ids.map((id) => pair * 1000 + id)
 // Ryan's grids and lucky skills (2026-12-24). Hilbert's grid wasn't given.
 // His "wildbolt" is the regular Wildbolt Storm: Midsummer Wildbolt Storm only works with Hilbert's Sp. Atk raised, and nothing has raised it by then.
 const RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 52, 53, 55, 61, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
-// Not Ryan's grid: his with "Circle: Team S-Moves ↑ 2" (63, reached over 56) instead of Brainpower, Trip Up and Flameproof (61, 55, 52).
+// Not Ryan's grid: his with "Circle: Team S-Moves ↑ 2" (63, reached over 56) and Sp. Atk +10 (58) instead of Brainpower, Trip Up and Flameproof (61, 55, 52).
 // Kieran's sync gets another +20% power (about 4% damage here), and Red keeps the Head Starts the second action needs.
-const GRASS_RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 53, 56, 63, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
+const GRASS_RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 53, 56, 58, 63, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
 const BLUE_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1002190, [148, 149, 106, 108, 131, 133, 135, 143, 144, 145, 146, 147]) };
 const JULIANA_BUILD: KnownBuild = { luckySkillId: ADRENALINE_1, gridCellIds: cells(1028740, [6, 7, 25, 28, 29, 33, 35, 37, 38, 45, 47, 49]) };
 const HILBERT_BUILD: KnownBuild = { luckySkillId: HEAD_START_1 };
 
+// Best of the finder's orders for a leader that isn't weak to Grass (13 actions, circuits 4 to 6). Stopping after 10 is the best order for 10 as well.
 const GRASS_STEPS: readonly KnownStep[] = [
-  { pair: KIERAN, move: 13579 }, { pair: RED, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: BALL_GUY, move: 12821, ally: BALL_GUY },
-  { pair: KIERAN, move: "sync" }, { pair: KIERAN, move: 6256 }, { pair: BALL_GUY, move: 6168 },
-  { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: "sync" },
+  { pair: RED, move: ORIGINAL_THUNDER }, { pair: RED, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: KIERAN, move: 13579 }, { pair: BALL_GUY, move: 12821, ally: BALL_GUY },
+  { pair: KIERAN, move: "sync" }, { pair: KIERAN, move: 6256 }, { pair: KIERAN, move: 6256 }, { pair: RED, move: GLORIOUS_THUNDER }, { pair: BALL_GUY, move: 6168 },
+  { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: "sync" },
 ];
 
 export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
   {
-    name: "Electric conga, opener", chain: { name: "Electric conga", run: "first" }, leaderType: "any", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
+    name: "Electric conga, opener", chain: { name: "Electric conga", run: "first" }, leaderType: "any", attackType: "Electric", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
     note: "Ryan's order. Counts on Glory of Leadership! getting its MP back. If it doesn't, go straight to Glorious Thunder.",
     steps: [
       { pair: BLUE, move: 435 }, { pair: RED, move: 13659 }, { pair: BLUE, move: "sync" }, { pair: HILBERT, move: 847 }, { pair: RED, move: ORIGINAL_THUNDER },
@@ -66,7 +69,7 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     ],
   },
   {
-    name: "Electric conga, next runs", chain: { name: "Electric conga", run: "next" }, leaderType: "any", pairIds: [JULIANA, HILBERT, RED], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [JULIANA]: JULIANA_BUILD },
+    name: "Electric conga, next runs", chain: { name: "Electric conga", run: "next" }, leaderType: "any", attackType: "Electric", pairIds: [JULIANA, HILBERT, RED], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [JULIANA]: JULIANA_BUILD },
     carriedRebuffs: { [ELECTRIC]: 2 },
     note: "Ryan's order. Starts with the −2 Electric rebuff Blue leaves on the enemies in the opener. Counts on A Path to Victory! getting its MP back when Hilbert's grid can do that. If it doesn't, use Stellar Shine! instead of the second one.",
     steps: [
@@ -76,11 +79,11 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     ],
   },
   {
-    name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
-    untried: true, note: "For circuits 4 to 6. Stop once every enemy is down: circuit 4 doesn't need the last moves, circuits 5 and 6 need Kieran's second sync.",
+    name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "any", attackType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
+    untried: true, note: "For neutral damage in circuits 4 to 6. If time runs out, stop after the second Buddy Chloroblast (10 actions).",
   },
   {
-    name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
+    name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "any", attackType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
     // One on entry and one with the first sync, every run; the next entry brings it to the limit of 3.
     carriedRebuffs: { [GRASS]: 2 },
     untried: true, note: "The same order. Starts with the −2 Grass rebuff Kieran leaves on the enemies in the first run.",

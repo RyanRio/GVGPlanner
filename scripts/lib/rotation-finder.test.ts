@@ -77,9 +77,15 @@ test("Kieran's first sync is Ryan's PoMaTools calculation (2026-12-24), where Gr
   const conga = named("Grass conga, first run");
   const opened = await start(conga, false, 7_983_360, "Electric", 20);
   const { session } = replayRotation(kit!.engine, opened, knownSteps(kit!.engine, opened, conga).slice(0, 5));
-  const sync = kit!.engine.previewAction(session, session.actions.find((a) => a.kind === "sync" && a.actorPairId === session.history[0]!.action.actorPairId)!);
+  const sync = kit!.engine.previewAction(session, session.actions.find((a) => a.kind === "sync" && a.actorPairId === session.builds.find((b) => b.pair.trackerPairId === "234|1019|2")!.pair.id)!);
   const { rolls, movePower, attack, defense } = sync.damage!.damage;
   assert.deepEqual([movePower, attack, defense, rolls[0]!.damage, rolls.at(-1)!.damage], [4784, 1513, 64, 1_178_999, 1_309_999]);
+});
+
+test("two grass conga runs do enough neutral damage for circuit 6", { skip }, async () => {
+  const [first, next] = await Promise.all(["Grass conga, first run", "Grass conga, next runs"].map(async (name) => play(await start(named(name), false, 14_192_640, "Ice"), named(name))));
+  assert.ok([first!, next!].every(({ steps }) => steps.every((s) => s.status === "done")));
+  for (const e of first!.session.enemies) assert.ok([first!, next!].reduce((sum, { session }) => sum + damageDealt(session).perEnemy[e.id]!.mean, 0) > e.maxHp!, e.label);
 });
 
 test("the grass conga brings everyone down in circuits 5 and 6 too", { skip }, async () => {

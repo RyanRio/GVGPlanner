@@ -6,7 +6,8 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf } from "../../src/lib/max-runs";
-import { clearVerdict, damagePerTicket, latestVersions, lineOf, placeOfLine, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
+import { rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
+import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, placeOfLine, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { TeamTemplate } from "../../src/lib/team-planning";
@@ -35,7 +36,30 @@ test("leaders get their own rotations, and the ones that do the same everywhere"
   assert.deepEqual(grass.map((e) => e.name), ["Electric conga", "Grass conga", "Mine"]);
   assert.deepEqual(grass[0]!.runs.map((r) => r.label), ["First run", "Next runs"]);
   assert.ok(grass.slice(1).every((e) => e.runs[0]!.team?.id === "conga" && usesTeam(e, team("conga", [KIERAN, BALL_GUY, RED]))));
-  assert.deepEqual(rotationsForLeader(challenge, 2, [], [saved({})]).map((e) => e.name), ["Electric conga"]);
+  assert.deepEqual(rotationsForLeader(challenge, 2, [], [saved({})]).map((e) => e.name), ["Electric conga", "Grass conga"]);
+});
+
+test("among all leaders a rotation for neutral damage stands where it is neutral, unless it does nothing there", () => {
+  const weakness = (slot: number) => challenge.leaders[slot - 1]!.weaknessType;
+  const [supereffective, neutral] = [1, 2].map((slot) => rotationsForLeader(challenge, slot, [], []).find((e) => e.name === "Grass conga")!);
+  const own = rotationsForLeader(challenge, 1, [], [saved({})]).at(-1)!;
+  const rows = (damage: number | null | undefined) => onePerRotation([{ entry: supereffective!, damage: 30 }, { entry: own, damage: 20 }, { entry: neutral!, damage }], weakness).map((r) => [r.entry.name, r.entry.slot]);
+  assert.deepEqual(rows(10), [["Mine", 1], ["Grass conga", 2]]);
+  assert.deepEqual(rows(0), [["Grass conga", 1], ["Mine", 1]]);
+  assert.deepEqual([isNeutral(supereffective!, "Grass"), isNeutral(neutral!, "Ice"), isNeutral(own, "Ice")], [false, true, false]);
+});
+
+test("the builds a pair has in rotations, each once, and the gym's version of a known one", () => {
+  const list = () => rotationBuildsFor(RED, []);
+  assert.deepEqual(list().map((b) => b.rotations), [["Electric conga, first run", "Electric conga, next runs"], ["Grass conga, first run", "Grass conga, next runs"]]);
+  assert.ok(list().every(({ build }) => build.pairId === RED && build.memberSlug === null && !build.isDefault && build.moveLevel === null && build.gridCellIds.length > 10));
+  const cells = [...list()[1]!.build.gridCellIds].reverse(), luckySkillId = list()[1]!.build.luckySkillId;
+  assert.equal(sameSetup(list()[1]!.build, { gridCellIds: cells, luckySkillId }), true);
+  const builds = [{ pairId: RED, moveLevel: 5, gridCellIds: [1, 2], luckySkillId: 7 }];
+  const edited = saved({ id: "e", recipe: { ...recipe("known:Grass conga, first run"), builds }, createdAt: at(1) }), mine = saved({ id: "m", recipe: { ...recipe(null), builds: [{ ...builds[0]!, gridCellIds: cells, luckySkillId }] }, createdAt: at(2) });
+  assert.deepEqual(rotationBuildsFor(RED, [edited, mine]).map((b) => b.rotations), [["Electric conga, first run", "Electric conga, next runs"], ["Grass conga, first run"], ["Grass conga, next runs", "Mine"]]);
+  // Kieran's grid is the player's own there.
+  assert.deepEqual(rotationBuildsFor(KIERAN, []), []);
 });
 
 const recipe = (line?: string | null) => ({ enemySetup: {}, steps: [], builds: [], found: false, ...(line === undefined ? {} : { line }) });
