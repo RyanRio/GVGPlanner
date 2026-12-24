@@ -43,13 +43,16 @@ const cells = (pair: number, ids: number[]) => ids.map((id) => pair * 1000 + id)
 // Ryan's grids and lucky skills (2026-12-24). Hilbert's grid wasn't given.
 // His "wildbolt" is the regular Wildbolt Storm: Midsummer Wildbolt Storm only works with Hilbert's Sp. Atk raised, and nothing has raised it by then.
 const RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 52, 53, 55, 61, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
+// Not Ryan's grid: his with "Circle: Team S-Moves ↑ 2" (63, reached over 56) instead of Brainpower, Trip Up and Flameproof (61, 55, 52).
+// Kieran's sync gets another +20% power (about 4% damage here), and Red keeps the Head Starts the second action needs.
+const GRASS_RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 53, 56, 63, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
 const BLUE_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1002190, [148, 149, 106, 108, 131, 133, 135, 143, 144, 145, 146, 147]) };
 const JULIANA_BUILD: KnownBuild = { luckySkillId: ADRENALINE_1, gridCellIds: cells(1028740, [6, 7, 25, 28, 29, 33, 35, 37, 38, 45, 47, 49]) };
 const HILBERT_BUILD: KnownBuild = { luckySkillId: HEAD_START_1 };
 
 const GRASS_STEPS: readonly KnownStep[] = [
   { pair: KIERAN, move: 13579 }, { pair: RED, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: BALL_GUY, move: 12821, ally: BALL_GUY },
-  { pair: KIERAN, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: KIERAN, move: 6256 },
+  { pair: KIERAN, move: "sync" }, { pair: KIERAN, move: 6256 }, { pair: BALL_GUY, move: 6168 },
   { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: "sync" },
 ];
 
@@ -73,11 +76,11 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     ],
   },
   {
-    name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
+    name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
     untried: true, note: "For circuits 4 to 6. Stop once every enemy is down: circuit 4 doesn't need the last moves, circuits 5 and 6 need Kieran's second sync.",
   },
   {
-    name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
+    name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: GRASS_RED_BUILD }, steps: GRASS_STEPS,
     // One on entry and one with the first sync, every run; the next entry brings it to the limit of 3.
     carriedRebuffs: { [GRASS]: 2 },
     untried: true, note: "The same order. Starts with the −2 Grass rebuff Kieran leaves on the enemies in the first run.",
