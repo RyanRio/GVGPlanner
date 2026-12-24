@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
-import { DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, maxedBuild } from "../../shared/ideal-damage.mjs";
+import { DAMAGE_CAP, DEFAULT_SETUP, evaluateIdeal, idealDamage, maxedBuild } from "../../shared/ideal-damage.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { gridCutText, runIdealCheck, runTeamScore, type BattleKit, type DamageCheckSlot, type EngineIndexPair, type EnginePair } from "../../src/lib/battle-engine";
 import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
@@ -123,4 +123,19 @@ test("players: who has the team, and what makes the difference", () => {
   assert.deepEqual(differences(b, a, catalog), ["3/5 instead of 5/5 on Sabi", "another build on Rika"]);
   assert.deepEqual(differences(a, b, catalog), ["5/5 instead of 3/5 on Sabi", "no build on Rika"]);
   assert.deepEqual(differences(a, a, catalog), []);
+});
+test("Red (1996)'s Glorious Thunder is listed next to the move it replaces", { skip }, async () => {
+  const red = "084|0025|2", team = [red, "065|0145", "067|0642"];
+  const result = await runIdealCheck({ slots: team.map((pairId) => ({ ...slots()[1]!, pairId, label: pairId, roster: atLevel(null, pairId, 5) as ImportedPair, build: { ...slots()[1]!.build!, pairId } })),
+    unit: unit({ weakness: "Electric" }), battle: { rule: null, units: [unit({ weakness: "Electric" })] }, syncBuffs: 5 }, kit!);
+  const attacks = result.pairs.find((p) => p.pairId === red)!.attacks;
+  const named = (name: string) => attacks.find((a) => a.attack.name === name)!;
+  const glorious = named("Glorious Thunder"), original = named("The Original Thunder");
+  assert.equal(attacks[1], glorious, "strongest move, right after the sync move");
+  assert.equal(glorious.attack.power, 1000);
+  assert.ok(glorious.later!.max > 1.8 * original.later!.max);
+  assert.ok(glorious.attack.notes.includes("once The Original Thunder has been used"));
+  const card = idealDamage(kit as never, await kit!.loadPair(kit!.crosswalk([red]).byGvgId.get(red)!), { setup: { attack: "move" },
+    partners: await Promise.all(team.slice(1).map((id) => kit!.loadPair(kit!.crosswalk(team).byGvgId.get(id)!))) });
+  assert.equal(card.attack.name, "Glorious Thunder");
 });
