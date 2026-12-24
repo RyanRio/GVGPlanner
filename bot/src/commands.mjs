@@ -2,6 +2,7 @@ import { ApplicationCommandType, ContextMenuCommandBuilder, SlashCommandBuilder 
 import { DAY_CHOICES } from "../../shared/availability.mjs";
 import { datamineCommand } from "./datamine.mjs";
 import { compareCommand } from "./compare.mjs";
+import { rotationCommand } from "./rotations.mjs";
 
 const player = (sub) =>
   sub.addUserOption((o) =>
@@ -420,7 +421,7 @@ export const summonCommand = new SlashCommandBuilder()
   .addUserOption((o) => o.setName("user").setDescription("Who to summon").setRequired(true))
   .addIntegerOption((o) => o.setName("times").setDescription("Most pings to send, one a minute (default 5)").setMinValue(1).setMaxValue(10))
   .addStringOption((o) => o.setName("reason").setDescription("Why they are needed").setMaxLength(200));
-export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand, compareCommand];
+export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand, compareCommand, rotationCommand];
 
 /** A subcommand's options, or a command's own when it has no subcommands. */
 const optionList = (data) => data[0]?.options ?? data.filter((o) => o.value !== undefined);

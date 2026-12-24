@@ -38,6 +38,7 @@ import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
 import { COMPARE_COMMAND, createCompareFlow } from "./compare.mjs";
+import { createRotationFlow, ROTATION_COMMAND, ROTATION_PREFIX } from "./rotations.mjs";
 import { pairChoices, pairListChoices } from "./pairs.mjs";
 import { createFun, FUN_COMMANDS, PINEAPPLE_MESSAGE, postPublicly, SUMMON_PREFIX } from "./fun.mjs";
 import { samuelReply } from "./samuel.mjs";
@@ -174,8 +175,8 @@ export function rotationModal(draft) {
     );
 }
 
-/** Card components of /gvg build, /gvg team, /gvg gear and /gvg next: `gvgb<version>:`, `gvgt…`, `gvgg…`, `gvgj…` custom ids. */
-const CARD_ID = /^gvg[btgj]\d+:/;
+/** Card components of /gvg build, /gvg team, /gvg gear, /gvg next and /rotation: `gvgb<version>:`, `gvgt…`, `gvgg…`, `gvgj…`, `gvgr…` custom ids. */
+const CARD_ID = /^gvg[btgjr]\d+:/;
 const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
 
 export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config), fun = createFun() } = {}) {
@@ -185,12 +186,14 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   const jobs = createJobsFlow({ backend, battle, builds, show: showJobs });
   const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
+  const rotations = createRotationFlow(backend);
 
   /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
   async function cardComponent(interaction) {
     const flow = interaction.customId.startsWith("gvgb1:") ? builds : interaction.customId.startsWith("gvgt1:") ? teams
       : interaction.customId.startsWith("gvgg1:") ? gear
-        : interaction.customId.startsWith(JOBS_PREFIX) ? jobs : null;
+        : interaction.customId.startsWith(JOBS_PREFIX) ? jobs
+          : interaction.customId.startsWith(ROTATION_PREFIX) ? rotations : null;
     try {
       if (!flow) throw new Error("This card is from an older version of the bot. Run the command again.");
       requireGuildChannel(interaction, config);
@@ -497,7 +500,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       return;
     }
     if (
-      !["gvg", DATAMINE_COMMAND, COMPARE_COMMAND].includes(interaction.commandName) ||
+      !["gvg", DATAMINE_COMMAND, COMPARE_COMMAND, ROTATION_COMMAND].includes(interaction.commandName) ||
       (!interaction.isChatInputCommand() && !interaction.isAutocomplete())
     )
       return;
@@ -551,6 +554,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       }
       if (interaction.commandName === COMPARE_COMMAND) {
         await compare.command(interaction, options);
+        return;
+      }
+      if (interaction.commandName === ROTATION_COMMAND) {
+        await rotations.command(interaction, context);
         return;
       }
       const sub = interaction.options.getSubcommand();

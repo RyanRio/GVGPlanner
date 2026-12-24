@@ -1,23 +1,13 @@
 // BattlePlanner's engine and data as shared/ideal-damage.mjs needs them. `root`: a BattlePlanner checkout.
 import { readFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadTypeScript } from "./ts-hooks.mjs";
 
 export async function loadKit(root) {
   let engine;
   try {
-    // BattlePlanner's sources import each other as ".js"; Node runs the ".ts" files themselves.
-    registerHooks({
-      resolve(specifier, context, next) {
-        try {
-          return next(specifier, context);
-        } catch (error) {
-          if (/^\.\.?\/.*\.js$/.test(specifier)) return next(specifier.replace(/\.js$/, ".ts"), context);
-          throw error;
-        }
-      },
-    });
+    loadTypeScript(root);
     const files = ["scenario", "optimize-grid", "action-damage", "forms", "multistrike", "resolve-passives"];
     engine = Object.assign({}, ...(await Promise.all(files.map((f) => import(pathToFileURL(join(root, "src", "engine", `${f}.ts`)).href)))));
   } catch (error) {

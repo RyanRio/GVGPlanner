@@ -2,6 +2,7 @@
 // damage means for a planner. Pure and without the engine, so the Teams page can list them too; the damage at full investment
 // comes from max-rotation.ts.
 import { gearTypeName } from "../../shared/gear-sets.mjs";
+import { lineOf, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import type { GymChallenge } from "../types";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import type { SharedRotation } from "./rotation-replay";
@@ -58,28 +59,11 @@ export function teamHasPairs(team: Pick<TeamTemplate, "slots">, pairIds: readonl
 }
 
 /* ---------- versions ---------- */
-// Saved rotations are never changed in the database. Saving one again adds a row that names the rotation it belongs to (its line), and
-// the newest row counts. A line is "saved:<id of its first row>", or the name a shared rotation was given with its first row.
-export const lineOf = (sim: Pick<SavedSimulation, "id" | "recipe">): string => sim.recipe?.line ?? `saved:${sim.id}`;
-
-/** Every line's versions, newest first. */
-export function rotationVersions(saved: readonly SavedSimulation[]): Map<string, SavedSimulation[]> {
-  const lines = new Map<string, SavedSimulation[]>();
-  for (const sim of [...saved].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
-    const line = lineOf(sim);
-    lines.set(line, [...(lines.get(line) ?? []), sim]);
-  }
-  return lines;
-}
+export { lineOf, rotationVersions, sharedOf };
 export const latestVersions = (saved: readonly SavedSimulation[]) => [...rotationVersions(saved).values()].map((versions) => versions[0]!);
-/** What makes a rotation the gym's everywhere: as its newest version says, or the last one that does. */
-export const sharedOf = (versions: readonly SavedSimulation[]): SharedRotation | null => versions.find((v) => v.recipe?.shared)?.recipe?.shared ?? null;
 
 /** Where a rotation is in the list; `line` = the run to show. */
 export interface RotationPlace { line: string; slot: number }
-
-const RUN_LABELS = { first: "First run", next: "Next runs", only: "" } as const;
-const runOrder = ({ shared }: RotationRunSource) => (shared?.run === "next" ? 1 : 0);
 
 export function rotationsForLeader(challenge: GymChallenge, slot: number, templates: TeamTemplate[], saved: readonly SavedSimulation[]): RotationEntry[] {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
@@ -97,7 +81,7 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
     }
     if (shared.leaderType !== "any" && shared.leaderType !== leader.weaknessType && !team) continue;
     const entry = chains.get(shared.chain) ?? { id: `shared:${shared.chain}`, name: shared.chain, slot, runs: [], anyLeader: shared.leaderType === "any", attackType: shared.attackType };
-    entry.runs = [...entry.runs, { ...run, label: RUN_LABELS[shared.run], team }].sort((a, b) => runOrder(a) - runOrder(b));
+    entry.runs = [...entry.runs, { ...run, label: runLabel(shared), team }].sort((a, b) => runOrder(a.shared) - runOrder(b.shared));
     chains.set(shared.chain, entry);
   }
   return [...[...chains.values()].sort((a, b) => a.name.localeCompare(b.name)), ...own];

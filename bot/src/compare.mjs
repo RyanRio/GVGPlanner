@@ -1,13 +1,13 @@
 // /compare: damage of pairs under ideal conditions, as a picture. The rules are in shared/ideal-damage.mjs (docs/IDEAL-DAMAGE.md), the
 // numbers come from BattlePlanner's engine in a worker thread (ideal-worker.mjs), the picture from compare-card.mjs.
 import { fileURLToPath } from "node:url";
-import { Worker } from "node:worker_threads";
 import { SlashCommandBuilder } from "discord.js";
 import { DEFAULT_SETUP, SETUP_LIMITS } from "../../shared/ideal-damage.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { compareSvg, compareText, loadIcons, renderPng } from "./compare-card.mjs";
 import { postPublicly } from "./fun.mjs";
 import { pairChoices, pairListChoices, resolvePairList, resolvePairRef } from "./pairs.mjs";
+import { createQueue, runWorker } from "./run-worker.mjs";
 
 export const COMPARE_COMMAND = "compare";
 const PAIRS = [1, 2, 3, 4];
@@ -38,14 +38,9 @@ export { compareCommand };
 /** Runs the comparison in its own thread. */
 export function runComparison(request, { root = findBattlePlannerRoot(fileURLToPath(new URL("../../", import.meta.url))), timeoutMs = TIMEOUT_MS } = {}) {
   if (!root) return Promise.reject(new Error("No BattlePlanner checkout on the bot host (git submodule update --init vendor/battleplanner)."));
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./ideal-worker.mjs", import.meta.url), { workerData: { ...request, root } });
-    const timer = setTimeout(() => finish(reject, new Error("The comparison took too long. Try fewer pairs, or choose their teams.")), timeoutMs);
-    const finish = (settle, value) => { clearTimeout(timer); settle(value); void worker.terminate(); };
-    worker.once("message", (m) => (m.error ? finish(reject, new Error(m.error)) : finish(resolve, m.rows)));
-    worker.once("error", (error) => finish(reject, error));
-    worker.once("exit", () => finish(reject, new Error("The comparison stopped unexpectedly.")));
-  });
+  return runWorker("./ideal-worker.mjs", { ...request, root }, {
+    timeoutMs, late: "The comparison took too long. Try fewer pairs, or choose their teams.", stopped: "The comparison stopped unexpectedly.",
+  }).then((m) => m.rows);
 }
 
 /** Command options → { pairs, setup }; names are matched as in /gvg team. */
@@ -68,9 +63,7 @@ export function compareRequest(options, catalog) {
 }
 
 export function createCompareFlow(backend, { run = runComparison, icons = loadIcons, render = renderPng } = {}) {
-  // One at a time: a team search keeps a processor core busy for seconds.
-  let last = Promise.resolve();
-  const queued = (job) => { const next = last.then(job, job); last = next.catch(() => {}); return next; };
+  const queued = createQueue();
   return {
     async autocomplete(focus) {
       if (/^pair[1-4]$/.test(focus.name)) return pairChoices(await backend.pairCatalog(), [], focus.value);

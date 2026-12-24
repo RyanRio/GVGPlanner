@@ -19,6 +19,7 @@ import { clearVerdict, isNeutral, lineOf, onePerRotation, rotationsForLeader, ru
 import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
 import { luckOdds, replayRotation } from "./lib/rotation-replay";
+import { rotationText } from "./lib/rotation-text";
 import { useDeveloperMode } from "./lib/settings";
 import { deleteSimulation, saveSimulation, type SavedSimulation } from "./lib/simulations-data";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type TicketCount } from "./lib/team-planning";
@@ -217,7 +218,7 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
   const developer = useDeveloperMode();
   const [runKey, setRunKey] = useState(startRun);
   const [tab, setTab] = useState<"steps" | "builds" | "players">("steps");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"link" | "text" | null>(null);
   const source = entry.runs.find((r) => r.key === runKey) ?? entry.runs[0]!;
   const run = result(source);
   const battle = exported.battles.find((b) => b.circuit === circuit && b.slot === entry.slot) ?? null;
@@ -232,8 +233,14 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
       origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: played.enemySetup } }));
     await onSaved(copy ? `saved:${id}` : source.key);
   }
-  const copy = () => void navigator.clipboard.writeText(rotationLink(saved.id, { plan: challengeId, tool: "rotations" }))
-    .then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, (e) => onError(message(e)));
+  const copy = async (what: "link" | "text") => {
+    try {
+      await navigator.clipboard.writeText(what === "link" ? rotationLink(saved.id, { plan: challengeId, tool: "rotations" })
+        : isRun(run) ? rotationText(run, (id) => catalog.byId.get(id)?.trainerName ?? id) : "");
+      setCopied(what);
+      window.setTimeout(() => setCopied(null), 2000);
+    } catch (e) { onError(message(e)); }
+  };
   return (
     <>
       <header className="rot-head">
@@ -244,7 +251,8 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
             if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name, line: source.key, shared: source.shared, found: run.found,
               origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: run.enemySetup } });
           }}>Edit in simulator</button>
-          <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+          <button className="ghost-button" type="button" disabled={!isRun(run)} onClick={() => void copy("text")}>{copied === "text" ? "Text copied" : "Copy as text"}</button>
+          <button className="ghost-button" type="button" onClick={() => void copy("link")}>{copied === "link" ? "Link copied" : "Copy link"}</button>
           {isAdmin && source.versions.length > 1 && <button className="ghost-button danger" type="button" onClick={() => {
             if (window.confirm(`Delete the newest version of "${name}"? The one before it comes back.`)) onDelete([saved], false).catch((e) => onError(message(e)));
           }}>Undo last edit</button>}

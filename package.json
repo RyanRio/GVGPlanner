@@ -55,7 +55,7 @@
     "engine:preview": "tsx scripts/battle-engine-preview.ts",
     "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts scripts/lib/damage-distribution.test.ts",
     "test:build-picker": "tsx --test scripts/lib/build-picker.test.ts scripts/lib/setup-effects.test.ts",
-    "test:rotations": "tsx --test scripts/lib/rotation-replay.test.ts scripts/lib/rotation-finder.test.ts scripts/lib/rotation-list.test.ts scripts/lib/rotation-rows.test.ts scripts/lib/enemy-health.test.ts scripts/lib/settings.test.ts",
+    "test:rotations": "tsx --test scripts/lib/rotation-replay.test.ts scripts/lib/rotation-finder.test.ts scripts/lib/rotation-list.test.ts scripts/lib/rotation-rows.test.ts scripts/lib/rotation-text.test.ts scripts/lib/enemy-health.test.ts scripts/lib/settings.test.ts",
     "test:sync-grid": "tsx --test scripts/lib/sync-grid.test.ts",
     "test:default-builds": "tsx --test scripts/lib/default-builds.test.ts",
     "test:gear-compare": "tsx --test scripts/lib/gear-compare.test.ts",
