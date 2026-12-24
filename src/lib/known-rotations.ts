@@ -41,6 +41,7 @@ const HEAD_START_1 = 15010101, ADRENALINE_1 = 15010301;
 const cells = (pair: number, ids: number[]) => ids.map((id) => pair * 1000 + id);
 
 // Ryan's grids and lucky skills (2026-12-24). Hilbert's grid wasn't given.
+// His "wildbolt" is the regular Wildbolt Storm: Midsummer Wildbolt Storm only works with Hilbert's Sp. Atk raised, and nothing has raised it by then.
 const RED_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1036500, [84, 85, 18, 38, 40, 45, 46, 48, 50, 52, 53, 55, 61, 66, 69, 70, 77, 78, 80, 81, 82, 83]) };
 const BLUE_BUILD: KnownBuild = { luckySkillId: HEAD_START_1, gridCellIds: cells(1002190, [148, 149, 106, 108, 131, 133, 135, 143, 144, 145, 146, 147]) };
 const JULIANA_BUILD: KnownBuild = { luckySkillId: ADRENALINE_1, gridCellIds: cells(1028740, [6, 7, 25, 28, 29, 33, 35, 37, 38, 45, 47, 49]) };
@@ -57,7 +58,7 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     name: "Electric conga, opener", chain: { name: "Electric conga", run: "first" }, leaderType: "any", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
     note: "Ryan's order. Counts on Glory of Leadership! getting its MP back. If it doesn't, go straight to Glorious Thunder.",
     steps: [
-      { pair: BLUE, move: 435 }, { pair: RED, move: 13659 }, { pair: BLUE, move: "sync" }, { pair: HILBERT, move: 6149 }, { pair: RED, move: ORIGINAL_THUNDER },
+      { pair: BLUE, move: 435 }, { pair: RED, move: 13659 }, { pair: BLUE, move: "sync" }, { pair: HILBERT, move: 847 }, { pair: RED, move: ORIGINAL_THUNDER },
       { pair: BLUE, move: 10216, refresh: true }, { pair: RED, move: "sync" }, { pair: HILBERT, move: 10209, ally: RED }, { pair: BLUE, move: 10216 }, { pair: RED, move: GLORIOUS_THUNDER },
     ],
   },
@@ -66,7 +67,7 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
     carriedRebuffs: { [ELECTRIC]: 2 },
     note: "Ryan's order. Starts with the −2 Electric rebuff Blue leaves on the enemies in the opener. Counts on A Path to Victory! getting its MP back when Hilbert's grid can do that. If it doesn't, use Stellar Shine! instead of the second one.",
     steps: [
-      { pair: JULIANA, move: "sync" }, { pair: HILBERT, move: 6149 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: RED, move: "sync" },
+      { pair: JULIANA, move: "sync" }, { pair: HILBERT, move: 847 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: RED, move: "sync" },
       { pair: HILBERT, move: 10209, ally: RED, refresh: true }, { pair: JULIANA, move: 4050 },
       { pair: HILBERT, move: 10209, ally: RED, otherwise: { pair: JULIANA, move: 12874 } }, { pair: RED, move: "sync" }, { pair: RED, move: GLORIOUS_THUNDER },
     ],

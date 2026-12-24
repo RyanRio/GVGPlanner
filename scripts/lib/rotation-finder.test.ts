@@ -63,7 +63,9 @@ test("the grass conga clears circuit 4, and without its Head Starts the step tha
 
 test("later grass runs start with Kieran's rebuff and do more damage", { skip }, async () => {
   const [first, next] = await Promise.all(["Grass conga, first run", "Grass conga, next runs"].map(async (name) => play(await start(named(name)), named(name)).session));
-  assert.deepEqual(next!.initialEnemies.map((e) => e.typeRebuffRanks), Array(3).fill({ 5: -2 }));
+  // Kieran's entry takes one rank at once: 0 to −1 in the first run, −2 to the limit of −3 in the next ones.
+  assert.deepEqual([first!, next!].map((s) => s.initialEnemies.map((e) => e.typeRebuffRanks)), [Array(3).fill({ 5: -1 }), Array(3).fill({ 5: -3 })]);
+  assert.deepEqual(first!.enemies.map((e) => e.typeRebuffRanks), Array(3).fill({ 5: -2 }));
   const [a, b] = [first!, next!].map((s) => s.history.reduce((sum, turn) => sum + Object.values(turnDamage(turn)).reduce((x, y) => x + y, 0), 0));
   assert.ok(b! > a! * 1.08, `${a} ${b}`);
 });
