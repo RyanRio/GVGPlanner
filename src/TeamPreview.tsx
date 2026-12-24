@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TRACKER_ICONS } from "./lib/effect-icons";
 import type { CatalogPair, PairCatalog } from "./types";
 
 export function PairPortrait({ pair }: { pair: CatalogPair }) {
@@ -11,7 +12,7 @@ export function PairPortrait({ pair }: { pair: CatalogPair }) {
       width="36"
       height="36"
       loading="lazy"
-      src={`https://pomasters.github.io/SyncPairsTracker/${path}`}
+      src={`${TRACKER_ICONS}${path}`}
       alt={pair.label}
       title={pair.label}
       onError={() => setFailed(true)}

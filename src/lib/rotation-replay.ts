@@ -56,7 +56,17 @@ export interface ReplayedStep {
   turn: number | null;
   /** Outcomes that were ticked although they were down to chance. */
   chance: string[];
+  /** Those outcomes in words, each with its chance. */
+  luck: string[];
 }
+
+/** "Proc (30%): MP +1" as "30% chance: MP +1". */
+export const luckText = (label: string) => label.replace(/^(Passive )?Proc \((.+?%)\): /, "$2 chance: ");
+/** How likely all of it happens, as a share of 1; null when an effect doesn't say its chance. */
+export const luckOdds = (steps: readonly { luck: readonly string[] }[]): number | null => {
+  const chances = steps.flatMap((s) => s.luck).map((l) => Number(l.match(/([\d.]+)% chance/)?.[1] ?? NaN) / 100);
+  return chances.some(Number.isNaN) ? null : chances.reduce((a, b) => a * b, 1);
+};
 
 /**
  * Preview an action, first waiting for the gauge it lacks. A move that uses "up to N" gauge slots uses all N. Commit the preview on the returned session.
@@ -82,6 +92,7 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
   const play = (step: RotationStep): ReplayedStep => {
     const notes: string[] = [];
     const chance: string[] = [];
+    let luck: string[] = [];
     let waited = 0;
     const before = session.history.length;
     try {
@@ -96,21 +107,23 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
         const selected = [...new Set([...engine.defaultSelection(preview), ...step.selected.filter((id) => offered.has(id))])];
         const missing = step.selected.filter((id) => !offered.has(id)).length;
         if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
-        chance.push(...preview.outcomes.filter((o) => o.optional && selected.includes(o.id)).map((o) => o.id));
+        const lucky = preview.outcomes.filter((o) => o.optional && selected.includes(o.id));
+        chance.push(...lucky.map((o) => o.id));
+        luck = lucky.map((o) => luckText(o.label));
         session = engine.commitAction(ready.session, preview, { selected, observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
         waited = ready.waited;
       } else if (step.kind === "hp") session = engine.recordHp(session, step.actorId, step.percent);
       else if (step.kind === "form") session = engine.recordForm(session, step.actorId, step.form);
       else if (step.kind === "condition") {
         if (session.enemies.find((e) => e.id === step.enemyId)?.conditions.includes(step.condition)) session = engine.clearEnemyCondition(session, step.enemyId, step.condition);
-        else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance };
+        else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance, luck };
       } else if (step.kind === "fainted") {
         if (Boolean(session.enemies.find((e) => e.id === step.enemyId)?.fainted) !== step.fainted) session = engine.toggleFainted(session, step.enemyId);
       } else throw new Error("This kind of event can't be replayed.");
     } catch (e) {
-      return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance };
+      return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance: [], luck: [] };
     }
-    return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance };
+    return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance, luck };
   };
   const replayed: ReplayedStep[] = [];
   let late: number[] = [];
@@ -135,7 +148,7 @@ export function turnDamage(turn: BattleSession["history"][number]): Record<strin
     hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2]));
 }
 
-export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number }
+export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number; /** Position in the battle's history; null when skipped. */ turn: number | null; waited: number; /** What had to happen by chance. */ luck: string[] }
 export interface RotationRun {
   /** Averages, capped at each enemy's HP. */
   total: number;
@@ -172,7 +185,7 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
         const dealtSoFar = session.history.slice(0, r.turn ?? undefined).reduce((s, turn) => s + (turnDamage(turn)[step.enemyId] ?? 0), 0);
         if (enemy?.maxHp && dealtSoFar < enemy.maxHp) notes.push(`${enemy.label} wouldn't have fainted yet: ${Math.floor((dealtSoFar / enemy.maxHp) * 100)}% of its HP is gone.`);
       }
-      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0) };
+      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0), turn: r.turn, waited: r.waited, luck: r.luck };
     }),
   };
 }
@@ -184,10 +197,12 @@ export interface RotationRecipe {
   builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null }[];
   /** From the rotation finder, so nobody has tried it. */
   found: boolean;
+  /** Steps (from 0) that start a row of the timeline, set by hand; left out: the usual rule (rotation-rows.ts). */
+  rows?: number[];
 }
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found,
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false, rows?: number[]): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
 
@@ -199,7 +214,8 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
-  return valid ? { ...start, steps, builds, found: raw.found === true } : null;
+  const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */

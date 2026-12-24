@@ -8,7 +8,13 @@ import type { RotationStep } from "./rotation-replay";
 
 type Engine = Pick<typeof import("@battleplanner/engine"), "previewAction" | "defaultSelection" | "commitAction" | "hasMove">;
 
-interface KnownStep { pair: string; move: number | "sync"; ally?: string }
+interface KnownStep {
+  pair: string; move: number | "sync"; ally?: string;
+  /** The order counts on this use getting its MP back, which is down to chance. */
+  refresh?: true;
+  /** Played instead when the move has no MP left, because the build can't get it back. */
+  otherwise?: KnownStep;
+}
 interface KnownBuild { luckySkillId: number; /** Left out: the player's own grid. */ gridCellIds?: readonly number[] }
 export interface KnownRotation {
   name: string;
@@ -49,19 +55,20 @@ const GRASS_STEPS: readonly KnownStep[] = [
 export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
   {
     name: "Electric conga, opener", chain: { name: "Electric conga", run: "first" }, leaderType: "any", pairIds: [RED, HILBERT, BLUE], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [BLUE]: BLUE_BUILD },
-    note: "Ryan's order.",
+    note: "Ryan's order. Counts on Glory of Leadership! getting its MP back. If it doesn't, go straight to Glorious Thunder.",
     steps: [
       { pair: BLUE, move: 435 }, { pair: RED, move: 13659 }, { pair: BLUE, move: "sync" }, { pair: HILBERT, move: 6149 }, { pair: RED, move: ORIGINAL_THUNDER },
-      { pair: BLUE, move: 10216 }, { pair: RED, move: "sync" }, { pair: HILBERT, move: 10209, ally: RED }, { pair: RED, move: GLORIOUS_THUNDER },
+      { pair: BLUE, move: 10216, refresh: true }, { pair: RED, move: "sync" }, { pair: HILBERT, move: 10209, ally: RED }, { pair: BLUE, move: 10216 }, { pair: RED, move: GLORIOUS_THUNDER },
     ],
   },
   {
     name: "Electric conga, next runs", chain: { name: "Electric conga", run: "next" }, leaderType: "any", pairIds: [JULIANA, HILBERT, RED], tickets: 1, builds: { [RED]: RED_BUILD, [HILBERT]: HILBERT_BUILD, [JULIANA]: JULIANA_BUILD },
     carriedRebuffs: { [ELECTRIC]: 2 },
-    note: "Ryan's order. Starts with the −2 Electric rebuff Blue leaves on the enemies in the opener. If A Path to Victory! gets its MP back, use it on Red again instead of Stellar Shine!: about 16% more damage on Glorious Thunder.",
+    note: "Ryan's order. Starts with the −2 Electric rebuff Blue leaves on the enemies in the opener. Counts on A Path to Victory! getting its MP back when Hilbert's grid can do that. If it doesn't, use Stellar Shine! instead of the second one.",
     steps: [
       { pair: JULIANA, move: "sync" }, { pair: HILBERT, move: 6149 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: RED, move: "sync" },
-      { pair: HILBERT, move: 10209, ally: RED }, { pair: JULIANA, move: 4050 }, { pair: JULIANA, move: 12874 }, { pair: RED, move: "sync" }, { pair: RED, move: GLORIOUS_THUNDER },
+      { pair: HILBERT, move: 10209, ally: RED, refresh: true }, { pair: JULIANA, move: 4050 },
+      { pair: HILBERT, move: 10209, ally: RED, otherwise: { pair: JULIANA, move: 12874 } }, { pair: RED, move: "sync" }, { pair: RED, move: GLORIOUS_THUNDER },
     ],
   },
   {
@@ -94,15 +101,21 @@ export const knownEnemySetup = (rotation: KnownRotation, setup: EnemySetupState)
 export function knownSteps(engine: Engine, start: BattleSession, rotation: KnownRotation): RotationStep[] {
   const idOf = (pair: string) => start.builds.find((b) => b.pair.trackerPairId === pair)!.pair.id;
   let s: BattleSession = { ...start, battle: { ...start.battle, enforceGauge: false } };
-  return rotation.steps.map((step): RotationStep => {
+  const play = (step: KnownStep): RotationStep => {
     const mine = s.actions.filter((a) => a.actorPairId === idOf(step.pair) && (step.move === "sync" ? a.kind === "sync" : a.id.split("@")[0] === String(step.move))
       && (!step.ally || a.targetPairId === idOf(step.ally)));
     const action: SessionAction | undefined = mine.find((a) => engine.hasMove(s.battle, a)) ?? mine[0];
     if (!action) throw new Error(`${rotation.name}: a move is missing from the battle data.`);
+    let selected: string[] = [];
     try {
       const preview = engine.previewAction(s, action);
-      s = engine.commitAction(s, preview, { selected: engine.defaultSelection(preview) });
-    } catch { /* not possible with these builds: the replay says so */ }
-    return { kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id, targetId: start.target, selected: [], note: "", durationSeconds: 0, observed: null };
-  });
+      if (step.refresh) selected = preview.outcomes.filter((o) => o.optional && o.id.includes(":mp-refresh:")).map((o) => o.id);
+      s = engine.commitAction(s, preview, { selected: [...engine.defaultSelection(preview), ...selected] });
+    } catch {
+      // Not possible with these builds: the replay says so, unless the order knows another way.
+      if (step.otherwise) return play(step.otherwise);
+    }
+    return { kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id, targetId: start.target, selected, note: "", durationSeconds: 0, observed: null };
+  };
+  return rotation.steps.map(play);
 }

@@ -24,17 +24,17 @@ export function enemiesDealt(session: BattleSession): EnemyDealt[] {
 }
 
 /** BattlePlanner's reference with what this site needs to play it with other builds. */
-export const rotationReference = (kit: BattleKit, session: BattleSession, enemySetup: EnemySetupState | null, found = false) => ({
-  ...kit.engine.toReference(session), ...(enemySetup ? { gvgplanner: recipeOf(session, enemySetup, found) } : {}),
+export const rotationReference = (kit: BattleKit, session: BattleSession, enemySetup: EnemySetupState | null, found = false, rows?: number[]) => ({
+  ...kit.engine.toReference(session), ...(enemySetup ? { gvgplanner: recipeOf(session, enemySetup, found, rows) } : {}),
 });
 
-export function rotationRecord({ challengeId, kit, session, origin, name, found }: {
-  challengeId: string; kit: BattleKit; session: BattleSession; origin: RotationOrigin; name: string; found?: boolean;
+export function rotationRecord({ challengeId, kit, session, origin, name, found, rows }: {
+  challengeId: string; kit: BattleKit; session: BattleSession; origin: RotationOrigin; name: string; found?: boolean; rows?: number[];
 }): Parameters<typeof saveSimulation>[0] {
   const perEnemy = enemiesDealt(session);
   return {
     challengeId, leaderSlot: origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId, pairIds: session.builds.map((b) => b.pair.trackerPairId),
     tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((s, e) => s + e.max, 0),
-    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: rotationReference(kit, session, origin.enemySetup, found),
+    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: rotationReference(kit, session, origin.enemySetup, found, rows),
   };
 }
