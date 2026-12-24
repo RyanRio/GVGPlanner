@@ -1103,6 +1103,11 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .rot-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.78rem; }
 .rot-state { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 16px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .rot-state > span:not(.badge) { display: grid; line-height: 1.25; }
+.rot-finder { display: grid; gap: 10px; justify-items: start; }
+.rot-finder input { width: 6rem; }
+.rot-known h4 { margin: 14px 0 6px; font-size: 0.9rem; }
+.rot-known ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rot-known li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .rot-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; }
 .rot-pairs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .rot-pair { display: grid; gap: 8px; align-content: start; min-width: 0; }

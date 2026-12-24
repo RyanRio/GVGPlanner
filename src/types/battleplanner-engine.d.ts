@@ -82,7 +82,7 @@ declare module "@battleplanner/engine" {
   }
   export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; variant?: string }
   export interface SessionBattle {
-    actionIndex: number; elapsedSeconds: number; moveGauge: number; syncCountdown: number; syncBuffRanks: number;
+    actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
   }
   export interface SessionEnemy {
@@ -91,7 +91,7 @@ declare module "@battleplanner/engine" {
     typeRebuffRanks: Partial<Record<number, number>>;
   }
   export interface SessionBuildPair { id: string; trackerPairId: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
-  export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; maximumUses?: number; targetPairId?: string }
+  export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; variableGauge?: { minimum: number; maximum: number }; maximumUses?: number; targetPairId?: string }
   export interface SessionTurn {
     action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number]; rolls?: Array<{ roll: number; damage: number }> }>;
     calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[]; selectedOutcomeIds: string[];
@@ -118,6 +118,12 @@ declare module "@battleplanner/engine" {
     builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[];
   }): BattleSession;
+  /** Whether the pair has the move at this point: some moves need a form, or appear after the move they replace. */
+  export function hasMove(battle: SessionBattle, action: SessionAction): boolean;
+  /** A move that uses "up to N" gauge slots, at that many slots. */
+  export function resolveVariableGaugeAction(action: SessionAction, gaugeUsed: number): SessionAction;
+  export function searchRotation(start: BattleSession, options: { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; enemyHp?: readonly number[] }): {
+    session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number }>; perEnemy: number[]; total: number; gauge: number };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
   export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;

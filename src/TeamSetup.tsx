@@ -53,6 +53,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
   const [spDefRank, setSpDefRank] = useState(0);
   const [rebuff, setRebuff] = useState(0);
   const [affected, setAffected] = useState(false);
+  const [cheer, setCheer] = useState(false);
   const setupTeams = useMemo(() => teams.filter((t) => t.purpose === "setup" && t.slots.length > 0), [teams]);
   const [setupTeamId, setSetupTeamId] = useState("");
   const [pairChoice, setPairChoice] = useState<string[]>([]);
@@ -102,7 +103,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
       build: buildChoice[i] ? buildById.get(buildChoice[i]!) ?? null : null, owner: member?.displayName,
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
-  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected }), [defRank, spDefRank, rebuff, affected]);
+  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected, ...(cheer ? { cheer } : {}) }), [defRank, spDefRank, rebuff, affected, cheer]);
   // The member's gear for this team (Builds & Damage › Gear); "team's type" type gear takes the leader's weakness type.
   const weaknessType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
   const setupTeam = setupTeams.find((t) => t.id === setupTeamId) ?? null;
@@ -125,7 +126,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
 
   return {
     challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
-    circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected,
+    circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected, cheer, setCheer,
     pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild, onBuildsChanged, onRosterChanged, catalog, weaknessType,
     setupTeams, setupTeam, effects, chooseSetupTeam,
   };
@@ -182,6 +183,8 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
               <select value={s.spDefRank} onChange={(e) => s.setSpDefRank(Number(e.target.value))}>{rankOptions}</select></label>
             <label className="field"><span>{leader?.weaknessType ?? "Type"} rebuff</span>
               <select value={s.rebuff} onChange={(e) => s.setRebuff(Number(e.target.value))}>{[0, 1, 2, 3].map((r) => <option key={r} value={r}>{r ? `−${r}` : "none"}</option>)}</select></label>
+            <label className="field"><span>Cheer</span>
+              <select value={s.cheer ? "1" : "0"} onChange={(e) => s.setCheer(e.target.value === "1")}><option value="0">none</option><option value="1">+50% power</option></select></label>
           </>
         )}
         {!prepared && needsAffectedTarget(s.battle?.rule) && (

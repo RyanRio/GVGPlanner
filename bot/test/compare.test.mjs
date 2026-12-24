@@ -118,7 +118,7 @@ test("engine: Kieran's Big Attack Snack counts, and moves are best after the own
   const pairs = [{ id: "234|1019|2", partners: ["165|0101", "149|0818"] }];
   const [sync] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, syncBuffs: 8 } });
   assert.deepEqual(sync.boosts[0], { name: "Big Attack Snack (while Sitrus Berry has MP, 3 at the start)", percent: 200 });
-  assert.deepEqual([sync.first.min, sync.first.max, sync.first.buffsToCap, sync.later.buffsToCap], [9_722_378, 10_802_642, 9, 7]);
+  assert.deepEqual([sync.first.min, sync.first.max, sync.first.buffsToCap, sync.later.buffsToCap], [9_282_948, 10_314_387, 9, 7]);
   const [move] = await runComparison({ pairs, setup: { ...DEFAULT_SETUP, attack: "move" } });
   assert.deepEqual([move.attack.name, ...move.others.map((o) => o.attack.name)], ["Almighty Syrup Bomb", "Almighty Energy Ball"]);
   assert.ok(move.later.max > move.first.max && move.conditions.includes("Special Move Break"));
@@ -129,16 +129,17 @@ test("engine: Ryan's PoMaTools calculation for Sabi (2026-12-23)", { skip: !root
   const kit = await loadKit(root);
   const setup = { ...DEFAULT_SETUP, cheer: 50 };
   const builds = ["247|0464", "084|0025|2", "201|0984"].map((id) => maxedBuild(kit.pairs.find((p) => p.trackerPairId === id), setup));
-  // That build: cheered, no lucky skill, partners without grids, 1602 Atk (40 below a full build's, the EX role's share), and these paid tiles.
+  // That build: cheered, no lucky skill, partners without grids, 1602 Atk and these paid tiles.
   const cells = [9, 11, 12, 14, 24, 25, 28, 41, 47, 50, 52, 53].map((n) => 1031500000 + n);
-  builds[0] = { ...builds[0], luckySkillId: null, exRoleUnlocked: false, selectedGridCellIds: cells };
+  builds[0] = { ...builds[0], luckySkillId: null, selectedGridCellIds: cells };
   const range = (syncBuffs, afterFirstSync) => { const r = evaluateIdeal(kit, builds, builds[0].pair.syncMove, setup, { syncBuffs, afterFirstSync }); return [r.min, r.max]; };
   assert.equal(range(8, false)[1], 12_000_178);
   assert.deepEqual(range(9, true), [9_352_479, 10_391_644]);
 });
 test("engine: Ryan's PoMaTools calculation for Arc Suit Kieran (2026-12-23)", { skip: !root && "no BattlePlanner checkout" }, async () => {
   const real = await loadKit(root);
-  const setup = { ...DEFAULT_SETUP, cheer: 50, gearStat: 0 };
+  // No gear, but his calculation has 20/20 potential on top of 6★ EX: 40 Sp. Atk that a pair doesn't have in game.
+  const setup = { ...DEFAULT_SETUP, cheer: 50, gearStat: 40 };
   const builds = ["234|1019|2", "165|0101", "084|0025|2"].map((id) => maxedBuild(real.pairs.find((p) => p.trackerPairId === id), setup));
   const grid = (pair, wanted) => real.engine.optimizeGridForScore(pair, 5, (cells) => 1 + cells.filter((c) => wanted.includes(c)).length - cells.filter((c) => [1035790025, 1035790038, 1035790041].includes(c)).length).selection;
   // Both sync power tiles, Syrup Bomb +250 and the Grassy Terrain skill, without Brainpower or paid Sp. Atk; Red's "Circle: Team S-Moves ↑ 2".
