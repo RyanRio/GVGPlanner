@@ -127,7 +127,8 @@ declare module "@battleplanner/engine" {
   export function hasMove(battle: SessionBattle, action: SessionAction): boolean;
   /** A move that uses "up to N" gauge slots, at that many slots. */
   export function resolveVariableGaugeAction(action: SessionAction, gaugeUsed: number): SessionAction;
-  export function searchRotation(start: BattleSession, options: { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; enemyHp?: readonly number[] }): {
+  export function searchRotation(start: BattleSession, options: { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; enemyHp?: readonly number[];
+    settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }): {
     session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number }>; perEnemy: number[]; total: number; gauge: number };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
