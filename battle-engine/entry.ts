@@ -17,6 +17,7 @@ export { optimizeGridForScore } from "@battleplanner-src/engine/optimize-grid.ts
 export { pairInForm } from "@battleplanner-src/engine/forms.ts";
 export { multistrikeOf } from "@battleplanner-src/engine/multistrike.ts";
 export { searchRotation } from "@battleplanner-src/search/rotation-search.ts";
+export { searchRotationAndGrids } from "@battleplanner-src/search/rotation-builds.ts";
 export const available = true;
 export { targetProtectionBypasses } from "@battleplanner-src/engine/proc-chance.ts";
 export { loadGearCatalog } from "@battleplanner-src/domain/gear.ts";

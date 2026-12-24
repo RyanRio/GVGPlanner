@@ -2,9 +2,10 @@
 // (lib/max-rotation.ts), so a planner sees what is possible before asking who can do it. One opens into its steps and into what each
 // player would make of it; changing it happens in the simulator.
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { SessionBuild, SessionSetup } from "@battleplanner/engine";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { battleRuleKey } from "./lib/battle-plan";
-import { loadBattleKit } from "./lib/battle-engine";
+import { loadBattleKit, startFrom } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
 import { guestSnapshot } from "./lib/guest";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
@@ -12,7 +13,8 @@ import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max
 import type { OpenBuild } from "./lib/battle-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
-import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
+import type { EnemySetupState } from "./lib/battle-engine-bridge";
+import { FINDER_ACTIONS, startGridFinder } from "./lib/rotation-finder";
 import { clearVerdict, isNeutral, lineOf, onePerRotation, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationPlace, type RotationRunSource } from "./lib/rotation-list";
 import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
@@ -143,7 +145,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
       ) : <p className="empty-state">No rotations {leader === "all" ? "yet. Pick a leader to find some for its teams, or build one in the simulator." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
       {leader === "all" ? rows.length > 0 && <p className="helper">Pick a leader to find rotations for teams that have none.</p>
         : without.length > 0 && exported && (
-          <FindMissing key={`${leader}-${circuit}`} teams={without} catalog={catalog} onSaved={onChanged} find={(team, actions, onCancel) => findRotation({ team, actions, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
+          <FindMissing key={`${leader}-${circuit}`} teams={without} catalog={catalog} onSaved={onChanged} find={(team, how, onCancel) => findRotation({ team, how, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
         )}
     </div>
   );
@@ -299,27 +301,37 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
   );
 }
 
-/** Looks for a rotation with the damage engine, everyone at full investment and nothing prepared, and saves it for the gym. */
-async function findRotation({ team, actions, slot, circuit, challenge, exported, access, catalog, onCancel }: {
-  team: TeamTemplate; actions: number; slot: number; circuit: number; challenge: GymChallenge; exported: ChallengeExport; access: BuildAccess; catalog: PairCatalog; onCancel: (cancel: () => void) => void;
+/** What a search assumes about the attack. */
+interface FindOptions { actions: number; tickets: TicketCount; weakened: boolean }
+/** Enemies as earlier attacks can leave them. */
+const WEAKENED: EnemySetupState = { defenseRank: -6, specialDefenseRank: -6, rebuffRanks: 3 };
+
+/** Looks for a rotation and its sync grids with the damage engine, everyone at full investment, and saves it for the gym. */
+async function findRotation({ team, how, slot, circuit, challenge, exported, access, catalog, onCancel }: {
+  team: TeamTemplate; how: FindOptions; slot: number; circuit: number; challenge: GymChallenge; exported: ChallengeExport; access: BuildAccess; catalog: PairCatalog; onCancel: (cancel: () => void) => void;
 }): Promise<void> {
   const kit = await loadBattleKit();
   const context = { battles: exported.battles, slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", access, catalog, cheer: false };
   const slots = await Promise.all(team.slots.map((s) => maxSlot(kit, s.pairId, catalog.byId.get(s.pairId)?.label ?? s.pairId, access)));
-  const { session } = await startAtMax(kit, slots, team, {}, 1, context);
-  const search = startFinder({ session, maxActions: actions });
+  const enemySetup = how.weakened ? WEAKENED : {};
+  const { setup } = await startAtMax(kit, slots, team, enemySetup, how.tickets, context);
+  const search = startGridFinder(setup, how.actions);
   onCancel(search.cancel);
-  const played = replayRotation(kit.engine, session, await search.steps).session;
-  const record = rotationRecord({ challengeId: challenge.id, kit, session: played, name: team.name, found: true, origin: { slot, circuit, teamId: team.id, tickets: 1, memberId: null, enemySetup: {} } });
+  const { steps, grids } = await search.found;
+  const builds = setup.builds.map((b, i) => ({ ...(b as SessionBuild), selectedGridCellIds: grids![i]! })) as SessionSetup["builds"];
+  const played = replayRotation(kit.engine, startFrom(kit.engine, { ...setup, builds }), steps).session;
+  const record = rotationRecord({ challengeId: challenge.id, kit, session: played, name: team.name, found: true, origin: { slot, circuit, teamId: team.id, tickets: how.tickets, memberId: null, enemySetup } });
   if (!record.totalMax) throw new Error("no move does damage here");
   await saveSimulation(record);
 }
 
 /** Teams without a rotation, and a button that finds one for each. */
 function FindMissing({ teams, catalog, find, onSaved }: {
-  teams: TeamTemplate[]; catalog: PairCatalog; find: (team: TeamTemplate, actions: number, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
+  teams: TeamTemplate[]; catalog: PairCatalog; find: (team: TeamTemplate, how: FindOptions, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
 }) {
   const [actions, setActions] = useState<number>(FINDER_ACTIONS.usual);
+  const [tickets, setTickets] = useState<TicketCount>(1);
+  const [weakened, setWeakened] = useState(false);
   const [running, setRunning] = useState<{ name: string; at: number; of: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   // Stopping ends the search that runs; `turn` tells an old run that it was stopped.
@@ -333,7 +345,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
     for (const [i, team] of list.entries()) {
       setRunning({ name: team.name, at: i + 1, of: list.length });
       try {
-        await find(team, actions, (c) => { cancel.current = c; if (turn.current !== mine) c(); });
+        await find(team, { actions, tickets, weakened }, (c) => { cancel.current = c; if (turn.current !== mine) c(); });
         if (turn.current === mine) await onSaved();
       } catch (e) { if (turn.current === mine) setProblems((p) => [...p, `${team.name}: ${message(e)}`]); }
       if (turn.current !== mine) return;
@@ -344,9 +356,12 @@ function FindMissing({ teams, catalog, find, onSaved }: {
   return (
     <section className="rotation-missing">
       <h3 className="rot-heading">Teams without a rotation</h3>
-      <p className="helper">The engine can look for a strong 1-ticket order at full investment, about half a minute per team, and save it for the gym. It has no clock, so say how many actions a team gets.</p>
+      <p className="helper">The engine can look for a strong order and the sync grids for it at full investment, about a minute or two per team, and save both for the gym. It has no clock, so say how many actions a team gets.</p>
       <div className="button-row">
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
+        <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => setTickets(Number(e.target.value) as TicketCount)}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="field"><span>Enemies</span><select value={weakened ? "1" : "0"} disabled={running !== null} onChange={(e) => setWeakened(e.target.value === "1")}>
+          <option value="0">Fresh</option><option value="1">Weakened (defenses −6, rebuff −3)</option></select></label>
         {running ? <><span role="status">Searching for {running.name}{running.of > 1 ? ` (${running.at} of ${running.of})` : ""}…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></>
           : teams.length > 1 && <button className="primary-button" type="button" disabled={!valid} onClick={() => void start(teams)}>Find for all {teams.length}</button>}
       </div>

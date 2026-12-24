@@ -1,7 +1,7 @@
 // Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
 // scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
 // or build editor opens, so the engine and its data stay out of the main bundle.
-import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear } from "@battleplanner/engine";
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, SessionSetup } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
@@ -319,6 +319,8 @@ export async function runIdealCheck(input: IdealCheckInput, loadedKit?: BattleKi
 
 export interface SimulationStart {
   session: BattleSession;
+  /** What the session was started from, to start it again with other grids (startFrom). */
+  setup: SessionSetup;
   assumptions: string[];
   unmodelled: string[];
   protections: ProtectionCheck[];
@@ -328,7 +330,17 @@ export interface SimulationStart {
   labels: Record<string, string>;
 }
 
+/** What the start says about itself, without the battle. */
+export type SimulationDetails = Omit<SimulationStart, "session" | "setup">;
+
 const ENEMY_LABELS = ["Center", "Left side", "Right side"];
+
+/** The battle before the first action, with this site's names for the enemies. */
+export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, setup: SessionSetup): BattleSession {
+  const session = engine.startSession(setup);
+  const relabel = <E extends { label: string }>(list: E[]) => list.map((e, i) => ({ ...e, label: setup.opponentCount === 1 ? "Center" : ENEMY_LABELS[i] ?? e.label }));
+  return { ...session, enemies: relabel(session.enemies), initialEnemies: relabel(session.initialEnemies) };
+}
 
 /** The battle a simulation runs in, apart from the team. */
 export interface SimulationBattle {
@@ -366,15 +378,14 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
     statDropImmunities: sideEnemy.statDropImmunities, conditionImmunities: sideEnemy.conditionImmunities,
     criticalProtection: sideEnemy.criticalProtection, enduring: sideEnemy.enduring, canMakeMovesMiss: sideEnemy.canMakeMovesMiss,
   } : undefined;
-  let session = kit.engine.startSession({
+  const setup: SessionSetup = {
     builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyOverrides: [undefined, sideOverrides, sideOverrides], enemyHp: hp,
     opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
     initialFields: fields,
-  });
-  const relabel = <E extends { label: string }>(list: E[]) => list.map((e, i) => ({ ...e, label: input.opponentCount === 1 ? "Center" : ENEMY_LABELS[i] ?? e.label }));
-  session = { ...session, enemies: relabel(session.enemies), initialEnemies: relabel(session.initialEnemies) };
+  };
+  const session = startFrom(kit.engine, setup);
   const byPair = kit.engine.mechanicsByTeam(builds, kit.mechanics);
-  return { session, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), gridProblems: team.gridProblems, data: kit.manifest,
+  return { session, setup, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), gridProblems: team.gridProblems, data: kit.manifest,
     labels: Object.fromEntries(builds.map((b, i) => [b.pair.id, team.labels[i]!])) };
 }
 
