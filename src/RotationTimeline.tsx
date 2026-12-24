@@ -1,10 +1,10 @@
 // A rotation as a vertical timeline: a card per stretch between two enemy attacks (lib/rotation-rows.ts), with its actions side by
 // side, what each one changed and spent, and the state the card ends in. Where the enemies attack is a rule, so the breaks can be moved.
 import { useMemo, useState } from "react";
-import { TRACKER_ICONS, TeamPreview } from "./TeamPreview";
+import { TeamPreview } from "./TeamPreview";
 import type { MaxRun } from "./lib/max-rotation";
 import { formatDamage } from "./lib/damage-log";
-import { effectIcon } from "./lib/effect-icons";
+import { effectIcons } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
 import { effectText, hiddenAt, isMinor, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, type Effect, type EffectLine, type TimelineRow, type TimelineStep } from "./lib/rotation-rows";
 import type { PairCatalog } from "./types";
@@ -15,11 +15,12 @@ const message = (e: unknown) => (e instanceof Error ? e.message : (e as { messag
 
 function Chip({ effect, kind }: { effect: Effect & { ended?: boolean }; kind: string }) {
   const [failed, setFailed] = useState(false);
-  const icon = effectIcon(effect);
+  const icons = failed ? [] : effectIcons(effect);
   return (
     <span className={`fx fx-${kind.replace(" ", " fx-")} ${effect.ended ? "fx-ended" : ""}`} title={effectText(effect, effect.full)}>
-      {icon && !failed && <img src={TRACKER_ICONS + icon} width="18" height="18" alt="" onError={() => setFailed(true)} />}
-      <span aria-hidden="true">{effectText(effect)}</span>
+      {icons.map((src) => <img key={src} src={src} width="18" height="18" alt="" onError={() => setFailed(true)} />)}
+      {/* A circle's icons say which kinds are up. */}
+      <span aria-hidden="true">{effectText(effect, effect.kinds && icons.length ? effect.label.replace(/ \(.*\)$/, "") : effect.label)}</span>
       <span className="visually-hidden">{effectText(effect, effect.full)}{kind.includes("spent") ? " used" : ""}{effect.ended ? " ended" : ""}</span>
     </span>
   );

@@ -1,9 +1,10 @@
 // The rotation timeline: which actions share a row, what each action spent and changed, and the sync countdown.
 //   npm.cmd run test:rotations
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import type { SessionEnemy } from "@battleplanner/engine";
-import { effectIcon } from "../../src/lib/effect-icons";
+import { effectIcons } from "../../src/lib/effect-icons";
 import { newBuild } from "../../src/lib/battle-builds";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
@@ -153,12 +154,19 @@ test("rows set by hand are saved with the rotation", { skip }, async () => {
 });
 
 test("effects wear the game's icons where there are some", () => {
-  const icon = (icon: Effect["icon"], label: string, value: number | null = null, typeId?: number) => effectIcon({ key: "", full: "", signed: true, icon, label, value, ...(typeId ? { typeId } : {}) });
-  assert.equal(icon("smun", "SMUN", 7), "images/category_special.png");
+  const icon = (icon: Effect["icon"], label: string, value: number | null = null, typeId?: number, kinds?: string[]) => effectIcons({ key: "", full: "", signed: true, icon, label, value, ...(typeId ? { typeId } : {}), ...(kinds ? { kinds } : {}) }).map((src) => src.replace("https://pomasters.github.io/SyncPairsTracker/", "")).join(" ");
+  const own = (...files: string[]) => { for (const f of files) assert.ok(existsSync(`public/effect-icons/${f}.png`), f); return files.map((f) => `/effect-icons/${f}.png`).join(" "); };
+  assert.equal(icon("smun", "SMUN", 7), own("boost_special"));
+  assert.equal(icon("pmun", "PMUN", 7), own("boost_physical"));
+  assert.equal(icon("syncmun", "Sync MUN", 7), own("boost_sync"));
+  assert.equal(icon("circle", "Kanto Circle", null, undefined, ["Physical", "Special", "Defensive"]), own("circle_physical", "circle_special", "circle_defensive"));
+  assert.equal(icon("reduction", "Special DR"), own("reduction_special"));
+  assert.equal(icon("reduction", "Enemy Physical DR"), own("reduction_physical"));
+  assert.equal(icon("reduction", "Move Gauge Acceleration"), own("gauge_acceleration"));
   assert.equal(icon("rebuff", "Electric Rebuff", -2, 4), "images/field/rebuffd_electric.png");
   assert.equal(icon("special-defense", "Sp. Def", -6), "images/stats/lower_spdef.png");
   assert.equal(icon("field", "EX Electric Terrain"), "images/field/terrain_electric.png");
   assert.equal(icon("field", "Normal Zone"), "images/field/zone_normal.png");
   assert.equal(icon("status", "Flinching"), "images/interference_flinch.png");
-  assert.equal(icon("seun", "SEUN"), null);
+  assert.equal(icon("seun", "SEUN"), "");
 });

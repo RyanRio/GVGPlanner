@@ -103,6 +103,8 @@ export interface Effect {
   signed: boolean;
   icon: EffectIcon;
   typeId?: number;
+  /** Of a circle: which of Physical, Special and Defensive are up. */
+  kinds?: string[];
 }
 const count = (key: string, label: string, full: string, value: number | undefined, icon: EffectIcon): Effect[] => (value ? [{ key, label, full, value, signed: false, icon }] : []);
 const rank = (key: string, label: string, full: string, value: number | undefined, icon: EffectIcon, typeId?: number): Effect[] =>
@@ -155,7 +157,7 @@ export function fieldEffects(battle: SessionBattle): Effect[] {
   }
   return [...ground!, ...[...circles].flatMap(([name, kinds]) => {
     const all = kinds.length === 3;
-    return flag(`circle:${name}:${kinds.join()}`, all ? name : `${name} (${kinds.join(", ")})`, `${name}: ${kinds.join(", ")}`, true, "circle");
+    return flag(`circle:${name}:${kinds.join()}`, all ? name : `${name} (${kinds.join(", ")})`, `${name}: ${kinds.join(", ")}`, true, "circle").map((e) => ({ ...e, kinds }));
   }), ...other!];
 }
 

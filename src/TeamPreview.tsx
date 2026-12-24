@@ -1,8 +1,6 @@
 import { useState } from "react";
+import { TRACKER_ICONS } from "./lib/effect-icons";
 import type { CatalogPair, PairCatalog } from "./types";
-
-/** Where the pair and effect icons are loaded from. */
-export const TRACKER_ICONS = "https://pomasters.github.io/SyncPairsTracker/";
 
 export function PairPortrait({ pair }: { pair: CatalogPair }) {
   const [failed, setFailed] = useState(false);
