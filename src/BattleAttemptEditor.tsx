@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { describeUnfit, type BattleAttempt, type BattleReport, type Schedule } from "./lib/battle-plan";
 import {
   activeReport,
@@ -9,6 +9,7 @@ import type { ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
 import { parseHpInput } from "./lib/damage-log";
 import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
+import { latestVersions } from "./lib/rotation-list";
 import type { SavedSimulation } from "./lib/simulations-data";
 
 export function AttemptEditor({
@@ -681,6 +682,8 @@ function RunContextFields({
   const cheerOptions = owned.filter((p) => cheerPairs.has(p.pairId));
   const otherOptions = owned.filter((p) => !cheerPairs.has(p.pairId));
   const knownPair = !report.cheerPairId || owned.some((p) => p.pairId === report.cheerPairId);
+  // Older versions of a rotation are only listed where a report names one.
+  const offered = useMemo(() => { const latest = new Set(latestVersions(simulations)); return simulations.filter((s) => latest.has(s) || s.id === report.rotationSimulationId); }, [simulations, report.rotationSimulationId]);
   const knownSim = !report.rotationSimulationId || simulations.some((s) => s.id === report.rotationSimulationId);
   const disabled = busy || ["skipped", "void"].includes(report.status);
   return (
@@ -772,7 +775,7 @@ function RunContextFields({
           >
             <option value="">{simulations.length ? "None" : "None saved"}</option>
             {!knownSim && report.rotationSimulationId && <option value={report.rotationSimulationId}>Saved simulation</option>}
-            {simulations.map((s) => (
+            {offered.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name || "Simulation"} · C{s.circuit} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
               </option>

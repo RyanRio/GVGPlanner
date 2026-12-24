@@ -147,7 +147,7 @@ test("in the repeat the flinch keeps the row going, and the last hit uses the bo
 
 test("rows set by hand are saved with the rotation", { skip }, async () => {
   const { run } = await play(0);
-  const read = (rows?: number[]) => readRecipe(JSON.parse(JSON.stringify(recipeOf(run.session, {}, false, rows))))!.rows;
+  const read = (rows?: number[]) => readRecipe(JSON.parse(JSON.stringify(recipeOf(run.session, {}, { rows }))))!.rows;
   assert.deepEqual(read([3, 5, 99]), [3, 5]);
   assert.deepEqual(read([]), []);
   assert.equal(read(), undefined);

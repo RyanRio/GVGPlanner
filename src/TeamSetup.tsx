@@ -31,6 +31,8 @@ export interface TeamSetupProps {
   access: BuildAccess;
   initialTeamId: string | null;
   initialMemberId?: string | null;
+  /** Nobody's roster: every pair at full investment with a gym build. */
+  fullInvestment?: boolean;
   isAdmin: boolean;
   /** Opens the build window; absent for guests, who can't read builds. */
   onOpenBuild?: OpenBuild;
@@ -40,12 +42,12 @@ export interface TeamSetupProps {
   onRosterChanged: () => Promise<void>;
 }
 
-export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount, teams, members, catalog, access, initialTeamId, initialMemberId, isAdmin, onOpenBuild, typeCatalog, onBuildsChanged, onRosterChanged }: TeamSetupProps) {
+export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount, teams, members, catalog, access, initialTeamId, initialMemberId, fullInvestment = false, isAdmin, onOpenBuild, typeCatalog, onBuildsChanged, onRosterChanged }: TeamSetupProps) {
   const attackTeams = useMemo(() => teams.filter((t) => t.slots.length === 3), [teams]);
   const [teamId, setTeamId] = useState(initialTeamId && attackTeams.some((t) => t.id === initialTeamId) ? initialTeamId : attackTeams[0]?.id ?? "");
   const team = attackTeams.find((t) => t.id === teamId) ?? null;
   const fielders = useMemo(() => (team ? members.filter((m) => fieldTeam(team, m).status === "full") : []), [team, members]);
-  const [memberSlug, setMemberSlug] = useState(initialMemberId ?? access.mySlug ?? "");
+  const [memberSlug, setMemberSlug] = useState(fullInvestment ? "" : initialMemberId ?? access.mySlug ?? "");
   const member = members.find((m) => m.id === memberSlug) ?? null;
   const [unitPosition, setUnitPosition] = useState<"center" | "sides">("center");
   const [tickets, setTickets] = useState<TicketCount>(3);
@@ -61,7 +63,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
 
   // Default member: me if I'm on the roster, else the first member who can field the team.
   useEffect(() => {
-    if (!team) return;
+    if (!team || fullInvestment) return;
     if (!members.some((m) => m.id === memberSlug)) setMemberSlug(fielders[0]?.id ?? members[0]?.id ?? "");
   }, [team, fielders, members, memberSlug]);
 
@@ -125,7 +127,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
     : undefined), [team, memberSlug, access.gearSets, access.teamGear, leaderType, manualNumbers, catalog]);
 
   return {
-    challenge, slot, circuitCount, members, access, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
+    challenge, slot, circuitCount, members, access, fullInvestment, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
     circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected, cheer, setCheer,
     pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild, onBuildsChanged, onRosterChanged, catalog, weaknessType,
     setupTeams, setupTeam, effects, chooseSetupTeam,
@@ -148,7 +150,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
           <select value={s.teamId} onChange={(e) => s.setTeamId(e.target.value)}>
             {s.attackTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.purpose !== "attack" ? ` (${t.purpose})` : ""}</option>)}
           </select></label>
-        {!prepared && (
+        {!prepared && !s.fullInvestment && (
           <label className="field"><span>Member's roster</span>
             <select value={s.memberSlug} onChange={(e) => s.setMemberSlug(e.target.value)}>
               {s.members.map((m) => <option key={m.id} value={m.id}>{m.displayName}{s.fielders.includes(m) ? " ✓" : ""}{m.id === s.access.mySlug ? " (you)" : ""}</option>)}
@@ -291,7 +293,7 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
       {s.team.slots.map((slot, i) => {
         const pairId = s.pairChoice[i] ?? slot.pairId;
         const owned = s.member?.pairs.find((p) => p.pairId === pairId);
-        const options = s.access.builds.filter((b) => b.pairId === pairId);
+        const options = s.access.builds.filter((b) => b.pairId === pairId && (!s.fullInvestment || b.memberSlug === null));
         const chosen = s.buildChoice[i] ? s.buildById.get(s.buildChoice[i]!) : undefined;
         return (
           <div key={i} className="damage-slot">
@@ -305,17 +307,17 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
                 </select></label>
             )}
             <strong>{s.label(pairId)}</strong>
-            <small className={owned ? "" : "warning"}>{owned ? `Roster: move level ${owned.syncLevel}${owned.isEx ? " EX" : ""}` : `Not on ${s.member?.displayName ?? "this member"}'s roster`}</small>
+            {!s.fullInvestment && <small className={owned ? "" : "warning"}>{owned ? `Roster: move level ${owned.syncLevel}${owned.isEx ? " EX" : ""}` : `Not on ${s.member?.displayName ?? "this member"}'s roster`}</small>}
             {!owned && s.member && s.onOpenBuild && (s.isAdmin || s.member.id === s.access.mySlug) && s.catalog.byId.has(pairId) && (
               <AddToRoster key={`${s.member.id}:${pairId}`} pair={s.catalog.byId.get(pairId)!} member={s.member} memberId={s.access.memberIds.get(s.member.id)} onAdded={s.onRosterChanged} />
             )}
             <label className="field"><span>Build</span>
               <select value={s.buildChoice[i] ?? ROSTER_ONLY} onChange={(e) => { const next = [...s.buildChoice]; next[i] = e.target.value; s.setBuildChoice(next); }}>
-                <option value={ROSTER_ONLY}>Roster only (no saved build)</option>
+                <option value={ROSTER_ONLY}>{s.fullInvestment ? "No grid" : "Roster only (no saved build)"}</option>
                 {options.map((b) => <option key={b.id} value={b.id}>{memberName(b.memberSlug)}: {b.name}{b.isDefault ? " ★" : ""}</option>)}
               </select></label>
-            {chosen && <small>{buildSummary(chosen)}</small>}
-            {s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
+            {chosen && !s.fullInvestment && <small>{buildSummary(chosen)}</small>}
+            {s.fullInvestment && !s.isAdmin ? null : s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
               s.setBuildChoice((prev) => prev.map((id, j) => (j === i ? b.id : id)));
             }} /> : <small className="muted-text">Guests can't see saved builds</small>}
           </div>

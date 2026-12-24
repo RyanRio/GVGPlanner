@@ -63,11 +63,11 @@ export async function maxSlot(kit: BattleKit, pairId: string, label: string, acc
 }
 
 const battleOf = (ctx: Pick<MaxContext, "battles" | "slot">, circuit: number) => ctx.battles.find((b) => b.circuit === circuit && b.slot === ctx.slot) ?? null;
-function battleInput(ctx: MaxContext, circuit: number, tickets: TicketCount): Omit<SimulationBattle, "setup"> {
+function battleInput(ctx: MaxContext, circuit: number, tickets: TicketCount, opponentCount: 1 | 2 | 3 = 3): Omit<SimulationBattle, "setup"> {
   const battle = battleOf(ctx, circuit);
   const center = battle?.units.find((u) => u.position === "center");
   if (!battle || !center) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
-  return { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, opponentCount: 3, tickets, ticketTable: ctx.ticketTable };
+  return { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, opponentCount, tickets, ticketTable: ctx.ticketTable };
 }
 
 const loaded = new Map<string, Promise<RotationRecipe>>();
@@ -90,25 +90,27 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
 }
 
 /** The battle before the first step, for a team at full investment. */
-export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext) {
+export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext, opponentCount?: 1 | 2 | 3) {
   const attackTypeId = gearTypeId(ctx.leaderType);
   const choice = teamGearChoice({
     team: team ?? { id: "", slots: slots.map(({ pairId }) => ({ pairId })) }, sets: ctx.access.gearSets ?? [], choices: ctx.access.teamGear ?? [], memberSlug: null,
     manualNumbers: slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(ctx.catalog.byId.get(id)?.type),
   });
   const prepared = await prepareTeam(slots, { choice, attackTypeId }, kit);
-  return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets), setup }), gear: gearChoiceText(choice) };
+  return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets, opponentCount), setup }), gear: gearChoiceText(choice) };
 }
 
 export async function playAtMax(source: RotationRunSource, ctx: MaxContext, loadedKit?: BattleKit): Promise<MaxRun> {
   const kit = loadedKit ?? await loadBattleKit();
   const recipe = source.saved ? await savedRecipe(source.saved, ctx) : null;
-  const made = source.known ? knownEnemySetup(source.known, {}) : recipe!.enemySetup;
+  // The gym's own version of a known rotation comes before the one in the code.
+  const known = recipe ? null : source.known;
+  const made = known ? knownEnemySetup(known, {}) : recipe!.enemySetup;
   const setup = ctx.cheer ? { ...made, cheer: true } : made;
   let slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe?.builds.find((b) => b.pairId === id))));
-  if (source.known) slots = knownSlots(source.known, slots);
+  if (known) slots = knownSlots(known, slots);
   const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, ctx);
-  const steps = source.known ? knownSteps(kit.engine, start, source.known) : recipe!.steps;
+  const steps = known ? knownSteps(kit.engine, start, known) : recipe!.steps;
   const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
   const dealt = damageDealt(replay.session);
   const run = summarizeRun(replay, steps, dealt);

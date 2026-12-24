@@ -16,7 +16,7 @@ export function maxJobs(entries: readonly RotationEntry[], { exported, challenge
   exported: ChallengeExport; challenge: GymChallenge; circuit: number; access: BuildAccess; catalog: PairCatalog; cheer: boolean;
 }): MaxJob[] {
   return entries.flatMap((entry) => entry.runs.map((source): MaxJob => ({
-    key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, circuit, cheer, source.team?.id, source.team?.defaultGear].join("|"),
+    key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, source.saved?.id, circuit, cheer, source.team?.id, source.team?.defaultGear].join("|"),
     context: { battles: exported.battles, slot: entry.slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === entry.slot)?.weaknessType ?? "", access, catalog, cheer },
   })));
 }

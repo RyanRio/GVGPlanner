@@ -6,7 +6,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf } from "../../src/lib/max-runs";
-import { clearVerdict, damagePerTicket, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
+import { clearVerdict, damagePerTicket, latestVersions, lineOf, placeOfLine, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { TeamTemplate } from "../../src/lib/team-planning";
@@ -36,6 +36,42 @@ test("leaders get their own rotations, and the ones that do the same everywhere"
   assert.deepEqual(grass[0]!.runs.map((r) => r.label), ["First run", "Next runs"]);
   assert.ok(grass.slice(1).every((e) => e.runs[0]!.team?.id === "conga" && usesTeam(e, team("conga", [KIERAN, BALL_GUY, RED]))));
   assert.deepEqual(rotationsForLeader(challenge, 2, [], [saved({})]).map((e) => e.name), ["Electric conga"]);
+});
+
+const recipe = (line?: string | null) => ({ enemySetup: {}, steps: [], builds: [], found: false, ...(line === undefined ? {} : { line }) });
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 24, 4, minute)).toISOString();
+
+test("saving a rotation again replaces it, and a copy stands on its own", () => {
+  const all = [saved({ id: "a", recipe: recipe(null), createdAt: at(1) }), saved({ id: "b", name: "Renamed", recipe: recipe("saved:a"), createdAt: at(3) }), saved({ id: "x", recipe: recipe(null), createdAt: at(2) })];
+  const own = rotationsForLeader(challenge, 1, [], all).slice(2);
+  assert.deepEqual(own.map((e) => [e.id, e.name, e.runs[0]!.saved!.id, e.runs[0]!.versions.length]), [["saved:a", "Renamed", "b", 2], ["saved:x", "Mine", "x", 1]]);
+  assert.deepEqual(latestVersions(all).map((s) => s.id), ["b", "x"]);
+  assert.deepEqual(placeOfLine(lineOf(all[1]!), 1), { id: "saved:a", slot: 1 });
+});
+
+test("an edited run of a known rotation shows inside it, under every leader it is for", () => {
+  const first = "known:Electric conga, opener", pairIds = [BLUE, RED, HILBERT];
+  const edit = saved({ id: "e", pairIds, tickets: 2, name: "Electric conga, first run", recipe: recipe(first), createdAt: at(5) });
+  for (const slot of [1, 2]) {
+    const [conga, ...rest] = rotationsForLeader(challenge, slot, [], [edit]);
+    assert.deepEqual(conga!.runs.map((r) => [r.key, r.saved?.id, r.tickets]), [[first, "e", 2], ["known:Electric conga, next runs", undefined, 1]]);
+    assert.ok(rest.every((e) => !e.id.startsWith("saved:")));
+  }
+  assert.deepEqual(placeOfLine(first, 2), { id: "known:Electric conga", slot: 2, run: first });
+  // Saved before there were versions: told by its name and pairs. A copy of today under that name stays a copy.
+  assert.equal(lineOf({ ...edit, recipe: recipe() }), first);
+  assert.equal(lineOf({ ...edit, recipe: recipe(null) }), "saved:e");
+  assert.equal(lineOf({ ...edit, recipe: recipe(), pairIds: [RED, HILBERT, KIERAN] }), "saved:e");
+  assert.equal(lineOf({ ...edit, recipe: recipe(), name: "Electric conga, first run, own rows" }), "saved:e");
+});
+
+test("the gym's version of a known run is what gets played", { skip }, async () => {
+  const original = await playAtMax(conga().runs[0]!, context(), kit!);
+  const stored = readRecipe(JSON.parse(JSON.stringify({ ...recipeOf(original.session, {}, { line: "known:Grass conga, first run", rows: [2] }), steps: original.played.slice(0, 4) })))!;
+  const run = rotationsForLeader(challenge, 1, [], [saved({ recipe: stored })]).find((e) => e.name === "Grass conga")!.runs[0]!;
+  const edited = await playAtMax(run, context(), kit!);
+  assert.deepEqual([edited.played.length, edited.rows, edited.steps.every((s) => s.status === "done")], [4, [2], true]);
+  assert.ok(edited.total < original.total);
 });
 
 test("what a run needs is said in words", () => {
@@ -84,7 +120,7 @@ test("a known rotation plays completely at full investment, and more with a chee
 
 test("a saved rotation keeps its steps through storage and is raised to full investment on another circuit", { skip }, async () => {
   const run = await playAtMax(conga().runs[0]!, context(), kit!);
-  const stored = JSON.parse(JSON.stringify(recipeOf(run.session, { rebuffRanks: 1 }, true)));
+  const stored = JSON.parse(JSON.stringify(recipeOf(run.session, { rebuffRanks: 1 }, { found: true })));
   const recipe = readRecipe(stored)!;
   assert.deepEqual(recipe.steps, JSON.parse(JSON.stringify(recipeOf(run.session, {}).steps)));
   assert.equal(recipe.found, true);

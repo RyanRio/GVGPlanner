@@ -30,8 +30,8 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
   run: MaxRun; catalog: PairCatalog; developer: boolean;
   /** Why the rows can't be saved right now. */
   saveHint: string | null;
-  /** Saves the rotation with these rows as a new one; null when this visitor can't save. */
-  onSave: ((rows: number[]) => Promise<void>) | null;
+  /** Saves the rotation with these rows, or a copy of it with them; null when this visitor can't save. */
+  onSave: ((rows: number[], copy: boolean) => Promise<void>) | null;
 }) {
   const [draft, setDraft] = useState<number[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -57,10 +57,10 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
   const changed = editing && draft.join() !== (run.rows ?? timeline.usual).join();
   const { countdown, state } = timeline.start;
 
-  async function save() {
+  async function save(copy: boolean) {
     if (!onSave || !draft) return;
     setSaving(true); setError("");
-    try { await onSave(draft); setDraft(null); } catch (e) { setError(message(e)); }
+    try { await onSave(draft, copy); setDraft(null); } catch (e) { setError(message(e)); }
     setSaving(false);
   }
 
@@ -75,7 +75,8 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
         <div className="button-row">
           {!editing ? <button type="button" className="ghost-button" onClick={() => { setDraft([...timeline.starts]); setOpen(null); }}>Edit rows</button> : (
             <>
-              {onSave && <button type="button" className="primary-button" disabled={!changed || saving || saveHint !== null} onClick={() => void save()}>{saving ? "Saving…" : "Save as copy"}</button>}
+              {onSave && <button type="button" className="primary-button" disabled={!changed || saving || saveHint !== null} onClick={() => void save(false)}>{saving ? "Saving…" : "Save"}</button>}
+              {onSave && <button type="button" className="ghost-button" disabled={saving || saveHint !== null} onClick={() => void save(true)}>Save as copy</button>}
               <button type="button" className="ghost-button" onClick={() => setDraft([...timeline.usual])}>Use the rule</button>
               <button type="button" className="ghost-button" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>
             </>

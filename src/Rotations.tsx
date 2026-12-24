@@ -7,13 +7,14 @@ import { battleRuleKey } from "./lib/battle-plan";
 import { loadBattleKit } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
 import { guestSnapshot } from "./lib/guest";
+import { knownRunName } from "./lib/known-rotations";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
 import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
-import { clearVerdict, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
-import { rotationRecord } from "./lib/rotation-record";
+import { clearVerdict, lineOf, placeOfLine, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationPlace, type RotationRunSource } from "./lib/rotation-list";
+import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
 import { luckOdds, replayRotation } from "./lib/rotation-replay";
 import { useDeveloperMode } from "./lib/settings";
@@ -35,14 +36,12 @@ const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.en
 const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skipped").length;
 const usedActions = (run: MaxRun) => run.played.filter((s, i) => s.kind === "action" && run.steps[i]!.status === "done").length;
 
-interface Pick { id: string; slot: number }
-
 export default function Rotations({ challenge, exported, circuit, circuitCount, onSelectBattle, slot, templates, typeCatalog, simulations, members, catalog, access, isAdmin, pick, onPicked, onChanged, onEdit }: {
   challenge: GymChallenge; exported: ChallengeExport | null; circuit: number; circuitCount: number; slot: number;
   onSelectBattle: (slot: number, circuit: number) => void;
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: SavedSimulation[]; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
-  /** Opened from a team card. */
-  pick: Pick | null; onPicked: () => void;
+  /** Opened from a team card, or from the simulator after saving. */
+  pick: RotationPlace | null; onPicked: () => void;
   /** After a rotation was saved or deleted. */
   onChanged: () => Promise<void>;
   onEdit: (battle: OpenedRotation) => void;
@@ -50,7 +49,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
   const [leader, setLeader] = useState<number | "all">(pick?.slot ?? "all");
   const [tickets, setTickets] = useState<TicketCount | "any">("any");
   const [cheer, setCheer] = useState(false);
-  const [open, setOpen] = useState<Pick | null>(pick);
+  const [open, setOpen] = useState<RotationPlace | null>(pick);
   const [error, setError] = useState("");
   const [linked] = useState(linkedRotation);
 
@@ -58,12 +57,11 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     if (pick) onPicked();
     else if (linked) {
       const sim = simulations.find((s) => s.id === linked);
-      if (sim) { setOpen({ id: `saved:${sim.id}`, slot: sim.leaderSlot }); onSelectBattle(sim.leaderSlot, sim.circuit); }
+      if (sim) { setOpen(placeOfLine(lineOf(sim), sim.leaderSlot)); onSelectBattle(sim.leaderSlot, sim.circuit); }
       else setError("The linked rotation was deleted or belongs to another Gym Battle.");
     }
     return () => showRotationInUrl(null);
   }, []);
-  useEffect(() => { showRotationInUrl(open?.id.startsWith("saved:") ? open.id.slice(6) : null); }, [open]);
 
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
   const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? []).filter((e) => tickets === "any" || e.runs.some((r) => r.tickets === tickets)), [byLeader, leader, tickets]);
@@ -102,10 +100,13 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     return (
       <div className="step-body rotations">
         {error && <p className="warning" role="alert">{error}</p>}
-        <RotationDetail key={openEntry.id} entry={openEntry} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
+        <RotationDetail key={openEntry.id} entry={openEntry} startRun={open?.run} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
           exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} cheer={cheer} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit}
-          onSaved={async (id) => { await onChanged(); setOpen({ id: `saved:${id}`, slot: openEntry.slot }); }}
-          onDelete={async (id) => { await deleteSimulation(id); setOpen(null); await onChanged(); }} />
+          onSaved={async (line) => { await onChanged(); setOpen(placeOfLine(line, openEntry.slot)); }}
+          onDelete={async (versions, whole) => {
+            // Oldest first: were it to stop halfway, the newest version is still the one shown.
+            try { for (const sim of [...versions].reverse()) await deleteSimulation(sim.id); } finally { if (whole) setOpen(null); await onChanged(); }
+          }} />
       </div>
     );
   }
@@ -147,11 +148,14 @@ function Verdict({ entry, result }: { entry: RotationEntry; result: (run: Rotati
   return <span className={`clear-badge verdict-${kind}`}>{text}</span>;
 }
 
+/** A known run the gym has its own version of. */
+const editedText = (saved: SavedSimulation) => `Edited ${new Date(saved.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+
 /** What the run needs beforehand, and what keeps its figure from being certain. */
 function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; luck: string; untried: boolean; skipped: number } {
   const needs = runNeeds(run.enemySetup, leaderType, source.known?.chain.run === "next");
   const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
-  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.known?.untried ?? run.found, skipped: skippedSteps(run) };
+  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.saved ? run.found : Boolean(source.known?.untried), skipped: skippedSteps(run) };
 }
 
 function RotationRow({ entry, damage, result, most, leader, leaderType, catalog }: {
@@ -174,6 +178,7 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
                 {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
                 {notes?.needs && <small>{notes.needs}</small>}
                 {notes?.luck && <small>{notes.luck}</small>}
+                {source.known && source.saved && <small>{editedText(source.saved)}</small>}
                 {notes?.untried && <small>Not tried in game yet</small>}
                 {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
               </span>
@@ -185,17 +190,17 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
   );
 }
 
-function RotationDetail({ entry, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onDelete, onSaved }: {
-  entry: RotationEntry; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
+function RotationDetail({ entry, startRun, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onDelete, onSaved }: {
+  entry: RotationEntry; /** The run to show first. */ startRun?: string; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
   exported: ChallengeExport; challengeId: string; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
-  onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; onDelete: (id: string) => Promise<void>;
+  onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; /** Deletes these versions; `whole` = nothing of the rotation is left. */ onDelete: (versions: readonly SavedSimulation[], whole: boolean) => Promise<void>;
   /** Every run has a cheer now, also those made without one. */
   cheer: boolean;
-  /** After its rows were saved as a new rotation. */
-  onSaved: (id: string) => Promise<void>;
+  /** After its rows were saved, with the line they are in now. */
+  onSaved: (line: string) => Promise<void>;
 }) {
   const developer = useDeveloperMode();
-  const [runKey, setRunKey] = useState(entry.runs[0]!.key);
+  const [runKey, setRunKey] = useState(startRun ?? entry.runs[0]!.key);
   const [tab, setTab] = useState<"steps" | "players">("steps");
   const [copied, setCopied] = useState(false);
   const source = entry.runs.find((r) => r.key === runKey) ?? entry.runs[0]!;
@@ -204,11 +209,13 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
   const rotation = useMemo(() => (isRun(run) ? rotationOf(run.session, (id) => catalog.byId.get(id)?.label ?? id) : null), [run, catalog]);
   const saved = source.saved;
   const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
-  async function saveRows(rows: number[], played: MaxRun) {
-    const name = `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 68);
-    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: `${name}, own rows`, found: played.found || source.known?.untried, rows: rowsInBattle(rows, played.steps.map((s) => s.turn)),
+  // The address names the version shown, for sharing.
+  useEffect(() => { showRotationInUrl(saved?.id ?? null); return () => showRotationInUrl(null); }, [saved?.id]);
+  const name = source.known ? knownRunName(source.known) : entry.name;
+  async function saveRows(rows: number[], copy: boolean, played: MaxRun) {
+    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: copy ? copyName(name) : name, line: copy ? null : source.key, found: runNotes(source, played, leaderType).untried, rows: rowsInBattle(rows, played.steps.map((s) => s.turn)),
       origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: played.enemySetup } }));
-    await onSaved(id);
+    await onSaved(copy ? `saved:${id}` : source.key);
   }
   const copy = () => void navigator.clipboard.writeText(rotationLink(saved!.id, { plan: challengeId, tool: "rotations" }))
     .then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, (e) => onError(message(e)));
@@ -218,12 +225,15 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
         <TeamPreview team={[...source.pairIds]} catalog={catalog} />
         <div className="rot-title"><h3 className="rot-heading">{entry.name}</h3><span>{leaderName} C{circuit} · {count(source.tickets, "ticket")} <Verdict entry={entry} result={result} /></span></div>
         <div className="button-row">
-          <button className="primary-button" type="button" disabled={!isRun(run)} onClick={() => {
-            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name: `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 80),
+          <button className="primary-button" type="button" disabled={!isRun(run) || cheer} title={cheer ? "Set Cheer to As planned to edit it" : ""} onClick={() => {
+            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name, line: source.key, found: runNotes(source, run, leaderType).untried,
               origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: run.enemySetup } });
           }}>Edit in simulator</button>
           {saved && <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>}
-          {saved && isAdmin && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${entry.name}"?`)) onDelete(saved.id).catch((e) => onError(message(e))); }}>Delete</button>}
+          {isAdmin && saved && (source.known || source.versions.length > 1) && <button className="ghost-button danger" type="button" onClick={() => {
+            if (window.confirm(`Delete the newest version of "${name}"? ${source.versions.length > 1 ? "The one before it" : "The original"} comes back.`)) onDelete([saved], false).catch((e) => onError(message(e)));
+          }}>Undo last edit</button>}
+          {isAdmin && saved && !source.known && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${entry.name}"${source.versions.length > 1 ? " and its older versions" : ""}?`)) onDelete(source.versions, true).catch((e) => onError(message(e))); }}>Delete</button>}
           <button className="ghost-button" type="button" onClick={onClose}>All rotations</button>
         </div>
       </header>
@@ -250,7 +260,7 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
             {notes!.needs && <li>{notes!.needs}.</li>}
             {notes!.luck && <li>{notes!.luck}.</li>}
             {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
-            {source.known?.note && <li>{source.known.note}</li>}
+            {source.known && (saved ? <li>{editedText(saved)}, so it differs from the order the site came with.</li> : <li>{source.known.note}</li>)}
             {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}
             {run.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
@@ -259,7 +269,7 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
             <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
           </div>
           {tab === "steps" ? (
-            <RotationTimeline key={source.key} run={run} catalog={catalog} developer={developer} saveHint={cheer ? "Set Cheer to As planned to save these rows." : null} onSave={guestSnapshot() ? null : (rows) => saveRows(rows, run)} />
+            <RotationTimeline key={saved?.id ?? source.key} run={run} catalog={catalog} developer={developer} saveHint={cheer ? "Set Cheer to As planned to save these rows." : null} onSave={guestSnapshot() ? null : (rows, copy) => saveRows(rows, copy, run)} />
           ) : rotation && battle && (
             <RotationCompare kit={run.kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={3} enemySetup={run.enemySetup} tickets={source.tickets} ticketTable={exported.tickets} team={source.team}
               leaderType={leaderType} members={members} access={access} catalog={catalog} developer={developer} />

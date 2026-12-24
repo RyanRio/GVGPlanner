@@ -2,7 +2,7 @@
 import type { BattleSession } from "@battleplanner/engine";
 import { damageDealt, type BattleKit } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
-import { recipeOf } from "./rotation-replay";
+import { recipeOf, type RotationRecipe } from "./rotation-replay";
 import type { saveSimulation } from "./simulations-data";
 import type { EnemyDealt } from "./simulation-estimates";
 import type { TicketCount } from "./team-planning";
@@ -24,17 +24,22 @@ export function enemiesDealt(session: BattleSession): EnemyDealt[] {
 }
 
 /** BattlePlanner's reference with what this site needs to play it with other builds. */
-export const rotationReference = (kit: BattleKit, session: BattleSession, enemySetup: EnemySetupState | null, found = false, rows?: number[]) => ({
-  ...kit.engine.toReference(session), ...(enemySetup ? { gvgplanner: recipeOf(session, enemySetup, found, rows) } : {}),
+export const rotationReference = (kit: BattleKit, session: BattleSession, enemySetup: EnemySetupState | null, extra: Partial<Pick<RotationRecipe, "found" | "rows" | "line">> = {}) => ({
+  ...kit.engine.toReference(session), ...(enemySetup ? { gvgplanner: recipeOf(session, enemySetup, extra) } : {}),
 });
 
-export function rotationRecord({ challengeId, kit, session, origin, name, found, rows }: {
+/** A copy's name, told apart from the rotation it is of. */
+export const copyName = (name: string) => (/\(copy\)$/.test(name) ? name : `${name.trim().slice(0, 73)} (copy)`);
+
+export function rotationRecord({ challengeId, kit, session, origin, name, found, rows, line = null }: {
   challengeId: string; kit: BattleKit; session: BattleSession; origin: RotationOrigin; name: string; found?: boolean; rows?: number[];
+  /** The rotation this replaces in the gym's list; left out: it is a new one. */
+  line?: string | null;
 }): Parameters<typeof saveSimulation>[0] {
   const perEnemy = enemiesDealt(session);
   return {
     challengeId, leaderSlot: origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId, pairIds: session.builds.map((b) => b.pair.trackerPairId),
     tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((s, e) => s + e.max, 0),
-    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: rotationReference(kit, session, origin.enemySetup, found, rows),
+    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: rotationReference(kit, session, origin.enemySetup, { found, rows, line }),
   };
 }
