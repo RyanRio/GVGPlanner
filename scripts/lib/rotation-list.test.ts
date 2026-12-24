@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf } from "../../src/lib/max-runs";
@@ -45,6 +46,22 @@ test("leaders get their own rotations, and the ones that do the same everywhere"
   // One for a type is only under its leaders, and one that stands alone has no run to pick.
   const alone = saved({ id: "g", challengeId: null, leaderSlot: null, recipe: { ...recipe(null), shared: { chain: "Prepared", run: "only", leaderType: "Ice", attackType: "Ice", note: "" } } });
   assert.deepEqual([1, 2].map((slot) => listed(slot, [alone]).filter((e) => e.name === "Prepared").map((e) => [e.anyLeader, e.runs.map((r) => r.label)])), [[], [[false, [""]]]]);
+});
+
+test("every rotation is in its type's folder, and in any of the gym's", () => {
+  const shared = { attackType: "Electric" } as Parameters<typeof rotationType>[0];
+  assert.equal(rotationType(shared, ["Grass"], "Grass"), "Electric");
+  assert.equal(rotationType(null, ["Grass", "Fire", "Fire"], "Grass"), "Grass");
+  assert.equal(rotationType(null, ["Ice", "Fire", "Fire"], "Grass"), "Fire");
+  assert.equal(rotationType(null, ["Ice", "Fire", "Water"], "Grass"), "Other types");
+  assert.equal(rotationType(null, [null, null, null], "Grass"), "Grass");
+  const all = [...starters, saved({})], types = rotationTypes(all, { weaknessOf: (slot) => challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType, typeOf: (id) => (id === KIERAN ? "Grass" : "Electric") });
+  // The ids are the ones of the list.
+  assert.deepEqual([...types.keys()].sort(), listed(1, [saved({})]).map((e) => e.id).sort());
+  const own = (name: string, rotations: string[], firstCircuit: number | null = null, lastCircuit = firstCircuit) => ({ id: name, name, firstCircuit, lastCircuit, rotations });
+  assert.deepEqual(rotationFolders(types, [own("Z", []), own("Cheap", ["shared:Grass conga", "saved:s", "saved:old"], 4, 6)]).map((f) => [f.name, f.circuits, f.rotations.length]),
+    [["Cheap", "C4 to C6", 2], ["Z", "", 0], ["Electric", "", 1], ["Grass", "", 2]]);
+  assert.equal(folderCircuits(own("", [], 5)), "C5");
 });
 
 test("among all leaders a rotation for neutral damage stands where it is neutral, unless it does nothing there", () => {

@@ -16,6 +16,9 @@ export function rotationVersions(saved) {
 /** What makes a rotation the gym's everywhere: as its newest version says, or the last one that does. */
 export const sharedOf = (versions) => versions.find((v) => v.recipe?.shared)?.recipe.shared ?? null;
 
+/** Names a rotation in the list, whichever leader it is under: a chain's runs are one. */
+export const rotationId = (line, shared) => (shared ? `shared:${shared.chain}` : line);
+
 const RUN_LABELS = { first: "First run", next: "Next runs", only: "" };
 export const runLabel = (shared) => (shared ? RUN_LABELS[shared.run] : "");
 /** A chain's first run comes before the one repeated after it. */

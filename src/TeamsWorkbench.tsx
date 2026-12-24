@@ -26,6 +26,8 @@ import { makeDefaultBuilds, pairsNeedingBuild } from "./lib/default-builds";
 import { showRotationInUrl, showToolInUrl, toolFromUrl, TOOLS, type Tool } from "./lib/tool-link";
 import { fetchBuildAccess, saveMemberBuild, type BuildAccess } from "./lib/member-builds-data";
 import { supabaseGearStore } from "./lib/gear-sets-data";
+import type { OwnFolder } from "../shared/rotation-folders.mjs";
+import { fetchRotationFolders } from "./lib/rotation-folders-data";
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
@@ -115,6 +117,8 @@ export function TeamsWorkbench({
   const [damageMemberId, setDamageMemberId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
   const [simulations, setSimulations] = useState<SavedSimulation[] | null>(null);
+  /** null until read, and where the database has none. */
+  const [rotationFolders, setRotationFolders] = useState<OwnFolder[] | null>(null);
   /** The rotation to open in the Rotations tab, and the battle to open in the simulator. */
   const [rotationPick, setRotationPick] = useState<RotationPlace | null>(null);
   const [openedBattle, setOpenedBattle] = useState<OpenedRotation | null>(null);
@@ -164,6 +168,12 @@ export function TeamsWorkbench({
     }
   }
   useEffect(() => { setSimulations(null); void reloadSimulations(); }, [challenge.id]);
+  async function reloadFolders() {
+    try { setRotationFolders(await fetchRotationFolders()); } catch (e) {
+      setLoadError(`Rotation folders: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`);
+    }
+  }
+  useEffect(() => { if (step === "rotations") void reloadFolders(); }, [step]);
   async function save(team: TeamTemplate) {
     await saveTeamTemplate(team);
     await reload();
@@ -385,7 +395,7 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
           {isGuest || simulations === null ? <p className="empty-state">{isGuest ? "Guests can't see rotations." : "Loading rotations…"}</p> : (
             <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
-              simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} onOpenBuild={openBuild}
+              simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               onEdit={(battle) => { onSelectBattle(battle.origin.slot, battle.origin.circuit); setDamageTeamId(battle.origin.teamId); setOpenedBattle(battle); setStep("simulator"); }} />
           )}
         </Suspense>
