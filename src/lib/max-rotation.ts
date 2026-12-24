@@ -36,6 +36,8 @@ export interface MaxRun extends RotationRun {
   /** The steps as they are in the rotation; `steps` says how each went. */
   played: RotationStep[];
   gear: string;
+  /** Rows of the timeline set by hand. */
+  rows: number[] | null;
   /** What keeps the figure from being the pairs' best: a missing grid. */
   notes: string[];
   found: boolean;
@@ -113,7 +115,7 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const full: Record<string, number> = {};
   for (const turn of replay.session.history) for (const [id, damage] of Object.entries(turnDamage(turn))) full[id] = (full[id] ?? 0) + damage;
   return {
-    ...run, kit, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false,
+    ...run, kit, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false, rows: recipe?.rows ?? null,
     figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, full: full[e.id] ?? 0, min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),
     notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
   };

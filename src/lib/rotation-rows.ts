@@ -1,0 +1,261 @@
+// A rotation as a timeline: one row per stretch between two enemy attacks, with what each action changed and spent, and the state the
+// row ends in. States and countdown come from the engine. Where the enemies attack does NOT: the engine has no clock and no enemy
+// turns, so rows follow the rule in `usualRows`, or what a planner set by hand.
+import type { BattleSession, SessionBattle, SessionEnemy, SessionPairState, SessionTurn } from "@battleplanner/engine";
+import { GEAR_TYPE_NAMES } from "../../shared/gear-sets.mjs";
+
+/** The most actions before the enemies attack: a quad queue, so a sync move and three more. */
+export const QUEUE = 4;
+
+/* ---------- rows ---------- */
+export interface RowStep { action: boolean; sync: boolean; /** This action made every enemy on the field flinch. */ flinch: boolean }
+
+/**
+ * Steps (from 0) before which the enemies attack, by our rule: after a quad queue, and before a sync move, since the next queue is
+ * lined up behind it. When every enemy flinches, their next attack is lost and the row goes on; `lost` are those places.
+ */
+export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: number[] } {
+  const starts: number[] = [], lost: number[] = [];
+  let actions = 0, flinched = false;
+  steps.forEach((step, i) => {
+    if (!step.action) return;
+    if (actions === QUEUE || (step.sync && actions > 0)) {
+      (flinched ? lost : starts).push(i);
+      flinched = false;
+      actions = 0;
+    }
+    actions++;
+    if (step.flinch) flinched = true;
+  });
+  return { starts, lost };
+}
+
+/** The rows as [first step, one past the last step]. */
+export const rowRanges = (starts: readonly number[], length: number): [number, number][] => {
+  const at = [0, ...[...new Set(starts)].filter((s) => s > 0 && s < length).sort((a, b) => a - b)];
+  return length ? at.map((s, i) => [s, at[i + 1] ?? length]) : [];
+};
+
+const flinching = (e: SessionEnemy) => e.conditions.some((c) => c.toLowerCase() === "flinching");
+const standing = (enemies: readonly SessionEnemy[]) => enemies.filter((e) => !e.fainted);
+export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemiesAfter">) =>
+  standing(turn.enemiesAfter).length > 0 && standing(turn.enemiesAfter).every(flinching) && !standing(turn.enemiesBefore).every(flinching);
+
+/* ---------- state ---------- */
+export type EffectIcon = "smun" | "pmun" | "syncmun" | "seun" | "break-physical" | "break-special" | "rebuff" | "attack" | "special-attack" | "defense" | "special-defense" | "speed" | "crit"
+  | "form" | "status" | "field" | "circle" | "reduction";
+export interface Effect {
+  key: string;
+  /** Short, as players write it. */
+  label: string;
+  full: string;
+  /** Null: it is there or it isn't. */
+  value: number | null;
+  /** Written with its sign, like a stat rank. */
+  signed: boolean;
+  icon: EffectIcon;
+  typeId?: number;
+}
+const count = (key: string, label: string, full: string, value: number | undefined, icon: EffectIcon): Effect[] => (value ? [{ key, label, full, value, signed: false, icon }] : []);
+const rank = (key: string, label: string, full: string, value: number | undefined, icon: EffectIcon, typeId?: number): Effect[] =>
+  (value ? [{ key, label, full, value, signed: true, icon, ...(typeId ? { typeId } : {}) }] : []);
+const flag = (key: string, label: string, full: string, on: unknown, icon: EffectIcon): Effect[] => (on ? [{ key, label, full, value: null, signed: false, icon }] : []);
+
+export const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+export const effectText = (e: Effect, name = e.label) => (e.value === null ? name : `${name} ${e.signed ? signed(e.value) : e.value}`);
+
+/** Of a pair, these rarely decide the damage: listed only where everything is. */
+export const isMinor = (side: string, e: Effect) => side === "pairs" && ["spe", "def", "spd"].includes(e.key.replace("ended:", ""));
+
+/** What a pair has on it, most important for damage first. */
+export function pairEffects(p: SessionPairState | undefined, baseForm?: string): Effect[] {
+  if (!p) return [];
+  return [
+    ...count("smun", "SMUN", "Special Moves Up Next", p.specialMovesUpNext, "smun"), ...count("pmun", "PMUN", "Physical Moves Up Next", p.physicalMovesUpNext, "pmun"),
+    ...count("syncmun", "Sync MUN", "Sync Move Up Next", p.syncMoveUpNext, "syncmun"), ...flag("seun", "SEUN", "Supereffective Up Next", p.superEffectiveUpNext, "seun"),
+    ...rank("spa", "Sp. Atk", "Special Attack", p.specialAttackRank, "special-attack"), ...rank("atk", "Atk", "Attack", p.attackRank, "attack"), ...rank("crit", "Crit", "Critical-hit rate", p.criticalRateRank, "crit"),
+    ...(p.statusConditions ?? []).flatMap((s) => flag(`status:${s}`, s, s, true, "status")), ...flag("confused", "Confused", "Confused", p.confused, "status"),
+    ...flag("trapped", "Trapped", "Trapped", p.trapped, "status"), ...flag("flinching", "Flinching", "Flinching", p.flinching, "status"),
+    ...(p.form && p.form !== baseForm ? flag(`form:${p.form}`, p.form, `Form: ${p.form}`, true, "form") : []),
+    ...rank("spe", "Speed", "Speed", p.speedRank, "speed"), ...rank("def", "Def", "Defense", p.defenseRank, "defense"), ...rank("spd", "Sp. Def", "Special Defense", p.specialDefenseRank, "special-defense"),
+  ];
+}
+
+export function enemyEffects(battle: SessionBattle, enemy: SessionEnemy): Effect[] {
+  const breaks = battle.opponentBreaks?.[enemy.id];
+  return [
+    ...flag("fainted", "Fainted", "Fainted", enemy.fainted, "status"),
+    ...flag("break-special", "Sp. Break", "Special Break", breaks?.special, "break-special"), ...flag("break-physical", "Ph. Break", "Physical Break", breaks?.physical, "break-physical"),
+    ...Object.entries(enemy.typeRebuffRanks).flatMap(([type, n]) => rank(`rebuff:${type}`, `${GEAR_TYPE_NAMES[Number(type) - 1] ?? ""} Rebuff`.trim(), `${GEAR_TYPE_NAMES[Number(type) - 1] ?? ""} Type Rebuff`.trim(), n, "rebuff", Number(type))),
+    ...rank("spd", "Sp. Def", "Special Defense", enemy.specialDefenseRank, "special-defense"), ...rank("def", "Def", "Defense", enemy.defenseRank, "defense"),
+    ...enemy.conditions.flatMap((c) => flag(`status:${c}`, c, c, true, "status")),
+    ...rank("spa", "Sp. Atk", "Special Attack", enemy.specialAttackRank, "special-attack"), ...rank("atk", "Atk", "Attack", enemy.attackRank, "attack"),
+  ];
+}
+
+/** Terrain, weather and zone, then circles, then what protects the team. The three kinds of one circle are one entry. */
+export function fieldEffects(battle: SessionBattle): Effect[] {
+  const circles = new Map<string, string[]>();
+  const [ground, other]: Effect[][] = [[], []];
+  for (const f of battle.fields) {
+    const circle = f.kind === "circle" ? f.id.match(/^(.*) \((.+)\)$/) : null;
+    if (circle) circles.set(circle[1]!, [...(circles.get(circle[1]!) ?? []), circle[2]!]);
+    else if (["terrain", "weather", "zone"].includes(f.kind)) {
+      const name = f.variant === "ex" ? `EX ${f.id}` : f.id;
+      ground!.push(...flag(`${f.kind}:${name}`, name, name, true, "field"));
+    } else other!.push(...flag(`${f.side}:${f.id}`, `${f.side === "allies" ? "" : "Enemy "}${f.id.replace("Damage Reduction", "DR")}`, `${f.id} for ${f.side === "allies" ? "the team" : "the enemies"}`, true, "reduction"));
+  }
+  return [...ground!, ...[...circles].flatMap(([name, kinds]) => {
+    const all = kinds.length === 3;
+    return flag(`circle:${name}:${kinds.join()}`, all ? name : `${name} (${kinds.join(", ")})`, `${name}: ${kinds.join(", ")}`, true, "circle");
+  }), ...other!];
+}
+
+/* ---------- who has it ---------- */
+export type Side = "pairs" | "enemies" | "field";
+export interface EffectLine {
+  side: Side;
+  /** A pair's engine id, or "all" / "center" / "sides" / an enemy's id, or "field". */
+  who: string;
+  effects: (Effect & { change: "new" | "kept" })[];
+}
+interface Holder { side: Side; who: string; effects: Effect[] }
+
+const same = (a: Effect | undefined, b: Effect | undefined) => a?.value === b?.value && Boolean(a) === Boolean(b);
+
+/** Enemies that share an effect are named once: all of them, else the two sides together, else each on its own. */
+function groupEnemies(enemies: readonly SessionEnemy[], of: (e: SessionEnemy) => Effect[]): Holder[] {
+  const up = standing(enemies);
+  const lists = up.map((e) => ({ id: e.id, effects: of(e) }));
+  if (!lists.length) return [];
+  const shared = (group: typeof lists) => group[0]!.effects.filter((e) => group.every((l) => same(l.effects.find((x) => x.key === e.key), e)));
+  const all = shared(lists);
+  const center = enemies[0]?.id;
+  const rest = lists.map((l) => ({ ...l, effects: l.effects.filter((e) => !all.some((a) => a.key === e.key)) }));
+  const sides = rest.filter((l) => l.id !== center);
+  const both = sides.length > 1 ? shared(sides) : [];
+  return [
+    { who: "all", effects: all }, ...rest.filter((l) => l.id === center).map((l) => ({ who: "center", effects: l.effects })), { who: "sides", effects: both },
+    ...sides.map((l) => ({ who: l.id, effects: l.effects.filter((e) => !both.some((b) => b.key === e.key)) })),
+  ].filter((l) => l.effects.length).map((l) => ({ side: "enemies" as const, ...l }));
+}
+
+interface Snapshot { battle: SessionBattle; enemies: SessionEnemy[] }
+type Forms = Readonly<Record<string, string | undefined>>;
+
+/** The whole state, with what is new since `since`. */
+export function stateLines(now: Snapshot, since: Snapshot, pairIds: readonly string[], baseForms: Forms = {}, hidden: ReadonlySet<string> = new Set()): EffectLine[] {
+  const mark = (effects: Effect[], old: (key: string) => Effect | undefined) => effects.filter((e) => !hidden.has(e.key)).map((e) => ({ ...e, change: same(e, old(e.key)) ? "kept" as const : "new" as const }));
+  const oldEnemies = standing(now.enemies).map((e) => ({ id: e.id, effects: enemyEffects(since.battle, since.enemies.find((x) => x.id === e.id) ?? e) }));
+  const members = (who: string) => oldEnemies.filter((e) => who === "all" || (who === "center" ? e.id === now.enemies[0]?.id : who === "sides" ? e.id !== now.enemies[0]?.id : e.id === who));
+  const oldField = fieldEffects(since.battle);
+  return [
+    ...groupEnemies(now.enemies, (e) => enemyEffects(now.battle, e)).map((l) => ({ ...l, effects: mark(l.effects, (key) => {
+      const old = members(l.who).map((e) => e.effects.find((x) => x.key === key));
+      return old.every((o) => same(o, old[0])) ? old[0] : undefined;
+    }) })),
+    ...pairIds.map((id) => ({ side: "pairs" as const, who: id, effects: mark(pairEffects(now.battle.pairStates[id], baseForms[id]), (key) => pairEffects(since.battle.pairStates[id], baseForms[id]).find((e) => e.key === key)) })),
+    { side: "field" as const, who: "field", effects: mark(fieldEffects(now.battle), (key) => oldField.find((e) => e.key === key)) },
+  ].filter((l) => l.effects.length);
+}
+
+/** Boosts the action spent, and the Break it hit into. */
+export function spentEffects(turn: Pick<SessionTurn, "action" | "before" | "perEnemy">): Effect[] {
+  const own = pairEffects(turn.before.pairStates[turn.action.actorPairId]);
+  const { kind, damageCategory: category } = turn.action;
+  const keys = kind === "sync" ? ["syncmun", "seun"] : category === "special" ? ["smun", "seun"] : category === "physical" ? ["pmun", "seun"] : [];
+  if (!turn.perEnemy.length) return [];
+  const broken = kind !== "sync" && (category === "special" || category === "physical") && turn.perEnemy.some((h) => turn.before.opponentBreaks?.[h.targetId]?.[category]);
+  return [...own.filter((e) => keys.includes(e.key)),
+    ...(broken ? flag(`break-${category}`, category === "special" ? "Sp. Break" : "Ph. Break", category === "special" ? "Special Break" : "Physical Break", true, category === "special" ? "break-special" : "break-physical") : [])];
+}
+
+/** What the action changed, as differences (SMUN +2); an effect that ended has `ended`. A boost the action spent is not listed again. */
+export interface ChangeLine { side: Side; who: string; effects: (Effect & { ended: boolean })[] }
+export function turnChanges(turn: Pick<SessionTurn, "action" | "before" | "after" | "enemiesBefore" | "enemiesAfter" | "perEnemy">, pairIds: readonly string[], baseForms: Forms = {}): ChangeLine[] {
+  const spent = new Set(spentEffects(turn).map((e) => e.key));
+  const diff = (before: Effect[], after: Effect[], used = new Set<string>()): Effect[] => {
+    const out: Effect[] = [];
+    for (const e of after) {
+      const old = used.has(e.key) ? undefined : before.find((b) => b.key === e.key);
+      if (e.value === null) { if (!old) out.push(e); } else if (e.value !== (old?.value ?? 0)) out.push({ ...e, value: e.value - (old?.value ?? 0), signed: true });
+    }
+    for (const b of before) if (!used.has(b.key) && !b.key.startsWith("form:") && !after.some((a) => a.key === b.key)) out.push({ ...b, value: null, key: `ended:${b.key}` });
+    return out;
+  };
+  const line = ({ side, who, effects }: Holder): ChangeLine => ({ side, who, effects: effects.map((e) => ({ ...e, ended: e.key.startsWith("ended:") })) });
+  const pairs = pairIds.map((id) => ({ side: "pairs" as const, who: id,
+    effects: diff(pairEffects(turn.before.pairStates[id], baseForms[id]), pairEffects(turn.after.pairStates[id], baseForms[id]), id === turn.action.actorPairId ? spent : undefined) }));
+  const team = pairs.length > 1 ? pairs[0]!.effects.filter((e) => pairs.every((p) => same(p.effects.find((x) => x.key === e.key), e))) : [];
+  const enemies = groupEnemies(turn.enemiesAfter, (e) => diff(enemyEffects(turn.before, turn.enemiesBefore.find((x) => x.id === e.id) ?? e), enemyEffects(turn.after, e)));
+  return [
+    { side: "pairs" as const, who: "all", effects: team }, ...pairs.map((p) => ({ ...p, effects: p.effects.filter((e) => !team.some((t) => t.key === e.key)) })),
+    ...enemies, { side: "field" as const, who: "field", effects: diff(fieldEffects(turn.before), fieldEffects(turn.after)) },
+  ].filter((l) => l.effects.length).map(line);
+}
+
+/* ---------- sync countdown ---------- */
+const FULL_COUNTDOWN = 9;
+const reasons = (history: readonly string[], pattern: RegExp) => {
+  const by = new Map<string, number>();
+  for (const line of history) {
+    const m = line.match(pattern);
+    if (m) by.set(m[1]!, (by.get(m[1]!) ?? 0) + Number(m[2]));
+  }
+  return [...by].map(([name, less]) => ({ name, less }));
+};
+/** Why the countdown doesn't start at 9: Head Start and the like, several of one level added up. */
+export const startCountdown = (battle: SessionBattle) => ({ from: FULL_COUNTDOWN, to: battle.syncCountdown, reasons: reasons(battle.history, /^entry:countdown:(.+):(\d+)$/) });
+/** What shortened the countdown right after this sync move, such as Adrenaline. */
+export const syncCountdownReasons = (turn: Pick<SessionTurn, "before" | "after">) => reasons(turn.after.history.slice(turn.before.history.length), /^first-sync:countdown:(.+):(\d+)$/);
+
+/* ---------- the timeline ---------- */
+export interface TimelineStep { index: number; turn: SessionTurn | null; /** The enemies' attack right before this step is lost to flinching. */ lostBefore: boolean }
+export interface TimelineRow {
+  steps: TimelineStep[];
+  /** Countdown at the start, then before and after each sync move, then at the end. */
+  countdown: number[];
+  buffs: [number, number];
+  damage: number;
+  state: EffectLine[];
+}
+export interface Timeline { rows: TimelineRow[]; /** The rows the rule gives. */ usual: number[]; starts: number[]; /** The step before which the enemies stop flinching. */ flinchEnd: number; start: { state: EffectLine[]; countdown: ReturnType<typeof startCountdown> } }
+
+/** Conditions that are over at a step although the engine still has them. */
+export const hiddenAt = (step: number, flinchEnd: number): ReadonlySet<string> => new Set(step >= flinchEnd ? ["status:Flinching"] : []);
+
+export function timelineOf(session: BattleSession, steps: readonly { kind: string; turn: number | null; damage: number }[], custom: readonly number[] | null = null): Timeline {
+  const pairIds = session.builds.map((b) => b.pair.id);
+  const baseForms = Object.fromEntries(session.builds.map((b) => [b.pair.id, b.pair.baseForm]));
+  const turns = steps.map((s) => (s.turn === null ? null : session.history[s.turn] ?? null));
+  const usual = usualRows(steps.map((s, i) => ({ action: s.kind === "action" && turns[i] !== null, sync: turns[i]?.action.kind === "sync", flinch: turns[i] ? madeAllFlinch(turns[i]!) : false })));
+  const starts = custom ? [...custom] : usual.starts;
+  const opening: Snapshot = { battle: session.initialBattle, enemies: session.initialEnemies };
+  let now = opening;
+  // Flinching costs the enemies one attack; the engine keeps the condition, which would look as if they flinch for good.
+  const flinchedIn = turns.findIndex((t) => t !== null && madeAllFlinch(t));
+  const flinchEnd = flinchedIn < 0 ? Infinity : Math.min(...[...usual.lost, ...starts].filter((i) => i > flinchedIn));
+  const rows = rowRanges(starts, steps.length).map(([from, to]): TimelineRow => {
+    const before = now;
+    const own = Array.from({ length: to - from }, (_, k) => from + k);
+    const countdown = [before.battle.syncCountdown];
+    let last = countdown[0]!;
+    for (const i of own) {
+      const turn = turns[i];
+      if (!turn) continue;
+      if (turn.action.kind === "sync") { if (last !== countdown.at(-1)) countdown.push(last); countdown.push(turn.after.syncCountdown); }
+      last = turn.after.syncCountdown;
+      now = { battle: turn.after, enemies: turn.enemiesAfter };
+    }
+    if (last !== countdown.at(-1)) countdown.push(last);
+    return {
+      steps: own.map((index) => ({ index, turn: turns[index] ?? null, lostBefore: index > from && usual.lost.includes(index) })), countdown,
+      buffs: [before.battle.syncBuffRanks, now.battle.syncBuffRanks], damage: own.reduce((s, i) => s + steps[i]!.damage, 0),
+      state: stateLines(now, before, pairIds, baseForms, hiddenAt(to - 1, flinchEnd)),
+    };
+  });
+  return { rows, usual: usual.starts, starts, flinchEnd, start: { state: stateLines(opening, opening, pairIds, baseForms), countdown: startCountdown(session.initialBattle) } };
+}
+
+/** The row starts after splitting before a step, or joining a step's row with the one above. */
+export const toggleRow = (starts: readonly number[], step: number) => (starts.includes(step) ? starts.filter((s) => s !== step) : [...starts, step].sort((a, b) => a - b));

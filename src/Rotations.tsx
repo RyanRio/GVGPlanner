@@ -6,6 +6,7 @@ import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { battleRuleKey } from "./lib/battle-plan";
 import { loadBattleKit } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
+import { guestSnapshot } from "./lib/guest";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
 import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { BuildAccess } from "./lib/member-builds-data";
@@ -20,6 +21,7 @@ import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type 
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { RotationCompare } from "./RotationCompare";
+import { RotationTimeline } from "./RotationTimeline";
 import type { OpenedRotation } from "./Simulator";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -100,7 +102,8 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
       <div className="step-body rotations">
         {error && <p className="warning" role="alert">{error}</p>}
         <RotationDetail key={openEntry.id} entry={openEntry} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
-          exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit}
+          exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} cheer={cheer} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit}
+          onSaved={async (id) => { await onChanged(); setOpen({ id: `saved:${id}`, slot: openEntry.slot }); }}
           onDelete={async (id) => { await deleteSimulation(id); setOpen(null); await onChanged(); }} />
       </div>
     );
@@ -179,10 +182,14 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
   );
 }
 
-function RotationDetail({ entry, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, onError, onClose, onEdit, onDelete }: {
+function RotationDetail({ entry, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onDelete, onSaved }: {
   entry: RotationEntry; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
   exported: ChallengeExport; challengeId: string; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
   onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; onDelete: (id: string) => Promise<void>;
+  /** Every run has a cheer now, also those made without one. */
+  cheer: boolean;
+  /** After its rows were saved as a new rotation. */
+  onSaved: (id: string) => Promise<void>;
 }) {
   const developer = useDeveloperMode();
   const [runKey, setRunKey] = useState(entry.runs[0]!.key);
@@ -194,6 +201,12 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
   const rotation = useMemo(() => (isRun(run) ? rotationOf(run.session, (id) => catalog.byId.get(id)?.label ?? id) : null), [run, catalog]);
   const saved = source.saved;
   const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
+  async function saveRows(rows: number[], played: MaxRun) {
+    const name = `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 68);
+    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: `${name}, own rows`, found: played.found || source.known?.untried, rows,
+      origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: played.enemySetup } }));
+    await onSaved(id);
+  }
   const copy = () => void navigator.clipboard.writeText(rotationLink(saved!.id, { plan: challengeId, tool: "rotations" }))
     .then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, (e) => onError(message(e)));
   return (
@@ -238,28 +251,11 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
             {run.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
           <div className="tab-row" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === "steps"} className={`tab-button ${tab === "steps" ? "active" : ""}`} onClick={() => setTab("steps")}>Steps</button>
+            <button type="button" role="tab" aria-selected={tab === "steps"} className={`tab-button ${tab === "steps" ? "active" : ""}`} onClick={() => setTab("steps")}>Timeline</button>
             <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
           </div>
           {tab === "steps" ? (
-            <section className="rot-steps rotation-steps" aria-label="Steps">
-              <ol>
-                {run.played.map((step, i) => {
-                  const pair = run.session.builds.find((b) => b.pair.id === step.actorId)?.pair;
-                  const done = run.steps[i]!;
-                  return (
-                    <li key={i}>
-                      <div className="rot-step">
-                        <span className="rot-n">{i + 1}</span>
-                        {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
-                        <span className="rot-step-name">{step.label}{step.note && <small>{step.note}</small>}{done.notes.map((n, j) => <small key={j}>{n}</small>)}</span>
-                        <span className="num">{done.status === "skipped" ? <span className="rot-bad">Not possible</span> : done.damage > 0 ? formatDamage(done.damage) : ""}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
+            <RotationTimeline key={source.key} run={run} catalog={catalog} developer={developer} saveHint={cheer ? "Set Cheer to As planned to save these rows." : null} onSave={guestSnapshot() ? null : (rows) => saveRows(rows, run)} />
           ) : rotation && battle && (
             <RotationCompare kit={run.kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={3} enemySetup={run.enemySetup} tickets={source.tickets} ticketTable={exported.tickets} team={source.team}
               leaderType={leaderType} members={members} access={access} catalog={catalog} developer={developer} />

@@ -135,7 +135,7 @@ export function turnDamage(turn: BattleSession["history"][number]): Record<strin
     hit.rolls?.length ? hit.rolls.reduce((s, r) => s + r.damage, 0) / hit.rolls.length : (hit.range[0] + hit.range[1]) / 2]));
 }
 
-export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number }
+export interface RunStep { status: ReplayedStep["status"]; notes: string[]; damage: number; /** Position in the battle's history; null when skipped. */ turn: number | null; waited: number }
 export interface RotationRun {
   /** Averages, capped at each enemy's HP. */
   total: number;
@@ -172,7 +172,7 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
         const dealtSoFar = session.history.slice(0, r.turn ?? undefined).reduce((s, turn) => s + (turnDamage(turn)[step.enemyId] ?? 0), 0);
         if (enemy?.maxHp && dealtSoFar < enemy.maxHp) notes.push(`${enemy.label} wouldn't have fainted yet: ${Math.floor((dealtSoFar / enemy.maxHp) * 100)}% of its HP is gone.`);
       }
-      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0) };
+      return { status: r.status, notes, damage: Object.values(hits).reduce((s, d) => s + d, 0), turn: r.turn, waited: r.waited };
     }),
   };
 }
@@ -184,10 +184,12 @@ export interface RotationRecipe {
   builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null }[];
   /** From the rotation finder, so nobody has tried it. */
   found: boolean;
+  /** Steps (from 0) that start a row of the timeline, set by hand; left out: the usual rule (rotation-rows.ts). */
+  rows?: number[];
 }
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found,
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, found = false, rows?: number[]): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
 
@@ -199,7 +201,8 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
-  return valid ? { ...start, steps, builds, found: raw.found === true } : null;
+  const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */

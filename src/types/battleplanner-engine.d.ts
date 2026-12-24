@@ -84,6 +84,8 @@ declare module "@battleplanner/engine" {
   export interface SessionBattle {
     actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
+    /** Physical/Special Break by enemy id. The engine has no enemy moves, so a Break never ends in it. */
+    opponentBreaks?: Record<string, Partial<Record<"physical" | "special", { multiplier: number; remainingMoves: number }>>>;
   }
   export interface SessionEnemy {
     id: string; label: string; maxHp?: number; fainted?: boolean; conditions: string[];
@@ -93,6 +95,7 @@ declare module "@battleplanner/engine" {
   export interface SessionBuildPair { id: string; trackerPairId: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }
   export interface SessionAction extends EnginePlannerAction { kind?: string; gaugeCost?: number; variableGauge?: { minimum: number; maximum: number }; maximumUses?: number; targetPairId?: string }
   export interface SessionTurn {
+    before: SessionBattle; after: SessionBattle; enemiesBefore: SessionEnemy[]; enemiesAfter: SessionEnemy[];
     action: SessionAction; targetId: string | null; perEnemy: Array<{ targetId: string; range: [number, number]; rolls?: Array<{ roll: number; damage: number }> }>;
     calculatedDamage: number; observedDamage: number | null; durationSeconds: number; note: string; range: [number, number] | null; outcomes: string[]; selectedOutcomeIds: string[];
   }
