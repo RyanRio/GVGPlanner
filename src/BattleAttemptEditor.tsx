@@ -777,7 +777,7 @@ function RunContextFields({
             {!knownSim && report.rotationSimulationId && <option value={report.rotationSimulationId}>Saved simulation</option>}
             {offered.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name || "Simulation"} · C{s.circuit} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
+                {s.name || "Simulation"}{s.challengeId && ` · C${s.circuit}`} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
               </option>
             ))}
           </select>

@@ -1,10 +1,10 @@
-// Builds & Damage › Rotations: which rotations there are for a leader (the gym's known ones and the saved ones) and what their
+// Builds & Damage › Rotations: which rotations there are for a leader (its own and those for every Gym Battle) and what their
 // damage means for a planner. Pure and without the engine, so the Teams page can list them too; the damage at full investment
 // comes from max-rotation.ts.
 import { gearTypeName } from "../../shared/gear-sets.mjs";
 import type { GymChallenge } from "../types";
 import type { EnemySetupState } from "./battle-engine-bridge";
-import { KNOWN_ROTATIONS, knownRunName, type KnownRotation } from "./known-rotations";
+import type { SharedRotation } from "./rotation-replay";
 import type { SavedSimulation } from "./simulations-data";
 import { teamsForLeader, type TeamTemplate, type TicketCount } from "./team-planning";
 
@@ -17,9 +17,10 @@ export interface RotationRunSource {
   tickets: TicketCount;
   /** The saved team it belongs to; its default gear is used. */
   team: TeamTemplate | null;
-  known: KnownRotation | null;
-  /** The newest saved version; null for a known run nobody has edited. */
-  saved: SavedSimulation | null;
+  /** Set for the gym's rotations for every Gym Battle. */
+  shared: SharedRotation | null;
+  /** The newest version. */
+  saved: SavedSimulation;
   /** Every saved version, newest first. */
   versions: readonly SavedSimulation[];
 }
@@ -30,7 +31,7 @@ export interface RotationEntry {
   name: string;
   slot: number;
   runs: RotationRunSource[];
-  /** Made for neutral damage, so it is listed under every leader. */
+  /** Listed under every leader. */
   anyLeader: boolean;
   /** The type most of its damage has; null when nobody said. */
   attackType: string | null;
@@ -58,15 +59,8 @@ export function teamHasPairs(team: Pick<TeamTemplate, "slots">, pairIds: readonl
 
 /* ---------- versions ---------- */
 // Saved rotations are never changed in the database. Saving one again adds a row that names the rotation it belongs to (its line), and
-// the newest row counts. A line is "known:<name>" for a rotation from known-rotations.ts and "saved:<id of its first row>" for others.
-export const lineOfKnown = (known: KnownRotation) => `known:${known.name}`;
-export function lineOf(sim: Pick<SavedSimulation, "id" | "name" | "pairIds" | "recipe">): string {
-  if (sim.recipe?.line) return sim.recipe.line;
-  // Edits of a known run from before there were versions (2026-12-24) were saved apart, under the run's own name.
-  const known = sim.recipe && sim.recipe.line === undefined
-    ? KNOWN_ROTATIONS.find((k) => knownRunName(k) === sim.name && k.pairIds.length === sim.pairIds.length && k.pairIds.every((id) => sim.pairIds.includes(id))) : undefined;
-  return known ? lineOfKnown(known) : `saved:${sim.id}`;
-}
+// the newest row counts. A line is "saved:<id of its first row>", or the name a shared rotation was given with its first row.
+export const lineOf = (sim: Pick<SavedSimulation, "id" | "recipe">): string => sim.recipe?.line ?? `saved:${sim.id}`;
 
 /** Every line's versions, newest first. */
 export function rotationVersions(saved: readonly SavedSimulation[]): Map<string, SavedSimulation[]> {
@@ -78,34 +72,35 @@ export function rotationVersions(saved: readonly SavedSimulation[]): Map<string,
   return lines;
 }
 export const latestVersions = (saved: readonly SavedSimulation[]) => [...rotationVersions(saved).values()].map((versions) => versions[0]!);
+/** What makes a rotation the gym's everywhere: as its newest version says, or the last one that does. */
+export const sharedOf = (versions: readonly SavedSimulation[]): SharedRotation | null => versions.find((v) => v.recipe?.shared)?.recipe?.shared ?? null;
 
-/** Where a rotation is in the list; `run` = the run to show of a chain. */
-export interface RotationPlace { id: string; slot: number; run?: string }
-export function placeOfLine(line: string, slot: number): RotationPlace {
-  const known = KNOWN_ROTATIONS.find((k) => lineOfKnown(k) === line);
-  return known ? { id: `known:${known.chain.name}`, slot, run: line } : { id: line, slot };
-}
+/** Where a rotation is in the list; `line` = the run to show. */
+export interface RotationPlace { line: string; slot: number }
+
+const RUN_LABELS = { first: "First run", next: "Next runs", only: "" } as const;
+const runOrder = ({ shared }: RotationRunSource) => (shared?.run === "next" ? 1 : 0);
 
 export function rotationsForLeader(challenge: GymChallenge, slot: number, templates: TeamTemplate[], saved: readonly SavedSimulation[]): RotationEntry[] {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   if (!leader) return [];
   const teams = teamsForLeader(templates, challenge, slot);
   const teamOf = (pairIds: readonly string[]) => teams.find((t) => teamHasPairs(t, pairIds)) ?? null;
-  const lines = rotationVersions(saved);
-  const chains = new Map<string, RotationEntry>();
-  for (const known of KNOWN_ROTATIONS) {
-    const versions = lines.get(lineOfKnown(known)) ?? [];
-    const team = teamOf(known.pairIds);
-    if (known.leaderType !== "any" && known.leaderType !== leader.weaknessType && !team) continue;
-    const entry = chains.get(known.chain.name) ?? { id: `known:${known.chain.name}`, name: known.chain.name, slot, runs: [], anyLeader: known.leaderType === "any", attackType: known.attackType };
-    entry.runs.push({ key: lineOfKnown(known), label: known.chain.run === "first" ? "First run" : "Next runs", pairIds: known.pairIds, tickets: versions[0]?.tickets ?? known.tickets, team, known, saved: versions[0] ?? null, versions });
-    chains.set(known.chain.name, entry);
+  const chains = new Map<string, RotationEntry>(), own: RotationEntry[] = [];
+  for (const [line, versions] of rotationVersions(saved)) {
+    const newest = versions[0]!, shared = sharedOf(versions), team = teamOf(newest.pairIds);
+    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, saved: newest, versions };
+    if (!shared) {
+      if (newest.leaderSlot === slot) own.push({ id: line, name: newest.name || "Untitled", slot, anyLeader: false, attackType: null,
+        runs: [{ ...run, label: "", team: templates.find((t) => t.id === newest.teamId) ?? team }] });
+      continue;
+    }
+    if (shared.leaderType !== "any" && shared.leaderType !== leader.weaknessType && !team) continue;
+    const entry = chains.get(shared.chain) ?? { id: `shared:${shared.chain}`, name: shared.chain, slot, runs: [], anyLeader: shared.leaderType === "any", attackType: shared.attackType };
+    entry.runs = [...entry.runs, { ...run, label: RUN_LABELS[shared.run], team }].sort((a, b) => runOrder(a) - runOrder(b));
+    chains.set(shared.chain, entry);
   }
-  const own = [...lines].map(([line, versions]) => ({ line, versions, s: versions[0]! })).filter(({ line, s }) => s.leaderSlot === slot && !KNOWN_ROTATIONS.some((k) => lineOfKnown(k) === line)).map(({ line, versions, s }): RotationEntry => ({
-    id: line, name: s.name || "Untitled", slot, anyLeader: false, attackType: null,
-    runs: [{ key: line, label: "", pairIds: s.pairIds, tickets: s.tickets, team: templates.find((t) => t.id === s.teamId) ?? teamOf(s.pairIds), known: null, saved: s, versions }],
-  }));
-  return [...chains.values(), ...own];
+  return [...[...chains.values()].sort((a, b) => a.name.localeCompare(b.name)), ...own];
 }
 
 export const usesTeam = (entry: RotationEntry, team: TeamTemplate) => entry.runs.some((r) => r.team?.id === team.id || teamHasPairs(team, r.pairIds));

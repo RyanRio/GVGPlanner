@@ -6,8 +6,9 @@ import type { EnemyDealt, EstimateKey } from "./simulation-estimates";
 
 export interface SavedSimulation {
   id: string;
-  challengeId: string;
-  leaderSlot: number;
+  /** null, like the leader: the gym's for every Gym Battle (`recipe.shared` says which leaders it is for). */
+  challengeId: string | null;
+  leaderSlot: number | null;
   circuit: number;
   teamId: string | null;
   memberId: string | null;
@@ -25,7 +26,7 @@ export interface SavedSimulation {
 }
 export interface CalculatedEstimate extends EstimateKey { center: number; side: number; simulationId: string | null; updatedAt: string }
 
-type SimRow = { id: string; challenge_id: string; leader_slot: number; circuit: number; team_template_id: string | null; member_id: string | null;
+type SimRow = { id: string; challenge_id: string | null; leader_slot: number | null; circuit: number; team_template_id: string | null; member_id: string | null;
   pair_ids: string[]; tickets: 1 | 2 | 3; name: string; per_enemy: EnemyDealt[]; total_max: number; battleplanner_commit: string | null;
   data_version: string; created_by: string; created_at: string; gvgplanner: unknown };
 type EstRow = { team_template_id: string; challenge_id: string; leader_slot: number; circuit: number; tickets: 1 | 2 | 3; center: number; side: number;
@@ -38,11 +39,11 @@ const mapSim = (r: SimRow): SavedSimulation => ({ id: r.id, challengeId: r.chall
   memberId: r.member_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, perEnemy: r.per_enemy, totalMax: Number(r.total_max),
   battlePlannerCommit: r.battleplanner_commit, dataVersion: r.data_version, createdBy: r.created_by, createdAt: r.created_at, recipe: readRecipe(r.gvgplanner) });
 
-/** The Gym Battle's saved rotations, newest first; all leaders unless one is given. */
+/** The Gym Battle's saved rotations and those for every Gym Battle, newest first; all leaders unless one is given. */
 export async function fetchSimulations(challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> {
   if (guestSnapshot()) return [];
-  const query = need().from("gym_battle_simulations").select(SIM_COLUMNS).eq("challenge_id", challengeId);
-  const { data, error } = await (leaderSlot === undefined ? query : query.eq("leader_slot", leaderSlot)).order("created_at", { ascending: false });
+  const own = leaderSlot === undefined ? `challenge_id.eq.${challengeId}` : `and(challenge_id.eq.${challengeId},leader_slot.eq.${leaderSlot})`;
+  const { data, error } = await need().from("gym_battle_simulations").select(SIM_COLUMNS).or(`${own},challenge_id.is.null`).order("created_at", { ascending: false });
   if (error) throw error;
   return (data as SimRow[]).map(mapSim);
 }

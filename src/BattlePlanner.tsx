@@ -152,7 +152,7 @@ export default function BattlePlanner({
     if (reportSlot === null || isGuest) return;
     let live = true;
     fetchSimulations(challenge.id, reportSlot)
-      .then((sims) => { if (live) setReportSimulations(sims); })
+      .then((sims) => { if (live) setReportSimulations(sims.filter((s) => { const type = s.recipe?.shared?.leaderType ?? "any"; return s.challengeId !== null || type === "any" || type === challenge.leaders.find((l) => l.slotNumber === reportSlot)?.weaknessType; })); })
       .catch(() => {});
     return () => { live = false; };
   }, [challenge.id, reportSlot, isGuest]);

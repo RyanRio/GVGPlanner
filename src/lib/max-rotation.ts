@@ -8,7 +8,6 @@ import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
 import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationStart } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { healthOf, startHealth, type EnemyHealth } from "./enemy-health";
-import { knownEnemySetup, knownSlots, knownSteps } from "./known-rotations";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
 import type { EnemyFigure, RotationRunSource } from "./rotation-list";
@@ -53,7 +52,8 @@ type OwnBuild = Pick<RotationRecipe["builds"][number], "pairId" | "moveLevel" | 
 
 /**
  * A pair at full investment. The rotation's own grid is kept when it was made for 5/5, since its order can depend on it; otherwise
- * the gym's default build is used, and the rotation's smaller grid only when the gym has none.
+ * the gym's default build is used, and the rotation's smaller grid only when the gym has none. A rotation that names no grid only sets
+ * the lucky skill.
  */
 export async function maxSlot(kit: BattleKit, pairId: string, label: string, access: Pick<BuildAccess, "builds">, own?: OwnBuild): Promise<DamageCheckSlot> {
   const engineId = kit.crosswalk([pairId]).byGvgId.get(pairId);
@@ -61,7 +61,8 @@ export async function maxSlot(kit: BattleKit, pairId: string, label: string, acc
   const pair = await kit.loadPair(engineId);
   const gym = defaultBuildFor(access.builds, null, pairId);
   const useOwn = own && own.gridCellIds.length > 0 && (own.moveLevel === 5 || !gym);
-  const base = useOwn ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null } : gym;
+  const base = useOwn ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null }
+    : own?.luckySkillId && !own.gridCellIds.length ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), luckySkillId: own.luckySkillId } : gym;
   return {
     pairId, label, owner: "the full-investment", roster: atLevel(null, pairId, "superawakening" in pair && pair.superawakening ? 10 : 5) as ImportedPair,
     build: base && { ...base, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null, level: 200, potential: 20 },
@@ -108,15 +109,11 @@ export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team:
 
 export async function playAtMax(source: RotationRunSource, ctx: MaxContext, loadedKit?: BattleKit): Promise<MaxRun> {
   const kit = loadedKit ?? await loadBattleKit();
-  const recipe = source.saved ? await savedRecipe(source.saved, ctx) : null;
-  // The gym's own version of a known rotation comes before the one in the code.
-  const known = recipe ? null : source.known;
-  const made = known ? knownEnemySetup(known, {}) : recipe!.enemySetup;
-  const setup = ctx.cheer ? { ...made, cheer: true } : made;
-  let slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe?.builds.find((b) => b.pairId === id))));
-  if (known) slots = knownSlots(known, slots);
-  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.known?.attackType ?? ctx.leaderType });
-  const steps = known ? knownSteps(kit.engine, start, known) : recipe!.steps;
+  const recipe = await savedRecipe(source.saved, ctx);
+  const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
+  const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
+  const { session: start, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
+  const { steps } = recipe;
   const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
   const dealt = damageDealt(replay.session);
   const run = summarizeRun(replay, steps, dealt);
@@ -124,7 +121,7 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   for (const turn of replay.session.history) for (const [id, damage] of Object.entries(turnDamage(turn))) full[id] = (full[id] ?? 0) + damage;
   const health = healthOf(replay.session).at(-1)?.health ?? startHealth(replay.session);
   return {
-    ...run, kit, health, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe?.found ?? false, rows: recipe?.rows ?? null,
+    ...run, kit, health, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe.found, rows: recipe.rows ?? null,
     figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, 
       // One that is counted as down, or is in most cases, gets no more damage, although its average may be just short of its HP.
       full: Math.max(full[e.id] ?? 0, isDown(health.find((h) => h.id === e.id)) ? e.maxHp ?? 0 : 0), min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),

@@ -46,6 +46,20 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  -- One for every Gym Battle says which leaders it is for, and has neither a challenge nor a leader.
+  insert into public.gym_battle_simulations (circuit, pair_ids, tickets, reference, data_version)
+    values (4, array['a','b','c'], 1, v_ref || '{"gvgplanner":{"shared":{"chain":"Zs","run":"only","leaderType":"any","attackType":"Grass","note":""}}}', 'test');
+  begin
+    insert into public.gym_battle_simulations (circuit, pair_ids, tickets, reference, data_version) values (4, array['a','b','c'], 1, v_ref, 'test');
+    raise exception 'A rotation without a challenge must say who it is for';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.gym_battle_simulations (challenge_id, circuit, pair_ids, tickets, reference, data_version) values (v_challenge, 4, array['a','b','c'], 1, v_ref, 'test');
+    raise exception 'A challenge without a leader was accepted';
+  exception when check_violation then null;
+  end;
+
   -- Another member reads it but cannot delete it.
   reset role;
   perform set_config('request.jwt.claim.sub', v_other::text, true);

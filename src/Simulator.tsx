@@ -10,10 +10,10 @@ import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { allDown, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { maxSlot, startAtMax } from "./lib/max-rotation";
-import { lineOf, placeOfLine, type RotationPlace } from "./lib/rotation-list";
+import { lineOf, type RotationPlace } from "./lib/rotation-list";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
 import { rotationOf } from "./lib/rotation-compare";
-import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
+import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import { useDeveloperMode } from "./lib/settings";
@@ -46,6 +46,8 @@ type Details = Omit<SimulationStart, "session">;
 export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin: RotationOrigin; details: Details | null; name: string; /** Rows set by hand; null = the usual rule. */ rows: number[] | null;
   /** The rotation that saving updates (lineOf in lib/rotation-list.ts); null = a new one. */
   line: string | null;
+  /** Set when it is the gym's for every Gym Battle, which saving keeps. */
+  shared: SharedRotation | null;
   /** Nobody has tried it in game. */
   found: boolean }
 
@@ -74,6 +76,7 @@ export default function Simulator(props: TeamSetupProps & {
   const [busy, setBusy] = useState(false);
   /** The rotation this one was opened from, which saving updates. */
   const [line, setLine] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedRotation | null>(null);
   const [openedName, setOpenedName] = useState("");
   const [found, setFound] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -103,8 +106,8 @@ export default function Simulator(props: TeamSetupProps & {
     return again.steps.some((s) => s.status === "skipped" && !s.over) ? saved : again.session;
   }
   /** Show a battle; `id` = the saved rotation it is. */
-  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; found: boolean }) {
-    setLine(next.line); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
+  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; found: boolean }) {
+    setLine(next.line); setShared(next.shared ?? null); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
     setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setNotice(""); setTab("moves");
   }
   /** `own` = the rows it has now; left out: they stay, and a new last step goes where the rule puts it. */
@@ -131,10 +134,13 @@ export default function Simulator(props: TeamSetupProps & {
     await run(async () => {
       const sim = await fetchSimulation(id);
       if (!sim) throw new Error("This rotation was deleted, or your account can't open saved rotations.");
-      if (sim.challengeId !== challenge.id) throw new Error("This rotation belongs to another Gym Battle.");
+      if (sim.challengeId !== null && sim.challengeId !== challenge.id) throw new Error("This rotation belongs to another Gym Battle.");
+      const slot = sim.leaderSlot ?? props.slot;
+      // One that was entered without a battle only has its steps, which the Rotations tab plays.
+      if (sim.recipe?.shared && !(sim.reference as { initial?: unknown }).initial) { props.onRotations({ line: lineOf(sim), slot }); return; }
       const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
-      show({ session: withFaints(k, s), kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), found: sim.recipe?.found ?? false, name: sim.name,
-        origin: { slot: sim.leaderSlot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
+      show({ session: withFaints(k, s), kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, found: sim.recipe?.found ?? false, name: sim.name,
+        origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
     });
   }
   async function importFile(file: File) {
@@ -215,7 +221,7 @@ export default function Simulator(props: TeamSetupProps & {
     if (!kit || !session || !origin) throw new Error("There is no rotation to save.");
     const into = copy ? null : line;
     // Two of the same name couldn't be told apart in the list.
-    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name: copy && name === openedName ? copyName(name) : name, rows: rows ?? undefined, found, line: into }));
+    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name: copy && name === openedName ? copyName(name) : name, rows: rows ?? undefined, found, line: into, shared: copy ? null : shared }));
     return { id, line: into ?? `saved:${id}` };
   }
   /** Saves without leaving the simulator, for an estimate that rests on the rotation. */
@@ -229,7 +235,7 @@ export default function Simulator(props: TeamSetupProps & {
     await run(async () => {
       const slot = origin!.slot, saved = await store(copy);
       await props.onSaved();
-      props.onRotations(placeOfLine(saved.line, slot));
+      props.onRotations({ line: saved.line, slot });
     });
   }
   async function copyLink(id: string) {
@@ -294,12 +300,12 @@ export default function Simulator(props: TeamSetupProps & {
           {developer && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
           <button className="ghost-button" type="button" onClick={() => {
             if (session.history.length && !savedId && (changed || !line) && !window.confirm("Close this rotation without saving it?")) return;
-            if (line) { props.onRotations(placeOfLine(line, origin.slot)); return; }
+            if (line) { props.onRotations({ line, slot: origin.slot }); return; }
             setSession(null); setOrigin(null); setDetails(null); setSavedId(null); setError(""); showRotationInUrl(null);
           }}>Close</button>
         </div>
       </header>
-      {!props.isGuest && line && changed && <p className="helper">Save updates "{openedName}" for the whole gym. Save as copy leaves it as it is.</p>}
+      {!props.isGuest && line && changed && <p className="helper">Save updates "{openedName}" for the whole gym{shared ? ", under every leader" : ""}. Save as copy leaves it as it is.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
 
       {notice && <p className="helper" role="status">{notice}</p>}
