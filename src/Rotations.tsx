@@ -14,7 +14,8 @@ import { rotationOf } from "./lib/rotation-compare";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
 import { clearVerdict, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
 import { rotationRecord } from "./lib/rotation-record";
-import { replayRotation } from "./lib/rotation-replay";
+import { rowsInBattle } from "./lib/rotation-rows";
+import { luckOdds, replayRotation } from "./lib/rotation-replay";
 import { useDeveloperMode } from "./lib/settings";
 import { deleteSimulation, saveSimulation, type SavedSimulation } from "./lib/simulations-data";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type TicketCount } from "./lib/team-planning";
@@ -147,9 +148,10 @@ function Verdict({ entry, result }: { entry: RotationEntry; result: (run: Rotati
 }
 
 /** What the run needs beforehand, and what keeps its figure from being certain. */
-function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; untried: boolean; skipped: number } {
+function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; luck: string; untried: boolean; skipped: number } {
   const needs = runNeeds(run.enemySetup, leaderType, source.known?.chain.run === "next");
-  return { needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.known?.untried ?? run.found, skipped: skippedSteps(run) };
+  const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
+  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.known?.untried ?? run.found, skipped: skippedSteps(run) };
 }
 
 function RotationRow({ entry, damage, result, most, leader, leaderType, catalog }: {
@@ -171,6 +173,7 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
                 <span className="rot-row-bar">{isRun(run) && <><span className="center" style={width(run.center)} />{run.sides > 0 && <span className="sides" style={width(run.sides)} />}</>}</span>
                 {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
                 {notes?.needs && <small>{notes.needs}</small>}
+                {notes?.luck && <small>{notes.luck}</small>}
                 {notes?.untried && <small>Not tried in game yet</small>}
                 {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
               </span>
@@ -203,7 +206,7 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
   const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
   async function saveRows(rows: number[], played: MaxRun) {
     const name = `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 68);
-    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: `${name}, own rows`, found: played.found || source.known?.untried, rows,
+    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: `${name}, own rows`, found: played.found || source.known?.untried, rows: rowsInBattle(rows, played.steps.map((s) => s.turn)),
       origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: played.enemySetup } }));
     await onSaved(id);
   }
@@ -216,7 +219,7 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
         <div className="rot-title"><h3 className="rot-heading">{entry.name}</h3><span>{leaderName} C{circuit} · {count(source.tickets, "ticket")} <Verdict entry={entry} result={result} /></span></div>
         <div className="button-row">
           <button className="primary-button" type="button" disabled={!isRun(run)} onClick={() => {
-            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, name: `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 80),
+            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name: `${entry.name}${source.label ? `, ${source.label.toLowerCase()}` : ""}`.slice(0, 80),
               origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: run.enemySetup } });
           }}>Edit in simulator</button>
           {saved && <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>}
@@ -245,6 +248,7 @@ function RotationDetail({ entry, result, leaderName, leaderType, circuit, contro
           </div>
           <ul className="rotation-conditions">
             {notes!.needs && <li>{notes!.needs}.</li>}
+            {notes!.luck && <li>{notes!.luck}.</li>}
             {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
             {source.known?.note && <li>{source.known.note}</li>}
             {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}

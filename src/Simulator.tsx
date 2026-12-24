@@ -2,7 +2,7 @@
 // player's investment, builds and gear make of it (RotationCompare). Every step can be changed afterwards: the whole rotation is
 // then played again (lib/rotation-replay.ts). Saving is for gym members, turning one into a team's calculated estimate is
 // admin-only and preview-first. How the numbers were worked out shows in developer mode only.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { damageDealt, loadBattleKit, sessionFromReference, startSimulation, type BattleKit, type SimulationStart } from "./lib/battle-engine";
@@ -11,7 +11,8 @@ import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { knownEnemySetup, knownRotationsFor, knownSlots, knownSteps, type KnownRotation } from "./lib/known-rotations";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
 import { rotationOf } from "./lib/rotation-compare";
-import { readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
+import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
+import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import { useDeveloperMode } from "./lib/settings";
 import { enemiesDealt, rotationRecord, rotationReference, type RotationOrigin } from "./lib/rotation-record";
@@ -25,6 +26,7 @@ import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { RotationCompare } from "./RotationCompare";
 import { TeamPreview } from "./TeamPreview";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
+import { useStepDrag } from "./useStepDrag";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const sum = (values: Record<string, number>) => Object.values(values).reduce((s, v) => s + v, 0);
@@ -38,7 +40,12 @@ interface Origin extends RotationOrigin {
 }
 type Details = Omit<SimulationStart, "session">;
 /** A battle handed over by the Rotations tab. */
-export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin: RotationOrigin; details: Details | null; name: string }
+export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin: RotationOrigin; details: Details | null; name: string; /** Rows set by hand; null = the usual rule. */ rows: number[] | null }
+
+/** The rows our rule gives this battle, and the enemy attacks lost to flinching. */
+const ruleOf = (session: BattleSession) => usualRows(battleRows(session));
+const battleRows = (session: BattleSession) => rowSteps(rotationSteps(session).map((s, i) => ({ kind: s.kind, turn: session.history[i]! })));
+const savedRows = (reference: unknown) => readRecipe((reference as { gvgplanner?: unknown } | null)?.gvgplanner)?.rows ?? null;
 
 export default function Simulator(props: TeamSetupProps & {
   cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; onEstimatesChanged: () => Promise<void>;
@@ -54,6 +61,7 @@ export default function Simulator(props: TeamSetupProps & {
   const [kit, setKit] = useState<BattleKit | null>(null);
   const [tab, setTab] = useState<"moves" | "players">("moves");
   const [selected, setSelected] = useState<number | null>(null);
+  const [rows, setRows] = useState<number[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -75,11 +83,13 @@ export default function Simulator(props: TeamSetupProps & {
     try { await work(); setError(""); } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
   /** Show a battle; `id` = the saved rotation it is. */
-  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null }) {
-    setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
+  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null }) {
+    setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
     setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setTab("moves");
   }
-  function update(next: BattleSession, select: number | null) {
+  /** `own` = the rows it has now; left out: they stay, and a new last step goes where the rule puts it. */
+  function update(next: BattleSession, select: number | null, own: number[] | null = rows && followRows(rows, battleRows(next), next.history.length > (session?.history.length ?? 0))) {
+    setRows(own && next.history.length && own.join() !== ruleOf(next).starts.join() ? own : null);
     setSession(next); setSelected(select); setSavedId(null); showRotationInUrl(null); setEstimatePlan(null); setError("");
   }
 
@@ -92,7 +102,7 @@ export default function Simulator(props: TeamSetupProps & {
       const [result, k] = await Promise.all([startSimulation({ slots: known ? knownSlots(known, slots) : slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }), loadBattleKit()]);
       const { session: fresh, ...rest } = result;
       const s = known ? played(k, fresh, knownSteps(k.engine, fresh, known), known.name) : fresh;
-      show({ session: s, kit: k, details: rest, id: null, name: `${known?.name ?? team?.name ?? "Team"} · C${circuit}`.slice(0, 80),
+      show({ session: s, kit: k, details: rest, id: null, rows: null, name: `${known?.name ?? team?.name ?? "Team"} · C${circuit}`.slice(0, 80),
         origin: { slot: props.slot, circuit, teamId: team?.id ?? null, tickets, enemySetup, imported: false, memberId: props.access.memberIds.get(setup.memberSlug) ?? null } });
     });
   }
@@ -102,7 +112,7 @@ export default function Simulator(props: TeamSetupProps & {
       if (!sim) throw new Error("This rotation was deleted, or your account can't open saved rotations.");
       if (sim.challengeId !== challenge.id) throw new Error("This rotation belongs to another Gym Battle.");
       const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
-      show({ session: s, kit: k, details: null, id: sim.id, name: sim.name,
+      show({ session: s, kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), name: sim.name,
         origin: { slot: sim.leaderSlot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
     });
   }
@@ -111,7 +121,7 @@ export default function Simulator(props: TeamSetupProps & {
       const raw: unknown = JSON.parse(await file.text());
       const [s, k] = await Promise.all([sessionFromReference(raw), loadBattleKit()]);
       const stored = readRotationStart(raw);
-      show({ session: s, kit: k, details: null, id: null, name: file.name.replace(/\.json$/i, "").slice(0, 80),
+      show({ session: s, kit: k, details: null, id: null, rows: savedRows(raw), name: file.name.replace(/\.json$/i, "").slice(0, 80),
         origin: { slot: props.slot, circuit: setup.circuit, teamId: setup.team?.id ?? null, tickets: setup.tickets, memberId: null, enemySetup: stored?.enemySetup ?? null, imported: !stored } });
     });
   }
@@ -139,12 +149,20 @@ export default function Simulator(props: TeamSetupProps & {
     return result.session;
   }
   /** Play the whole rotation again with changed steps. Refused when a step would stop working. */
-  function edit(next: RotationStep[], select: number | null) {
+  function edit(next: RotationStep[], select: number | null, own?: number[] | null) {
     if (!kit || !session) return;
     const result = replayRotation(kit.engine, rewindSession(session), next);
     const broken = result.steps.findIndex((s) => s.status === "skipped");
     if (broken >= 0) { setError(`Not changed, because step ${broken + 1} (${next[broken]!.label}) wouldn't work: ${result.steps[broken]!.notes.at(-1)}`); return; }
-    update(result.session, select);
+    update(result.session, select, own);
+  }
+  /** Moves a step to another place or row. Only the rows change when the order stays the same, so nothing is played again then. */
+  function moveTo(step: number, to: Place) {
+    if (!session) return;
+    const moved = moveStep(rows ?? ruleOf(session).starts, steps.length, step, to), at = moved.order.indexOf(step);
+    if (moved.order.every((s, i) => s === i)) update(session, selected, moved.starts);
+    else edit(moved.order.map((i) => steps[i]!), selected === null ? null : moved.order.indexOf(selected), moved.starts);
+    return at;
   }
   function act(action: SessionAction) {
     void run(() => {
@@ -157,7 +175,7 @@ export default function Simulator(props: TeamSetupProps & {
   const event = (change: (s: BattleSession) => BattleSession) => void run(() => { if (session) { const next = change(session); update(next, next.history.length > session.history.length ? next.history.length - 1 : selected); } });
   function download() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(rotationReference(kit!, session!, origin!.enemySetup), null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rotationReference(kit!, session!, origin!.enemySetup, false, rows ?? undefined), null, 2)], { type: "application/json" }));
     a.download = `${(name || "rotation").replace(/[^\w.-]+/g, "_")}.battle-reference.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -165,7 +183,7 @@ export default function Simulator(props: TeamSetupProps & {
   async function save() {
     await run(async () => {
       if (!kit || !session || !origin) return;
-      const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name }));
+      const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name, rows: rows ?? undefined }));
       setSavedId(id); showRotationInUrl(id);
       await props.onSaved();
     });
@@ -269,26 +287,8 @@ export default function Simulator(props: TeamSetupProps & {
             {!steps.length && <RotationFinder session={session} onFound={(found) => void run(() => {
               const next = played(kit, session, found, "The rotation found"); update(next, null); setName(`Found rotation · C${origin.circuit}`);
             })} onError={setError} />}
-            <ol>
-              {steps.map((step, i) => {
-                const damage = sum(turnDamage(session.history[i]!));
-                const pair = session.builds.find((b) => b.pair.id === step.actorId)?.pair;
-                const target = step.kind === "action" && session.enemies.length > 1 && session.history[i]!.perEnemy.length === 1 ? session.enemies.find((e) => e.id === step.targetId)?.label : null;
-                return (
-                  <li key={i} className={selected === i ? "selected" : ""}>
-                    <button type="button" className="rot-step" aria-expanded={selected === i} onClick={() => setSelected(selected === i ? null : i)}>
-                      <span className="rot-n">{i + 1}</span>
-                      {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
-                      <span className="rot-step-name">{step.label}{target && damage > 0 && <small>{target}</small>}{step.note && <small>{step.note}</small>}</span>
-                      <span className="num">{damage > 0 ? formatDamage(damage) : ""}</span>
-                    </button>
-                    {selected === i && editable && (
-                      <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} />
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <StepRows session={session} steps={steps} rows={rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo}
+              onRows={(own) => update(session, selected, own)} details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} />} />
           </section>
         </div>
       ) : steps.length === 0 ? <p className="empty-state">Add some moves first.</p>
@@ -458,6 +458,86 @@ function MovePicker({ session, kit, label, catalog, busy, onAct, onEvent }: {
 }
 
 /** One step opened: what happened by chance, its place in the rotation and a note. Any change plays the rotation again. */
+/** The steps in rows, each what fits before an enemy attack. A step moves by its handle, by the arrow keys on it, or by the buttons under it. */
+function StepRows({ session, steps, rows, catalog, selected, editable, onSelect, onMove, onRows, details }: {
+  session: BattleSession; steps: RotationStep[]; rows: number[] | null; catalog: TeamSetupProps["catalog"]; selected: number | null; editable: boolean;
+  onSelect: (step: number | null) => void; /** Says where the step ended up. */ onMove: (step: number, to: Place) => number | undefined; onRows: (rows: number[] | null) => void; details: (step: number) => React.ReactNode;
+}) {
+  const usual = useMemo(() => ruleOf(session), [session]);
+  const starts = rows ?? usual.starts;
+  const ranges = rowRanges(starts, steps.length);
+  const { drag, handle } = useStepDrag(onMove);
+  const list = useRef<HTMLOListElement>(null);
+  const focus = useRef<number | null>(null);
+  // The step moved by key keeps the focus, also when it is in another row now.
+  useLayoutEffect(() => {
+    if (focus.current === null) return;
+    list.current?.querySelector<HTMLElement>(`[data-step="${focus.current}"] .step-handle`)?.focus();
+    focus.current = null;
+  });
+  const go = (step: number, by: -1 | 1) => { const to = nextPlace(starts, steps.length, step, by); return to && (() => onMove(step, to)); };
+  const target = drag?.place;
+  const dropClass = (row: number, others: number) => (target?.row === row && target.at >= others ? "drop-end" : "");
+  return (
+    <>
+      {steps.length > 1 && editable && <p className="helper">Each row is what fits before an enemy attack. Drag moves between rows, for example when the enemies still can't move.{" "}
+        {rows && <button type="button" className="link-button" onClick={() => onRows(null)}>Use the usual rows</button>}</p>}
+      <ol className={`step-rows ${drag ? "dragging" : ""}`} ref={list}>
+        {ranges.map(([from, to], r) => {
+          const own = Array.from({ length: to - from }, (_, k) => from + k), others = own.filter((i) => i !== drag?.step);
+          return (
+            <li key={r} data-row={r} className={dropClass(r, others.length)}>
+              {r > 0 && <div className="tl-attack"><span>Enemies attack</span></div>}
+              <ol aria-label={`Row ${r + 1}`}>
+                {own.map((i) => {
+                  const step = steps[i]!, turn = session.history[i]!;
+                  const damage = sum(turnDamage(turn));
+                  const pair = session.builds.find((b) => b.pair.id === step.actorId)?.pair;
+                  const aim = step.kind === "action" && session.enemies.length > 1 && turn.perEnemy.length === 1 ? session.enemies.find((e) => e.id === step.targetId)?.label : null;
+                  const [earlier, later] = [go(i, -1), go(i, 1)];
+                  return (
+                    <li key={i} data-step={i} className={`${selected === i ? "selected" : ""} ${drag?.step === i ? "dragged" : ""} ${target?.row === r && others[target.at] === i ? "drop-before" : ""}`}>
+                      {i > from && usual.lost.includes(i) && <span className="tl-lost">Flinch: attack lost</span>}
+                      <div className="step-line">
+                        {editable && steps.length > 1 && (
+                          <button type="button" className="step-handle" aria-label={`Move ${step.label}, step ${i + 1} in row ${r + 1}. Arrow keys move it.`} title="Drag to move" {...handle(i)}
+                            onKeyDown={(e) => {
+                              const move = e.key === "ArrowUp" ? earlier : e.key === "ArrowDown" ? later : null;
+                              if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault();
+                              const at = move?.();
+                              if (at !== undefined) focus.current = at;
+                            }}><span aria-hidden="true">⠿</span></button>
+                        )}
+                        <button type="button" className="rot-step" aria-expanded={selected === i} onClick={() => onSelect(selected === i ? null : i)}>
+                          <span className="rot-n">{i + 1}</span>
+                          {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
+                          <span className="rot-step-name">{step.label}{aim && damage > 0 && <small>{aim}</small>}{step.note && <small>{step.note}</small>}</span>
+                          <span className="num">{damage > 0 ? formatDamage(damage) : ""}</span>
+                        </button>
+                      </div>
+                      {selected === i && editable && (
+                        <div className="step-more">
+                          <div className="button-row">
+                            <button className="ghost-button" type="button" disabled={!earlier} onClick={() => earlier?.()}>Earlier</button>
+                            <button className="ghost-button" type="button" disabled={!later} onClick={() => later?.()}>Later</button>
+                            {i > 0 && <button className="ghost-button" type="button" onClick={() => onRows(toggleRow(starts, i))}>{i === from ? "Join the row above" : "Enemies attack before this"}</button>}
+                          </div>
+                          {details(i)}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </li>
+          );
+        })}
+        {drag && <li data-row={ranges.length} className={`step-new-row ${target?.row === ranges.length ? "active" : ""}`}>New row</li>}
+      </ol>
+    </>
+  );
+}
+
 function StepDetails({ session, kit, steps, index, developer, onEdit }: {
   session: BattleSession; kit: BattleKit; steps: RotationStep[]; index: number; developer: boolean; onEdit: (steps: RotationStep[], select: number | null) => void;
 }) {
@@ -470,7 +550,6 @@ function StepDetails({ session, kit, steps, index, developer, onEdit }: {
     return action ? withGauge(kit.engine, before, action).preview : null;
   }, [session, index]);
   const change = (patch: Partial<RotationStep>) => onEdit(steps.map((s, i) => (i === index ? { ...s, ...patch } as RotationStep : s)), index);
-  const move = (to: number) => { const next = [...steps]; next.splice(index, 1); next.splice(to, 0, step); onEdit(next, to); };
   const chances = preview?.outcomes.filter((o) => o.optional) ?? [];
   const toggle = (id: string, group: string | undefined, on: boolean) => {
     if (step.kind !== "action") return;
@@ -484,7 +563,7 @@ function StepDetails({ session, kit, steps, index, developer, onEdit }: {
           <legend>Did these happen?</legend>
           {chances.map((o) => (
             <label key={o.id} className="inline-check">
-              <input type="checkbox" checked={step.selected.includes(o.id)} onChange={(e) => toggle(o.id, o.group, e.target.checked)} />{o.label.replace(/^(Proc|Passive) /, "")}
+              <input type="checkbox" checked={step.selected.includes(o.id)} onChange={(e) => toggle(o.id, o.group, e.target.checked)} />{luckText(o.label).replace(/^Passive /, "")}
             </label>
           ))}
         </fieldset>
@@ -508,8 +587,6 @@ function StepDetails({ session, kit, steps, index, developer, onEdit }: {
         </>
       )}
       <div className="button-row">
-        <button className="ghost-button" type="button" disabled={index === 0} onClick={() => move(index - 1)}>Earlier</button>
-        <button className="ghost-button" type="button" disabled={index === steps.length - 1} onClick={() => move(index + 1)}>Later</button>
         <button className="ghost-button danger" type="button" onClick={() => onEdit(steps.filter((_, i) => i !== index), null)}>Remove</button>
       </div>
     </div>

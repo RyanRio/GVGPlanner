@@ -6,8 +6,9 @@ import type { MaxRun } from "./lib/max-rotation";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcon } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
-import { effectText, hiddenAt, isMinor, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, type Effect, type EffectLine, type TimelineRow, type TimelineStep } from "./lib/rotation-rows";
+import { effectText, hiddenAt, isMinor, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, type Effect, type EffectLine, type TimelineRow, type TimelineStep } from "./lib/rotation-rows";
 import type { PairCatalog } from "./types";
+import { useStepDrag } from "./useStepDrag";
 
 const SHOWN = { tile: 4, line: 5 };
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
@@ -48,6 +49,10 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
   };
   const editing = draft !== null;
   const best = Math.max(...run.steps.map((s) => s.damage));
+  const { drag, handle } = useStepDrag((step, to) => shift(step, to.row));
+  const rowAt = (step: number) => timeline.rows.findIndex((r) => r.steps.some((s) => s.index === step));
+  const last = timeline.rows.length - 1;
+  const shift = (step: number, row: number) => { if (row >= 0 && (row <= last || rowAt(step) === last)) setDraft((d) => shiftToRow(d ?? timeline.starts, run.played.length, step, row)); };
   const changed = editing && draft.join() !== (run.rows ?? timeline.usual).join();
   const { countdown, state } = timeline.start;
 
@@ -64,7 +69,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
   return (
     <section className="timeline" aria-label="Timeline">
       <div className="tl-bar">
-        <p className="helper">{editing ? "Split or join rows where the enemies attack. The order and the damage stay the same."
+        <p className="helper">{editing ? "Drag a move to the row it happens in, for example when the enemies still can't move. The moves between come along, so the order and the damage stay the same."
           : `Each row is what fits before an enemy attack. ${run.rows ? "These rows were set by hand." : "Our rule: a quad queue at most, a sync starts a new row, and flinching costs the enemies an attack."}`}</p>
         <div className="button-row">
           {!editing ? <button type="button" className="ghost-button" onClick={() => { setDraft([...timeline.starts]); setOpen(null); }}>Edit rows</button> : (
@@ -85,7 +90,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
       </div>
       <ol className="tl-rows">
         {timeline.rows.map((row, r) => (
-          <li key={row.steps[0]!.index}>
+          <li key={r} data-row={r} className={drag?.place?.row === r && rowAt(drag.step) !== r ? "tl-drop" : ""}>
             {r > 0 && <div className="tl-attack"><span>Enemies attack</span>
               {editing && <button type="button" className="ghost-button" onClick={() => setDraft(toggleRow(draft, row.steps[0]!.index))}>Join rows</button>}</div>}
             <article className="tl-row" aria-label={`Row ${r + 1}`}>
@@ -96,7 +101,14 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
                 <span className="tl-damage">{row.damage > 0 ? formatDamage(row.damage) : ""}</span>
               </header>
               <Tiles row={row} render={(step, k) => (
-                <Tile step={step} run={run} catalog={catalog} pairIds={pairs.map((p) => p.id)} baseForms={baseForms} nameOf={nameOf} best={best} open={open === step.index} editing={editing}
+                <Tile step={step} run={run} catalog={catalog} pairIds={pairs.map((p) => p.id)} baseForms={baseForms} nameOf={nameOf} best={best} open={open === step.index} editing={editing} dragged={drag?.step === step.index}
+                  grip={editing && run.played.length > 1 ? { ...handle(step.index), onKeyDown: (e) => {
+                    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                    e.preventDefault();
+                    shift(step.index, r + (e.key === "ArrowUp" ? -1 : 1));
+                    const id = `tl-grip-${step.index}`;
+                    window.requestAnimationFrame(() => document.getElementById(id)?.focus());
+                  } } : null}
                   onToggle={() => setOpen(open === step.index ? null : step.index)} onSplit={editing && k > 0 ? () => setDraft(toggleRow(draft, step.index)) : null} />
               )} />
               {row.steps.map(({ index, turn }) => open === index && turn && (
@@ -112,6 +124,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
             </article>
           </li>
         ))}
+        {drag && rowAt(drag.step) === last && <li data-row={last + 1} className={`step-new-row ${drag.place?.row === last + 1 ? "active" : ""}`}>New row</li>}
       </ol>
     </section>
   );
@@ -143,9 +156,10 @@ function StateLine({ line, name, limit }: { line: EffectLine; name: string; limi
   );
 }
 
-function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, editing, onToggle, onSplit }: {
+function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, editing, dragged, grip, onToggle, onSplit }: {
   step: TimelineStep; run: MaxRun; catalog: PairCatalog; pairIds: string[]; baseForms: Record<string, string | undefined>; nameOf: (line: Pick<EffectLine, "side" | "who">) => string;
-  best: number; open: boolean; editing: boolean; onToggle: () => void; onSplit: (() => void) | null;
+  best: number; open: boolean; editing: boolean; dragged: boolean; /** Moves it to another row; null while the rows aren't edited. */ grip: React.HTMLAttributes<HTMLButtonElement> | null;
+  onToggle: () => void; onSplit: (() => void) | null;
 }) {
   const { index, turn } = step;
   const played = run.played[index]!, result = run.steps[index]!;
@@ -170,14 +184,20 @@ function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, edit
       {spent.length > 0 && <span className="tl-fx"><small>Used</small>{spent.map((e) => <Chip key={e.key} effect={e} kind="spent" />)}</span>}
       {shown.map((l) => <span key={`${l.side}${l.who}`} className="tl-fx"><small>{nameOf(l)}</small>{l.effects.map((e) => <Chip key={e.key} effect={e} kind={`${l.side} new`} />)}</span>)}
       {hidden > 0 && <small>+{hidden} more</small>}
+      {result.luck.map((l) => <small key={l} className="tl-note">Counts on a {l}</small>)}
       {result.waited > 0 && <small className="tl-note">Waits for {result.waited} gauge</small>}
       {[played.note, ...result.notes].filter(Boolean).map((n) => <small key={n} className="tl-note">{n}</small>)}
     </>
   );
-  const className = `tl-tile ${sync ? "sync" : ""} ${best > 0 && result.damage === best ? "best" : ""}`;
+  const className = `tl-tile ${dragged ? "dragged" : ""} ${sync ? "sync" : ""} ${best > 0 && result.damage === best ? "best" : ""}`;
   return (
     <>
-      {onSplit && <button type="button" className="ghost-button tl-split" onClick={onSplit}>Enemies attack here</button>}
+      {(grip || onSplit) && (
+        <div className="tl-tools">
+          {grip && <button type="button" id={`tl-grip-${index}`} className="step-handle" aria-label={`Move ${played.label} to another row. Up and down arrow keys move it.`} title="Drag to another row" {...grip}><span aria-hidden="true">⠿</span></button>}
+          {onSplit && <button type="button" className="ghost-button tl-split" onClick={onSplit}>Enemies attack here</button>}
+        </div>
+      )}
       {turn && !editing ? <button type="button" className={className} aria-expanded={open} aria-controls={`tl-step-${index}`} onClick={onToggle}>{body}</button> : <div className={className}>{body}</div>}
     </>
   );

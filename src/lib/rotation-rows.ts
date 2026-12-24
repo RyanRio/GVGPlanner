@@ -36,10 +36,58 @@ export const rowRanges = (starts: readonly number[], length: number): [number, n
   return length ? at.map((s, i) => [s, at[i + 1] ?? length]) : [];
 };
 
+/** Where an action goes: a row (one past the last = a new row) and its position among that row's other actions. */
+export interface Place { row: number; at: number }
+
+/** Puts a step somewhere else. `order` lists the steps in their new order; a row left empty is gone. */
+export function moveStep(starts: readonly number[], length: number, step: number, to: Place): { order: number[]; starts: number[] } {
+  const layout = rowRanges(starts, length).map(([a, b]) => Array.from({ length: b - a }, (_, k) => a + k).filter((i) => i !== step));
+  if (!layout[to.row]) layout.push([]);
+  layout[Math.min(to.row, layout.length - 1)]!.splice(to.at, 0, step);
+  const rows = layout.filter((r) => r.length);
+  let at = 0;
+  return { order: rows.flat(), starts: rows.map((r) => (at += r.length) - r.length).slice(1) };
+}
+
+const rowOf = (ranges: readonly [number, number][], step: number) => ranges.findIndex(([a, b]) => step >= a && step < b);
+
+/** One place earlier or later: past its neighbour, or over the enemies' attack; null at either end. */
+export function nextPlace(starts: readonly number[], length: number, step: number, by: -1 | 1): Place | null {
+  const ranges = rowRanges(starts, length), row = rowOf(ranges, step);
+  const [from, to] = ranges[row]!;
+  const inside = step + by;
+  if (inside >= from && inside < to) return { row, at: inside - from };
+  if (by < 0) return row > 0 ? { row: row - 1, at: from - ranges[row - 1]![0] } : null;
+  return row < ranges.length - 1 || to - from > 1 ? { row: row + 1, at: 0 } : null;
+}
+
+/** Moves a step to another row without changing the order: the steps between come along. */
+export function shiftToRow(starts: readonly number[], length: number, step: number, row: number): number[] {
+  const ranges = rowRanges(starts, length), own = rowOf(ranges, step);
+  if (row === own) return [...starts];
+  const [low, high] = row < own ? [ranges[row]![0], step + 1] : [step, ranges[row]?.[0] ?? length];
+  const kept = starts.filter((s) => s <= low || s > high);
+  return [...new Set([...kept, row < own ? high : low])].filter((s) => s > 0 && s < length).sort((a, b) => a - b);
+}
+
+/** Rows set by hand once the rotation got another step at its end, or lost some there: the last row goes on by the rule. */
+export function followRows(starts: readonly number[], steps: readonly RowStep[], added: boolean): number[] {
+  const kept = starts.filter((s) => s < steps.length), last = Math.max(0, ...kept), end = steps.length - 1;
+  return added && usualRows(steps.slice(last)).starts.includes(end - last) ? [...kept, end] : kept;
+}
+
+/** Rows of a rotation's steps as rows of the battle it was played in, which lacks the steps that weren't possible. */
+export const rowsInBattle = (starts: readonly number[], turns: readonly (number | null)[]): number[] =>
+  [...new Set(rowRanges(starts, turns.length).slice(1).map(([a, b]) => Math.min(...turns.slice(a, b).filter((t) => t !== null))))].filter((t) => t > 0 && Number.isFinite(t)).sort((a, b) => a - b);
+
 const flinching = (e: SessionEnemy) => e.conditions.some((c) => c.toLowerCase() === "flinching");
 const standing = (enemies: readonly SessionEnemy[]) => enemies.filter((e) => !e.fainted);
 export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemiesAfter">) =>
   standing(turn.enemiesAfter).length > 0 && standing(turn.enemiesAfter).every(flinching) && !standing(turn.enemiesBefore).every(flinching);
+
+/** What the rule needs to know of each step; `turn` is null for one that wasn't possible. */
+export const rowSteps = (steps: readonly { kind: string; turn: SessionTurn | null }[]): RowStep[] =>
+  steps.map(({ kind, turn }) => ({ action: kind === "action" && turn !== null, sync: turn?.action.kind === "sync", flinch: turn ? madeAllFlinch(turn) : false }));
 
 /* ---------- state ---------- */
 export type EffectIcon = "smun" | "pmun" | "syncmun" | "seun" | "break-physical" | "break-special" | "rebuff" | "attack" | "special-attack" | "defense" | "special-defense" | "speed" | "crit"
@@ -228,7 +276,7 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
   const pairIds = session.builds.map((b) => b.pair.id);
   const baseForms = Object.fromEntries(session.builds.map((b) => [b.pair.id, b.pair.baseForm]));
   const turns = steps.map((s) => (s.turn === null ? null : session.history[s.turn] ?? null));
-  const usual = usualRows(steps.map((s, i) => ({ action: s.kind === "action" && turns[i] !== null, sync: turns[i]?.action.kind === "sync", flinch: turns[i] ? madeAllFlinch(turns[i]!) : false })));
+  const usual = usualRows(rowSteps(steps.map((s, i) => ({ kind: s.kind, turn: turns[i]! }))));
   const starts = custom ? [...custom] : usual.starts;
   const opening: Snapshot = { battle: session.initialBattle, enemies: session.initialEnemies };
   let now = opening;

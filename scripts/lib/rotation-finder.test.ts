@@ -47,9 +47,12 @@ test("known rotations are offered for their exact team, in any order", () => {
   assert.deepEqual(knownRotationsFor([]), []);
 });
 
-for (const [name, seen] of [["Electric conga, opener", 2_730_000], ["Electric conga, next runs", 4_650_000]] as const)
+const opener = named("Electric conga, opener");
+/** The opener when Glory of Leadership! doesn't get its MP back. */
+const unlucky: KnownRotation = { ...opener, name: "Electric conga, opener without the refresh", steps: opener.steps.filter((s, i) => s.move !== 10216 || opener.steps.findIndex((x) => x.move === 10216) === i) };
+for (const [name, seen, rotation] of [["Electric conga, opener", 3_230_000, opener], [unlucky.name, 2_730_000, unlucky], ["Electric conga, next runs", 4_650_000, named("Electric conga, next runs")]] as const)
   test(`${name}: every step works, and Glorious Thunder does about ${seen / 1e6}M per enemy`, { skip }, async () => {
-    const { session, steps } = play(await start(named(name)), named(name));
+    const { session, steps } = play(await start(rotation), rotation);
     assert.deepEqual(steps.filter((s) => s.status === "skipped"), []);
     const last = turnDamage(session.history.at(-1)!)[session.enemies[0]!.id]!;
     assert.ok(Math.abs(last / seen - 1) < 0.08, String(last));
