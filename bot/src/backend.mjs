@@ -193,6 +193,15 @@ export function createBackend(config) {
       if (error) throw new Error(`Builds unavailable: ${error.message}`);
       return data.map(mapBuildRow).filter((b) => b.memberSlug === null || b.memberSlug === memberSlug);
     },
+    /** Every saved version of the rotations for this Gym Battle (null: none is chosen) and of those for every one, as shared/rotation-versions.mjs reads them. */
+    async rotations(challengeId) {
+      const { data, error } = await client.from("gym_battle_simulations")
+        .select("id,leader_slot,name,pair_ids,tickets,created_at,recipe:reference->gvgplanner")
+        .eq("gym_id", config.gymId).or(challengeId ? `challenge_id.eq.${challengeId},challenge_id.is.null` : "challenge_id.is.null")
+        .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
+      return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
+    },
     async build(id) {
       const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
         .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
