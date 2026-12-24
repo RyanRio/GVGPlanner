@@ -1,42 +1,18 @@
 // Rotations replayed with other builds, against BattlePlanner's engine.
 //   npm.cmd run test:rotations
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild, type MemberBuild } from "../../src/lib/battle-builds";
-import { damageDealt, prepareTeam, startPreparedSimulation, type BattleKit, type EngineIndexPair, type EnginePair, type SimulationBattle } from "../../src/lib/battle-engine";
-import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
+import { damageDealt, prepareTeam, startPreparedSimulation, type EnginePair, type SimulationBattle } from "../../src/lib/battle-engine";
 import { atLevel, missingPairs, playerTeam, recordedRun, rotationBattle, rotationOf, runPlayer } from "../../src/lib/rotation-compare";
 import { readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair } from "../../src/types";
 import { moveLevel } from "../../shared/team-fielding.mjs";
 import { gridState } from "../../shared/sync-grid.mjs";
-import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
+import { skip, testKit } from "./engine-test-kit";
 
-const root = findBattlePlannerRoot();
-const dataDir = join("public", "battle-data");
-const skip = root && existsSync(join(dataDir, "manifest.json")) ? false : "needs a BattlePlanner checkout and npm.cmd run battle:data";
-const json = (file: string) => JSON.parse(readFileSync(join(dataDir, file), "utf8"));
-
-async function testKit(): Promise<BattleKit> {
-  const mod = (file: string) => import(pathToFileURL(join(root!, "src", file)).href);
-  const parts = await Promise.all(["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "battle-session", "proc-chance"].map((f) => mod(`engine/${f}.ts`)));
-  const engine = Object.assign({ available: true }, ...parts.map((p) => ({ ...p })));
-  const index = json("index.json") as EngineIndexPair[];
-  const raw = json("mechanics.json");
-  return {
-    engine, index, manifest: json("manifest.json"),
-    mechanics: { passives: engine.resolvePassiveMechanics(raw.passives), gridAbilities: new Map(raw.gridAbilities.map((g: { abilityId: string; mechanic: unknown }) => [g.abilityId, g.mechanic])) },
-    passiveNames: new Map(), passiveTexts: new Map(), gridMechanics: new Map(),
-    crosswalk: (ids) => buildPairCrosswalk(ids, index),
-    loadPair: async (id) => json(`pairs/${id}.json`) as EnginePair,
-    gearCatalog: async () => null,
-  };
-}
 const kit = skip ? null : await testKit();
 
 // Sabi & Rhyperior attacks (physical Ground), with Rika & Great Tusk and Red (1996).
@@ -94,6 +70,8 @@ test("levels tried out replace the roster's and keep EX", () => {
 test("a stored start is read back, anything else is ignored", () => {
   assert.deepEqual(readRotationStart({ gvgplanner: { enemySetup: { defenseRank: -6, rebuffRanks: 3, affected: true } } }),
     { enemySetup: { defenseRank: -6, specialDefenseRank: 0, rebuffRanks: 3, affected: true } });
+  assert.deepEqual(readRotationStart({ gvgplanner: { enemySetup: { otherRebuffs: { 4: 2, 5: 9, x: 1 }, cheer: true } } })!.enemySetup,
+    { defenseRank: 0, specialDefenseRank: 0, rebuffRanks: 0, affected: false, cheer: true, otherRebuffs: { 4: 2 } });
   assert.equal(readRotationStart({ schemaVersion: 2 }), null);
 });
 

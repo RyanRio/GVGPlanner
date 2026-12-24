@@ -48,10 +48,11 @@ Positivity). Each sync uses one of the Berry's 3 MP, so "Later syncs" holds only
 
 Ryan's PoMaTools calculation for Sabi (2026-12-23: 8 sync buffs, 20% sync gear, +100 Atk gear, target Def 83 at −6 with Enlightenment 5, Physical Break
 and a 50% cheer on, 1602 Atk) gives up to 12,000,178 for the first sync and 9,352,479 to 10,391,644 for the next one at 9 buffs. The engine gives exactly
-the same for that build: no lucky skill, no partner grids, and 40 Atk less than a full build, which is what the EX role adds.
+the same for that build: no lucky skill and no partner grids.
 
 Ryan's calculation for Arc Suit Kieran (same day: Sygna Suit Ball Guy and Red (1996), EX Grassy Terrain, rebuff −3, a 50% cheer, no gear Atk) gives 7,045,154
-to 7,827,948 at 5 buffs and 8,051,604 to 8,946,227 at 6, and the engine gives the same. It has Paldea Circle on for the first sync, and Supereffective ↑ Next,
+to 7,827,948 at 5 buffs and 8,051,604 to 8,946,227 at 6, and the engine gives the same with 40 more Sp. Atk: PoMaTools had 20/20 potential on top of
+6★ EX there, but in game 6★ EX already includes it (Ryan and Brybry, 2026-12-24). It has Paldea Circle on for the first sync, and Supereffective ↑ Next,
 which none of those three pairs sets.
 
 The card leaves the cheer out by default (Ryan's choice; the `cheer` option adds it), and gives everyone the lucky skill, the EX role and partner grids.

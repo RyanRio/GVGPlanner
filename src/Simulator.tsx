@@ -8,6 +8,8 @@ import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { damageDealt, loadBattleKit, sessionFromReference, startSimulation, type BattleKit, type SimulationStart } from "./lib/battle-engine";
 import { startingSyncBuffs, type EnemySetupState } from "./lib/battle-engine-bridge";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
+import { knownEnemySetup, knownRotationsFor, knownSlots, knownSteps, type KnownRotation } from "./lib/known-rotations";
+import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
 import { rotationOf } from "./lib/rotation-compare";
 import { readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
 import { useDeveloperMode } from "./lib/settings";
@@ -96,13 +98,16 @@ export default function Simulator(props: TeamSetupProps & {
     setSession(next); setSelected(select); setSavedId(null); showRotationInUrl(null); setEstimatePlan(null); setError("");
   }
 
-  async function start() {
+  async function start(known?: KnownRotation) {
     await run(async () => {
-      const { slots, center, side, battle, tickets, ticketTable, enemySetup, gear, circuit, team } = setup;
+      const { slots, center, side, battle, ticketTable, gear, circuit, team } = setup;
+      const enemySetup = known ? knownEnemySetup(known, setup.enemySetup) : setup.enemySetup;
+      const tickets = known?.tickets ?? setup.tickets;
       if (!slots || !center || !battle) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
-      const [result, k] = await Promise.all([startSimulation({ slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }), loadBattleKit()]);
-      const { session: s, ...rest } = result;
-      show({ session: s, kit: k, details: rest, id: null, name: `${team?.name ?? "Team"} · C${circuit}`.slice(0, 80),
+      const [result, k] = await Promise.all([startSimulation({ slots: known ? knownSlots(known, slots) : slots, center, side, battle, opponentCount: opponents, setup: enemySetup, tickets, ticketTable, gear }), loadBattleKit()]);
+      const { session: fresh, ...rest } = result;
+      const s = known ? played(k, fresh, knownSteps(k.engine, fresh, known), known.name) : fresh;
+      show({ session: s, kit: k, details: rest, id: null, name: `${known?.name ?? team?.name ?? "Team"} · C${circuit}`.slice(0, 80),
         origin: { slot: props.slot, circuit, teamId: team?.id ?? null, tickets, enemySetup, imported: false, memberId: props.access.memberIds.get(setup.memberSlug) ?? null } });
     });
   }
@@ -144,6 +149,13 @@ export default function Simulator(props: TeamSetupProps & {
   const leader = challenge.leaders.find((l) => l.slotNumber === (origin?.slot ?? props.slot));
   const rotation = useMemo(() => (session ? rotationOf(session, label) : null), [session, catalog]);
 
+  /** A new battle with the steps played in it. Refused when one doesn't work with these builds. */
+  function played(k: BattleKit, from: BattleSession, next: RotationStep[], what: string): BattleSession {
+    const result = replayRotation(k.engine, from, next);
+    const broken = result.steps.findIndex((s) => s.status === "skipped");
+    if (broken >= 0) throw new Error(`${what} doesn't work with these builds. Step ${broken + 1}, ${next[broken]!.label}: ${result.steps[broken]!.notes.at(-1)}`);
+    return result.session;
+  }
   /** Play the whole rotation again with changed steps. Refused when a step would stop working. */
   function edit(next: RotationStep[], select: number | null) {
     if (!kit || !session) return;
@@ -190,6 +202,7 @@ export default function Simulator(props: TeamSetupProps & {
   }
 
   if (!setup.attackTeams.length && !linked) return <p className="empty-state">Save a three-pair team first. Rotations start from a saved team.</p>;
+  const known = knownRotationsFor(setup.slots?.map((s) => s.pairId) ?? []);
   const hidden = <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />;
 
   if (!session || !kit || !origin || !rotation) {
@@ -229,6 +242,18 @@ export default function Simulator(props: TeamSetupProps & {
               {developer && <button className="ghost-button" type="button" onClick={() => fileInput.current?.click()}>Import battle file</button>}
               {hidden}
             </div>
+            {known.length > 0 && (
+              <div className="rot-known">
+                <h4>Known rotations for this team</h4>
+                <p className="helper">Each starts with the grids and lucky skills it was made for, at this player's levels.</p>
+                <ul>{known.map((r) => (
+                  <li key={r.name}>
+                    <button className="ghost-button" type="button" disabled={busy || !setup.slots || !setup.center} onClick={() => void start(r)}>{r.name}</button>
+                    <small>{r.note}</small>
+                  </li>
+                ))}</ul>
+              </div>
+            )}
           </section>
         )}
       </div>
@@ -283,7 +308,9 @@ export default function Simulator(props: TeamSetupProps & {
                 if (editable) edit(steps.slice(0, -1), null); else update(kit.engine.undo(session), null);
               }}>Undo</button>
             </div>
-            {!steps.length && <p className="helper">Pick a move to start.</p>}
+            {!steps.length && <RotationFinder session={session} onFound={(found) => void run(() => {
+              const next = played(kit, session, found, "The rotation found"); update(next, null); setName(`Found rotation · C${origin.circuit}`);
+            })} onError={setError} />}
             <ol>
               {steps.map((step, i) => {
                 const damage = sum(turnDamage(session.history[i]!));
@@ -387,6 +414,35 @@ function EnemyBars({ session, kit, dealt, developer, onTarget, onEvent }: {
   );
 }
 
+/** Shown while a rotation has no steps: lets the engine look for one. */
+function RotationFinder({ session, onFound, onError }: { session: BattleSession; onFound: (steps: RotationStep[]) => void; onError: (text: string) => void }) {
+  const [actions, setActions] = useState<number>(FINDER_ACTIONS.usual);
+  const [cancel, setCancel] = useState<(() => void) | null>(null);
+  const running = useRef<(() => void) | null>(null);
+  useEffect(() => () => running.current?.(), []);
+  // A result for a battle that changed meanwhile (tickets, target) would be out of date.
+  useEffect(() => { running.current?.(); running.current = null; setCancel(null); }, [session]);
+  const stop = () => { running.current?.(); running.current = null; setCancel(null); };
+  function find() {
+    const search = startFinder({ session, maxActions: actions });
+    running.current = search.cancel;
+    setCancel(() => search.cancel);
+    search.steps.then(onFound, (e) => onError(message(e))).finally(() => { running.current = null; setCancel(null); });
+  }
+  return (
+    <div className="rot-finder">
+      <p className="helper">Pick a move to start, or let the finder look for a strong order with these builds.</p>
+      <label className="field"><span>Actions before the team falls</span>
+        <input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={Boolean(cancel)}
+          onChange={(e) => setActions(Number(e.target.value))} /></label>
+      {cancel
+        ? <div className="button-row"><span role="status">Searching, about half a minute…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></div>
+        : <button className="ghost-button" type="button" disabled={!(actions >= FINDER_ACTIONS.min && actions <= FINDER_ACTIONS.max)} onClick={find}>Find a rotation</button>}
+      <small className="muted-text">It has no clock, so check that you survive that long and have the gauge.</small>
+    </div>
+  );
+}
+
 /** Every move of the three pairs with the damage it would do next. One press adds it. */
 function MovePicker({ session, kit, label, catalog, busy, onAct, onEvent }: {
   session: BattleSession; kit: BattleKit; label: (pairId: string) => string; catalog: TeamSetupProps["catalog"]; busy: boolean;
@@ -415,7 +471,7 @@ function MovePicker({ session, kit, label, catalog, busy, onAct, onEvent }: {
             <header><TeamPreview team={[pair.trackerPairId]} catalog={catalog} /><strong>{label(pair.trackerPairId)}</strong></header>
             <div className="rot-marks">{boosts.map((b) => <small key={String(b)}>{b}</small>)}</div>
             <div className="rot-moves">
-              {session.actions.filter((a) => a.actorPairId === pair.id).map((a) => {
+              {session.actions.filter((a) => a.actorPairId === pair.id && kit.engine.hasMove(session.battle, a)).map((a) => {
                 const n = next.get(a)!;
                 const left = a.maximumUses ? state?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses : null;
                 const facts = [a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");

@@ -46,7 +46,10 @@ test("enemy maps defenses, weakness and stated setup; passives are reported, not
   assert.deepEqual(enemy, { defense: 83, specialDefense: 83, defenseRank: -2, specialDefenseRank: 0, typeRebuffRanks: { 7: -3 }, statReductionMitigations: { defense: 0, specialDefense: 0.5 } });
   assert.deepEqual(unmodelled, ["passive: Chase Down 5"]);
   assert.throws(() => enemyFromUnit({ ...unit, defense: null }), /no Def/);
+  assert.deepEqual(enemyFromUnit(unit, { rebuffRanks: 1, otherRebuffs: { 4: 2 } }).enemy.typeRebuffRanks, { 4: -2, 7: -1 });
+  assert.deepEqual(enemyFromUnit(unit, { cheer: true }).enemy.damageRules, [{ kind: "cheer", additive: 0.5 }]);
   assert.throws(() => enemyFromUnit(unit, { rebuffRanks: 4 }), /outside 0..3/);
+  assert.throws(() => enemyFromUnit(unit, { otherRebuffs: { 4: 4 } }), /outside 0..3/);
 });
 
 test("starting sync buffs come from the challenge ticket table", () => {

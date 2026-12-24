@@ -10,7 +10,7 @@ import type { DamageStats } from "./damage-distribution";
 import type { EnemySetupState } from "./battle-engine-bridge";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
-  "previewAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
+  "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
 
 interface StepBase { label: string; actorId: string; note: string; durationSeconds: number; observed: number | null }
 export type RotationStep = StepBase & (
@@ -58,8 +58,11 @@ export interface ReplayedStep {
   chance: string[];
 }
 
-/** Preview an action, first waiting for the gauge it lacks. Commit the preview on the returned session. */
-export function withGauge(engine: Pick<Engine, "previewAction">, session: BattleSession, action: SessionAction): { session: BattleSession; preview: ActionPreview; waited: number } {
+/**
+ * Preview an action, first waiting for the gauge it lacks. A move that uses "up to N" gauge slots uses all N. Commit the preview on the returned session.
+ */
+export function withGauge(engine: Pick<Engine, "previewAction" | "resolveVariableGaugeAction">, session: BattleSession, picked: SessionAction): { session: BattleSession; preview: ActionPreview; waited: number } {
+  const action = picked.variableGauge ? engine.resolveVariableGaugeAction(picked, picked.variableGauge.maximum) : picked;
   try {
     return { session, preview: engine.previewAction(session, action), waited: 0 };
   } catch (e) {
@@ -182,7 +185,9 @@ export function readRotationStart(reference: unknown): RotationStart | null {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as Record<string, unknown>;
   const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
-  return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true } };
+  const other = Object.entries((e.otherRebuffs ?? {}) as Record<string, unknown>).filter(([type, r]) => /^\d+$/.test(type) && [1, 2, 3].includes(r as number)) as [string, number][];
+  return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true, ...(e.cheer === true ? { cheer: true } : {}),
+    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}) } };
 }
 
 /**
@@ -193,10 +198,10 @@ export function inferEnemySetup(recorded: BattleSession, plain: BattleSession): 
   const [a, b] = [recorded.initialEnemies[0]!, plain.initialEnemies[0]!];
   const type = recorded.context.weaknessTypeId;
   const rebuff = (e: typeof a) => e.typeRebuffRanks[type] ?? 0;
-  const rules = (e: typeof a) => ((e as { damageRules?: { kind: string }[] }).damageRules ?? []).some((r) => r.kind === "no-damage-unless-affected");
+  const has = (e: typeof a, kind: string) => ((e as { damageRules?: { kind: string }[] }).damageRules ?? []).some((r) => r.kind === kind);
   const drop = (x: number, y: number) => Math.max(-6, Math.min(0, x - y));
   return {
     defenseRank: drop(a.defenseRank, b.defenseRank), specialDefenseRank: drop(a.specialDefenseRank, b.specialDefenseRank),
-    rebuffRanks: Math.max(0, Math.min(3, rebuff(b) - rebuff(a))), affected: rules(b) && !rules(a),
+    rebuffRanks: Math.max(0, Math.min(3, rebuff(b) - rebuff(a))), affected: has(b, "no-damage-unless-affected") && !has(a, "no-damage-unless-affected"), ...(has(a, "cheer") ? { cheer: true } : {}),
   };
 }

@@ -1,9 +1,9 @@
 // The only file that imports BattlePlanner sources. Vite resolves `@battleplanner-src` to the checkout found by
 // scripts/lib/battleplanner-root.mjs; GVGPlanner's own code imports `@battleplanner/engine` (typed in
 // src/types/battleplanner-engine.d.ts) and loads it lazily, so the engine is a separate chunk.
-// Engine and domain modules only: never BattlePlanner's ui/ or development/ folders.
+// Engine, domain and search modules only: never BattlePlanner's ui/ or development/ folders.
 export { actionsForBuilds, evaluateActionDamage, enemyStatRanks } from "@battleplanner-src/engine/action-damage.ts";
-export { applyTeamEntryMechanics, initialBattleState } from "@battleplanner-src/engine/battle-state.ts";
+export { applyTeamEntryMechanics, hasMove, initialBattleState, resolveVariableGaugeAction } from "@battleplanner-src/engine/battle-state.ts";
 export { mechanicsByTeam } from "@battleplanner-src/engine/pair-mechanics.ts";
 export { TERRAIN_TYPE_IDS } from "@battleplanner-src/engine/terrain.ts";
 export { resolvePassiveMechanics } from "@battleplanner-src/engine/resolve-passives.ts";
@@ -16,6 +16,7 @@ export { circleMultiplier } from "@battleplanner-src/engine/action-damage.ts";
 export { optimizeGridForScore } from "@battleplanner-src/engine/optimize-grid.ts";
 export { pairInForm } from "@battleplanner-src/engine/forms.ts";
 export { multistrikeOf } from "@battleplanner-src/engine/multistrike.ts";
+export { searchRotation } from "@battleplanner-src/search/rotation-search.ts";
 export const available = true;
 export { targetProtectionBypasses } from "@battleplanner-src/engine/proc-chance.ts";
 export { loadGearCatalog } from "@battleplanner-src/domain/gear.ts";

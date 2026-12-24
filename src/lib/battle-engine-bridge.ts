@@ -127,7 +127,8 @@ export type BridgedDamageRule =
   | { kind: "no-damage-from-category"; category: "physical" | "special" }
   | { kind: "super-effective-only"; exceptTypeIds?: number[] }
   | { kind: "no-damage-unless-affected" }
-  | { kind: "super-effective-power-bonus"; additive: number };
+  | { kind: "super-effective-power-bonus"; additive: number }
+  | { kind: "cheer"; additive: number };
 
 /** Structural subset of BattlePlanner's EnemyState. */
 export interface BridgedEnemy {
@@ -154,8 +155,12 @@ export interface BridgedField { kind: "weather"; id: string; side: "opponents"; 
 /** The post-setup state the user states for the enemy: ranks and rebuff are inputs, never inferred. */
 export interface EnemySetupState {
   defenseRank?: number; specialDefenseRank?: number; rebuffRanks?: number;
+  /** Rebuff of types other than the weakness, left by earlier runs: ranks (1 to 3) by engine type id. */
+  otherRebuffs?: Readonly<Record<number, number>>;
   /** The enemy has a status condition or interference throughout: lifts the "zero damage when unaffected" rule. */
   affected?: boolean;
+  /** The attack has the cheer of a player who went before: +50% power, added to the other boosts. */
+  cheer?: boolean;
 }
 
 export type ProtectionKey = "critical-protection" | "damage-reduction-passives" | "damage-reduction-fields" | "enduring" | "miss";
@@ -292,11 +297,13 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
     return r;
   };
   const rebuff = setup.rebuffRanks ?? 0;
-  if (!Number.isInteger(rebuff) || rebuff < 0 || rebuff > 3) throw new Error(`Rebuff ${rebuff} is outside 0..3.`);
+  const rebuffs = { ...setup.otherRebuffs, [weaknessTypeId]: Math.max(rebuff, setup.otherRebuffs?.[weaknessTypeId] ?? 0) };
+  for (const r of [rebuff, ...Object.values(rebuffs)]) if (!Number.isInteger(r) || r < 0 || r > 3) throw new Error(`Rebuff ${r} is outside 0..3.`);
   const enemy: BridgedEnemy = {
     defense: unit.defense, specialDefense: unit.specialDefense,
     defenseRank: rank(setup.defenseRank, "Def"), specialDefenseRank: rank(setup.specialDefenseRank, "Sp. Def"),
-    typeRebuffRanks: rebuff ? { [weaknessTypeId]: -rebuff } : {},
+    typeRebuffRanks: Object.fromEntries(Object.entries(rebuffs).filter(([, r]) => r).map(([type, r]) => [type, -r])),
+    ...(setup.cheer ? { damageRules: [{ kind: "cheer", additive: 0.5 }] } : {}),
   };
   const fields: BridgedField[] = [];
   const modelled: MappedEffect[] = [];
