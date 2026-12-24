@@ -349,8 +349,8 @@ export function TeamsWorkbench({
                       onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
                       calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
                       circuit={circuit}
-                      rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.id, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))) }))}
-                      onRotation={(id) => { setRotationPick({ id, slot }); setStep("rotations"); }}
+                      rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.runs[0]!.key, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))) }))}
+                      onRotation={(line) => { setRotationPick({ line, slot }); setStep("rotations"); }}
                     />
                   ))}
                 </div>

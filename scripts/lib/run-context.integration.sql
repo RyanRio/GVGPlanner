@@ -5,7 +5,7 @@ begin;
 do $$
 declare
   v_admin uuid; v_gym uuid; v_challenge uuid; v_member text; v_cheerer text; v_pair text; v_other_pair text;
-  v_sim uuid; v_other_sim uuid; v_report uuid := gen_random_uuid(); v_attempt uuid := gen_random_uuid();
+  v_sim uuid; v_other_sim uuid; v_shared_sim uuid; v_report uuid := gen_random_uuid(); v_attempt uuid := gen_random_uuid();
   payload jsonb; v_row public.gym_battle_reports;
 begin
   select id into strict v_admin from public.profiles where app_role = 'admin' limit 1;
@@ -26,6 +26,9 @@ begin
     values (v_gym, v_challenge, 1, 1, array['a','b','c'], 3, '{"schemaVersion": 2}', 'test', v_admin) returning id into v_sim;
   insert into public.gym_battle_simulations (gym_id, challenge_id, leader_slot, circuit, pair_ids, tickets, reference, data_version, created_by)
     values (v_gym, v_challenge, 2, 1, array['a','b','c'], 3, '{"schemaVersion": 2}', 'test', v_admin) returning id into v_other_sim;
+
+  insert into public.gym_battle_simulations (gym_id, circuit, pair_ids, tickets, reference, data_version, created_by)
+    values (v_gym, 1, array['a','b','c'], 3, '{"schemaVersion": 2, "gvgplanner": {"shared": {"chain": "Zs", "run": "only", "leaderType": "any", "attackType": "Grass"}}}', 'test', v_admin) returning id into v_shared_sim;
 
   set local role authenticated;
   -- Old-style payload (no run context) still saves; the new columns stay null.
@@ -74,6 +77,9 @@ begin
   begin perform public.record_battle_report(v_challenge, v_report, 4, payload || jsonb_build_object('rotationText', repeat('x', 501))); raise exception 'Long rotation accepted';
   exception when raise_exception then if sqlerrm not like 'Rotation must%' then raise; end if; end;
   if (select revision from public.gym_battle_reports where id = v_report) <> 4 then raise exception 'Invalid payload changed the report'; end if;
+
+  -- A rotation for every Gym Battle fits any challenge and leader.
+  if public.record_battle_report(v_challenge, v_report, 4, payload || jsonb_build_object('rotationSimulationId', v_shared_sim, 'notes', 'shared')) <> 5 then raise exception 'Rotation for every Gym Battle refused'; end if;
 
   -- Writes stay function-only; the renamed core isn't callable directly.
   begin update public.gym_battle_reports set setup_before = true where id = v_report; raise exception 'Direct update allowed';

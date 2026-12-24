@@ -5,15 +5,17 @@ import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { damageDealt, prepareTeam, startPreparedSimulation, type SimulationBattle } from "../../src/lib/battle-engine";
-import { KNOWN_ROTATIONS, knownEnemySetup, knownSlots, knownSteps, type KnownRotation } from "../../src/lib/known-rotations";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
 import { replayRotation, turnDamage } from "../../src/lib/rotation-replay";
+import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { ImportedPair } from "../../src/types";
 import { skip, testKit } from "./engine-test-kit";
+import { starterRotations } from "./starter-rotations";
 
 const kit = skip ? null : await testKit();
-// The gym's default grids for the pairs whose grid a known rotation doesn't set.
+type Rotation = Pick<SavedSimulation, "name" | "pairIds"> & { recipe: NonNullable<SavedSimulation["recipe"]> };
+// The gym's default grids for the pairs whose grid a rotation doesn't set.
 const GRIDS: Record<string, number[]> = {
   "067|0642": [108, 111, 114, 110, 147, 115, 116, 119, 120, 146, 126, 127, 129, 132, 131, 121, 113, 117],
   "165|0101": [6, 34, 36, 39, 40, 14, 18, 20, 17, 23, 25, 28, 9],
@@ -21,30 +23,33 @@ const GRIDS: Record<string, number[]> = {
 };
 
 /** A Grass leader, one ticket; `hp` is the center's, circuit 4 unless given. */
-async function start(rotation: KnownRotation, ownBuilds = false, hp = 7_983_360, weakness = "Grass", syncDamagePercent = 4) {
+async function start(rotation: Rotation, ownBuilds = false, hp = 7_983_360, weakness = "Grass", syncDamagePercent = 4) {
   const slots = await Promise.all(rotation.pairIds.map(async (pairId) => {
     const pair = await kit!.loadPair(kit!.crosswalk([pairId]).byGvgId.get(pairId)!);
     const base = Math.floor(pair.grid[0]!.cellId / 1000) * 1000;
+    const own = ownBuilds ? undefined : rotation.recipe.builds.find((b) => b.pairId === pairId);
     return { pairId, label: pairId, roster: atLevel(null, pairId, "superawakening" in pair ? 10 : 5) as ImportedPair,
-      build: { ...newBuild(pairId, null, "Gym build"), isDefault: true, luckySkillId: 13016403, gridCellIds: (GRIDS[pairId] ?? []).map((c) => base + c),
+      build: { ...newBuild(pairId, null, "Gym build"), isDefault: true, luckySkillId: own?.luckySkillId ?? 13016403, gridCellIds: own?.gridCellIds.length ? own.gridCellIds : (GRIDS[pairId] ?? []).map((c) => base + c),
         gear: { attack: 0, specialAttack: 100, moveDamagePercent: 20, syncDamagePercent } } };
   }));
   const unit = (position: "center" | "sides", hp: number): ExportUnit => ({ position, hp, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300,
     weakness, focus: null, passives: [], adjustments: [], damageReduction: null });
   const units = [unit("center", hp), unit("sides", hp / 2)];
-  const battle: SimulationBattle = { center: units[0]!, side: units[1]!, battle: { rule: null, units }, opponentCount: 3, setup: knownEnemySetup(rotation, {}), tickets: 1,
+  const battle: SimulationBattle = { center: units[0]!, side: units[1]!, battle: { rule: null, units }, opponentCount: 3, setup: rotation.recipe.enemySetup, tickets: 1,
     ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }] };
-  const team = await prepareTeam(ownBuilds ? slots : knownSlots(rotation, slots), undefined, kit!);
+  const team = await prepareTeam(slots, undefined, kit!);
   assert.deepEqual(team.gridProblems, []);
   return startPreparedSimulation(team, battle).session;
 }
-const named = (name: string) => KNOWN_ROTATIONS.find((r) => r.name === name)!;
-const play = (session: Awaited<ReturnType<typeof start>>, rotation: KnownRotation) => replayRotation(kit!.engine, session, knownSteps(kit!.engine, session, rotation));
+const named = (name: string) => starterRotations().find((r) => r.name === name) as Rotation;
+const play = (session: Awaited<ReturnType<typeof start>>, rotation: Rotation) => replayRotation(kit!.engine, session, rotation.recipe.steps);
 
-const opener = named("Electric conga, opener");
+const opener = named("Electric conga, first run");
 /** The opener when Glory of Leadership! doesn't get its MP back. */
-const unlucky: KnownRotation = { ...opener, name: "Electric conga, opener without the refresh", steps: opener.steps.filter((s, i) => s.move !== 10216 || opener.steps.findIndex((x) => x.move === 10216) === i) };
-for (const [name, seen, rotation] of [["Electric conga, opener", 3_230_000, opener], [unlucky.name, 2_730_000, unlucky], ["Electric conga, next runs", 4_650_000, named("Electric conga, next runs")]] as const)
+const glory = (s: Rotation["recipe"]["steps"][number]) => s.kind === "action" && s.actionId === "10216";
+const unlucky: Rotation = { ...opener, name: "Electric conga without the refresh", recipe: { ...opener.recipe,
+  steps: opener.recipe.steps.filter((s, i, all) => !glory(s) || all.findIndex(glory) === i).map((s) => (glory(s) ? { ...s, selected: [] } as typeof s : s)) } };
+for (const [name, seen, rotation] of [[opener.name, 3_230_000, opener], [unlucky.name, 2_730_000, unlucky], ["Electric conga, next runs", 4_650_000, named("Electric conga, next runs")]] as const)
   test(`${name}: every step works, and Glorious Thunder does about ${seen / 1e6}M per enemy`, { skip }, async () => {
     const { session, steps } = play(await start(rotation), rotation);
     assert.deepEqual(steps.filter((s) => s.status === "skipped"), []);
@@ -76,7 +81,7 @@ test("later grass runs start with Kieran's rebuff and do more damage", { skip },
 test("Kieran's first sync is Ryan's PoMaTools calculation (2026-12-24), where Grass is neutral", { skip }, async () => {
   const conga = named("Grass conga, first run");
   const opened = await start(conga, false, 7_983_360, "Electric", 20);
-  const { session } = replayRotation(kit!.engine, opened, knownSteps(kit!.engine, opened, conga).slice(0, 5));
+  const { session } = replayRotation(kit!.engine, opened, conga.recipe.steps.slice(0, 5));
   const sync = kit!.engine.previewAction(session, session.actions.find((a) => a.kind === "sync" && a.actorPairId === session.builds.find((b) => b.pair.trackerPairId === "234|1019|2")!.pair.id)!);
   const { rolls, movePower, attack, defense } = sync.damage!.damage;
   assert.deepEqual([movePower, attack, defense, rolls[0]!.damage, rolls.at(-1)!.damage], [4784, 1513, 64, 1_178_999, 1_309_999]);

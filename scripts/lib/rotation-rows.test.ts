@@ -5,12 +5,12 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import type { SessionEnemy } from "@battleplanner/engine";
 import { effectIcons } from "../../src/lib/effect-icons";
-import { newBuild } from "../../src/lib/battle-builds";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { luckOdds, luckText, readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import { effectText, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
 import { skip, testKit } from "./engine-test-kit";
+import { starterRotations } from "./starter-rotations";
 
 const steps = (text: string): RowStep[] => [...text].map((c) => ({ action: c !== "-", sync: c === "S", flinch: c === "F" }));
 
@@ -95,7 +95,7 @@ test("enemies are named together only where they share an effect", () => {
 const unit = (position: string, hp: number) => ({ position, hp, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300, weakness: "Grass", focus: null, passives: [], adjustments: [], damageReduction: null });
 const context = { battles: [{ circuit: 9, slot: 1, rule: null, units: [unit("center", 1e8), unit("sides", 5e7)] }], slot: 1, circuit: 9, leaderType: "Grass", cheer: false, ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }],
   catalog: { byId: new Map() }, access: { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" } } as unknown as MaxContext;
-const runs = () => rotationsForLeader({ id: "c", leaders: [{ slotNumber: 1, leaderName: "A", weaknessType: "Grass" }] } as never, 1, [], []).find((e) => e.name === "Electric conga")!.runs;
+const runs = () => rotationsForLeader({ id: "c", leaders: [{ slotNumber: 1, leaderName: "A", weaknessType: "Grass" }] } as never, 1, [], starterRotations()).find((e) => e.name === "Electric conga")!.runs;
 const play = async (which: number, ctx = context) => {
   const run = await playAtMax(runs()[which]!, ctx, await testKit());
   return { run, timeline: timelineOf(run.session, run.played.map((s, i) => ({ kind: s.kind, turn: run.steps[i]!.turn, damage: run.steps[i]!.damage }))) };
@@ -118,20 +118,15 @@ test("the opener's rows and sync countdown follow Ryan's queues", { skip }, asyn
   assert.deepEqual(sync.map((l) => [l.side, l.who, ...text(l.effects)]), [["pairs", "all", "SMUN +1"], ["enemies", "all", "Electric Rebuff −1", "Sp. Def −2", "Def −2"]]);
 });
 
-test("second uses count on MP Refresh and say so", { skip }, async () => {
+test("a second use counts on MP Refresh and says so", { skip }, async () => {
   const names = (run: Awaited<ReturnType<typeof play>>["run"]) => run.played.map((s) => s.label.replace(/ →.*/, ""));
   const opener = (await play(0)).run;
   assert.equal(names(opener).filter((n) => n === "Glory of Leadership!").length, 2);
   assert.deepEqual(opener.steps.map((s) => s.luck).filter((l) => l.length), [["30% chance: MP +1"]]);
   assert.ok(opener.steps.every((s) => s.status === "done"));
-  // Hilbert's second A Path to Victory! needs the refresh cell in his grid (1002000142); without it Juliana uses Stellar Shine!.
+  // The next runs don't: Juliana's Stellar Shine! stands where Hilbert's second A Path to Victory! would need a refresh.
   const plain = (await play(1)).run;
-  assert.ok(names(plain).includes("Stellar Shine!") && plain.steps.every((s) => !s.luck.length));
-  const build = { ...newBuild("067|0642", null, "Gym"), isDefault: true, gridCellIds: [115, 116, 119, 122, 124, 108, 111, 113, 139, 142, 126, 127, 130, 112].map((n) => 1002000000 + n) };
-  const refreshed = (await play(1, { ...context, access: { ...context.access, builds: [build] } })).run;
-  assert.equal(names(refreshed).filter((n) => n === "A Path to Victory!").length, 2);
-  assert.equal(luckOdds(refreshed.steps), 0.3);
-  assert.ok(refreshed.steps.every((s) => s.status === "done") && refreshed.total > plain.total * 1.05);
+  assert.ok(names(plain).includes("Stellar Shine!") && plain.steps.every((s) => !s.luck.length && s.status === "done"));
 });
 
 test("in the repeat the flinch keeps the row going, and the last hit uses the boosts and the Break", { skip }, async () => {

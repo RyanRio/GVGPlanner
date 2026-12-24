@@ -1,4 +1,4 @@
-// Builds & Damage › Rotations: every rotation the gym knows or saved, best damage per ticket first, with everyone at full investment
+// Builds & Damage › Rotations: every rotation the gym saved, best damage per ticket first, with everyone at full investment
 // (lib/max-rotation.ts), so a planner sees what is possible before asking who can do it. One opens into its steps and into what each
 // player would make of it; changing it happens in the simulator.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,14 +7,13 @@ import { battleRuleKey } from "./lib/battle-plan";
 import { loadBattleKit } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
 import { guestSnapshot } from "./lib/guest";
-import { knownRunName } from "./lib/known-rotations";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
 import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { OpenBuild } from "./lib/battle-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
 import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
-import { clearVerdict, isNeutral, lineOf, onePerRotation, placeOfLine, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationPlace, type RotationRunSource } from "./lib/rotation-list";
+import { clearVerdict, isNeutral, lineOf, onePerRotation, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationPlace, type RotationRunSource } from "./lib/rotation-list";
 import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
 import { luckOdds, replayRotation } from "./lib/rotation-replay";
@@ -62,7 +61,12 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     if (pick) onPicked();
     else if (linked) {
       const sim = simulations.find((s) => s.id === linked);
-      if (sim) { setOpen(placeOfLine(lineOf(sim), sim.leaderSlot)); onSelectBattle(sim.leaderSlot, sim.circuit); }
+      if (sim) {
+        // One for every leader opens under the one looked at, if it is for that one.
+        const line = lineOf(sim), lists = (s: number) => byLeader.get(s)?.some((e) => e.runs.some((r) => r.key === line));
+        const at = sim.leaderSlot ?? (lists(slot) ? slot : [...byLeader.keys()].find(lists)) ?? slot;
+        setOpen({ line, slot: at }); onSelectBattle(at, sim.circuit);
+      }
       else setError("The linked rotation was deleted or belongs to another Gym Battle.");
     }
     return () => showRotationInUrl(null);
@@ -70,7 +74,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
 
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
   const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? []).filter((e) => tickets === "any" || e.runs.some((r) => r.tickets === tickets)), [byLeader, leader, tickets]);
-  const openEntry = open ? byLeader.get(open.slot)?.find((e) => e.id === open.id) ?? null : null;
+  const openEntry = open ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
   const shown = useMemo(() => (openEntry ? [openEntry] : entries), [openEntry, entries]);
   const jobs = useMemo(() => (exported ? maxJobs(shown, { exported, challenge, circuit, access, catalog, cheer }) : []), [shown, exported, challenge, circuit, access, catalog, cheer]);
   const results = useMaxRuns(jobs);
@@ -104,9 +108,9 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     return (
       <div className="step-body rotations">
         {error && <p className="warning" role="alert">{error}</p>}
-        <RotationDetail key={openEntry.id} entry={openEntry} startRun={open?.run} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
+        <RotationDetail key={openEntry.id} entry={openEntry} startRun={open!.line} result={(r) => resultOf(openEntry, r)} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
           exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} cheer={cheer} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit} onOpenBuild={onOpenBuild}
-          onSaved={async (line) => { await onChanged(); setOpen(placeOfLine(line, openEntry.slot)); }}
+          onSaved={async (line) => { await onChanged(); setOpen({ line, slot: openEntry.slot }); }}
           onDelete={async (versions, whole) => {
             // Oldest first: were it to stop halfway, the newest version is still the one shown.
             try { for (const sim of [...versions].reverse()) await deleteSimulation(sim.id); } finally { if (whole) setOpen(null); await onChanged(); }
@@ -129,7 +133,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
         <ol className="rotation-list">
           {rows.map(({ entry, damage }) => (
             <li key={`${entry.slot}${entry.id}`}>
-              <button type="button" className="rotation-row" onClick={() => setOpen({ id: entry.id, slot: entry.slot })}>
+              <button type="button" className="rotation-row" onClick={() => setOpen({ line: entry.runs[0]!.key, slot: entry.slot })}>
                 <RotationRow entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} leader={leader === "all" ? `${leaderOf(entry.slot)?.leaderName} · ${leaderOf(entry.slot)?.weaknessType} weak` : ""}
                   leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} />
               </button>
@@ -157,14 +161,14 @@ function NeutralNote({ entry, leaderType }: { entry: RotationEntry; leaderType: 
   return <small>{isNeutral(entry, leaderType) ? "neutral damage" : "supereffective"}</small>;
 }
 
-/** A known run the gym has its own version of. */
+/** A shared run that was changed. */
 const editedText = (saved: SavedSimulation) => `Edited ${new Date(saved.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 
 /** What the run needs beforehand, and what keeps its figure from being certain. */
 function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; luck: string; untried: boolean; skipped: number } {
-  const needs = runNeeds(run.enemySetup, leaderType, source.known?.chain.run === "next");
+  const needs = runNeeds(run.enemySetup, leaderType, source.shared?.run === "next");
   const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
-  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: source.saved ? run.found : Boolean(source.known?.untried), skipped: skippedSteps(run) };
+  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: run.found, skipped: skippedSteps(run) };
 }
 
 function RotationRow({ entry, damage, result, most, leader, leaderType, catalog }: {
@@ -187,7 +191,7 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
                 {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
                 {notes?.needs && <small>{notes.needs}</small>}
                 {notes?.luck && <small>{notes.luck}</small>}
-                {source.known && source.saved && <small>{editedText(source.saved)}</small>}
+                {source.shared && source.versions.length > 1 && <small>{editedText(source.saved)}</small>}
                 {notes?.untried && <small>Not tried in game yet</small>}
                 {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
               </span>
@@ -200,7 +204,7 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog 
 }
 
 function RotationDetail({ entry, startRun, result, leaderName, leaderType, circuit, controls, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onOpenBuild, onDelete, onSaved }: {
-  entry: RotationEntry; /** The run to show first. */ startRun?: string; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
+  entry: RotationEntry; /** The run to show first. */ startRun: string; result: (run: RotationRunSource) => MaxResult | undefined; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode;
   exported: ChallengeExport; challengeId: string; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
   onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; onOpenBuild?: OpenBuild; /** Deletes these versions; `whole` = nothing of the rotation is left. */ onDelete: (versions: readonly SavedSimulation[], whole: boolean) => Promise<void>;
   /** Every run has a cheer now, also those made without one. */
@@ -209,7 +213,7 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
   onSaved: (line: string) => Promise<void>;
 }) {
   const developer = useDeveloperMode();
-  const [runKey, setRunKey] = useState(startRun ?? entry.runs[0]!.key);
+  const [runKey, setRunKey] = useState(startRun);
   const [tab, setTab] = useState<"steps" | "builds" | "players">("steps");
   const [copied, setCopied] = useState(false);
   const source = entry.runs.find((r) => r.key === runKey) ?? entry.runs[0]!;
@@ -219,14 +223,14 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
   const saved = source.saved;
   const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
   // The address names the version shown, for sharing.
-  useEffect(() => { showRotationInUrl(saved?.id ?? null); return () => showRotationInUrl(null); }, [saved?.id]);
-  const name = source.known ? knownRunName(source.known) : entry.name;
+  useEffect(() => { showRotationInUrl(saved.id); return () => showRotationInUrl(null); }, [saved.id]);
+  const name = saved.name || entry.name;
   async function saveRows(rows: number[], copy: boolean, played: MaxRun) {
-    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: copy ? copyName(name) : name, line: copy ? null : source.key, found: runNotes(source, played, leaderType).untried, rows: rowsInBattle(rows, played.steps.map((s) => s.turn)),
+    const id = await saveSimulation(rotationRecord({ challengeId, kit: played.kit, session: played.session, name: copy ? copyName(name) : name, line: copy ? null : source.key, shared: copy ? null : source.shared, found: played.found, rows: rowsInBattle(rows, played.steps.map((s) => s.turn)),
       origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: played.enemySetup } }));
     await onSaved(copy ? `saved:${id}` : source.key);
   }
-  const copy = () => void navigator.clipboard.writeText(rotationLink(saved!.id, { plan: challengeId, tool: "rotations" }))
+  const copy = () => void navigator.clipboard.writeText(rotationLink(saved.id, { plan: challengeId, tool: "rotations" }))
     .then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, (e) => onError(message(e)));
   return (
     <>
@@ -235,14 +239,14 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
         <div className="rot-title"><h3 className="rot-heading">{entry.name}</h3><span>{leaderName} C{circuit} · {count(source.tickets, "ticket")} <NeutralNote entry={entry} leaderType={leaderType} /> <Verdict entry={entry} result={result} /></span></div>
         <div className="button-row">
           <button className="primary-button" type="button" disabled={!isRun(run) || cheer} title={cheer ? "Set Cheer to As planned to edit it" : ""} onClick={() => {
-            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name, line: source.key, found: runNotes(source, run, leaderType).untried,
+            if (isRun(run)) onEdit({ session: run.session, kit: run.kit, details: run.details, rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), name, line: source.key, shared: source.shared, found: run.found,
               origin: { slot: entry.slot, circuit, teamId: source.team?.id ?? null, tickets: source.tickets, memberId: null, enemySetup: run.enemySetup } });
           }}>Edit in simulator</button>
-          {saved && <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>}
-          {isAdmin && saved && (source.known || source.versions.length > 1) && <button className="ghost-button danger" type="button" onClick={() => {
-            if (window.confirm(`Delete the newest version of "${name}"? ${source.versions.length > 1 ? "The one before it" : "The original"} comes back.`)) onDelete([saved], false).catch((e) => onError(message(e)));
+          <button className="ghost-button" type="button" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+          {isAdmin && source.versions.length > 1 && <button className="ghost-button danger" type="button" onClick={() => {
+            if (window.confirm(`Delete the newest version of "${name}"? The one before it comes back.`)) onDelete([saved], false).catch((e) => onError(message(e)));
           }}>Undo last edit</button>}
-          {isAdmin && saved && !source.known && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${entry.name}"${source.versions.length > 1 ? " and its older versions" : ""}?`)) onDelete(source.versions, true).catch((e) => onError(message(e))); }}>Delete</button>}
+          {isAdmin && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared ? " for every leader and Gym Battle" : ""}?`)) onDelete(source.versions, true).catch((e) => onError(message(e))); }}>Delete</button>}
           <button className="ghost-button" type="button" onClick={onClose}>All rotations</button>
         </div>
       </header>
@@ -264,10 +268,11 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
           <ul className="rotation-conditions">
             {notes!.needs && <li>{notes!.needs}.</li>}
             {notes!.luck && <li>{notes!.luck}.</li>}
-            {source.known?.chain.run === "next" && <li>Shown with the enemies at full health, so the damage of the run before isn't taken off.</li>}
+            {source.shared?.run === "next" && <li>Shown with the enemies at full health, so the damage of the run before isn't taken off.</li>}
             {unneeded(run) > 0 && <li>Every enemy is down before the last {count(unneeded(run), "step")}, so {unneeded(run) === 1 ? "it isn't" : "they aren't"} counted.</li>}
             {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
-            {source.known && (saved ? <li>{editedText(saved)}, so it differs from the order the site came with.</li> : <li>{source.known.note}</li>)}
+            {source.shared && source.versions.length > 1 && <li>{editedText(saved)}, so it can differ from what its note says.</li>}
+            {source.shared?.note && <li>{source.shared.note}</li>}
             {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}
             {run.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
@@ -277,9 +282,9 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
             <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
           </div>
           {tab === "steps" ? (
-            <RotationTimeline key={saved?.id ?? source.key} run={run} catalog={catalog} developer={developer} saveHint={cheer ? "Set Cheer to As planned to save these rows." : null} onSave={guestSnapshot() ? null : (rows, copy) => saveRows(rows, copy, run)} />
+            <RotationTimeline key={saved.id} run={run} catalog={catalog} developer={developer} saveHint={cheer ? "Set Cheer to As planned to save these rows." : null} onSave={guestSnapshot() ? null : (rows, copy) => saveRows(rows, copy, run)} />
           ) : tab === "builds" ? (
-            <RotationBuilds key={saved?.id ?? source.key} run={run} name={name} access={access} catalog={catalog} isAdmin={isAdmin} onOpenBuild={onOpenBuild} />
+            <RotationBuilds key={saved.id} run={run} name={name} access={access} catalog={catalog} isAdmin={isAdmin} onOpenBuild={onOpenBuild} />
           ) : rotation && battle && (
             <RotationCompare kit={run.kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={3} enemySetup={run.enemySetup} tickets={source.tickets} ticketTable={exported.tickets} team={source.team}
               leaderType={entry.attackType ?? leaderType} members={members} access={access} catalog={catalog} developer={developer} />

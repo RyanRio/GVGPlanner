@@ -7,12 +7,14 @@ import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf } from "../../src/lib/max-runs";
 import { rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
-import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, placeOfLine, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
+import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
+import { rotationRecord } from "../../src/lib/rotation-record";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { TeamTemplate } from "../../src/lib/team-planning";
 import type { GymChallenge, PairCatalog } from "../../src/types";
 import { skip, testKit } from "./engine-test-kit";
+import { starterRotations } from "./starter-rotations";
 
 const kit = skip ? null : await testKit();
 const RED = "084|0025|2", HILBERT = "067|0642", BLUE = "065|0145", BALL_GUY = "165|0101", KIERAN = "234|1019|2";
@@ -21,6 +23,8 @@ const team = (id: string, pairs: string[], extra: Partial<TeamTemplate> = {}): T
   slots: pairs.map((pairId) => ({ pairId, alternates: [] })) as TeamTemplate["slots"], estimates: {}, notes: "", ...extra });
 const saved = (extra: Partial<SavedSimulation>): SavedSimulation => ({ id: "s", challengeId: "c", leaderSlot: 1, circuit: 4, teamId: null, memberId: null, pairIds: [BALL_GUY, KIERAN, RED], tickets: 1,
   name: "Mine", perEnemy: [], totalMax: 1, battlePlannerCommit: null, dataVersion: "", createdBy: "", createdAt: "", recipe: null, ...extra });
+const starters = starterRotations();
+const listed = (slot: number, own: SavedSimulation[] = [], teams: TeamTemplate[] = []) => rotationsForLeader(challenge, slot, teams, [...starters, ...own]);
 const enemy = (mean: number, maxHp: number | null, extra: Partial<EnemyFigure> = {}): EnemyFigure => ({ label: "", mean, full: mean, min: mean, p25: mean, maxHp, ...extra });
 
 test("a team has a rotation's pairs in any order and through alternates", () => {
@@ -32,16 +36,20 @@ test("a team has a rotation's pairs in any order and through alternates", () => 
 });
 
 test("leaders get their own rotations, and the ones that do the same everywhere", () => {
-  const grass = rotationsForLeader(challenge, 1, [team("conga", [KIERAN, BALL_GUY, RED])], [saved({})]);
+  const grass = listed(1, [saved({})], [team("conga", [KIERAN, BALL_GUY, RED])]);
   assert.deepEqual(grass.map((e) => e.name), ["Electric conga", "Grass conga", "Mine"]);
   assert.deepEqual(grass[0]!.runs.map((r) => r.label), ["First run", "Next runs"]);
   assert.ok(grass.slice(1).every((e) => e.runs[0]!.team?.id === "conga" && usesTeam(e, team("conga", [KIERAN, BALL_GUY, RED]))));
-  assert.deepEqual(rotationsForLeader(challenge, 2, [], [saved({})]).map((e) => e.name), ["Electric conga", "Grass conga"]);
+  assert.deepEqual(listed(2, [saved({})]).map((e) => e.name), ["Electric conga", "Grass conga"]);
+  assert.deepEqual(rotationsForLeader(challenge, 1, [], []), []);
+  // One for a type is only under its leaders, and one that stands alone has no run to pick.
+  const alone = saved({ id: "g", challengeId: null, leaderSlot: null, recipe: { ...recipe(null), shared: { chain: "Prepared", run: "only", leaderType: "Ice", attackType: "Ice", note: "" } } });
+  assert.deepEqual([1, 2].map((slot) => listed(slot, [alone]).filter((e) => e.name === "Prepared").map((e) => [e.anyLeader, e.runs.map((r) => r.label)])), [[], [[false, [""]]]]);
 });
 
 test("among all leaders a rotation for neutral damage stands where it is neutral, unless it does nothing there", () => {
   const weakness = (slot: number) => challenge.leaders[slot - 1]!.weaknessType;
-  const [supereffective, neutral] = [1, 2].map((slot) => rotationsForLeader(challenge, slot, [], []).find((e) => e.name === "Grass conga")!);
+  const [supereffective, neutral] = [1, 2].map((slot) => listed(slot).find((e) => e.name === "Grass conga")!);
   const own = rotationsForLeader(challenge, 1, [], [saved({})]).at(-1)!;
   const rows = (damage: number | null | undefined) => onePerRotation([{ entry: supereffective!, damage: 30 }, { entry: own, damage: 20 }, { entry: neutral!, damage }], weakness).map((r) => [r.entry.name, r.entry.slot]);
   assert.deepEqual(rows(10), [["Mine", 1], ["Grass conga", 2]]);
@@ -49,17 +57,17 @@ test("among all leaders a rotation for neutral damage stands where it is neutral
   assert.deepEqual([isNeutral(supereffective!, "Grass"), isNeutral(neutral!, "Ice"), isNeutral(own, "Ice")], [false, true, false]);
 });
 
-test("the builds a pair has in rotations, each once, and the gym's version of a known one", () => {
-  const list = () => rotationBuildsFor(RED, []);
+test("the builds a pair has in rotations, each once, and the gym's version of a shared one", () => {
+  const list = () => rotationBuildsFor(RED, starters);
   assert.deepEqual(list().map((b) => b.rotations), [["Electric conga, first run", "Electric conga, next runs"], ["Grass conga, first run", "Grass conga, next runs"]]);
   assert.ok(list().every(({ build }) => build.pairId === RED && build.memberSlug === null && !build.isDefault && build.moveLevel === null && build.gridCellIds.length > 10));
   const cells = [...list()[1]!.build.gridCellIds].reverse(), luckySkillId = list()[1]!.build.luckySkillId;
   assert.equal(sameSetup(list()[1]!.build, { gridCellIds: cells, luckySkillId }), true);
   const builds = [{ pairId: RED, moveLevel: 5, gridCellIds: [1, 2], luckySkillId: 7 }];
-  const edited = saved({ id: "e", recipe: { ...recipe("known:Grass conga, first run"), builds }, createdAt: at(1) }), mine = saved({ id: "m", recipe: { ...recipe(null), builds: [{ ...builds[0]!, gridCellIds: cells, luckySkillId }] }, createdAt: at(2) });
-  assert.deepEqual(rotationBuildsFor(RED, [edited, mine]).map((b) => b.rotations), [["Electric conga, first run", "Electric conga, next runs"], ["Grass conga, first run"], ["Grass conga, next runs", "Mine"]]);
+  const edited = saved({ id: "e", name: "Grass conga, first run", recipe: { ...recipe("known:Grass conga, first run"), builds }, createdAt: at(1) }), mine = saved({ id: "m", recipe: { ...recipe(null), builds: [{ ...builds[0]!, gridCellIds: cells, luckySkillId }] }, createdAt: at(2) });
+  assert.deepEqual(rotationBuildsFor(RED, [...starters, edited, mine]).map((b) => b.rotations), [["Electric conga, first run", "Electric conga, next runs"], ["Grass conga, first run"], ["Grass conga, next runs", "Mine"]]);
   // Kieran's grid is the player's own there.
-  assert.deepEqual(rotationBuildsFor(KIERAN, []), []);
+  assert.deepEqual(rotationBuildsFor(KIERAN, starters), []);
 });
 
 const recipe = (line?: string | null) => ({ enemySetup: {}, steps: [], builds: [], found: false, ...(line === undefined ? {} : { line }) });
@@ -67,32 +75,39 @@ const at = (minute: number) => new Date(Date.UTC(2026, 11, 24, 4, minute)).toISO
 
 test("saving a rotation again replaces it, and a copy stands on its own", () => {
   const all = [saved({ id: "a", recipe: recipe(null), createdAt: at(1) }), saved({ id: "b", name: "Renamed", recipe: recipe("saved:a"), createdAt: at(3) }), saved({ id: "x", recipe: recipe(null), createdAt: at(2) })];
-  const own = rotationsForLeader(challenge, 1, [], all).slice(2);
+  const own = listed(1, all).slice(2);
   assert.deepEqual(own.map((e) => [e.id, e.name, e.runs[0]!.saved!.id, e.runs[0]!.versions.length]), [["saved:a", "Renamed", "b", 2], ["saved:x", "Mine", "x", 1]]);
   assert.deepEqual(latestVersions(all).map((s) => s.id), ["b", "x"]);
-  assert.deepEqual(placeOfLine(lineOf(all[1]!), 1), { id: "saved:a", slot: 1 });
+  assert.equal(lineOf(all[1]!), "saved:a");
 });
 
-test("an edited run of a known rotation shows inside it, under every leader it is for", () => {
+test("an edited run of a shared rotation shows inside it, under every leader it is for", () => {
   const first = "known:Electric conga, opener", pairIds = [BLUE, RED, HILBERT];
+  // Made in one Gym Battle before shared rotations were in the database: it says which one it is of, not who it is for.
   const edit = saved({ id: "e", pairIds, tickets: 2, name: "Electric conga, first run", recipe: recipe(first), createdAt: at(5) });
   for (const slot of [1, 2]) {
-    const [conga, ...rest] = rotationsForLeader(challenge, slot, [], [edit]);
-    assert.deepEqual(conga!.runs.map((r) => [r.key, r.saved?.id, r.tickets]), [[first, "e", 2], ["known:Electric conga, next runs", undefined, 1]]);
+    const [conga, ...rest] = listed(slot, [edit]);
+    assert.deepEqual(conga!.runs.map((r) => [r.key, r.saved.id, r.tickets, r.versions.length, r.shared?.run]), [[first, "e", 2, 2, "first"], ["known:Electric conga, next runs", "Electric conga, next runs", 1, 1, "next"]]);
     assert.ok(rest.every((e) => !e.id.startsWith("saved:")));
   }
-  assert.deepEqual(placeOfLine(first, 2), { id: "known:Electric conga", slot: 2, run: first });
-  // Saved before there were versions: told by its name and pairs. A copy of today under that name stays a copy.
-  assert.equal(lineOf({ ...edit, recipe: recipe() }), first);
-  assert.equal(lineOf({ ...edit, recipe: recipe(null) }), "saved:e");
-  assert.equal(lineOf({ ...edit, recipe: recipe(), pairIds: [RED, HILBERT, KIERAN] }), "saved:e");
-  assert.equal(lineOf({ ...edit, recipe: recipe(), name: "Electric conga, first run, own rows" }), "saved:e");
+  assert.equal(lineOf({ ...edit, recipe: recipe() }), "saved:e");
 });
 
-test("the gym's version of a known run is what gets played", { skip }, async () => {
+test("editing a shared rotation keeps it for every Gym Battle, and a copy belongs to the leader", { skip }, async () => {
+  const source = conga().runs[0]!, run = await playAtMax(source, context(), kit!);
+  const origin = { slot: 1, circuit: 4, teamId: null, tickets: 1 as const, memberId: null, enemySetup: run.enemySetup };
+  const record = (line: string | null, shared: typeof source.shared) => rotationRecord({ challengeId: "c", kit: kit!, session: run.session, origin, name: "x", line, shared });
+  const edit = record(source.key, source.shared), copy = record(null, null);
+  assert.deepEqual([edit.challengeId, edit.leaderSlot, copy.challengeId, copy.leaderSlot], [null, null, "c", 1]);
+  const stored = (r: typeof edit) => readRecipe(JSON.parse(JSON.stringify((r.reference as { gvgplanner: unknown }).gvgplanner)))!;
+  assert.deepEqual([stored(edit).shared, stored(edit).line], [source.shared, source.key]);
+  assert.deepEqual([stored(copy).shared, stored(copy).line], [undefined, null]);
+});
+
+test("the gym's version of a shared run is what gets played", { skip }, async () => {
   const original = await playAtMax(conga().runs[0]!, context(), kit!);
   const stored = readRecipe(JSON.parse(JSON.stringify({ ...recipeOf(original.session, {}, { line: "known:Grass conga, first run", rows: [2] }), steps: original.played.slice(0, 4) })))!;
-  const run = rotationsForLeader(challenge, 1, [], [saved({ recipe: stored })]).find((e) => e.name === "Grass conga")!.runs[0]!;
+  const run = listed(1, [saved({ recipe: stored, createdAt: at(1) })]).find((e) => e.name === "Grass conga")!.runs[0]!;
   const edited = await playAtMax(run, context(), kit!);
   assert.deepEqual([edited.played.length, edited.rows, edited.steps.every((s) => s.status === "done")], [4, [2], true]);
   assert.ok(edited.total < original.total);
@@ -125,9 +140,9 @@ const battle = (circuit: number, scale: number) => ({ circuit, slot: 1, rule: nu
 const context = (extra: Partial<MaxContext> = {}): MaxContext => ({ battles: [battle(4, 1), battle(9, 20)] as unknown as MaxContext["battles"], slot: 1, circuit: 4, leaderType: "Grass", cheer: false,
   ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }, { tickets: 3, seconds: 150, syncBuff: 4 }], catalog: { byId: new Map() } as unknown as PairCatalog,
   access: { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" }, ...extra });
-const conga = () => rotationsForLeader(challenge, 1, [], []).find((e) => e.name === "Grass conga")!;
+const conga = () => listed(1).find((e) => e.name === "Grass conga")!;
 
-test("a known rotation plays completely at full investment, and more with a cheer", { skip }, async () => {
+test("a shared rotation plays completely at full investment, and more with a cheer", { skip }, async () => {
   const [first, next] = conga().runs;
   const ctx = context({ circuit: 9 });
   const run = await playAtMax(first!, ctx, kit!);
@@ -169,4 +184,7 @@ test("a 5/5 rotation keeps its own grid; a lower one takes the gym's", { skip },
   assert.deepEqual([raised.gridCellIds, raised.moveLevel, raised.potential], [[1, 2], null, 20]);
   assert.deepEqual((await build({ builds: [] }, { ...own, moveLevel: 3 }))!.gridCellIds, [3]);
   assert.equal(await build({ builds: [] }), null);
+  // Without a grid it only sets the lucky skill.
+  const lucky = (await build(access, { ...own, gridCellIds: [], luckySkillId: 9 }))!;
+  assert.deepEqual([lucky.gridCellIds, lucky.luckySkillId], [[1, 2], 9]);
 });

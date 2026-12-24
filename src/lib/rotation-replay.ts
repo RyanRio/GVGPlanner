@@ -212,6 +212,17 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
 }
 
 /** A rotation without its battle: enough to play it again with other builds. Stored next to the reference, whose turns are far bigger. */
+/** What makes a rotation the gym's for every Gym Battle and leader: such rows have no challenge and no leader. */
+export interface SharedRotation {
+  /** Runs with the same name are listed as one: the first one, then the next one again and again. "only" = it stands alone. */
+  chain: string;
+  run: "first" | "next" | "only";
+  /** The leaders it is for, by weakness type; "any" = listed under every leader. */
+  leaderType: string | "any";
+  /** The type most of its damage has: its gear, and whether a leader takes it as supereffective. */
+  attackType: string;
+  note: string;
+}
 export interface RotationRecipe {
   enemySetup: EnemySetupState;
   steps: RotationStep[];
@@ -222,12 +233,21 @@ export interface RotationRecipe {
   rows?: number[];
   /** The rotation this is a newer version of (`lineOf` in rotation-list.ts); null: a rotation of its own. Left out by saves from before versions. */
   line?: string | null;
+  shared?: SharedRotation;
 }
+export type RecipeExtra = Partial<Pick<RotationRecipe, "found" | "rows" | "line" | "shared">>;
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line }: Partial<Pick<RotationRecipe, "found" | "rows" | "line">> = {}): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }),
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line, shared }: RecipeExtra = {}): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }), ...(shared ? { shared } : {}),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
+
+function readShared(raw: unknown): SharedRotation | null {
+  const s = raw as Partial<Record<keyof SharedRotation, unknown>> | null | undefined;
+  const run = (["first", "next", "only"] as const).find((r) => r === s?.run);
+  return run && typeof s?.chain === "string" && typeof s.leaderType === "string" && typeof s.attackType === "string"
+    ? { chain: s.chain, run, leaderType: s.leaderType, attackType: s.attackType, note: typeof s.note === "string" ? s.note : "" } : null;
+}
 
 /** The recipe of a saved rotation's `gvgplanner` part; null for one saved before recipes were stored. */
 export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
@@ -238,7 +258,8 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
   const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
-  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}) } : null;
+  const shared = readShared(raw.shared);
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}), ...(shared ? { shared } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */
