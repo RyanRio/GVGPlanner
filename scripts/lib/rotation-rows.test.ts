@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SessionEnemy } from "@battleplanner/engine";
+import { effectIcon } from "../../src/lib/effect-icons";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
-import { effectText, rowRanges, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type RowStep } from "../../src/lib/rotation-rows";
+import { effectText, rowRanges, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
 import { skip, testKit } from "./engine-test-kit";
 
 const steps = (text: string): RowStep[] => [...text].map((c) => ({ action: c !== "-", sync: c === "S", flinch: c === "F" }));
@@ -83,4 +84,15 @@ test("rows set by hand are saved with the rotation", { skip }, async () => {
   assert.deepEqual(read([3, 5, 99]), [3, 5]);
   assert.deepEqual(read([]), []);
   assert.equal(read(), undefined);
+});
+
+test("effects wear the game's icons where there are some", () => {
+  const icon = (icon: Effect["icon"], label: string, value: number | null = null, typeId?: number) => effectIcon({ key: "", full: "", signed: true, icon, label, value, ...(typeId ? { typeId } : {}) });
+  assert.equal(icon("smun", "SMUN", 7), "images/category_special.png");
+  assert.equal(icon("rebuff", "Electric Rebuff", -2, 4), "images/field/rebuffd_electric.png");
+  assert.equal(icon("special-defense", "Sp. Def", -6), "images/stats/lower_spdef.png");
+  assert.equal(icon("field", "EX Electric Terrain"), "images/field/terrain_electric.png");
+  assert.equal(icon("field", "Normal Zone"), "images/field/zone_normal.png");
+  assert.equal(icon("status", "Flinching"), "images/interference_flinch.png");
+  assert.equal(icon("seun", "SEUN"), null);
 });

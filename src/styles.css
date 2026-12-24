@@ -1221,6 +1221,7 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .tl-fx > small { margin-right: 2px; }
 .tl-note { color: var(--warn); }
 .fx { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid transparent; border-radius: 4px; font-size: 0.76rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.fx img { width: 18px; height: 18px; margin: 1px 0; object-fit: contain; }
 .fx-pairs { background: var(--ok-soft); }
 .fx-enemies { background: var(--danger-soft); }
 .fx-field { background: var(--info-soft); }
@@ -1229,8 +1230,8 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .fx.fx-ended { background: none; border-color: var(--line-strong); color: var(--muted); text-decoration: line-through; }
 .fx-more { min-width: 32px; min-height: 24px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--surface-3); color: var(--ink-2); font: inherit; font-size: 0.76rem; cursor: pointer; }
 .tl-state { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 4px 20px; margin: 0; }
-.tl-state > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.tl-state dt { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.tl-state > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: start; }
+.tl-state dt { padding-top: 3px; color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .tl-state dd { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .tl-end { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .tl-open { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
