@@ -7,7 +7,7 @@
 // selection (initialSelection is read on mount; give it a `key` to reset it) and reports every change.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  CELL_KIND_LABELS, describeCell, gridState, hexLayout, hexPolygon, importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell,
+  CELL_KIND_LABELS, describeCell, gridState, gridTextMoves, hexLayout, hexPolygon, importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell,
   type CellKind, type PomaSlot,
 } from "../shared/sync-grid.mjs";
 import { gridCellLabel, type BattleKit, type EnginePair } from "./lib/battle-engine";
@@ -56,7 +56,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
   }, [kit]);
 
   const layout = useMemo(() => hexLayout(pair.grid, R), [pair]);
-  const moves = useMemo(() => [...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])], [pair]);
+  const moves = useMemo(() => gridTextMoves(pair, kit.moveNames), [kit, pair]);
   const texts = useMemo(() => {
     const fallback: PassiveTexts = new Map([...kit.passiveNames].map(([id, name]) => [id, { name, description: "" }]));
     const lookup = passives.size ? passives : fallback;
@@ -195,8 +195,8 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
   function cellStatus(cellId: number): string {
     const cell = pair.grid.find((c) => c.cellId === cellId)!;
     if (state.problems.has(cellId)) return `Selected, but: ${state.problems.get(cellId)}`;
-    if (chosen.has(cellId)) return cell.energyCost === 0 ? "Always on" : "Selected";
-    if (cell.energyCost === 0) return cell.requiredMoveLevel <= moveLevel ? "Always on (free)" : state.whyNot(cellId)!;
+    if (chosen.has(cellId)) return cell.energyCost === 0 ? "On (free)" : "Selected";
+    if (cell.energyCost === 0) return state.active.has(cellId) ? "On (free)" : state.whyNot(cellId)!;
     return state.whyNot(cellId) ?? "Can be selected";
   }
   const pct = Math.min(100, (state.energy / state.limit) * 100);
@@ -253,7 +253,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
                     {t.lines.map((line, i) => (
                       <text key={i} x={cx} y={cy - 6 + i * 10 - (t.lines.length === 1 ? -4 : 0)} textAnchor="middle" className="sg-label">{line}</text>
                     ))}
-                    <text x={cx} y={cy + 20} textAnchor="middle" className="sg-cost">{locked ? `${free ? "free · " : ""}ML${cell.requiredMoveLevel}` : free ? "free ✓" : cell.energyCost}</text>
+                    <text x={cx} y={cy + 20} textAnchor="middle" className="sg-cost">{locked ? `${free ? "free · " : ""}ML${cell.requiredMoveLevel}` : free ? (on ? "free ✓" : "free") : cell.energyCost}</text>
                   </g>
                 );
               })}
@@ -287,7 +287,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
           )}
           <ul className="sg-legend">
             {kinds.map((k) => <li key={k}><span className={`sg-swatch sg-kind-${k}`} />{CELL_KIND_LABELS[k as CellKind]}</li>)}
-            <li><span className="sg-swatch sg-state-on" />Selected / always on</li>
+            <li><span className="sg-swatch sg-state-on" />Selected / free and connected</li>
             <li><span className="sg-swatch sg-state-locked" />Locked by move level</li>
           </ul>
         </aside>

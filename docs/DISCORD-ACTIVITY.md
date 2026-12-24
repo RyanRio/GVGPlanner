@@ -10,11 +10,11 @@ The Activity also has a **Gear** tab: gear sets, which set each team uses, and a
 ## What the editor does
 
 - It draws the pair's grid from the shipped battle data (`public/battle-data/pairs/<id>.json`). Each cell has cube hex coordinates `x, y, z`, plus `energyCost`, `orbCost`, `requiredMoveLevel` and `abilityId`. These come from BattlePlanner's structured pairs, so `build-battle-data.mjs` needed no change.
-- Cells are coloured by kind: stat, move power, accuracy, passive skill, move effect and new move. A selected cell gets a filled hex with a heavy outline. A free cell (0 energy, always on) has a dashed outline. A cell that is locked by move level is faded.
+- Cells are coloured by kind: stat, move power, accuracy, passive skill, move effect and new move. A selected cell gets a filled hex with a heavy outline. A free cell (0 energy, on by itself once it is connected) has a dashed outline. A cell that is locked by move level is faded.
 - Tapping a cell selects or removes it. Switch to **Tap inspects** to read cells without changing the grid. The detail panel shows the effect text, using the passive descriptions from `mechanics.json`. It also shows the cost, the move level the cell needs, and why the cell can't be added yet.
 - The rules are in `shared/sync-grid.mjs`. They match BattlePlanner's `validateGridSelection`, and `npm.cmd run test:sync-grid` checks that against the engine:
   - The energy limit is **60 + 2 × move level**. Superawakening adds no energy, which is also how the engine works.
-  - A selected cell must connect to the free cells around the center through active cells.
+  - A selected cell must connect to the center through active cells. The game data asks this of free cells too, so a free cell away from the center turns on, and connects others, only once a path reaches it.
   - A cell is locked until the pair reaches its required move level.
   - Adding a cell is refused, with a reason, if the cell is locked, costs too much, or isn't next to an active cell.
   - Removing a cell also removes the cells that were connected only through it.

@@ -8,6 +8,7 @@ export function gridEnergyLimit(moveLevel: number): number;
 export function hexDistance(a: GridCell, b: GridCell): number;
 export function adjacent(a: GridCell, b: GridCell): boolean;
 export function isFreeCell(cell: GridCell): boolean;
+export function connectedCells(pair: GridPair, selectedCellIds: Iterable<number>, moveLevel: number): Set<number>;
 export function validateGrid(pair: GridPair, selectedCellIds: readonly number[], moveLevel: number, energyLimit?: number): { valid: boolean; energy: number; errors: string[] };
 export interface GridState {
   energy: number; limit: number; remaining: number; valid: boolean; errors: string[];
@@ -25,6 +26,7 @@ export function hexLayout<C extends GridCell>(grid: readonly C[], size?: number)
 export function hexPolygon(cx: number, cy: number, r: number): string;
 export function cellKind(mechanic: GridMechanic | undefined | null): CellKind;
 export const CELL_KIND_LABELS: Record<CellKind, string>;
+export function gridTextMoves(pair: { moves: readonly GridMove[]; syncMove: GridMove | null }, moveNames?: Record<string, string>): GridMove[];
 export function describeCell(mechanic: GridMechanic | undefined | null, moves: readonly GridMove[], passives: ReadonlyMap<number, { name: string; description: string }>): {
   kind: CellKind; title: string; detail: string; lines: string[];
 };

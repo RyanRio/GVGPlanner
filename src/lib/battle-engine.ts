@@ -38,6 +38,8 @@ export interface EnginePair extends EngineIndexPair {
 type MechanicsJson = {
   passives: Array<{ id: number; name: string; description: string; childIds: number[]; mechanics: unknown[] }>;
   gridAbilities: Array<{ abilityId: string; mechanic: { kind: string; stat?: string; value?: number; moveId?: number; passiveSkillId?: number } }>;
+  /** Names of the moves grid cells change or teach. */
+  moveNames?: Record<string, string>;
 };
 
 export interface BattleKit {
@@ -49,6 +51,8 @@ export interface BattleKit {
   /** Name and game text of each passive, as shared/ideal-damage.mjs reads them. */
   passiveTexts: Map<number, { id: number; name: string; description: string }>;
   gridMechanics: Map<string, MechanicsJson["gridAbilities"][number]["mechanic"]>;
+  /** Move names for grid texts: id -> name (form, max and learned moves included). */
+  moveNames: Record<string, string>;
   /** GVGPlanner pair id -> BattlePlanner pair id for the whole catalog. */
   crosswalk(gvgIds: readonly string[]): PairCrosswalk;
   loadPair(engineId: string): Promise<EnginePair>;
@@ -84,6 +88,7 @@ export function loadBattleKit(): Promise<BattleKit> {
       passiveNames: new Map(raw.passives.map((p) => [p.id, p.name])),
       passiveTexts: new Map(raw.passives.map((p) => [p.id, p])),
       gridMechanics: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
+      moveNames: raw.moveNames ?? {},
       crosswalk: (gvgIds) => buildPairCrosswalk(gvgIds, index),
       loadPair(engineId) {
         if (!pairs.has(engineId)) pairs.set(engineId, getJson<EnginePair>(`pairs/${encodeURIComponent(engineId)}.json${v}`));
@@ -105,7 +110,7 @@ export function gridCellLabel(kit: BattleKit, pair: EnginePair, abilityId: strin
   const m = kit.gridMechanics.get(abilityId);
   if (!m) return abilityId;
   if (m.kind === "stat-add") return `${String(m.stat).replace("special", "Sp. ")} +${m.value}`;
-  if (m.kind === "move-power-add") return `${[...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])].find((x) => x.id === m.moveId)?.name ?? "Move"} +${m.value}`;
+  if (m.kind === "move-power-add") return `${[...pair.moves, ...(pair.syncMove ? [pair.syncMove] : [])].find((x) => x.id === m.moveId)?.name ?? kit.moveNames[m.moveId!] ?? "Move"} +${m.value}`;
   if (m.kind === "move-accuracy-add") return `Accuracy +${m.value}`;
   if ((m.kind === "passive-reference" || m.kind === "additional-move-effect") && m.passiveSkillId) return kit.passiveNames.get(m.passiveSkillId) ?? `Passive ${m.passiveSkillId}`;
   return m.kind.replaceAll("-", " ");
@@ -133,6 +138,7 @@ export interface TeamGearInput { choice: GearChoice; attackTypeId: number | null
 
 /** Why part of a build's grid is off: the pair's level, and where that level comes from. */
 export function gridCutText(slot: Pick<DamageCheckSlot, "label" | "build" | "owner">, { settings, sources }: Pick<ResolvedBuild, "settings" | "sources">, cells: number): string {
+  if (settings.moveLevel >= 5) return `${slot.label}: ${cells} grid cell${cells > 1 ? "s" : ""} of the build can't be used, because they aren't connected to the center or go over the energy limit.`;
   const where = sources.moveLevel === "build" ? `in the build "${slot.build?.name}"` : `on ${slot.owner ? `${slot.owner}'s` : "the selected"} roster`;
   return `${slot.label} is ${settings.moveLevel}/5 ${where}, so ${cells} grid cell${cells > 1 ? "s" : ""} of the build can't be used.`;
 }
@@ -218,7 +224,7 @@ export interface DamageCheckResult {
   unmodelled: string[];
   protections: ProtectionCheck[];
   syncBuffRanks: number;
-  /** Grid cells left out because the pair's move level can't turn them on. */
+  /** Grid cells left out because the pair can't turn them on (move level, connection or energy). */
   gridProblems: string[];
   data: BattleDataManifest;
 }
