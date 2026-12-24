@@ -48,9 +48,9 @@ const JULIANA_BUILD: KnownBuild = { luckySkillId: ADRENALINE_1, gridCellIds: cel
 const HILBERT_BUILD: KnownBuild = { luckySkillId: HEAD_START_1 };
 
 const GRASS_STEPS: readonly KnownStep[] = [
-  { pair: KIERAN, move: 13579 }, { pair: RED, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: BALL_GUY, move: 6168 },
-  { pair: KIERAN, move: "sync" }, { pair: KIERAN, move: 6256 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6256 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 },
-  { pair: RED, move: GLORIOUS_THUNDER },
+  { pair: KIERAN, move: 13579 }, { pair: RED, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: RED, move: ORIGINAL_THUNDER }, { pair: BALL_GUY, move: 12821, ally: BALL_GUY },
+  { pair: KIERAN, move: "sync" }, { pair: BALL_GUY, move: 6168 }, { pair: KIERAN, move: 6256 },
+  { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: 6255 }, { pair: KIERAN, move: "sync" },
 ];
 
 export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
@@ -74,7 +74,7 @@ export const KNOWN_ROTATIONS: readonly KnownRotation[] = [
   },
   {
     name: "Grass conga, first run", chain: { name: "Grass conga", run: "first" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,
-    untried: true, note: "The second Almighty Syrup Bomb is only for circuits above 4.",
+    untried: true, note: "For circuits 4 to 6. Stop once every enemy is down: circuit 4 doesn't need the last moves, circuits 5 and 6 need Kieran's second sync.",
   },
   {
     name: "Grass conga, next runs", chain: { name: "Grass conga", run: "next" }, leaderType: "Grass", pairIds: [BALL_GUY, KIERAN, RED], tickets: 1, builds: { [RED]: RED_BUILD }, steps: GRASS_STEPS,

@@ -20,8 +20,8 @@ const GRIDS: Record<string, number[]> = {
   "234|1019|2": [48, 49, 18, 30, 32, 37, 38, 20, 25, 41, 51, 50],
 };
 
-/** Circuit 4 of a Grass leader, one ticket. */
-async function start(rotation: KnownRotation, ownBuilds = false) {
+/** A Grass leader, one ticket; `hp` is the center's, circuit 4 unless given. */
+async function start(rotation: KnownRotation, ownBuilds = false, hp = 7_983_360) {
   const slots = await Promise.all(rotation.pairIds.map(async (pairId) => {
     const pair = await kit!.loadPair(kit!.crosswalk([pairId]).byGvgId.get(pairId)!);
     const base = Math.floor(pair.grid[0]!.cellId / 1000) * 1000;
@@ -31,7 +31,7 @@ async function start(rotation: KnownRotation, ownBuilds = false) {
   }));
   const unit = (position: "center" | "sides", hp: number): ExportUnit => ({ position, hp, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300,
     weakness: "Grass", focus: null, passives: [], adjustments: [], damageReduction: null });
-  const units = [unit("center", 7_983_360), unit("sides", 3_991_680)];
+  const units = [unit("center", hp), unit("sides", hp / 2)];
   const battle: SimulationBattle = { center: units[0]!, side: units[1]!, battle: { rule: null, units }, opponentCount: 3, setup: knownEnemySetup(rotation, {}), tickets: 1,
     ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }] };
   const team = await prepareTeam(ownBuilds ? slots : knownSlots(rotation, slots), undefined, kit!);
@@ -67,8 +67,25 @@ test("later grass runs start with Kieran's rebuff and do more damage", { skip },
   // Kieran's entry takes one rank at once: 0 to −1 in the first run, −2 to the limit of −3 in the next ones.
   assert.deepEqual([first!, next!].map((s) => s.initialEnemies.map((e) => e.typeRebuffRanks)), [Array(3).fill({ 5: -1 }), Array(3).fill({ 5: -3 })]);
   assert.deepEqual(first!.enemies.map((e) => e.typeRebuffRanks), Array(3).fill({ 5: -2 }));
-  const [a, b] = [first!, next!].map((s) => s.history.reduce((sum, turn) => sum + Object.values(turnDamage(turn)).reduce((x, y) => x + y, 0), 0));
-  assert.ok(b! > a! * 1.08, `${a} ${b}`);
+  // The first sync hits every enemy in both runs; totals would stop at the enemies' HP.
+  const sync = [first!, next!].map((s) => Object.values(turnDamage(s.history.filter((turn) => turn.action.kind === "sync")[1]!)));
+  assert.equal(sync[0]!.length, 3);
+  sync[0]!.forEach((damage, i) => assert.ok(sync[1]![i]! > damage * 1.2, `${damage} ${sync[1]![i]}`));
+});
+
+test("the grass conga brings everyone down in circuits 5 and 6 too", { skip }, async () => {
+  for (const name of ["Grass conga, first run", "Grass conga, next runs"]) for (const hp of [10_866_240, 14_192_640]) {
+    const { session, steps } = play(await start(named(name), false, hp), named(name));
+    assert.deepEqual(session.enemies.filter((e) => !e.fainted).map((e) => e.label), [], `${name}, ${hp}`);
+    assert.deepEqual(steps.filter((s) => s.status === "skipped" && !s.over), []);
+  }
+});
+
+test("the finder moves on from an enemy that is down", { skip }, async () => {
+  const session = await start(named("Grass conga, next runs"));
+  const order = replayRotation(kit!.engine, session, findSteps(kit!.engine, { session, maxActions: 9 }, { beamWidth: 15, tries: 400 }));
+  assert.deepEqual(order.steps.filter((s) => s.status === "skipped"), []);
+  assert.ok(order.session.enemies.filter((e) => e.fainted).length >= 1);
 });
 
 test("the finder's order can be sent to a worker, replays completely and beats nothing-but-setup", { skip }, async () => {
