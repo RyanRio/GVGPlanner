@@ -38,14 +38,17 @@ const SETUP_TICKETS = 1;
  * What a run is ranked by. One made for prepared enemies counts with the ticket its setup run costs, or on fresh enemies without it,
  * whichever is more per ticket.
  */
-export function rankedRun(run: Pick<MaxRun, "total" | "figures" | "fresh">, tickets: number): { total: number; tickets: number; figures: readonly EnemyFigure[]; setup: "none" | "counted" | "skipped" } {
+export function rankedRun(run: Pick<MaxRun, "total" | "figures"> & { fresh: Pick<MaxRun, "total" | "figures"> | null }, tickets: number): { total: number; tickets: number; figures: readonly EnemyFigure[]; setup: "none" | "counted" | "skipped" } {
   const prepared = { total: run.total, tickets: tickets + (run.fresh ? SETUP_TICKETS : 0), figures: run.figures };
   if (!run.fresh) return { ...prepared, setup: "none" };
-  return run.fresh.total / tickets >= prepared.total / prepared.tickets ? { ...run.fresh, tickets, setup: "skipped" } : { ...prepared, setup: "counted" };
+  return run.fresh.total / tickets >= prepared.total / prepared.tickets ? { total: run.fresh.total, figures: run.fresh.figures, tickets, setup: "skipped" } : { ...prepared, setup: "counted" };
 }
 
 /** Whether it is made for enemies an earlier run prepared, with a figure for fresh enemies next to it. */
 export const afterSetup = (r: MaxResult | undefined) => Boolean(r && "fresh" in r && r.fresh);
+
+/** Whether to look at it with its setup when nobody chose: whichever does more, and without one when that changes nothing. */
+export const setupPays = (run: Pick<MaxRun, "total"> & { fresh: Pick<MaxRun, "total"> | null }) => Boolean(run.fresh && run.total > run.fresh.total * 1.001);
 
 /** `jobs` must keep its identity while nothing changed. Results appear one by one. */
 export function useMaxRuns(jobs: readonly MaxJob[]): ReadonlyMap<string, MaxResult> {
