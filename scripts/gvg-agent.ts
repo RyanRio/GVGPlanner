@@ -44,6 +44,10 @@ NEXT BATTLE  (preview; add --apply to save)
                                          statsFrom until the datamine is imported. The current challenge stays
                                          current.
 
+OTHER GYMS' RECORDS  (preview; add --apply to save)
+  records-import <file.json>             other gyms' clears (docs/CLEAR-RECORDS.md). A battle the same gym already has
+                                         a record of is replaced.
+
 PLAN WRITES  (preview; add --apply to save)
   tickets [--release all|daily|auto] [--per-day N | --no-per-day] [--member M]
                                          when tickets arrive (all 30 on day 1, 12 then 3 a day, or by event
@@ -757,6 +761,34 @@ try {
         );
         if (r.error) throw new Error(`Saving entries failed (re-run to retry; it is idempotent): ${r.error.message}`);
       }
+      console.log(`\nSaved to ${target}.`);
+      break;
+    }
+    case "records-import": {
+      const file = positional[0];
+      if (!file) throw new Error("Usage: records-import <file.json> [--apply]");
+      const lib = await import("../src/lib/clear-records");
+      const store = await import("../src/lib/clear-records-data");
+      const [challenges, saved] = await Promise.all([data.fetchChallengeList(), store.fetchClearRecords()]);
+      if (!saved) throw new Error("No records table in this database. Apply migration 20261225045448_gym_clear_records.sql first.");
+      const { records, problems } = lib.parseRecordFile(JSON.parse(await readFile(path.resolve(file), "utf8")), challenges, (id) => catalog.has(id));
+      const existing = new Map(saved.map((r) => [lib.recordKey(r), r]));
+      const content = (r: import("../src/lib/clear-records").RecordInput) => JSON.stringify([r.cleared, r.gear.move, r.gear.sync, r.gear.seen, r.video, r.note,
+        r.runs.map((x) => [x.tickets, x.purpose, x.team, x.damage && [x.damage.center, x.damage.left, x.damage.right], x.score, x.rotation, x.note])]);
+      const changed = records.filter((r) => { const old = existing.get(lib.recordKey(r)); return !old || content(old) !== content(r); });
+      for (const p of problems) console.log(`! ${p}`);
+      for (const r of changed) {
+        const c = challenges.find((x) => x.id === r.challengeId)!;
+        console.log(`${existing.has(lib.recordKey(r)) ? "UPDATE" : "NEW"} ${c.name} · ${c.leaders.find((l) => l.slotNumber === r.leaderSlot)?.leaderName} C${r.circuit} · ${r.gym} · ${r.cleared ? "cleared" : r.cleared === null ? "partly seen" : "not cleared"}, ${lib.recordTickets(r) ?? "?"} tickets · ${lib.gearText(r.gear)}`);
+        for (const x of r.runs) console.log(`   ${x.tickets ?? "?"}t ${x.purpose}: ${x.team.map(pairLabel).join(" / ") || "team unknown"}`);
+      }
+      console.log(`\n${changed.length} to save, ${records.length - changed.length} unchanged, ${problems.length} left out.`);
+      if (!changed.length) break;
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      await store.importClearRecords(changed);
       console.log(`\nSaved to ${target}.`);
       break;
     }

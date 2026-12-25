@@ -32,12 +32,12 @@ export function TeamPreview({
 }) {
   return team.length ? (
     <span className="battle-team-strip" aria-label="Assigned team">
-      {team.map((id) => {
+      {team.map((id, i) => {
         const pair = catalog.byId.get(id);
         return pair ? (
-          <PairPortrait key={id} pair={pair} />
+          <PairPortrait key={`${id}:${i}`} pair={pair} />
         ) : (
-          <span key={id} title={id}>
+          <span key={`${id}:${i}`} className="pair-portrait-fallback" title={id}>
             ?
           </span>
         );

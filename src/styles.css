@@ -1631,3 +1631,30 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
   .roster-search { grid-column: 1 / -1; }
   .roster-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Records: other gyms' clears ---------- */
+.record-challenge { max-width: 340px; margin-top: 12px; }
+.record-table { min-width: 860px; }
+.record-table th small { display: block; font-weight: 400; font-size: 0.74rem; }
+.record-table :is(td, tbody th) { padding: 4px 6px; }
+.record-cell { display: grid; width: 100%; min-height: 44px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.record-cell:hover { background: var(--surface-3); }
+.record-cell.on { background: var(--accent-soft); border-color: var(--accent); }
+.record-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start; }
+.record-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.record-card.ours { background: var(--surface-2); }
+.record-card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.record-card h3 { margin: 0; }
+.record-runs { display: grid; gap: 12px; margin: 12px 0; padding: 0; list-style: none; }
+.record-runs li { display: grid; gap: 4px; }
+.record-runs li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.record-runs small { color: var(--muted); }
+.record-rotation { white-space: pre-wrap; }
+.record-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 12px 0; }
+.record-form.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.record-form .span, .record-check { grid-column: 1 / -1; }
+.record-check { display: flex; align-items: center; gap: 8px; }
+.record-check input { width: auto; flex: none; }
+.record-run-form { min-width: 0; margin: 0 0 12px; padding: 4px 12px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.record-team { display: grid; gap: 8px; }
+.record-dialog .button-row { margin-top: 12px; }
