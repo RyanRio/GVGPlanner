@@ -104,14 +104,14 @@ test("the grass conga brings everyone down in circuits 5 and 6 too", { skip }, a
 
 test("the finder moves on from an enemy that is down", { skip }, async () => {
   const session = await start(named("Grass conga, next runs"));
-  const order = replayRotation(kit!.engine, session, findSteps(kit!.engine, { session, maxActions: 9 }, { beamWidth: 15, tries: 400 }));
+  const order = replayRotation(kit!.engine, session, findSteps(kit!, { session, maxActions: 9 }, { beamWidth: 15, tries: 400 }));
   assert.deepEqual(order.steps.filter((s) => s.status === "skipped"), []);
   assert.ok(order.session.enemies.filter((e) => e.fainted).length >= 1);
 });
 
 test("the finder's order can be sent to a worker, replays completely and beats nothing-but-setup", { skip }, async () => {
   const session = structuredClone(await start(named("Grass conga, first run")));
-  const steps = findSteps(kit!.engine, { session, maxActions: 6 }, { beamWidth: 10, tries: 200 });
+  const steps = findSteps(kit!, { session, maxActions: 6 }, { beamWidth: 10, tries: 200 });
   assert.ok(steps.length > 0 && steps.length <= 6);
   const replayed = replayRotation(kit!.engine, session, structuredClone(steps));
   assert.deepEqual(replayed.steps.filter((s) => s.status === "skipped"), []);
@@ -126,19 +126,23 @@ test("the finder with grids does more than the order alone, and its order replay
     assert.deepEqual(replayed.steps.filter((s) => s.status === "skipped"), []);
     return damageDealt(replayed.session).total.mean;
   };
-  const found = findWithGrids(kit!.engine, setup, 6, 1, { ...effort, rounds: 2, gridTries: 60 });
+  const found = findWithGrids(kit!, setup, 6, 1, { ...effort, rounds: 2, gridTries: 60 });
   const builds = setup.builds.map((b, i) => ({ ...(b as object), selectedGridCellIds: found.grids![i]! })) as unknown as typeof setup.builds;
   const best = total(startFrom(kit!.engine, { ...setup, builds }), found.steps);
   assert.ok(Math.abs(best / found.total - 1) < 0.001, `${best} ${found.total}`);
-  assert.ok(best > total(session, findSteps(kit!.engine, { session, maxActions: 6 }, effort)));
+  assert.ok(best > total(session, findSteps(kit!, { session, maxActions: 6 }, effort)));
 });
 
 test("an order for more tickets keeps its MP refreshes and field times when it is played", { skip }, async () => {
   assert.deepEqual([1, 2, 3].map(usualActions), [9, 18, 27]);
   const conga = named("Grass conga, first run");
   const rock: Rotation = { ...conga, pairIds: ["258|0500", "237|0058", "002|0095|2"], recipe: { ...conga.recipe, builds: [] } };
-  const setup = (await prepare(rock, true, 200_000_000, "Rock")).setup;
-  const found = findWithGrids(kit!.engine, setup, 20, 1, { beamWidth: 3, tries: 150, rounds: 0, gridTries: 20 });
+  const { setup, session } = await prepare(rock, true, 200_000_000, "Rock");
+  // Rock-Hard Bond! makes Brock's next move free, which the finder counts.
+  const bond = session.actions.find((a) => a.label === "Rock-Hard Bond!")!;
+  assert.deepEqual(kit!.gaugeGain(session, bond), { slots: 0, freeNext: [bond.actorPairId] });
+  // A seed whose order counts on a refresh; many don't need one.
+  const found = findWithGrids(kit!, setup, 20, 3, { beamWidth: 3, tries: 150, rounds: 0, gridTries: 20 });
   assert.ok(found.steps.some((s) => s.kind === "action" && s.selected.length), "counts on a refresh");
   const builds = setup.builds.map((b, i) => ({ ...(b as object), selectedGridCellIds: found.grids![i]! })) as unknown as typeof setup.builds;
   const played = replayRotation(kit!.engine, startFrom(kit!.engine, { ...setup, builds }), found.steps);

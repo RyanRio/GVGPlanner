@@ -13,13 +13,13 @@ const json = (file: string) => JSON.parse(readFileSync(join(dataDir, file), "utf
 
 export async function testKit(): Promise<BattleKit> {
   const mod = (file: string) => import(pathToFileURL(join(root!, "src", file)).href);
-  const parts = await Promise.all(["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "battle-session", "proc-chance"].map((f) => mod(`engine/${f}.ts`)).concat(mod("search/rotation-search.ts"), mod("search/rotation-builds.ts")));
+  const parts = await Promise.all(["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "battle-session", "proc-chance"].map((f) => mod(`engine/${f}.ts`)).concat(mod("search/rotation-search.ts"), mod("search/rotation-builds.ts"), mod("search/gauge-gain.ts")));
   const engine = Object.assign({ available: true }, ...parts.map((p) => ({ ...p })));
   const index = json("index.json") as EngineIndexPair[];
   const raw = json("mechanics.json");
+  const mechanics = { passives: engine.resolvePassiveMechanics(raw.passives), gridAbilities: new Map(raw.gridAbilities.map((g: { abilityId: string; mechanic: unknown }) => [g.abilityId, g.mechanic])) };
   return {
-    engine, index, manifest: json("manifest.json"),
-    mechanics: { passives: engine.resolvePassiveMechanics(raw.passives), gridAbilities: new Map(raw.gridAbilities.map((g: { abilityId: string; mechanic: unknown }) => [g.abilityId, g.mechanic])) },
+    engine, index, manifest: json("manifest.json"), mechanics, gaugeGain: engine.gaugeGains(mechanics, raw.passives),
     passiveNames: new Map(), passiveTexts: new Map(), gridMechanics: new Map(),
     crosswalk: (ids) => buildPairCrosswalk(ids, index),
     loadPair: async (id) => json(`pairs/${id}.json`) as EnginePair,

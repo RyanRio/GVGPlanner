@@ -3,9 +3,9 @@ import { findSteps, findWithGrids, type FinderQuery, type FinderReply } from "./
 
 self.onmessage = async ({ data }: MessageEvent<FinderQuery>) => {
   try {
-    const { engine, mechanics } = await loadBattleKit();
-    const found = "setup" in data ? findWithGrids(engine, { ...data.setup, lookup: mechanics }, data.maxActions, data.seed)
-      : { steps: findSteps(engine, data), grids: null, total: 0 };
+    const kit = await loadBattleKit();
+    const found = "setup" in data ? findWithGrids(kit, { ...data.setup, lookup: kit.mechanics }, data.maxActions, data.seed)
+      : { steps: findSteps(kit, data), grids: null, total: 0 };
     self.postMessage({ found } satisfies FinderReply);
   } catch (e) {
     self.postMessage({ error: e instanceof Error ? e.message : String(e) } satisfies FinderReply);
