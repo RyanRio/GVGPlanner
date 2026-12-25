@@ -770,7 +770,7 @@ try {
       const lib = await import("../src/lib/clear-records");
       const store = await import("../src/lib/clear-records-data");
       const [challenges, saved] = await Promise.all([data.fetchChallengeList(), store.fetchClearRecords()]);
-      if (!saved) throw new Error("No records table in this database. Apply migration 20261225050000_gym_clear_records.sql first.");
+      if (!saved) throw new Error("No records table in this database. Apply migration 20261225045448_gym_clear_records.sql first.");
       const { records, problems } = lib.parseRecordFile(JSON.parse(await readFile(path.resolve(file), "utf8")), challenges, (id) => catalog.has(id));
       const existing = new Map(saved.map((r) => [lib.recordKey(r), r]));
       const content = (r: import("../src/lib/clear-records").RecordInput) => JSON.stringify([r.cleared, r.gear.move, r.gear.sync, r.gear.seen, r.video, r.note,
