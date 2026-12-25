@@ -10,7 +10,7 @@ import { loadBattleKit, startFrom } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
 import { guestSnapshot } from "./lib/guest";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
-import { damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
+import { afterSetup, damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { OpenBuild } from "./lib/battle-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
@@ -37,7 +37,6 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
-const list = new Intl.ListFormat("en-US");
 const isRun = (r: MaxResult | undefined): r is MaxRun => Boolean(r && "session" in r);
 const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.enemies.length - 1) : 0);
 const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skipped" && !s.over).length;
@@ -195,7 +194,7 @@ function Verdict({ entry, result }: { entry: RotationEntry; result: (run: Rotati
   const runs = entry.runs.map(result);
   if (!runs.every(isRun)) return null;
   const { kind, text } = clearVerdict(runs.map((r) => r.figures));
-  return <span className={`clear-badge verdict-${kind}`}>{text}</span>;
+  return <span className={`clear-badge verdict-${kind}`}>{text}{runs.some(afterSetup) && " after setup"}</span>;
 }
 
 function NeutralNote({ entry, leaderType }: { entry: RotationEntry; leaderType: string }) {
@@ -203,14 +202,15 @@ function NeutralNote({ entry, leaderType }: { entry: RotationEntry; leaderType: 
   return <small>{isNeutral(entry, leaderType) ? "neutral damage" : "supereffective"}</small>;
 }
 
-/** A shared run that was changed. */
+/** A shared run was changed on the site, which keeps its note. A new version with a note of its own has nothing to explain. */
+const isEdited = ({ shared, versions: [, before] }: RotationRunSource) => Boolean(shared && before && (before.recipe?.shared?.note ?? shared.note) === shared.note);
 const editedText = (saved: SavedSimulation) => `Edited ${new Date(saved.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 
 /** What the run needs beforehand, and what keeps its figure from being certain. */
-function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string; luck: string; untried: boolean; skipped: number } {
-  const needs = runNeeds(run.enemySetup, leaderType, source.shared?.run === "next");
+function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string[]; luck: string; untried: boolean; skipped: number } {
+  const needs = runNeeds(run.enemySetup, leaderType, { afterFirstRun: source.shared?.run === "next", freshShare: run.fresh && run.total ? run.fresh.total / run.total : 0 });
   const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
-  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs: needs.length ? `Needs ${list.format(needs)}` : "", untried: run.found, skipped: skippedSteps(run) };
+  return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs, untried: run.found, skipped: skippedSteps(run) };
 }
 
 function RotationRow({ entry, damage, result, most, leader, leaderType, catalog, folders }: {
@@ -220,7 +220,7 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog,
   return (
     <>
       <span className="rotation-title"><strong>{entry.name}</strong>{leader && <small>{leader}</small>}<NeutralNote entry={entry} leaderType={leaderType} /><Verdict entry={entry} result={result} />{folders.map((f) => <span key={f} className="badge">{f}</span>)}</span>
-      <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket</small></span>
+      <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket{entry.runs.some((r) => afterSetup(result(r))) && ", after setup"}</small></span>
       {entry.runs.map((source) => {
         const run = result(source);
         const width = (n: number) => ({ width: `${(n / source.tickets / most) * 100}%` });
@@ -232,9 +232,10 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog,
               <span className="rotation-figures">
                 <span className="rot-row-bar">{isRun(run) && <><span className="center" style={width(run.center)} />{run.sides > 0 && <span className="sides" style={width(run.sides)} />}</>}</span>
                 {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
-                {notes?.needs && <small>{notes.needs}</small>}
+                {isRun(run) && run.fresh && <small>{formatDamage(run.total)} in all after setup · {formatDamage(run.fresh.total)} against fresh enemies</small>}
+                {notes?.needs.map((n) => <small key={n}>{n}</small>)}
                 {notes?.luck && <small>{notes.luck}</small>}
-                {source.shared && source.versions.length > 1 && <small>{editedText(source.saved)}</small>}
+                {isEdited(source) && <small>{editedText(source.saved)}</small>}
                 {notes?.untried && <small>Not tried in game yet</small>}
                 {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
               </span>
@@ -309,6 +310,13 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
       )}
       {!run ? <p className="helper">Working out the damage…</p> : !isRun(run) ? <p className="warning">{run.error}</p> : (
         <>
+          {run.fresh && (
+            <dl className="rot-setup">
+              {([["After setup", run], ["Fresh enemies", run.fresh]] as const).map(([label, { total, figures }]) => (
+                <div key={label}><dt>{label}</dt><dd>{formatDamage(total)}</dd><dd className="helper">{clearVerdict([figures]).text}</dd></div>
+              ))}
+            </dl>
+          )}
           <div className="rot-enemies">
             {run.health.map((e) => (
               <article key={e.id} className="rot-enemy">
@@ -317,12 +325,12 @@ function RotationDetail({ entry, startRun, result, leaderName, leaderType, circu
             ))}
           </div>
           <ul className="rotation-conditions">
-            {notes!.needs && <li>{notes!.needs}.</li>}
+            {notes!.needs.map((n) => <li key={n}>{n}.</li>)}
             {notes!.luck && <li>{notes!.luck}.</li>}
             {source.shared?.run === "next" && <li>Shown with the enemies at full health, so the damage of the run before isn't taken off.</li>}
             {unneeded(run) > 0 && <li>Every enemy is down before the last {count(unneeded(run), "step")}, so {unneeded(run) === 1 ? "it isn't" : "they aren't"} counted.</li>}
             {notes!.untried && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(run), "action")}.</li>}
-            {source.shared && source.versions.length > 1 && <li>{editedText(saved)}, so it can differ from what its note says.</li>}
+            {isEdited(source) && <li>{editedText(saved)}, so it can differ from what its note says.</li>}
             {source.shared?.note && <li>{source.shared.note}</li>}
             {run.details.unmodelled.length > 0 && <li>Some enemy effects aren't counted, so real damage may be lower.</li>}
             {run.notes.map((n) => <li key={n}>{n}</li>)}

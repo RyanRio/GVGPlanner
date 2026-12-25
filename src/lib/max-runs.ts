@@ -31,6 +31,9 @@ function resultsFor({ battles, access }: MaxContext): Map<string, MaxResult> {
   return results;
 }
 
+/** Whether its figure is for enemies an earlier run prepared, with one for fresh enemies next to it. */
+export const afterSetup = (r: MaxResult | undefined) => Boolean(r && "fresh" in r && r.fresh);
+
 /** `jobs` must keep its identity while nothing changed. Results appear one by one. */
 export function useMaxRuns(jobs: readonly MaxJob[]): ReadonlyMap<string, MaxResult> {
   const [results, setResults] = useState<ReadonlyMap<string, MaxResult>>(new Map());

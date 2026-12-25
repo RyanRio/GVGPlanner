@@ -105,6 +105,16 @@ test("battle rules: each clause of the rule label maps, and an unknown clause st
   assert.equal(mapBattleRule("Zero damage"), null);
 });
 
+test("conditions an earlier run left are on the enemy from the start, unless it can't have them", () => {
+  const left = (conditions: string[], passives: string[] = []) => enemyFromUnit({ ...unit, passives, adjustments: [] }, { conditions });
+  assert.deepEqual(left(["badly poisoned", "Paralyzed", "Confused", "Tickled"]).enemy.conditions, ["Badly Poisoned", "Confused"]); // one status condition at a time
+  const immune = left(["Badly Poisoned"], ["Antitoxin"]);
+  assert.equal(immune.enemy.conditions, undefined);
+  assert.ok(immune.assumptions.some((x) => /Badly Poisoned was entered but this enemy cannot have it/.test(x)));
+  // BattlePlanner checks the rule against the conditions itself, so it stays.
+  assert.deepEqual(enemyFromUnit({ ...unit, passives: [] }, { conditions: ["Paralyzed"] }, { rule: "Zero damage when unaffected", units: [] }).enemy.damageRules, [{ kind: "no-damage-unless-affected" }]);
+});
+
 test("the unaffected rule zeroes damage until the user states the enemy is affected", () => {
   const rule = "Zero damage when unaffected; Normal or supereffective only";
   const run = (affected: boolean) => enemyFromUnit({ ...unit, passives: [] }, { affected }, { rule, units: [] });

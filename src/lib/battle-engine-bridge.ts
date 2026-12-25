@@ -143,6 +143,8 @@ export interface BridgedEnemy {
   statReductionMitigations?: Partial<Record<"defense" | "specialDefense", number>>;
   damageRules?: BridgedDamageRule[];
   statDropImmunities?: BridgedStat[];
+  /** Status conditions and interferences from the start. */
+  conditions?: string[];
   /** Lower case, as BattlePlanner compares them. */
   conditionImmunities?: string[];
   /** Recorded only (BattlePlanner has no enemy HP model): shows which pairs get past it. */
@@ -159,8 +161,21 @@ export interface EnemySetupState {
   otherRebuffs?: Readonly<Record<number, number>>;
   /** The enemy has a status condition or interference throughout: lifts the "zero damage when unaffected" rule. */
   affected?: boolean;
+  /** Status conditions and interferences an earlier run left (`ENEMY_CONDITIONS`), at most one of them a status condition. */
+  conditions?: readonly string[];
   /** The attack has the cheer of a player who went before: +50% power, added to the other boosts. */
   cheer?: boolean;
+}
+
+/** What an enemy can still have from an earlier run, as BattlePlanner names it. It keeps only one status condition at a time. */
+const STATUS_CONDITIONS = ["Poisoned", "Badly Poisoned", "Burned", "Paralyzed", "Asleep", "Frozen"];
+export const ENEMY_CONDITIONS: readonly string[] = [...STATUS_CONDITIONS, "Confused", "Trapped", "Restrained"];
+
+/** The conditions of a stored setup: known ones, once each, and only the first status condition. */
+export function readConditions(raw: unknown): string[] {
+  const named = (Array.isArray(raw) ? raw : []).flatMap((c) => ENEMY_CONDITIONS.find((known) => known.toLowerCase() === String(c).trim().toLowerCase()) ?? []);
+  const status = named.find((c) => STATUS_CONDITIONS.includes(c));
+  return [...new Set(named)].filter((c) => c === status || !STATUS_CONDITIONS.includes(c));
 }
 
 export type ProtectionKey = "critical-protection" | "damage-reduction-passives" | "damage-reduction-fields" | "enduring" | "miss";
@@ -339,6 +354,12 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
       setupNotes.push(`${label} ${signed(enemy[key])} was entered but this enemy's ${label} cannot be lowered: calculated at 0.`);
       enemy[key] = 0;
     }
+  const conditions = readConditions(setup.conditions), left = conditions.filter((c) => !enemy.conditionImmunities?.includes(c.toLowerCase()));
+  if (left.length) {
+    enemy.conditions = left;
+    setupNotes.push(`${left.join(" and ")} from the start, as entered.`);
+  }
+  for (const c of conditions) if (!left.includes(c)) setupNotes.push(`${c} was entered but this enemy cannot have it: left out.`);
   const rule = battle?.rule?.trim();
   for (const clause of rule && !/^no rules?$/i.test(rule) ? rule.split(";").map((c) => c.trim()).filter(Boolean) : []) {
     const mapped = mapBattleRule(clause);

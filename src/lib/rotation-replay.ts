@@ -11,7 +11,7 @@
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
 import { allDown, faintLuck, isFaintPick, isGamble, readTurn, healthOf, settleTurn, startHealth, type FaintCall } from "./enemy-health";
-import type { EnemySetupState } from "./battle-engine-bridge";
+import { readConditions, type EnemySetupState } from "./battle-engine-bridge";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
   "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
@@ -271,8 +271,9 @@ export function readRotationStart(reference: unknown): RotationStart | null {
   const e = raw as Record<string, unknown>;
   const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
   const other = Object.entries((e.otherRebuffs ?? {}) as Record<string, unknown>).filter(([type, r]) => /^\d+$/.test(type) && [1, 2, 3].includes(r as number)) as [string, number][];
+  const conditions = readConditions(e.conditions);
   return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true, ...(e.cheer === true ? { cheer: true } : {}),
-    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}) } };
+    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}) } };
 }
 
 /**

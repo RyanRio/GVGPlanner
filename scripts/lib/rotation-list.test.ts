@@ -133,8 +133,11 @@ test("the gym's version of a shared run is what gets played", { skip }, async ()
 test("what a run needs is said in words", () => {
   assert.deepEqual(runNeeds({}, "Grass"), []);
   assert.deepEqual(runNeeds({ cheer: true, defenseRank: -6, rebuffRanks: 3, affected: true }, "Grass"),
-    ["a cheer (+50% power)", "Def at −6 from an earlier run", "a −3 Grass rebuff from an earlier run", "a status condition or interference on the enemies"]);
-  assert.deepEqual(runNeeds({ otherRebuffs: { 4: 2 } }, "Grass", true), ["a −2 Electric rebuff from the first run"]);
+    ["Needs a cheer (+50% power)", "Needs a setup run first, usually 1 ticket, that leaves the enemies with Def −6, a −3 Grass rebuff, and a status condition or interference"]);
+  assert.deepEqual(runNeeds({ otherRebuffs: { 4: 2 } }, "Grass", { afterFirstRun: true }), ["Needs the enemies as the first run leaves them: with a −2 Electric rebuff"]);
+  assert.deepEqual(runNeeds({ specialDefenseRank: -6, affected: true, conditions: ["Paralyzed"] }, "Grass", { freshShare: 0.8 }),
+    ["Does more after a setup run, usually 1 ticket, that leaves the enemies paralyzed, with Sp. Def −6"]);
+  assert.deepEqual(runNeeds({ conditions: ["Paralyzed"] }, "Grass", { freshShare: 1 }), ["Made for enemies that a setup run left paralyzed, but does as much here without one"]);
 });
 
 test("runs to clear follow the slowest enemy, and a chain repeats its last run", () => {
@@ -172,6 +175,22 @@ test("a shared rotation plays completely at full investment, and more with a che
   assert.equal(damageOf(conga(), (r) => (r.key === first!.key ? run : later)), (run.total + later.total) / 2);
   assert.equal(damageOf(conga(), (r) => (r.key === first!.key ? run : undefined)), undefined);
   assert.equal(damageOf(conga(), () => ({ error: "x" })), null);
+});
+
+test("a run made for prepared enemies also says what it does on fresh ones", { skip }, async () => {
+  const [first, next] = conga().runs, ctx = context({ circuit: 9 });
+  const plain = await playAtMax(first!, ctx, kit!), after = await playAtMax(next!, ctx, kit!);
+  assert.deepEqual([plain.fresh, after.fresh], [null, null]);
+  const enemySetup = { defenseRank: -6, specialDefenseRank: -6, rebuffRanks: 2, conditions: ["Badly Poisoned"] };
+  const recipe = readRecipe(JSON.parse(JSON.stringify({ ...recipeOf(plain.session, enemySetup), steps: plain.played })))!;
+  assert.deepEqual(recipe.enemySetup.conditions, ["Badly Poisoned"]);
+  const run = await playAtMax({ ...first!, saved: saved({ recipe }) }, ctx, kit!);
+  assert.ok(run.session.initialEnemies.every((e) => e.conditions.includes("Badly Poisoned") && e.specialDefenseRank === -6));
+  assert.equal(run.fresh!.total, plain.total);
+  assert.deepEqual(run.fresh!.figures, plain.figures);
+  assert.ok(run.total > plain.total * 1.05);
+  const cheered = await playAtMax({ ...first!, saved: saved({ recipe }) }, { ...ctx, cheer: true }, kit!);
+  assert.ok(cheered.fresh!.total > run.fresh!.total * 1.1);
 });
 
 test("a saved rotation keeps its steps through storage and is raised to full investment on another circuit", { skip }, async () => {

@@ -38,7 +38,7 @@ import { newTeam, TeamEditor } from "./TeamEditor";
 import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
 import { rotationsForLeader, usesTeam, type RotationPlace } from "./lib/rotation-list";
-import { damageOf, maxKey, maxJobs, useMaxRuns } from "./lib/max-runs";
+import { afterSetup, damageOf, maxKey, maxJobs, useMaxRuns } from "./lib/max-runs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import type { OpenedRotation } from "./Simulator";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -359,7 +359,7 @@ export function TeamsWorkbench({
                       onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
                       calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
                       circuit={circuit}
-                      rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.runs[0]!.key, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))) }))}
+                      rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.runs[0]!.key, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))), afterSetup: e.runs.some((r) => afterSetup(cardDamage.get(maxKey(e, r)))) }))}
                       onRotation={(line) => { setRotationPick({ line, slot }); setStep("rotations"); }}
                     />
                   ))}
@@ -459,7 +459,7 @@ function TeamCard({
   calculated: CalculatedEstimate[];
   circuit: number;
   /** `damage` per ticket at full investment; undefined while it is worked out, null when it can't be. */
-  rotations: { id: string; name: string; damage: number | null | undefined }[];
+  rotations: { id: string; name: string; damage: number | null | undefined; /** Its figure is for enemies an earlier run prepared. */ afterSetup: boolean }[];
   onRotation: (id: string) => void;
 }) {
   const [editingDamage, setEditingDamage] = useState(false);
@@ -513,7 +513,7 @@ function TeamCard({
         <div className="team-rotations">
           <small>Rotations: C{circuit} damage per ticket at full investment</small>
           {[...rotations].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1)).map((r) => (
-            <button key={r.id} type="button" onClick={() => onRotation(r.id)}><span>{r.name}</span><strong>{r.damage === undefined ? "…" : r.damage === null ? "?" : formatDamage(r.damage)}</strong></button>
+            <button key={r.id} type="button" onClick={() => onRotation(r.id)}><span>{r.name}{r.afterSetup && <small> · after setup</small>}</span><strong>{r.damage === undefined ? "…" : r.damage === null ? "?" : formatDamage(r.damage)}</strong></button>
           ))}
         </div>
       )}
