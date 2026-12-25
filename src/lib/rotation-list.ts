@@ -89,16 +89,33 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
 
 export const usesTeam = (entry: RotationEntry, team: TeamTemplate) => entry.runs.some((r) => r.team?.id === team.id || teamHasPairs(team, r.pairIds));
 
-/** What must be true before the run starts, in words. */
-export function runNeeds(setup: EnemySetupState, leaderType: string, afterFirstRun = false): string[] {
-  const from = afterFirstRun ? "from the first run" : "from an earlier run";
-  const drop = (rank: number | undefined, what: string) => (rank ? [`${what} at ${rank > 0 ? "+" : "−"}${Math.abs(rank)} ${from}`] : []);
-  const rebuff = (rank: number, type: string) => `a −${rank} ${type} rebuff ${from}`;
-  return [
-    ...(setup.cheer ? ["a cheer (+50% power)"] : []), ...drop(setup.defenseRank, "Def"), ...drop(setup.specialDefenseRank, "Sp. Def"),
-    ...(setup.rebuffRanks ? [rebuff(setup.rebuffRanks, leaderType)] : []),
+/** Whether an earlier run has to leave something on the enemies. A cheer comes from another player and leaves nothing. */
+export const isPrepared = (setup: EnemySetupState) => Boolean(setup.defenseRank || setup.specialDefenseRank || setup.rebuffRanks || setup.affected || setup.conditions?.length || Object.values(setup.otherRebuffs ?? {}).some(Boolean));
+
+/** From this share of its damage on fresh enemies, a run is worth playing without a setup run: that takes a ticket too. */
+const WORKS_FRESH = 0.75;
+/** From here a setup run makes no difference worth naming, for instance because the enemies fall either way. */
+const SAME_FRESH = 0.97;
+
+/**
+ * What must be true before the run starts, in sentences without a period. `freshShare`: how much of the damage is left against fresh
+ * enemies.
+ */
+export function runNeeds(setup: EnemySetupState, leaderType: string, { afterFirstRun = false, freshShare = 0 }: { afterFirstRun?: boolean; freshShare?: number } = {}): string[] {
+  const drop = (rank: number | undefined, what: string) => (rank ? [`${what} ${rank > 0 ? "+" : "−"}${Math.abs(rank)}`] : []);
+  const rebuff = (rank: number, type: string) => `a −${rank} ${type} rebuff`;
+  const left = [
+    ...drop(setup.defenseRank, "Def"), ...drop(setup.specialDefenseRank, "Sp. Def"), ...(setup.rebuffRanks ? [rebuff(setup.rebuffRanks, leaderType)] : []),
     ...Object.entries(setup.otherRebuffs ?? {}).filter(([, rank]) => rank).map(([type, rank]) => rebuff(rank, gearTypeName(Number(type)))),
-    ...(setup.affected ? ["a status condition or interference on the enemies"] : []),
+    ...(setup.affected && !setup.conditions?.length ? ["a status condition or interference"] : []),
+  ];
+  const and = new Intl.ListFormat("en-US");
+  const what = [and.format((setup.conditions ?? []).map((c) => c.toLowerCase())), left.length ? `with ${and.format(left)}` : ""].filter(Boolean).join(", ");
+  return [
+    ...(setup.cheer ? ["Needs a cheer (+50% power)"] : []),
+    ...(!what ? [] : [afterFirstRun ? `Needs the enemies as the first run leaves them: ${what}`
+      : freshShare >= SAME_FRESH ? `Made for enemies that a setup run left ${what}, but does as much here without one`
+      : `${freshShare >= WORKS_FRESH ? "Does more after a setup run" : "Needs a setup run first"}, usually 1 ticket, that leaves the enemies ${what}`]),
   ];
 }
 

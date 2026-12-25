@@ -5,7 +5,7 @@ import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import type { GymChallenge, PairCatalog } from "../types";
 import type { MaxContext, MaxRun } from "./max-rotation";
 import type { BuildAccess } from "./member-builds-data";
-import { damagePerTicket, type RotationEntry, type RotationRunSource } from "./rotation-list";
+import { damagePerTicket, type EnemyFigure, type RotationEntry, type RotationRunSource } from "./rotation-list";
 
 export type MaxResult = MaxRun | { error: string };
 export interface MaxJob { key: string; cacheKey: string; source: RotationRunSource; context: MaxContext }
@@ -30,6 +30,22 @@ function resultsFor({ battles, access }: MaxContext): Map<string, MaxResult> {
   byAccess.set(access, results);
   return results;
 }
+
+/** Tickets a setup run is taken to cost. */
+const SETUP_TICKETS = 1;
+
+/**
+ * What a run is ranked by. One made for prepared enemies counts with the ticket its setup run costs, or on fresh enemies without it,
+ * whichever is more per ticket.
+ */
+export function rankedRun(run: Pick<MaxRun, "total" | "figures" | "fresh">, tickets: number): { total: number; tickets: number; figures: readonly EnemyFigure[]; setup: "none" | "counted" | "skipped" } {
+  const prepared = { total: run.total, tickets: tickets + (run.fresh ? SETUP_TICKETS : 0), figures: run.figures };
+  if (!run.fresh) return { ...prepared, setup: "none" };
+  return run.fresh.total / tickets >= prepared.total / prepared.tickets ? { ...run.fresh, tickets, setup: "skipped" } : { ...prepared, setup: "counted" };
+}
+
+/** Whether it is made for enemies an earlier run prepared, with a figure for fresh enemies next to it. */
+export const afterSetup = (r: MaxResult | undefined) => Boolean(r && "fresh" in r && r.fresh);
 
 /** `jobs` must keep its identity while nothing changed. Results appear one by one. */
 export function useMaxRuns(jobs: readonly MaxJob[]): ReadonlyMap<string, MaxResult> {
@@ -70,5 +86,5 @@ export function damageOf(entry: RotationEntry, result: (run: RotationRunSource) 
   const runs = entry.runs.map((r) => ({ r, result: result(r) }));
   if (runs.some((x) => !x.result)) return undefined;
   if (runs.some((x) => "error" in x.result!)) return null;
-  return damagePerTicket(runs.map((x) => ({ total: (x.result as MaxRun).total, tickets: x.r.tickets })));
+  return damagePerTicket(runs.map((x) => rankedRun(x.result as MaxRun, x.r.tickets)));
 }

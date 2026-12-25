@@ -1206,6 +1206,7 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-title .clear-badge { align-self: center; }
 .rotation-total { display: grid; justify-items: end; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .rotation-total strong { font-size: 1.15rem; }
+.rotation-total small { max-width: 13ch; text-align: right; }
 .rotation-run { grid-column: 1 / -1; display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: start; gap: 12px; }
 .rotation-team { display: grid; gap: 2px; }
 .rotation-figures { display: grid; gap: 3px; padding-top: 6px; }
@@ -1219,6 +1220,11 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-build summary { cursor: pointer; }
 .rotation-build details[open] > summary { margin-bottom: 10px; }
 .rotation-conditions { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
+.rot-setup { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.rot-setup > div { flex: 1 1 150px; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.rot-setup dt { color: var(--ink-2); font-size: 0.86rem; }
+.rot-setup dd { margin: 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rot-setup dd.helper { font-size: 0.8rem; font-weight: 400; }
 .rotation-conditions:empty { display: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .timeline { display: grid; gap: 12px; }

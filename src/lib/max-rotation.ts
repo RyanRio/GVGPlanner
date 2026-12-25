@@ -10,7 +10,7 @@ import type { EnemySetupState } from "./battle-engine-bridge";
 import { healthOf, startHealth, type EnemyHealth } from "./enemy-health";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
-import type { EnemyFigure, RotationRunSource } from "./rotation-list";
+import { isPrepared, type EnemyFigure, type RotationRunSource } from "./rotation-list";
 import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
 import { fetchSimulation, type SavedSimulation } from "./simulations-data";
 import type { TeamTemplate, TicketCount } from "./team-planning";
@@ -34,6 +34,8 @@ export interface MaxRun extends RotationRun {
   details: SimulationDetails;
   enemySetup: EnemySetupState;
   figures: EnemyFigure[];
+  /** The same steps against enemies nobody attacked before; null for a run made for those, or for one after a first run. */
+  fresh: { total: number; figures: EnemyFigure[] } | null;
   /** What the enemies have left at the end. */
   health: EnemyHealth[];
   /** The steps as they are in the rotation; `steps` says how each went. */
@@ -107,24 +109,33 @@ export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team:
   return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets, opponentCount), setup }), gear: gearChoiceText(choice) };
 }
 
-export async function playAtMax(source: RotationRunSource, ctx: MaxContext, loadedKit?: BattleKit): Promise<MaxRun> {
-  const kit = loadedKit ?? await loadBattleKit();
-  const recipe = await savedRecipe(source.saved, ctx);
-  const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
-  const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
-  const { session: start, setup: _, gear, ...details } = await startAtMax(kit, slots, source.team, setup, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
-  const { steps } = recipe;
+/** Plays the steps from a start and says what every enemy took. */
+function playFrom(kit: BattleKit, start: BattleSession, steps: readonly RotationStep[]) {
   const replay = replayRotation(kit.engine, start, steps, { delaySync: true });
   const dealt = damageDealt(replay.session);
   const run = summarizeRun(replay, steps, dealt);
   const full: Record<string, number> = {};
   for (const turn of replay.session.history) for (const [id, damage] of Object.entries(turnDamage(turn))) full[id] = (full[id] ?? 0) + damage;
   const health = healthOf(replay.session).at(-1)?.health ?? startHealth(replay.session);
+  const figures = run.enemies.map((e): EnemyFigure => ({ label: e.label, mean: e.mean, maxHp: e.maxHp,
+    // One that is counted as down, or is in most cases, gets no more damage, although its average may be just short of its HP.
+    full: Math.max(full[e.id] ?? 0, isDown(health.find((h) => h.id === e.id)) ? e.maxHp ?? 0 : 0), min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 }));
+  return { replay, run, figures, health };
+}
+
+export async function playAtMax(source: RotationRunSource, ctx: MaxContext, loadedKit?: BattleKit): Promise<MaxRun> {
+  const kit = loadedKit ?? await loadBattleKit();
+  const recipe = await savedRecipe(source.saved, ctx);
+  const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
+  const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
+  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
+  const { session, setup: _, gear, ...details } = await start(setup);
+  const { steps } = recipe;
+  const { replay, run, figures, health } = playFrom(kit, session, steps);
+  const fresh = isPrepared(setup) && source.shared?.run !== "next" ? playFrom(kit, (await start(setup.cheer ? { cheer: true } : {})).session, steps) : null;
   return {
     ...run, kit, health, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe.found, rows: recipe.rows ?? null,
-    figures: run.enemies.map((e) => ({ label: e.label, mean: e.mean, maxHp: e.maxHp, 
-      // One that is counted as down, or is in most cases, gets no more damage, although its average may be just short of its HP.
-      full: Math.max(full[e.id] ?? 0, isDown(health.find((h) => h.id === e.id)) ? e.maxHp ?? 0 : 0), min: dealt.perEnemy[e.id]?.min ?? 0, p25: dealt.perEnemy[e.id]?.p25 ?? 0 })),
+    figures, fresh: fresh && { total: fresh.run.total, figures: fresh.figures },
     notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
   };
 }

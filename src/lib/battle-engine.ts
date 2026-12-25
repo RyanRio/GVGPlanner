@@ -248,7 +248,7 @@ export async function runDamageCheck(input: DamageCheckInput): Promise<DamageChe
   let state: EngineBattleState = { ...engine.initialBattleState(builds.map((b) => b.pair.id)), opponentsOnField: 3, syncBuffRanks };
   state = engine.applyTeamEntryMechanics(state,
     builds.map((b) => ({ pairId: b.pair.id, themes: b.pair.teamSkills.map((s) => s.theme), mechanics: [...(byPair.get(b.pair.id) ?? [])] })),
-    [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: engine.enemyStatRanks(enemy), conditions: [],
+    [{ targetId: "enemy", weaknessTypeId, typeRebuffRanks: enemy.typeRebuffRanks, statRanks: engine.enemyStatRanks(enemy), conditions: enemy.conditions ?? [],
       statDropImmunities: enemy.statDropImmunities, conditionImmunities: enemy.conditionImmunities }]);
   if (fields.length) state = { ...state, fields: fieldsWith((state.fields ?? []) as Array<{ kind: string }>, fields) };
   const context = { builds: builds as [unknown, unknown, unknown], mechanics: kit.mechanics, enemy, weaknessTypeId, opponentCount: 3 as const, targetId: "enemy" };
@@ -378,7 +378,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const sideOverrides = sideEnemy ? {
     defenseRank: sideEnemy.defenseRank, specialDefenseRank: sideEnemy.specialDefenseRank, damageReductions: sideEnemy.damageReductions,
     statReductionMitigations: sideEnemy.statReductionMitigations,
-    statDropImmunities: sideEnemy.statDropImmunities, conditionImmunities: sideEnemy.conditionImmunities,
+    statDropImmunities: sideEnemy.statDropImmunities, conditionImmunities: sideEnemy.conditionImmunities, conditions: sideEnemy.conditions ?? [],
     criticalProtection: sideEnemy.criticalProtection, enduring: sideEnemy.enduring, canMakeMovesMiss: sideEnemy.canMakeMovesMiss,
   } : undefined;
   const setup: SessionSetup = {
