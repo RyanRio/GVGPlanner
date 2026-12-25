@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { allCommands } from "../src/commands.mjs";
 import { createHandler } from "../src/handler.mjs";
-import { createRotationFlow, filledFolders, rotationEntries, rotationMenu, rotationMessages, writeRotations } from "../src/rotations.mjs";
+import { createRotationFlow, filledFolders, readSeconds, rotationEntries, rotationMenu, rotationMessages, writeRotations } from "../src/rotations.mjs";
 
 const sql = readFileSync(new URL("../../supabase/migrations/20261224070000_shared_rotations.sql", import.meta.url), "utf8");
 const starters = JSON.parse(sql.split("$rotations$")[1]).map((r, i) => ({ id: `s${i}`, leaderSlot: null, name: r.name, pairIds: r.pairIds, tickets: r.tickets, createdAt: "2026-12-23T00:00:00Z", recipe: r.recipe }));
@@ -85,6 +85,41 @@ test("picking shows it privately, the button posts it, and it is written once", 
   await flow.component(gone, { context });
   assert.match(gone.sent[0].edit.content, /Pick a folder/);
   await assert.rejects(flow.component(interaction("gvgr1:pick:0", ["gone"]), { context }), /deleted/);
+});
+test("a move that takes too long is reported about the version that was read", async () => {
+  const saved = [], edit = { ...starters[2], id: "edit", createdAt: "2026-12-24T03:00:00Z", recipe: { ...starters[2].recipe, steps: starters[2].recipe.steps.slice(0, 1) } };
+  const actor = { p_actor_id: "3" };
+  const flow = createRotationFlow({ rotations: async () => [...starters, edit], pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [],
+    reportRotationTime: async (who, report) => { saved.push([who, report]); return report.step === null ? null : "Meteor Quick Attack"; } }, { write: async ({ runs }) => runs.map(() => "x") });
+  const post = interaction("gvgr1:post:0:edit");
+  await flow.component(post, { actor, context });
+  assert.equal(post.sent.at(-1).post.components[0].toJSON().components[0].custom_id, "gvgr1:slow:0:edit", "a posted rotation has the button too");
+  const slow = interaction("gvgr1:slow:0:s2");
+  await flow.component(slow, { actor, context });
+  assert.equal(slow.sent[0].post.flags, 64);
+  const listed = options(slow.sent[0].post.components[0]);
+  assert.deepEqual(listed[0], ["The whole rotation", "Or you don't know which move", "s2:"]);
+  assert.ok(listed.filter(([, , value]) => value.startsWith("s2:")).length > 5, "the steps of the version read, not of the edit");
+  assert.ok(listed.some(([, description]) => /^First run · used \d times$/.test(description)) && listed.some(([, , value]) => value.startsWith("s3:")));
+  assert.equal(new Set(listed.map(([, , value]) => value)).size, listed.length);
+
+  let modal = null;
+  const [label, , value] = listed[2];
+  await flow.component({ ...interaction("gvgr1:slowpick", [value]), component: { options: [{ label, value }] }, async showModal(m) { assert.ok(!this.deferred); modal = m.toJSON(); } }, { actor, context });
+  assert.deepEqual([modal.title, modal.custom_id], [label.slice(0, 45), `gvgr1:slowsave:${value}`]);
+  const submit = async (customId, seconds, note = "") => {
+    const i = { ...interaction(customId), member: { displayName: "Ash" }, fields: { getTextInputValue: (id) => ({ seconds, note })[id] } };
+    await flow.component(i, { actor, context });
+    return i.sent[0].edit;
+  };
+  const done = await submit(modal.custom_id, "15 s", "long animation");
+  assert.match(done.content, /Meteor Quick Attack takes about 15 s/);
+  assert.deepEqual(done.components, []);
+  assert.match((await submit("gvgr1:slowsave:s2:", "")).content, /the rotation is too long/);
+  assert.deepEqual(saved, [[actor, { simulationId: "s2", step: Number(value.split(":")[1]), seconds: 15, note: "long animation", actorName: "Ash" }], [actor, { simulationId: "s2", step: null, seconds: null, note: "", actorName: "Ash" }]]);
+  await assert.rejects(submit(modal.custom_id, "a while"), /Nothing was recorded/);
+  assert.deepEqual(["", "15", "7,5 sec", "20 seconds"].map(readSeconds), [null, 15, 8, 20]);
+  for (const bad of ["0", "601", "-3", "1:30"]) assert.throws(() => readSeconds(bad));
 });
 test("/rotation opens the menu privately, in approved channels only", async () => {
   const backend = { context, rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => [] };

@@ -21,6 +21,7 @@ import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
 import { luckOdds, replayRotation } from "./lib/rotation-replay";
 import { rotationText } from "./lib/rotation-text";
+import { deleteRotationReport, fetchRotationReports, type RotationTimeReport } from "./lib/rotation-reports-data";
 import { useDeveloperMode } from "./lib/settings";
 import { deleteSimulation, saveSimulation, type SavedSimulation } from "./lib/simulations-data";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type TicketCount } from "./lib/team-planning";
@@ -30,6 +31,7 @@ import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { RotationBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
 import { FolderForm, RotationFolderPicker } from "./RotationFolders";
+import { RotationReports } from "./RotationReports";
 import { RotationTimeline } from "./RotationTimeline";
 import type { OpenedRotation } from "./Simulator";
 import { HealthBar, HealthFigure } from "./HealthList";
@@ -83,6 +85,12 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     }
     return () => showRotationInUrl(null);
   }, []);
+
+  const [reports, setReports] = useState<RotationTimeReport[]>([]);
+  useEffect(() => { fetchRotationReports().then(setReports, (e) => setError(message(e))); }, []);
+  const deleteReport = !isAdmin ? null : (r: RotationTimeReport) => {
+    if (window.confirm(`Delete this report by ${r.reportedBy}?`)) deleteRotationReport(r.id).then(() => setReports((all) => all.filter((x) => x.id !== r.id)), (e) => setError(message(e)));
+  };
 
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
   const types = useMemo(() => rotationTypes(simulations, { weaknessOf: (s) => challenge.leaders.find((l) => l.slotNumber === s)?.weaknessType, typeOf: (id) => catalog.byId.get(id)?.type }), [simulations, challenge, catalog]);
@@ -146,6 +154,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
         {error && <p className="warning" role="alert">{error}</p>}
         <RotationDetail key={openEntry.id} entry={openEntry} startRun={open!.line} result={(r) => madeFor(openEntry, r)} noSetup={noSetup} setupTeams={target ? teamsForLeader(templates, challenge, target.slotNumber) : []} typeCatalog={typeCatalog} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
           folders={ownFolders !== null && !guestSnapshot() && <RotationFolderPicker rotation={openEntry.id} type={types.get(openEntry.id) ?? ""} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
+          reports={<RotationReports reports={reports.filter((r) => openEntry.runs.some((run) => run.versions.some((v) => v.id === r.simulationId)))} onDelete={deleteReport} />}
           exported={exported!} challengeId={challenge.id} members={members} catalog={catalog} access={access} isAdmin={isAdmin} cheer={cheer} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit} onOpenBuild={onOpenBuild}
           onSaved={async (line) => { await onChanged(); setOpen({ line, slot: openEntry.slot }); }}
           onDelete={async (versions, whole) => {
@@ -175,6 +184,10 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
         <p className="helper">Average damage per ticket with every pair at 5/5 EX, EX role and full superawakening, and the gym's builds and gear.</p>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
       </div>
+      <RotationReports reports={reports} onDelete={deleteReport} onOpen={(r) => {
+        const at = [...byLeader].flatMap(([s, list]) => list.flatMap((e) => e.runs.filter((run) => run.versions.some((v) => v.id === r.simulationId)).map((run) => ({ line: run.key, slot: s })))).sort((a, b) => Number(b.slot === slot) - Number(a.slot === slot))[0];
+        return at ? () => setOpen(at) : null;
+      }} />
       {rows.length ? (
         <ol className="rotation-list">
           {rows.map(({ entry, damage }) => (
@@ -286,8 +299,8 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog,
   );
 }
 
-function RotationDetail({ entry, startRun, result, noSetup, setupTeams, typeCatalog, leaderName, leaderType, circuit, controls, folders, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onOpenBuild, onDelete, onSaved }: {
-  entry: RotationEntry; /** The run to show first. */ startRun: string; result: (run: RotationRunSource) => MaxResult | undefined; /** Starts without the setup. */ noSetup: boolean; /** The leader's teams. */ setupTeams: TeamTemplate[]; typeCatalog: TypePairEntry[]; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode; folders: React.ReactNode;
+function RotationDetail({ entry, startRun, result, noSetup, setupTeams, typeCatalog, leaderName, leaderType, circuit, controls, folders, reports, exported, challengeId, members, catalog, access, isAdmin, cheer, onError, onClose, onEdit, onOpenBuild, onDelete, onSaved }: {
+  entry: RotationEntry; /** The run to show first. */ startRun: string; result: (run: RotationRunSource) => MaxResult | undefined; /** Starts without the setup. */ noSetup: boolean; /** The leader's teams. */ setupTeams: TeamTemplate[]; typeCatalog: TypePairEntry[]; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode; folders: React.ReactNode; reports: React.ReactNode;
   exported: ChallengeExport; challengeId: string; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
   onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation) => void; onOpenBuild?: OpenBuild; /** Deletes these versions; `whole` = nothing of the rotation is left. */ onDelete: (versions: readonly SavedSimulation[], whole: boolean) => Promise<void>;
   /** Every run has a cheer now, also those made without one. */
@@ -347,6 +360,7 @@ function RotationDetail({ entry, startRun, result, noSetup, setupTeams, typeCata
         </div>
       </header>
       {folders}
+      {reports}
       {controls}
       {entry.runs.length > 1 && (
         <div className="tab-row" role="tablist" aria-label="Run">

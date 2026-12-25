@@ -1,9 +1,9 @@
 // /rotation: a menu of the gym's folders of saved rotations, then of the rotations in the one picked. Picking one shows it as text, only to whoever picked it, and a button posts it in the
-// channel. The text is the site's own ("Copy as text", src/lib/rotation-text.ts), written in a worker thread (rotation-worker.mjs).
+// channel. "Takes too long" records how long a move or the whole rotation really takes, for a time model later. The text is the site's own ("Copy as text", src/lib/rotation-text.ts), written in a worker thread (rotation-worker.mjs).
 import { fileURLToPath } from "node:url";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, SlashCommandBuilder, StringSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, SlashCommandBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import { rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
-import { rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
+import { lineOf, rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { tidy } from "./card-kit.mjs";
 import { pairLabel } from "./pairs.mjs";
@@ -66,6 +66,39 @@ function folderRow(folders, open, page) {
   return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}folder`).setPlaceholder("Pick a folder").addOptions(options));
 }
 
+/** Under a rotation, posted ones too. It names the version shown, so a report is about what the player read. */
+const slowButton = (entry) => new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}slow:0:${entry.runs[0].id}`).setLabel("Takes too long").setStyle(ButtonStyle.Secondary);
+
+/** What a report can be about: the whole rotation, or one of its moves, each once. Values are `<version>:<step>`. */
+export function slowMenu(runs) {
+  const options = [{ label: "The whole rotation", description: "Or you don't know which move", value: `${runs[0].id}:` }];
+  for (const run of runs) {
+    const moves = new Map();
+    (run.recipe?.steps ?? []).forEach((s, step) => {
+      if (s.kind !== "action") return;
+      const key = `${s.actorId}:${s.actionId}`;
+      moves.set(key, { label: s.label, step: moves.get(key)?.step ?? step, times: (moves.get(key)?.times ?? 0) + 1 });
+    });
+    for (const { label, step, times } of moves.values())
+      options.push({ label: label.slice(0, 100), description: [runLabel(run.shared), times > 1 ? `used ${times} times` : "used once"].filter(Boolean).join(" · "), value: `${run.id}:${step}` });
+  }
+  return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}slowpick`).setPlaceholder("What takes too long?").addOptions(options.slice(0, PAGE)));
+}
+function slowModal(value, label) {
+  const whole = value.endsWith(":");
+  const seconds = new TextInputBuilder().setCustomId("seconds").setLabel(whole ? "About how many seconds too long is it?" : "About how many seconds does it take?").setPlaceholder("15").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(8);
+  const note = new TextInputBuilder().setCustomId("note").setLabel("Anything else?").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(500);
+  return new ModalBuilder().setCustomId(`${ROTATION_PREFIX}slowsave:${value}`).setTitle((whole ? "Rotation takes too long" : label).slice(0, 45))
+    .addComponents(new ActionRowBuilder().addComponents(seconds), new ActionRowBuilder().addComponents(note));
+}
+/** "15", "15s", "15 seconds" → 15; null for nothing. */
+export function readSeconds(text) {
+  if (!text.trim()) return null;
+  const seconds = Math.round(Number(text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:s|secs?|seconds?)?$/i)?.[1].replace(",", ".")));
+  if (!(seconds >= 1 && seconds <= 600)) throw new Error("Nothing was recorded: give the seconds as a number from 1 to 600, or leave them out. Press Takes too long to try again.");
+  return seconds;
+}
+
 /** The menus: the folders, and once one is open its rotations, 25 a page, and the button that posts the one shown. */
 export function rotationMenu(folders, catalog, { folder = null, folderPage = null, page = 0, shown = null } = {}) {
   const rows = [folderRow(folders, folder, folderPage)];
@@ -78,7 +111,7 @@ export function rotationMenu(folders, catalog, { folder = null, folderPage = nul
       label: e.name.slice(0, 100), description: `${e.target} · ${count(e.runs[0].tickets, "ticket")} · ${pairsOf(e.runs[0], catalog)}`.slice(0, 100), value: e.runs[0].id, default: e === shown,
     })))));
   const buttons = [];
-  if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary));
+  if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary), slowButton(shown));
   if (pages > 1) buttons.push(
     new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at - 1}:${key}`).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(at === 0),
     new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at + 1}:${key}`).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1));
@@ -113,7 +146,7 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
   async function load(context) {
     const [saved, catalog, own] = await Promise.all([backend.rotations(context.challenge?.id ?? null), backend.pairCatalog(), backend.rotationFolders()]);
     const leaders = context.challenge?.leaders ?? [], entries = rotationEntries(saved, leaders);
-    return { catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders) };
+    return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders) };
   }
   async function messagesOf(entry, catalog) {
     const key = entry.runs.map((r) => r.id).join();
@@ -137,10 +170,25 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       const { folders, catalog } = await load(context);
       await interaction.editReply(menu(folders, catalog));
     },
-    async component(interaction, { context }) {
+    async component(interaction, { actor, context }) {
       const [action, page, id] = interaction.customId.slice(ROTATION_PREFIX.length).split(":");
+      // Discord only takes a form as the first answer, so nothing is loaded before it.
+      if (action === "slowpick") {
+        const [value] = interaction.values;
+        await interaction.showModal(slowModal(value, interaction.component?.options?.find((o) => o.value === value)?.label ?? "Takes too long"));
+        return;
+      }
+      if (action === "slowsave") {
+        await interaction.deferUpdate();
+        const seconds = readSeconds(interaction.fields.getTextInputValue("seconds"));
+        const move = await backend.reportRotationTime(actor, { simulationId: page, step: id === "" ? null : Number(id), seconds, note: interaction.fields.getTextInputValue("note"),
+          actorName: interaction.member?.displayName ?? interaction.user.username });
+        const what = move ? `${escapeMarkdown(move)} takes ${seconds ? `about ${seconds} s` : "too long"}` : `the rotation is ${seconds ? `about ${seconds} s ` : ""}too long`;
+        await interaction.editReply({ content: `Recorded: ${what}. It's listed with the rotation on the site.`, components: [], allowedMentions: { parse: [] } });
+        return;
+      }
       await interaction.deferUpdate();
-      const { entries, folders, catalog } = await load(await context());
+      const { saved, entries, folders, catalog } = await load(await context());
       const value = interaction.values?.[0];
       // Gone when it was deleted or emptied meanwhile, or never there in a menu from before folders: then the folders are shown again.
       const folder = folders.find((f) => f.key === (action === "folder" ? value : id));
@@ -151,9 +199,16 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       }
       const entry = entries.find((e) => e.ids.has(action === "pick" ? value : id));
       if (!entry) throw new Error("This rotation was deleted. Run /rotation again.");
+      if (action === "slow") {
+        const read = saved.find((v) => v.id === id);
+        const runs = entry.runs.map((run) => (lineOf(run) === lineOf(read) ? { ...run, ...read } : run));
+        await interaction.followUp({ content: `What takes too long in **${escapeMarkdown(entry.name)}**? We keep it to teach the rotation finder about time later.`, components: [slowMenu(runs)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        return;
+      }
       const messages = await messagesOf(entry, catalog);
       if (action === "post") {
-        for (const content of messages) await interaction.followUp({ content, flags: 0, allowedMentions: { parse: [] } });
+        for (const [i, content] of messages.entries())
+          await interaction.followUp({ content, components: i === messages.length - 1 ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [], flags: 0, allowedMentions: { parse: [] } });
         return;
       }
       const from = folder?.entries.includes(entry) ? folder : folders.find((f) => f.entries.includes(entry));
