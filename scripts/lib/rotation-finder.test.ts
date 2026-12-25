@@ -6,7 +6,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { damageDealt, prepareTeam, startFrom, startPreparedSimulation, type SimulationBattle } from "../../src/lib/battle-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
-import { betterFind, findSteps, findWithGrids } from "../../src/lib/rotation-finder";
+import { betterFind, findSteps, findWithGrids, usualActions } from "../../src/lib/rotation-finder";
 import { replayRotation, turnDamage } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { ImportedPair } from "../../src/types";
@@ -131,6 +131,19 @@ test("the finder with grids does more than the order alone, and its order replay
   const best = total(startFrom(kit!.engine, { ...setup, builds }), found.steps);
   assert.ok(Math.abs(best / found.total - 1) < 0.001, `${best} ${found.total}`);
   assert.ok(best > total(session, findSteps(kit!.engine, { session, maxActions: 6 }, effort)));
+});
+
+test("an order for more tickets keeps its MP refreshes and field times when it is played", { skip }, async () => {
+  assert.deepEqual([1, 2, 3].map(usualActions), [9, 18, 27]);
+  const conga = named("Grass conga, first run");
+  const rock: Rotation = { ...conga, pairIds: ["258|0500", "237|0058", "002|0095|2"], recipe: { ...conga.recipe, builds: [] } };
+  const setup = (await prepare(rock, true, 200_000_000, "Rock")).setup;
+  const found = findWithGrids(kit!.engine, setup, 20, 1, { beamWidth: 3, tries: 150, rounds: 0, gridTries: 20 });
+  assert.ok(found.steps.some((s) => s.kind === "action" && s.selected.length), "counts on a refresh");
+  const builds = setup.builds.map((b, i) => ({ ...(b as object), selectedGridCellIds: found.grids![i]! })) as unknown as typeof setup.builds;
+  const played = replayRotation(kit!.engine, startFrom(kit!.engine, { ...setup, builds }), found.steps);
+  assert.deepEqual(played.steps.filter((s) => s.status === "skipped"), []);
+  assert.ok(Math.abs(damageDealt(played.session).total.mean / found.total - 1) < 0.001, `${damageDealt(played.session).total.mean} ${found.total}`);
 });
 
 test("of several searches the most damage counts, then the fewest actions", () => {

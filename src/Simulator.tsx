@@ -11,7 +11,7 @@ import { allDown, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFa
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { maxSlot, startAtMax } from "./lib/max-rotation";
 import { lineOf, type RotationPlace } from "./lib/rotation-list";
-import { FINDER_ACTIONS, startFinder } from "./lib/rotation-finder";
+import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
 import { rotationOf } from "./lib/rotation-compare";
 import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
@@ -332,7 +332,7 @@ export default function Simulator(props: TeamSetupProps & {
                 if (editable) edit(steps.slice(0, -1), null); else update(kit.engine.undo(session), null);
               }}>Undo</button>
             </div>
-            {!steps.length && <RotationFinder session={session} onFound={(order) => void run(() => {
+            {!steps.length && <RotationFinder key={origin.tickets} session={session} tickets={origin.tickets} onFound={(order) => void run(() => {
               const next = played(kit, session, order, "The rotation found"); update(next, null); setFound(true); setName(`Found rotation · C${origin.circuit}`);
             })} onError={setError} />}
             <StepRows health={health} session={session} steps={steps} rows={rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo}
@@ -436,8 +436,8 @@ function EnemyBars({ health, session, kit, dealt, developer, onTarget, onEvent }
 }
 
 /** Shown while a rotation has no steps: lets the engine look for one. */
-function RotationFinder({ session, onFound, onError }: { session: BattleSession; onFound: (steps: RotationStep[]) => void; onError: (text: string) => void }) {
-  const [actions, setActions] = useState<number>(FINDER_ACTIONS.usual);
+function RotationFinder({ session, tickets, onFound, onError }: { session: BattleSession; tickets: number; onFound: (steps: RotationStep[]) => void; onError: (text: string) => void }) {
+  const [actions, setActions] = useState(usualActions(tickets));
   const [cancel, setCancel] = useState<(() => void) | null>(null);
   const running = useRef<(() => void) | null>(null);
   useEffect(() => () => running.current?.(), []);
@@ -457,9 +457,9 @@ function RotationFinder({ session, onFound, onError }: { session: BattleSession;
         <input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={Boolean(cancel)}
           onChange={(e) => setActions(Number(e.target.value))} /></label>
       {cancel
-        ? <div className="button-row"><span role="status">Searching, about half a minute…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></div>
+        ? <div className="button-row"><span role="status">Searching, about {actions > 9 ? "a minute" : "half a minute"}…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></div>
         : <button className="ghost-button" type="button" disabled={!(actions >= FINDER_ACTIONS.min && actions <= FINDER_ACTIONS.max)} onClick={find}>Find a rotation</button>}
-      <small className="muted-text">It has no clock, so check that you survive that long and have the gauge.</small>
+      <small className="muted-text">With {count(tickets, "ticket")} a team usually gets about {usualActions(tickets)} actions. Check that you survive that long.</small>
     </div>
   );
 }
