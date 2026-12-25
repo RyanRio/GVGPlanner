@@ -96,13 +96,24 @@ export const isPrepared = (setup: EnemySetupState) => Boolean(setup.defenseRank 
 const WORKS_FRESH = 0.75;
 /** From here a setup run makes no difference worth naming, for instance because the enemies fall either way. */
 const SAME_FRESH = 0.97;
+/** What a setup run is worth to a run that does this share of its damage on fresh enemies. */
+export const setupUse = (freshShare: number): "same" | "helps" | "needed" => (freshShare >= SAME_FRESH ? "same" : freshShare >= WORKS_FRESH ? "helps" : "needed");
+
+const signedRank = (rank: number) => `${rank > 0 ? "+" : "−"}${Math.abs(rank)}`;
+/** What an earlier run has to leave on the enemies, piece by piece. */
+export const setupParts = (setup: EnemySetupState, leaderType: string): string[] => [
+  ...(setup.defenseRank ? [`Def ${signedRank(setup.defenseRank)}`] : []), ...(setup.specialDefenseRank ? [`Sp. Def ${signedRank(setup.specialDefenseRank)}`] : []),
+  ...(setup.rebuffRanks ? [`${leaderType} rebuff −${setup.rebuffRanks}`] : []),
+  ...Object.entries(setup.otherRebuffs ?? {}).filter(([, rank]) => rank).map(([type, rank]) => `${gearTypeName(Number(type))} rebuff −${rank}`),
+  ...(setup.conditions?.length ? setup.conditions : setup.affected ? ["A status or interference"] : []),
+];
 
 /**
  * What must be true before the run starts, in sentences without a period. `freshShare`: how much of the damage is left against fresh
  * enemies.
  */
 export function runNeeds(setup: EnemySetupState, leaderType: string, { afterFirstRun = false, freshShare = 0 }: { afterFirstRun?: boolean; freshShare?: number } = {}): string[] {
-  const drop = (rank: number | undefined, what: string) => (rank ? [`${what} ${rank > 0 ? "+" : "−"}${Math.abs(rank)}`] : []);
+  const drop = (rank: number | undefined, what: string) => (rank ? [`${what} ${signedRank(rank)}`] : []);
   const rebuff = (rank: number, type: string) => `a −${rank} ${type} rebuff`;
   const left = [
     ...drop(setup.defenseRank, "Def"), ...drop(setup.specialDefenseRank, "Sp. Def"), ...(setup.rebuffRanks ? [rebuff(setup.rebuffRanks, leaderType)] : []),
@@ -114,8 +125,8 @@ export function runNeeds(setup: EnemySetupState, leaderType: string, { afterFirs
   return [
     ...(setup.cheer ? ["Needs a cheer (+50% power)"] : []),
     ...(!what ? [] : [afterFirstRun ? `Needs the enemies as the first run leaves them: ${what}`
-      : freshShare >= SAME_FRESH ? `Made for enemies that a setup run left ${what}, but does as much here without one`
-      : `${freshShare >= WORKS_FRESH ? "Does more after a setup run" : "Needs a setup run first"}, usually 1 ticket, that leaves the enemies ${what}`]),
+      : setupUse(freshShare) === "same" ? `Made for enemies that a setup run left ${what}, but does as much here without one`
+      : `${setupUse(freshShare) === "helps" ? "Does more after a setup run" : "Needs a setup run first"}, usually 1 ticket, that leaves the enemies ${what}`]),
   ];
 }
 

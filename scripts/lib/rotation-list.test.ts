@@ -6,7 +6,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
-import { damageOf, rankedRun } from "../../src/lib/max-runs";
+import { damageOf, rankedRun, setupPays } from "../../src/lib/max-runs";
 import { rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
 import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
 import { rotationRecord } from "../../src/lib/rotation-record";
@@ -195,6 +195,9 @@ test("a run made for prepared enemies also says what it does on fresh ones", { s
   assert.equal(run.fresh!.total, plain.total);
   assert.deepEqual(run.fresh!.figures, plain.figures);
   assert.ok(run.total > plain.total * 1.05);
+  assert.deepEqual([setupPays(run), setupPays(plain), setupPays({ ...run, fresh: run })], [true, false, false]);
+  // The one without setup is a whole run of its own, to look at.
+  assert.ok(run.fresh!.session.initialEnemies.every((e) => !e.conditions.length) && run.fresh!.steps.length === run.steps.length && !run.fresh!.enemySetup.rebuffRanks);
   const cheered = await playAtMax({ ...first!, saved: saved({ recipe }) }, { ...ctx, cheer: true }, kit!);
   assert.ok(cheered.fresh!.total > run.fresh!.total * 1.1);
 });

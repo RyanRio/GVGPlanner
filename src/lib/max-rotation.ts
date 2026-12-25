@@ -35,7 +35,7 @@ export interface MaxRun extends RotationRun {
   enemySetup: EnemySetupState;
   figures: EnemyFigure[];
   /** The same steps against enemies nobody attacked before; null for a run made for those, or for one after a first run. */
-  fresh: { total: number; figures: EnemyFigure[] } | null;
+  fresh: MaxRun | null;
   /** What the enemies have left at the end. */
   health: EnemyHealth[];
   /** The steps as they are in the rotation; `steps` says how each went. */
@@ -128,14 +128,15 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const recipe = await savedRecipe(source.saved, ctx);
   const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
   const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
-  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
-  const { session, setup: _, gear, ...details } = await start(setup);
   const { steps } = recipe;
-  const { replay, run, figures, health } = playFrom(kit, session, steps);
-  const fresh = isPrepared(setup) && source.shared?.run !== "next" ? playFrom(kit, (await start(setup.cheer ? { cheer: true } : {})).session, steps) : null;
-  return {
-    ...run, kit, health, session: replay.session, details, enemySetup: setup, played: steps, gear, found: recipe.found, rows: recipe.rows ?? null,
-    figures, fresh: fresh && { total: fresh.run.total, figures: fresh.figures },
-    notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
+  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType });
+  const play = async (enemies: EnemySetupState, fresh: MaxRun | null): Promise<MaxRun> => {
+    const { session, setup: _, gear, ...details } = await start(enemies);
+    const { replay, run, figures, health } = playFrom(kit, session, steps);
+    return {
+      ...run, kit, health, session: replay.session, details, enemySetup: enemies, played: steps, gear, found: recipe.found, rows: recipe.rows ?? null, figures, fresh,
+      notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
+    };
   };
+  return play(setup, isPrepared(setup) && source.shared?.run !== "next" ? await play(setup.cheer ? { cheer: true } : {}, null) : null);
 }
