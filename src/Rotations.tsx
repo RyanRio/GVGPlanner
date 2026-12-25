@@ -15,7 +15,7 @@ import type { OpenBuild } from "./lib/battle-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
 import type { EnemySetupState } from "./lib/battle-engine-bridge";
-import { FINDER_ACTIONS, startGridFinder } from "./lib/rotation-finder";
+import { FINDER_ACTIONS, startGridFinder, usualActions } from "./lib/rotation-finder";
 import { clearVerdict, isNeutral, lineOf, onePerRotation, rotationsForLeader, runNeeds, teamHasPairs, type RotationEntry, type RotationPlace, type RotationRunSource } from "./lib/rotation-list";
 import { copyName, rotationRecord } from "./lib/rotation-record";
 import { rowsInBattle } from "./lib/rotation-rows";
@@ -378,7 +378,7 @@ async function findRotation({ team, how, slot, circuit, challenge, exported, acc
 function FindMissing({ teams, catalog, find, onSaved }: {
   teams: TeamTemplate[]; catalog: PairCatalog; find: (team: TeamTemplate, how: FindOptions, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
 }) {
-  const [actions, setActions] = useState<number>(FINDER_ACTIONS.usual);
+  const [actions, setActions] = useState(usualActions(1));
   const [tickets, setTickets] = useState<TicketCount>(1);
   const [weakened, setWeakened] = useState(false);
   const [running, setRunning] = useState<{ name: string; at: number; of: number } | null>(null);
@@ -405,10 +405,10 @@ function FindMissing({ teams, catalog, find, onSaved }: {
   return (
     <section className="rotation-missing">
       <h3 className="rot-heading">Teams without a rotation</h3>
-      <p className="helper">The engine can look for a strong order and the sync grids for it at full investment, about a minute or two per team, and save both for the gym. It has no clock, so say how many actions a team gets.</p>
+      <p className="helper">The engine can look for a strong order and the sync grids for it at full investment, a few minutes per team, and save both for the gym. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
       <div className="button-row">
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
-        <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => setTickets(Number(e.target.value) as TicketCount)}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => { const chosen = Number(e.target.value) as TicketCount; setTickets(chosen); setActions(usualActions(chosen)); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label className="field"><span>Enemies</span><select value={weakened ? "1" : "0"} disabled={running !== null} onChange={(e) => setWeakened(e.target.value === "1")}>
           <option value="0">Fresh</option><option value="1">Weakened (defenses −6, rebuff −3)</option></select></label>
         {running ? <><span role="status">Searching for {running.name}{running.of > 1 ? ` (${running.at} of ${running.of})` : ""}…</span><button className="ghost-button" type="button" onClick={stop}>Stop</button></>
