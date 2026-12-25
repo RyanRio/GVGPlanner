@@ -6,7 +6,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
-import { damageOf } from "../../src/lib/max-runs";
+import { damageOf, rankedRun } from "../../src/lib/max-runs";
 import { rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
 import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
 import { rotationRecord } from "../../src/lib/rotation-record";
@@ -138,6 +138,12 @@ test("what a run needs is said in words", () => {
   assert.deepEqual(runNeeds({ specialDefenseRank: -6, affected: true, conditions: ["Paralyzed"] }, "Grass", { freshShare: 0.8 }),
     ["Does more after a setup run, usually 1 ticket, that leaves the enemies paralyzed, with Sp. Def −6"]);
   assert.deepEqual(runNeeds({ conditions: ["Paralyzed"] }, "Grass", { freshShare: 1 }), ["Made for enemies that a setup run left paralyzed, but does as much here without one"]);
+});
+
+test("a run for prepared enemies is ranked with its setup ticket, or on fresh enemies when that is more", () => {
+  const run = (total: number, fresh: number | null) => ({ total, figures: [], fresh: fresh === null ? null : { total: fresh, figures: [] } });
+  const of = (total: number, fresh: number | null) => { const r = rankedRun(run(total, fresh), 3); return [r.total, r.tickets, r.setup]; };
+  assert.deepEqual([of(105, 55), of(139, 111), of(90, null)], [[105, 4, "counted"], [111, 3, "skipped"], [90, 3, "none"]]);
 });
 
 test("runs to clear follow the slowest enemy, and a chain repeats its last run", () => {

@@ -10,7 +10,7 @@ import { loadBattleKit, startFrom } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
 import { guestSnapshot } from "./lib/guest";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
-import { afterSetup, damageOf, maxJobs, maxKey, useMaxRuns, type MaxResult } from "./lib/max-runs";
+import { afterSetup, damageOf, maxJobs, maxKey, rankedRun, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { OpenBuild } from "./lib/battle-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { rotationOf } from "./lib/rotation-compare";
@@ -97,7 +97,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
 
   const ranked = entries.map((entry) => ({ entry, damage: damageOf(entry, (r) => resultOf(entry, r)) })).sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const rows = leader === "all" ? onePerRotation(ranked, (s) => leaderOf(s)?.weaknessType ?? "") : ranked;
-  const most = Math.max(1, ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); return isRun(x) ? x.total / r.tickets : 0; })));
+  const most = Math.max(1, ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
 
   /** A folder for some circuits shows its damage in one of them. */
   const inFolder = (c: number, f: OwnFolder | null = ownFolder) => !f?.firstCircuit || (c >= f.firstCircuit && c <= f.lastCircuit!);
@@ -217,20 +217,22 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog,
   entry: RotationEntry; damage: number | null | undefined; result: (run: RotationRunSource) => MaxResult | undefined; most: number; leader: string; leaderType: string; catalog: PairCatalog;
   /** The other folders of the gym it is in. */ folders: readonly string[];
 }) {
+  const lone = entry.runs.map(result).find(afterSetup), setup = isRun(lone) ? rankedRun(lone, entry.runs[0]!.tickets).setup : "none";
   return (
     <>
       <span className="rotation-title"><strong>{entry.name}</strong>{leader && <small>{leader}</small>}<NeutralNote entry={entry} leaderType={leaderType} /><Verdict entry={entry} result={result} />{folders.map((f) => <span key={f} className="badge">{f}</span>)}</span>
-      <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket{entry.runs.some((r) => afterSetup(result(r))) && ", after setup"}</small></span>
+      <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket{{ none: "", counted: ", setup ticket counted", skipped: ", without setup" }[setup]}</small></span>
       {entry.runs.map((source) => {
         const run = result(source);
-        const width = (n: number) => ({ width: `${(n / source.tickets / most) * 100}%` });
+        const ranked = isRun(run) ? rankedRun(run, source.tickets) : null;
+        const width = (figures: readonly { mean: number }[]) => ({ width: `${(figures.reduce((s, e) => s + e.mean, 0) / ranked!.tickets / most) * 100}%` });
         const notes = isRun(run) ? runNotes(source, run, leaderType) : null;
         return (
           <span key={source.key} className="rotation-run">
             <span className="rotation-team"><TeamPreview team={[...source.pairIds]} catalog={catalog} />{source.label && <small>{source.label}</small>}</span>
             {run && "error" in run ? <span className="rot-row-error">{run.error}</span> : (
               <span className="rotation-figures">
-                <span className="rot-row-bar">{isRun(run) && <><span className="center" style={width(run.center)} />{run.sides > 0 && <span className="sides" style={width(run.sides)} />}</>}</span>
+                <span className="rot-row-bar">{ranked && <><span className="center" style={width(ranked.figures.slice(0, 1))} />{ranked.figures.slice(1).some((e) => e.mean > 0) && <span className="sides" style={width(ranked.figures.slice(1))} />}</>}</span>
                 {isRun(run) && <small>{formatDamage(run.center)} center{run.enemies.length > 1 && ` · ${formatDamage(sideShare(run))} each side`} · {count(usedActions(run), "action")} · {count(source.tickets, "ticket")}</small>}
                 {isRun(run) && run.fresh && <small>{formatDamage(run.total)} in all after setup · {formatDamage(run.fresh.total)} against fresh enemies</small>}
                 {notes?.needs.map((n) => <small key={n}>{n}</small>)}
