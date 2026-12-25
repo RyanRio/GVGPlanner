@@ -10,7 +10,7 @@ import { GauntletPlanner } from "./GauntletPlanner";
 import { NO_ROSTER_EDITS, RosterEditor, type RosterEdits } from "./RosterEditor";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
@@ -33,7 +33,9 @@ import type {
   PairCatalog
 } from "./types";
 
-type AppView = "roster" | "gauntlet" | "challenge-admin" | "type-catalog" | BattleView;
+const ClearRecords = lazy(() => import("./ClearRecords"));
+
+type AppView = "roster" | "gauntlet" | "records" | "challenge-admin" | "type-catalog" | BattleView;
 const battleViews: readonly [BattleView, string][] = [
   ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["tools", "Builds & Damage"], ["player-tickets", "Players & Tickets"],
   ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"],
@@ -627,6 +629,7 @@ function App() {
             {battleViews.map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
             ))}
+            {!isGuest && <button type="button" className={`tab-button ${activeView === "records" ? "active" : ""}`} onClick={() => setActiveView("records")}>Records</button>}
           </div>
           {isAdmin ? (
             <div className="tab-row secondary-navigation">
@@ -720,6 +723,10 @@ function App() {
           </>
         ) : activeView === "gauntlet" ? (
           catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
+        ) : activeView === "records" ? (
+          catalog && !isGuest ? <Suspense fallback={<section className="panel"><p className="empty-state">Loading records…</p></section>}>
+            <ClearRecords catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} />
+          </Suspense> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
             onSave={async (entries) => { await saveTypePairCatalog(entries); await refreshTypeCatalogState(); }}
