@@ -128,14 +128,18 @@ declare module "@battleplanner/engine" {
   export function hasMove(battle: SessionBattle, action: SessionAction): boolean;
   /** A move that uses "up to N" gauge slots, at that many slots. */
   export function resolveVariableGaugeAction(action: SessionAction, gaugeUsed: number): SessionAction;
-  export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; secondsPerAction?: number; luck?: number; enemyHp?: readonly number[];
+  export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; gaugeGain?: GaugeGainOf; secondsPerAction?: number; luck?: number; enemyHp?: readonly number[];
     settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }
   export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number; lucky?: { id: string; chance: number } }>; perEnemy: number[]; total: number; gauge: number }
   /** Battle timer per action, and how much of a field's duration an action uses up. */
   export const SECONDS_PER_ACTION: number;
   export const FIELD_SECONDS_PER_ACTION: number;
-  /** Move gauge a team has for its moves in that many seconds. */
-  export function gaugeInTime(seconds: number): number;
+  /** Move gauge a team has for its moves in that many seconds; `returnsCounted` when the search also has `gaugeGain`. */
+  export function gaugeInTime(seconds: number, returnsCounted?: boolean): number;
+  /** Move gauge and free moves an action gives back through the team's passives, grid cells and move effects; chances count as averages. */
+  export type GaugeGainOf = (before: BattleSession, action: SessionAction) => { slots: number; freeNext: string[] };
+  /** `passives`: the catalog's records, for the passives a compound passive consists of. */
+  export function gaugeGains(lookup: EngineMechanicsLookup, passives: ReadonlyArray<{ id: number; childIds?: readonly number[] }>): GaugeGainOf;
   export function searchRotation(start: BattleSession, options: RotationSearchOptions): RotationResult;
   /** searchRotation that also changes the sync grids of the three pairs, starting from the ones in `setup`. */
   export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number }): RotationResult & { builds: SessionBuild[] };

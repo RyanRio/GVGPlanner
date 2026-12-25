@@ -1,7 +1,7 @@
 // Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
 // scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
 // or build editor opens, so the engine and its data stay out of the main bundle.
-import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, SessionSetup } from "@battleplanner/engine";
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, GaugeGainOf, SessionSetup } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
@@ -47,6 +47,8 @@ export interface BattleKit {
   manifest: BattleDataManifest;
   index: EngineIndexPair[];
   mechanics: EngineMechanicsLookup;
+  /** Move gauge the team gives itself back, for the rotation finder. */
+  gaugeGain: GaugeGainOf;
   passiveNames: Map<number, string>;
   /** Name and game text of each passive, as shared/ideal-damage.mjs reads them. */
   passiveTexts: Map<number, { id: number; name: string; description: string }>;
@@ -85,6 +87,7 @@ export function loadBattleKit(): Promise<BattleKit> {
     let gear: Promise<EngineGearCatalog | null> | null = null;
     return {
       engine, manifest, index, mechanics,
+      gaugeGain: engine.gaugeGains(mechanics, raw.passives),
       passiveNames: new Map(raw.passives.map((p) => [p.id, p.name])),
       passiveTexts: new Map(raw.passives.map((p) => [p.id, p])),
       gridMechanics: new Map(raw.gridAbilities.map((g) => [g.abilityId, g.mechanic])),
