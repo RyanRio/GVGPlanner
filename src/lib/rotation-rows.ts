@@ -5,28 +5,39 @@ import type { BattleSession, SessionBattle, SessionEnemy, SessionPairState, Sess
 import { healthOf, startHealth, type EnemyHealth, type TurnHealth } from "./enemy-health";
 import { GEAR_TYPE_NAMES } from "../../shared/gear-sets.mjs";
 
-/** The most actions before the enemies attack: a quad queue, so a sync move and three more. */
-export const QUEUE = 4;
-
 /* ---------- rows ---------- */
-export interface RowStep { action: boolean; sync: boolean; /** This action made every enemy on the field flinch. */ flinch: boolean }
+export interface RowStep {
+  action: boolean; sync: boolean; /** The pair that acts. */ actor: string;
+  /** This action made every enemy on the field flinch: by its own text, or by a passive of the pair (Staggering). */
+  flinch: "move" | "passive" | null;
+}
+
+/** Between two enemy attacks each pair makes one move at most, and a sync move can go in front. */
+const MOVES_PER_ROW = 3;
 
 /**
- * Steps (from 0) before which the enemies attack, by our rule: after a quad queue, and before a sync move, since the next queue is
- * lined up behind it. When every enemy flinches, their next attack is lost and the row goes on; `lost` are those places.
+ * Steps (from 0) before which the enemies attack, by Ryan's rule; BattlePlanner's search plays by the same one (turn-order.ts). A row
+ * holds one move of each pair, and starts with the sync move if there is one. When every enemy flinches, their next attack is lost and the
+ * row goes on; `lost` are those places. The pair that made them flinch can't use that, as the enemies still have trainer moves, unless
+ * the flinch comes from its passive.
  */
 export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: number[] } {
   const starts: number[] = [], lost: number[] = [];
-  let actions = 0, flinched = false;
+  let moved: string[] = [], moves = 0, synced = false, free = false;
+  let flinch: { held: string | null } | null = null;
   steps.forEach((step, i) => {
     if (!step.action) return;
-    if (actions === QUEUE || (step.sync && actions > 0)) {
-      (flinched ? lost : starts).push(i);
-      flinched = false;
-      actions = 0;
+    if (step.sync ? synced || (moves > 0 && !free) : moves === MOVES_PER_ROW || moved.includes(step.actor)) {
+      free = flinch !== null && flinch.held !== step.actor;
+      (free ? lost : starts).push(i);
+      moved = free && flinch?.held ? [flinch.held] : [];
+      flinch = free ? null : flinch && { held: null };
+      moves = 0;
+      synced = false;
     }
-    actions++;
-    if (step.flinch) flinched = true;
+    if (step.sync) synced = true;
+    else { moved.push(step.actor); moves++; }
+    if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null };
   });
   return { starts, lost };
 }
@@ -88,7 +99,8 @@ export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemies
 
 /** What the rule needs to know of each step; `turn` is null for one that wasn't possible. */
 export const rowSteps = (steps: readonly { kind: string; turn: SessionTurn | null }[]): RowStep[] =>
-  steps.map(({ kind, turn }) => ({ action: kind === "action" && turn !== null, sync: turn?.action.kind === "sync", flinch: turn ? madeAllFlinch(turn) : false }));
+  steps.map(({ kind, turn }) => ({ action: kind === "action" && turn !== null, sync: turn?.action.kind === "sync", actor: turn?.action.actorPairId ?? "",
+    flinch: !turn || !madeAllFlinch(turn) ? null : turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive" }));
 
 /* ---------- state ---------- */
 export type EffectIcon = "smun" | "pmun" | "syncmun" | "seun" | "break-physical" | "break-special" | "rebuff" | "attack" | "special-attack" | "defense" | "special-defense" | "speed" | "crit"
@@ -289,7 +301,7 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
   let now = opening;
   // Flinching costs the enemies one attack; the engine keeps the condition, which would look as if they flinch for good.
   const flinchedIn = turns.findIndex((t) => t !== null && madeAllFlinch(t));
-  const flinchEnd = flinchedIn < 0 ? Infinity : Math.min(...[...usual.lost, ...starts].filter((i) => i > flinchedIn));
+  const flinchEnd = flinchedIn < 0 ? Infinity : usual.lost.find((i) => i > flinchedIn) ?? starts.find((i) => i > flinchedIn) ?? Infinity;
   const rows = rowRanges(starts, steps.length).map(([from, to]): TimelineRow => {
     const before = now;
     const own = Array.from({ length: to - from }, (_, k) => from + k);

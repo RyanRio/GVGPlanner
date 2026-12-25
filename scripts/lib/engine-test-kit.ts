@@ -13,7 +13,7 @@ const json = (file: string) => JSON.parse(readFileSync(join(dataDir, file), "utf
 
 export async function testKit(): Promise<BattleKit> {
   const mod = (file: string) => import(pathToFileURL(join(root!, "src", file)).href);
-  const parts = await Promise.all(["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "battle-session", "proc-chance"].map((f) => mod(`engine/${f}.ts`)).concat(mod("search/rotation-search.ts"), mod("search/rotation-builds.ts"), mod("search/gauge-gain.ts")));
+  const parts = await Promise.all(["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "battle-session", "proc-chance"].map((f) => mod(`engine/${f}.ts`)).concat(mod("search/rotation-search.ts"), mod("search/rotation-builds.ts"), mod("search/gauge-gain.ts"), mod("search/turn-order.ts")));
   const engine = Object.assign({ available: true }, ...parts.map((p) => ({ ...p })));
   const index = json("index.json") as EngineIndexPair[];
   const raw = json("mechanics.json");

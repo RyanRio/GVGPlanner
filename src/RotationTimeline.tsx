@@ -72,7 +72,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
     <section className="timeline" aria-label="Timeline">
       <div className="tl-bar">
         <p className="helper">{editing ? "Drag a move to the row it happens in, for example when the enemies still can't move. The moves between come along, so the order and the damage stay the same."
-          : `Each row is what fits before an enemy attack. ${run.rows ? "These rows were set by hand." : "Our rule: a quad queue at most, a sync starts a new row, and flinching costs the enemies an attack."}`}</p>
+          : `Each row is what fits before an enemy attack. ${run.rows ? "These rows were set by hand." : "Our rule: a sync, then one move per pair. Flinching costs the enemies an attack, so the row goes on."}`}</p>
         <div className="button-row">
           {!editing ? <button type="button" className="ghost-button" onClick={() => { setDraft([...timeline.starts]); setOpen(null); }}>Edit rows</button> : (
             <>

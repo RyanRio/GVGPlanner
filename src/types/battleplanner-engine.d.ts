@@ -128,9 +128,12 @@ declare module "@battleplanner/engine" {
   export function hasMove(battle: SessionBattle, action: SessionAction): boolean;
   /** A move that uses "up to N" gauge slots, at that many slots. */
   export function resolveVariableGaugeAction(action: SessionAction, gaugeUsed: number): SessionAction;
-  export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; gaugeGain?: GaugeGainOf; secondsPerAction?: number; luck?: number; enemyHp?: readonly number[];
+  /** How often the enemies can act in an attack, and what each turn beyond the usual ones takes off the number of actions. */
+  export interface EnemyTurnLimits { usual: number; cost: number; most: number }
+  export function enemyTurnLimits(tickets: number): EnemyTurnLimits;
+  export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; gaugeGain?: GaugeGainOf; secondsPerAction?: number; luck?: number; enemyHp?: readonly number[]; enemyTurns?: EnemyTurnLimits;
     settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }
-  export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number; lucky?: { id: string; chance: number } }>; perEnemy: number[]; total: number; gauge: number }
+  export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number; lucky?: { id: string; chance: number } }>; perEnemy: number[]; total: number; gauge: number; enemyTurns: number }
   /** Battle timer per action, and how much of a field's duration an action uses up. */
   export const SECONDS_PER_ACTION: number;
   export const FIELD_SECONDS_PER_ACTION: number;
