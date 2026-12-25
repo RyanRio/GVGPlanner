@@ -2,7 +2,7 @@
 // the order is looked for. In the Rotations tab everyone is at full investment, so the sync grids are searched too: the best grid
 // depends on the order. It takes a while, so it runs in workers (rotation-finder-worker.ts) and only the order and the grids come
 // back, to be played here like any other rotation. The number of actions is the user's estimate of how long the team survives; how
-// long fields last, the gauge and the MP refreshes it may count on follow from it (limitsOf).
+// long fields last, the gauge, the enemies' turns and the MP refreshes it may count on follow from it (limitsOf).
 import type { BattleSession, GaugeGainOf, RotationResult, SessionSetup } from "@battleplanner/engine";
 import { settleByAverage } from "./enemy-health";
 import type { RotationStep } from "./rotation-replay";
@@ -26,14 +26,14 @@ export interface FoundRotation {
 }
 export type FinderReply = { found: FoundRotation } | { error: string };
 
-type Engine = Pick<typeof import("@battleplanner/engine"), "searchRotation" | "searchRotationAndGrids" | "gaugeInTime" | "FIELD_SECONDS_PER_ACTION" | "SECONDS_PER_ACTION">;
+type Engine = Pick<typeof import("@battleplanner/engine"), "searchRotation" | "searchRotationAndGrids" | "gaugeInTime" | "enemyTurnLimits" | "FIELD_SECONDS_PER_ACTION" | "SECONDS_PER_ACTION">;
 /** What of a BattleKit the finder needs. */
 type Search = { engine: Engine; gaugeGain: GaugeGainOf };
 interface Effort { beamWidth?: number; tries?: number; rounds?: number; gridTries?: number }
 
-/** What an attack of this many actions allows: gauge (with what the team gives itself back), fields that run out, and one lucky MP refresh for each ticket after the first. */
+/** What an attack of this many actions allows: gauge (with what the team gives itself back), fields that run out, enemy turns (no pair moves twice before the enemies act), and one lucky MP refresh for each ticket after the first. */
 const limitsOf = ({ engine, gaugeGain }: Search, maxActions: number) => ({ maxActions, maxGauge: engine.gaugeInTime(maxActions * engine.SECONDS_PER_ACTION, true), gaugeGain,
-  secondsPerAction: engine.FIELD_SECONDS_PER_ACTION, luck: Math.floor((maxActions - 1) / ACTIONS_PER_TICKET) });
+  secondsPerAction: engine.FIELD_SECONDS_PER_ACTION, enemyTurns: engine.enemyTurnLimits(maxActions / ACTIONS_PER_TICKET), luck: Math.floor((maxActions - 1) / ACTIONS_PER_TICKET) });
 
 const stepsOf = (engine: Engine, found: RotationResult): RotationStep[] => found.steps.map(({ action, lucky }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id,
   targetId: found.session.initialEnemies[0]!.id, selected: lucky ? [lucky.id] : [], note: "", durationSeconds: engine.FIELD_SECONDS_PER_ACTION, observed: null }));

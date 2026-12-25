@@ -12,19 +12,29 @@ import { effectText, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, s
 import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
-const steps = (text: string): RowStep[] => [...text].map((c) => ({ action: c !== "-", sync: c === "S", flinch: c === "F" }));
+/** "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive), then Carmine; "-" is no action. */
+const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: w.startsWith("s"), actor: w.replace(/^s|[!?]$/g, ""), flinch: w.endsWith("!") ? "move" : w.endsWith("?") ? "passive" : null }));
 
-test("a row holds a quad queue at most, and a sync move starts the next one", () => {
-  assert.deepEqual(usualRows(steps("mmSmmmSmm")), { starts: [2, 6], lost: [] });
-  assert.deepEqual(usualRows(steps("Smmmm")), { starts: [4], lost: [] });
-  assert.deepEqual(usualRows(steps("mmmmm")), { starts: [4], lost: [] });
-  assert.deepEqual(usualRows(steps("mm-mmm")), { starts: [5], lost: [] }, "HP and form changes take no action");
+test("a row holds one move of each pair, and a sync move starts the next one", () => {
+  assert.deepEqual(usualRows(steps("A B sA A B C sA A B")), { starts: [2, 6], lost: [] });
+  assert.deepEqual(usualRows(steps("sA A B C A")), { starts: [4], lost: [] });
+  assert.deepEqual(usualRows(steps("A A A")), { starts: [1, 2], lost: [] }, "no pair moves twice before the enemies do");
+  assert.deepEqual(usualRows(steps("A B - C A")), { starts: [4], lost: [] }, "HP and form changes take no action");
   assert.deepEqual(usualRows([]), { starts: [], lost: [] });
 });
 
-test("when all enemies flinch, one attack is lost and the row goes on", () => {
-  assert.deepEqual(usualRows(steps("SmFmSm")), { starts: [], lost: [4] });
-  assert.deepEqual(usualRows(steps("SmFmSmmmSm")), { starts: [8], lost: [4] });
+test("Ryan's 3-ticket Bug rotation gets the rows he wrote", () => {
+  // Leaf, Florian, Carmine. His sync alone goes with the row after it, and so does the move alone after "florian sync, paldea circle".
+  const rows = ["L F C", "F", "sF L C F", "C", "sC L F", "L F C", "sL F C", "C F", "sF C F", "F C L", "sF C L F"];
+  const all = rows.map((r) => r.split(" ").length), order = steps(rows.join(" "));
+  assert.deepEqual(rowRanges(usualRows(order).starts, order.length).map(([from, to]) => to - from), all);
+});
+
+test("when all enemies flinch, one attack is lost and the row goes on, but not for the pair that did it", () => {
+  assert.deepEqual(usualRows(steps("sJ H J! H sR R")), { starts: [], lost: [3] });
+  assert.deepEqual(usualRows(steps("A B C! C")), { starts: [3], lost: [] });
+  assert.deepEqual(usualRows(steps("A B C? C")), { starts: [], lost: [3] }, "a flinch from its passive (Staggering) lets it go on");
+  assert.deepEqual(usualRows(steps("A B C! C A B C")), { starts: [3], lost: [6] }, "a trainer move doesn't use up the flinch");
 });
 
 test("rows can be split and joined by hand", () => {
@@ -65,10 +75,10 @@ test("in the timeline the steps between come along, so the order stays", () => {
 });
 
 test("rows set by hand go on by the rule when steps are added", () => {
-  assert.deepEqual(followRows([3], steps("mmmSmm"), true), [3]);
-  assert.deepEqual(followRows([3], steps("mmmSmmmm"), true), [3, 7]);
-  assert.deepEqual(followRows([3], steps("mmmmS"), true), [3, 4]);
-  assert.deepEqual(followRows([3, 5], steps("mmmSm"), false), [3]);
+  assert.deepEqual(followRows([3], steps("A B C sA A B"), true), [3]);
+  assert.deepEqual(followRows([3], steps("A B C sA A B C A"), true), [3, 7]);
+  assert.deepEqual(followRows([3], steps("A B C A sA"), true), [3, 4]);
+  assert.deepEqual(followRows([3, 5], steps("A B C sA A"), false), [3]);
 });
 
 test("steps that weren't possible are left out of the battle's rows", () => {
@@ -131,12 +141,13 @@ test("a second use counts on MP Refresh and says so", { skip }, async () => {
 
 test("in the repeat the flinch keeps the row going, and the last hit uses the boosts and the Break", { skip }, async () => {
   const { timeline } = await play(1);
-  assert.deepEqual(timeline.rows.map((r) => r.steps.length), [3, 6]);
-  assert.deepEqual(timeline.rows[1]!.steps.map((s) => s.lostBefore), [false, false, false, false, true, false]);
-  const spent = text(spentEffects(timeline.rows[1]!.steps[5]!.turn!));
+  // Juliana made them flinch, so the pair's Stellar Shine! waits for a trainer move of theirs; then the lost attack lets Red sync and attack at once.
+  assert.deepEqual(timeline.rows.map((r) => r.steps.length), [3, 3, 3]);
+  assert.deepEqual(timeline.rows[2]!.steps.map((s) => s.lostBefore), [false, true, false]);
+  const spent = text(spentEffects(timeline.rows[2]!.steps[2]!.turn!));
   assert.match(spent[0]!, /^SMUN \d+$/);
   assert.equal(spent[1], "Sp. Break");
-  const enemies = text(timeline.rows[1]!.state.find((l) => l.side === "enemies")!.effects);
+  const enemies = text(timeline.rows[2]!.state.find((l) => l.side === "enemies")!.effects);
   assert.ok(enemies.includes("Sp. Break") && enemies.includes("Paralyzed") && !enemies.includes("Flinching"));
 });
 
