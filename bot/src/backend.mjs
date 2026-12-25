@@ -210,6 +210,9 @@ export function createBackend(config) {
       if (error) throw new Error("Rotation folders unavailable.");
       return data.map((f) => ({ id: f.id, name: f.name, firstCircuit: f.first_circuit, lastCircuit: f.last_circuit, rotations: f.gym_rotation_folder_entries.map((e) => e.rotation) }));
     },
+    /** "Takes too long" about a version, or the move of its step (null: all of it). Answers the move's name. */
+    reportRotationTime: (actor, { simulationId, step, seconds, note, actorName }) =>
+      rpc("report_discord_rotation_time", { ...actor, p_simulation_id: simulationId, p_step: step, p_seconds: seconds, p_note: note, p_actor_name: actorName }),
     async build(id) {
       const { data, error } = await client.from("gym_member_builds").select("*, gym_roster_members(member_slug)")
         .eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
