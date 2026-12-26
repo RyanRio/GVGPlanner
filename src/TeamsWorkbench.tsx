@@ -437,7 +437,7 @@ export function TeamsWorkbench({
 
       {step === "simulator" && (
         <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
-          <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
+          <Simulator simulations={simulations ?? []} key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
             members={everyone} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
             isAdmin={isAdmin} isGuest={isGuest} guestId={guestId} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated}
             opened={openedBattle} onOpened={() => setOpenedBattle(null)} onSaved={reloadSimulations} onRotations={(place) => { setRotationPick(place ?? null); setStep("rotations"); }} />

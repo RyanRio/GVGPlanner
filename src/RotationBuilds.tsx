@@ -7,7 +7,7 @@ import { gridState, pruneSelection } from "../shared/sync-grid.mjs";
 import { defaultBuildFor, gearText, hasGear, NO_GEAR, type OpenBuild } from "./lib/battle-builds";
 import type { EnginePair } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
-import type { MaxRun } from "./lib/max-rotation";
+import type { BuildsRun } from "./lib/attack-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { buildFromRotation, cellsApart, isChanged, NO_DRAFT, rotationBuildsFor, sameSetup, withoutFree, type RotationDraft, type Setup } from "./lib/rotation-builds";
 import type { RotationGear } from "./lib/rotation-replay";
@@ -21,21 +21,22 @@ const NAME_LENGTH = 60;
 const CHANGED = " (changed)";
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const lost = (runs: readonly MaxRun[]) => runs.reduce((n, r) => n + r.steps.filter((s) => s.status === "skipped" && !s.over).length, 0);
-const total = (runs: readonly MaxRun[]) => runs.reduce((n, r) => n + r.total, 0);
-const allFall = (runs: readonly MaxRun[]) => runs.at(-1)!.health.every((e) => e.down || e.gone >= 0.99);
+const lost = (runs: readonly BuildsRun[]) => runs.reduce((n, r) => n + r.steps.filter((s) => s.status === "skipped" && !s.over).length, 0);
+const total = (runs: readonly BuildsRun[]) => runs.reduce((n, r) => n + r.total, 0);
+const allFall = (runs: readonly BuildsRun[]) => runs.at(-1)!.health.every((e) => e.down || e.gone >= 0.99);
 const nameOfGear = (c: GearChoice) => (c.kind === "set" ? c.set.name : "none");
 
-export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay, onSave, copyOnly, access, members, catalog, simulations, isAdmin, onOpenBuild }: {
-  run: MaxRun; /** The runs its damage is told by: itself, or every attack of its chain. */ all: readonly MaxRun[]; /** Its place among them. */ attack: number;
+export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay, onSave, copyOnly, inSimulator = false, access, members, catalog, simulations, isAdmin, onOpenBuild }: {
+  run: BuildsRun; /** The runs its damage is told by: itself, or every attack of its chain. */ all: readonly BuildsRun[]; /** Its place among them. */ attack: number;
   name: string; draft: RotationDraft; onDraft: (draft: RotationDraft) => void;
-  /** Plays `all` with the draft. */ onPlay: (draft: RotationDraft) => Promise<MaxRun[]>;
+  /** Plays `all` with the draft. */ onPlay: (draft: RotationDraft) => Promise<BuildsRun[]>;
   /** null: only for looking at. */ onSave: ((draft: RotationDraft, copy: boolean) => Promise<void>) | null; /** The rotation isn't theirs to change. */ copyOnly: boolean;
+  /** Changes one attack of the rotation that is open there, which is saved as a whole later. */ inSimulator?: boolean;
   access: BuildAccess; members: ImportedMember[]; catalog: PairCatalog; simulations: readonly SavedSimulation[]; isAdmin: boolean; onOpenBuild?: OpenBuild;
 }) {
   const me = access.mySlug, { kit } = run, { engine } = kit;
   const [gc, setGc] = useState<EngineGearCatalog | null>(null);
-  const [preview, setPreview] = useState<{ draft: RotationDraft; runs: MaxRun[] } | { draft: RotationDraft; error: string } | null>(null);
+  const [preview, setPreview] = useState<{ draft: RotationDraft; runs: BuildsRun[] } | { draft: RotationDraft; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   /** Counts up when a grid is replaced, so that its editor starts over. */
@@ -105,7 +106,7 @@ export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay,
 
   return (
     <div className="rotation-builds">
-      <p className="helper">{onSave ? "What you change here belongs to this rotation. The gym's builds and other rotations stay as they are." : "This rotation's own copies: they don't change when somebody edits a build."}</p>
+      <p className="helper">{inSimulator ? "What you change here belongs to this attack. The other attacks and the gym's builds stay as they are." : onSave ? "What you change here belongs to this rotation. The gym's builds and other rotations stay as they are." : "This rotation's own copies: they don't change when somebody edits a build."}</p>
       <section className="rotation-gear" aria-label="Gear">
         <header>
           <div><h4>Gear</h4><p className="helper">One Bandana, Bracelet and Pin, shared by the three pairs.</p></div>
@@ -135,7 +136,7 @@ export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay,
         const twin = (b: Setup) => sameSetup(withoutFree(b, pair.grid), plain);
         const known = stored.find((b) => b.memberSlug === null && twin(b)), gym = defaultBuildFor(access.builds, null, pairId);
         const apart = gym ? cellsApart(withoutFree(gym, pair.grid), plain) : 0;
-        const origin = draft.builds[pairId] ? "Changed, not saved yet" : run.gymBuilds.includes(pairId) ? "The gym's default build, and changes with it"
+        const origin = draft.builds[pairId] ? `Changed, not ${inSimulator ? "used" : "saved"} yet` : run.gymBuilds.includes(pairId) ? "The gym's default build, and changes with it"
           : !plain.gridCellIds.length ? "No sync grid yet"
           : known ? `Same as the gym build "${known.name}"` : `This rotation's own build${apart ? `, ${count(apart, "cell")} apart from the gym's default` : ""}`;
         const worn = now.session.builds.find((b) => b.pair.trackerPairId === pairId), numbers = { ...NO_GEAR, ...worn?.gear };
@@ -191,14 +192,14 @@ export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay,
         <div className="build-savebar rotation-savebar">
           {wrong ? <p className="warning">{problems.join(" ")}</p>
             : preview && "error" in preview && fresh ? <p className="warning">{preview.error}</p>
-            : <p role="status">{!played || !fresh ? "Working out the damage…" : <>
+            : <p role="status">{!played || !fresh ? "Working out the damage…" : inSimulator && !run.session.history.length ? "No moves yet, so there is no damage to compare." : <>
                 <strong>{formatDamage(after!)}</strong> with these changes, {formatDamage(before)} without{before > 0 && Math.abs(after! / before - 1) >= 0.0005 && ` (${after! > before ? "+" : "−"}${Math.abs((after! / before - 1) * 100).toFixed(1)}%)`}.
                 {allFall(all) && allFall(played) && " Every enemy falls either way, so pick a higher circuit to see the difference."}</>}</p>}
-          {fresh && gone > 0 && <p className="warning">{count(gone, "step")} of the rotation {gone === 1 ? "isn't" : "aren't"} possible any more. The Timeline shows which after saving.</p>}
+          {fresh && gone > 0 && <p className="warning">{count(gone, "step")} of the rotation {gone === 1 ? "isn't" : "aren't"} possible any more{inSimulator ? `, so ${gone === 1 ? "it is" : "they are"} left out.` : ". The Timeline shows which after saving."}</p>}
           {error && <p className="warning" role="alert">{error}</p>}
           <div className="button-row">
-            {!copyOnly && <button className="primary-button" type="button" disabled={busy || !fresh || !played} onClick={() => void save(false)}>Save</button>}
-            <button className={copyOnly ? "primary-button" : "ghost-button"} type="button" disabled={busy || !fresh || !played} onClick={() => void save(true)}>Save as copy</button>
+            {!copyOnly && <button className="primary-button" type="button" disabled={busy || !fresh || !played} onClick={() => void save(false)}>{inSimulator ? "Use these builds" : "Save"}</button>}
+            {!inSimulator && <button className={copyOnly ? "primary-button" : "ghost-button"} type="button" disabled={busy || !fresh || !played} onClick={() => void save(true)}>Save as copy</button>}
             <button className="ghost-button" type="button" disabled={busy} onClick={() => { onDraft(NO_DRAFT); setTurn((n) => n + 1); }}>Discard</button>
           </div>
         </div>

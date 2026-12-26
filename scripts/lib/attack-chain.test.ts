@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import { withBuilds } from "../../src/lib/attack-builds";
+import { NO_DRAFT, type RotationDraft } from "../../src/lib/rotation-builds";
+import { gearTypeId, gymGearSet } from "../../shared/gear-sets.mjs";
 import { chainName, damageOfAttack, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
 import { damageDealt, prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { healthAtEnd, startHealth, type EnemyHealth } from "../../src/lib/enemy-health";
@@ -113,6 +116,25 @@ test("a chain is saved as one rotation and comes back whole", { skip }, async ()
   assert.deepEqual(startHealth(runs[1]!.session), runs[0]!.health);
   assert.deepEqual(startHealth(runs[2]!.session), runs[1]!.health);
   assert.ok(Math.abs(damageOf(entry!, (r) => runs[entry!.runs.indexOf(r)])! - runs.reduce((s, r) => s + r.total, 0) / 4) < 1);
+});
+
+test("one attack gets other builds and gear, and the others keep theirs", { skip }, async () => {
+  const one = opening!, two = play(next(one, 1)), list = [attack(one), attack(two)];
+  const context = { teams: [], access: { builds: [], gearSets: [], teamGear: [] } as never, catalog: { byId: new Map() } as unknown as PairCatalog, leaderType: "Ground" };
+  const change = (at: number, draft: RotationDraft, from = list) => withBuilds(kit!, from, at, draft, BIG, context);
+  const setup = (a: ChainAttack) => a.session.builds.map((b) => [b.selectedGridCellIds, b.luckySkillId]);
+  const total = (a: ChainAttack) => Math.round(damageOfAttack(a.session));
+  // Nothing changed: the same battles.
+  for (const at of [0, 1]) assert.deepEqual((await change(at, NO_DRAFT)).map(total), list.map(total));
+  const id = one.builds[0]!.pair.trackerPairId, bare = { gridCellIds: [], luckySkillId: null };
+  const later = await change(1, { builds: { [id]: bare } });
+  assert.deepEqual([setup(later[0]!), setup(later[1]!)[0]], [setup(list[0]!), [[], null]]);
+  assert.equal(total(later[0]!), total(list[0]!));
+  // Gear for the first attack only; the second goes on from what it leaves.
+  const slots = gymGearSet(gearTypeId("Ground"), "moves")!.slots, geared = await change(0, { builds: {}, gear: { name: "G", slots } });
+  assert.ok(total(geared[0]!) > total(list[0]!));
+  assert.deepEqual([geared[0]!.gear?.name, geared[1]!.gear ?? null], ["G", null]);
+  assert.deepEqual(startHealth(geared[1]!.session), healthAtEnd(geared[0]!.session));
 });
 
 test("a later attack that can't be read leaves the ones before it", () => {
