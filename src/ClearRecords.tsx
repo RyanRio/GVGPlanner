@@ -10,8 +10,7 @@ import { deleteClearRecord, fetchClearRecords, saveClearRecord } from "./lib/cle
 import { formatDamage, positions, summarizeChallenge, type CellSummary } from "./lib/damage-log";
 import { fetchChallengeList } from "./lib/gvg-data";
 import { shortLabel } from "./lib/pair-label";
-import { filterPairs, NO_FILTER } from "./lib/roster-edit";
-import { PairTile } from "./PairTile";
+import { TeamPick } from "./TeamPick";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, PairCatalog } from "./types";
 
@@ -292,25 +291,5 @@ function RecordDialog({ record: initial, id, challenge, catalog, onClose, onSave
         <button type="button" className="ghost-button" disabled={busy} onClick={onClose}>Cancel</button>
       </div>
     </dialog>
-  );
-}
-
-function TeamPick({ team, catalog, onChange }: { team: string[]; catalog: PairCatalog; onChange: (team: string[]) => void }) {
-  const [query, setQuery] = useState("");
-  const hits = useMemo(() => (query.trim() ? filterPairs(catalog.byId.values(), { ...NO_FILTER, query }, new Map(), new Map()).filter((p) => !team.includes(p.pairId)).slice(0, 6) : []), [query, catalog, team]);
-  const add = (id: string) => { onChange([...team, id]); setQuery(""); };
-  return (
-    <div className="record-team">
-      <div className="chip-row">
-        {team.map((id, i) => {
-          const name = id === UNKNOWN_PAIR ? "Unknown pair" : catalog.byId.get(id)?.label ?? id;
-          return <button key={i} type="button" className="chip on" aria-label={`Remove ${name}`} onClick={() => onChange(team.filter((_, j) => j !== i))}>{name} ×</button>;
-        })}
-        {team.length < 3 && <button type="button" className="chip" onClick={() => add(UNKNOWN_PAIR)}>+ Unknown pair</button>}
-      </div>
-      {team.length < 3 && <label className="field"><span>Add pair {team.length + 1}</span><input type="search" value={query} placeholder="Trainer, Pokémon, outfit…" onChange={(e) => setQuery(e.target.value)} /></label>}
-      {hits.length > 0 && <ul className="pair-tiles">{hits.map((p) => <li key={p.pairId}><PairTile pair={p} detail={p.type} onClick={() => add(p.pairId)} /></li>)}</ul>}
-      {query.trim() && !hits.length && <p className="helper">No pairs match.</p>}
-    </div>
   );
 }
