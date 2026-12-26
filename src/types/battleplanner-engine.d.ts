@@ -111,7 +111,7 @@ declare module "@battleplanner/engine" {
   }
   export interface BattleSession {
     builds: SessionBuild[]; actions: SessionAction[]; battle: SessionBattle; enemies: SessionEnemy[]; target: string;
-    initialBattle: SessionBattle; initialEnemies: SessionEnemy[]; history: SessionTurn[]; context: { weaknessTypeId: number; opponentCount: 1 | 2 | 3 };
+    initialBattle: SessionBattle; initialEnemies: SessionEnemy[]; history: SessionTurn[]; context: { /** What damage is calculated with; `builds` of the session is what is shown. */ builds: SessionBuild[]; weaknessTypeId: number; opponentCount: 1 | 2 | 3 };
   }
   export interface OutcomeOption { id: string; label: string; optional: boolean; group?: string; enemyId?: string }
   export interface ActionPreview {

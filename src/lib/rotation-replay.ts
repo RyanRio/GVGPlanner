@@ -97,6 +97,20 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const COUNTDOWN = /cannot sync with \d+ countdown/;
 
+/**
+ * The ids of MP and gauge refreshes end in the passive's position in the build ("10159:mp-refresh:38"), which moves when BattlePlanner
+ * reads another passive differently. A recorded refresh that isn't offered is the same move's next one that is.
+ */
+export function currentRefreshIds(recorded: readonly string[], offered: readonly string[]): string[] {
+  const free = offered.filter((id) => !recorded.includes(id));
+  return recorded.map((id) => {
+    const move = id.match(/^.+:(?:mp|gauge)-refresh:(?=\d+$)/)?.[0];
+    if (!move || offered.includes(id)) return id;
+    const at = free.findIndex((other) => other.startsWith(move) && /^\d+$/.test(other.slice(move.length)));
+    return at < 0 ? id : free.splice(at, 1)[0];
+  });
+}
+
 export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false } = {}): { session: BattleSession; steps: ReplayedStep[] } {
   let session = start;
   let health = healthAtEnd(start);
@@ -117,9 +131,10 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
         const ready = withGauge(engine, from, action);
         const { preview } = ready;
         const offered = new Set(preview.outcomes.map((o) => o.id));
-        const selected = [...new Set([...engine.defaultSelection(preview), ...step.selected.filter((id) => offered.has(id))])];
-        const picks = step.selected.filter(isFaintPick);
-        const missing = step.selected.filter((id) => !offered.has(id)).length - picks.length;
+        const recorded = currentRefreshIds(step.selected, preview.outcomes.map((o) => o.id));
+        const selected = [...new Set([...engine.defaultSelection(preview), ...recorded.filter((id) => offered.has(id))])];
+        const picks = recorded.filter(isFaintPick);
+        const missing = recorded.filter((id) => !offered.has(id)).length - picks.length;
         if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
         const lucky = preview.outcomes.filter((o) => o.optional && selected.includes(o.id));
         chance.push(...lucky.map((o) => o.id));
