@@ -78,7 +78,7 @@ declare module "@battleplanner/engine" {
   export interface SessionPairState {
     currentHPPercent?: number; form?: string; attackRank: number; specialAttackRank: number; defenseRank?: number; specialDefenseRank?: number;
     speedRank: number; criticalRateRank: number; physicalMovesUpNext: number; specialMovesUpNext: number; syncMoveUpNext: number;
-    superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>;
+    superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>; syncsUsed: number;
   }
   export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; variant?: string }
   export interface SessionBattle {
@@ -133,7 +133,7 @@ declare module "@battleplanner/engine" {
   export function enemyTurnLimits(tickets: number): EnemyTurnLimits;
   export interface RotationSearchOptions { maxActions: number; beamWidth?: number; starts?: number; tries?: number; maxGauge?: number; gaugeGain?: GaugeGainOf; secondsPerAction?: number; luck?: number; enemyHp?: readonly number[]; enemyTurns?: EnemyTurnLimits;
     settle?: (session: BattleSession, dealt: readonly number[]) => BattleSession }
-  export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number; lucky?: { id: string; chance: number } }>; perEnemy: number[]; total: number; gauge: number; enemyTurns: number }
+  export interface RotationResult { session: BattleSession; steps: Array<{ action: SessionAction; damage: number[]; gauge: number; lucky?: { id: string; chance: number }; /** When it isn't the usual one: 0 for a move that fails. */ fieldSeconds?: number }>; perEnemy: number[]; total: number; gauge: number; enemyTurns: number }
   /** Battle timer per action, and how much of a field's duration an action uses up. */
   export const SECONDS_PER_ACTION: number;
   export const FIELD_SECONDS_PER_ACTION: number;
@@ -144,8 +144,8 @@ declare module "@battleplanner/engine" {
   /** `passives`: the catalog's records, for the passives a compound passive consists of. */
   export function gaugeGains(lookup: EngineMechanicsLookup, passives: ReadonlyArray<{ id: number; childIds?: readonly number[] }>): GaugeGainOf;
   export function searchRotation(start: BattleSession, options: RotationSearchOptions): RotationResult;
-  /** searchRotation that also changes the sync grids of the three pairs, starting from the ones in `setup`. */
-  export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number }): RotationResult & { builds: SessionBuild[] };
+  /** searchRotation that also changes the sync grids of the three pairs, and their lucky skills if it is given some, starting from the ones in `setup`. */
+  export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number; luckySkills?: readonly number[] }): RotationResult & { builds: SessionBuild[] };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
   export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;

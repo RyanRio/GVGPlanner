@@ -416,7 +416,7 @@ interface FindOptions { actions: number; tickets: TicketCount; weakened: boolean
 /** Enemies as earlier attacks can leave them. */
 const WEAKENED: EnemySetupState = { defenseRank: -6, specialDefenseRank: -6, rebuffRanks: 3 };
 
-/** Looks for a rotation and its sync grids with the damage engine, everyone at full investment, and saves it for the gym. */
+/** Looks for a rotation, its sync grids and lucky skills with the damage engine, everyone at full investment, and saves it for the gym. */
 async function findRotation({ team, how, slot, circuit, challenge, exported, access, catalog, onCancel }: {
   team: TeamTemplate; how: FindOptions; slot: number; circuit: number; challenge: GymChallenge; exported: ChallengeExport; access: BuildAccess; catalog: PairCatalog; onCancel: (cancel: () => void) => void;
 }): Promise<void> {
@@ -427,8 +427,8 @@ async function findRotation({ team, how, slot, circuit, challenge, exported, acc
   const { setup } = await startAtMax(kit, slots, team, enemySetup, how.tickets, context);
   const search = startGridFinder(setup, how.actions);
   onCancel(search.cancel);
-  const { steps, grids } = await search.found;
-  const builds = setup.builds.map((b, i) => ({ ...(b as SessionBuild), selectedGridCellIds: grids![i]! })) as SessionSetup["builds"];
+  const { steps, grids, luckySkills } = await search.found;
+  const builds = setup.builds.map((b, i) => ({ ...(b as SessionBuild), selectedGridCellIds: grids![i]!, luckySkillId: luckySkills![i]! })) as SessionSetup["builds"];
   const played = replayRotation(kit.engine, startFrom(kit.engine, { ...setup, builds }), steps).session;
   const record = rotationRecord({ challengeId: challenge.id, kit, session: played, name: team.name, found: true, origin: { slot, circuit, teamId: team.id, tickets: how.tickets, memberId: null, enemySetup } });
   if (!record.totalMax) throw new Error("no move does damage here");
@@ -466,7 +466,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
   return (
     <section className="rotation-missing">
       <h3 className="rot-heading">Teams without a rotation</h3>
-      <p className="helper">The engine can look for a strong order and the sync grids for it at full investment, a few minutes per team, and save both for the gym. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
+      <p className="helper">The engine can look for a strong order, with the sync grids and lucky skills for it, at full investment, a few minutes per team, and save it for the gym. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
       <div className="button-row">
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
         <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => { const chosen = Number(e.target.value) as TicketCount; setTickets(chosen); setActions(usualActions(chosen)); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
