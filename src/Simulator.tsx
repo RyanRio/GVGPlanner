@@ -53,7 +53,7 @@ export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin
 
 /** The rows our rule gives this battle, and the enemy attacks lost to flinching. */
 const ruleOf = (session: BattleSession) => usualRows(battleRows(session));
-const battleRows = (session: BattleSession) => rowSteps(rotationSteps(session).map((s, i) => ({ kind: s.kind, turn: session.history[i]! })));
+const battleRows = (session: BattleSession) => rowSteps(session, rotationSteps(session).map((s, i) => ({ kind: s.kind, turn: session.history[i]! })));
 const savedRows = (reference: unknown) => readRecipe((reference as { gvgplanner?: unknown } | null)?.gvgplanner)?.rows ?? null;
 
 export default function Simulator(props: TeamSetupProps & {

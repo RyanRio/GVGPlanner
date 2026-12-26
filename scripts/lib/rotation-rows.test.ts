@@ -12,8 +12,8 @@ import { effectText, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, s
 import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
-/** "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive), then Carmine; "-" is no action. */
-const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: w.startsWith("s"), actor: w.replace(/^s|[!?]$/g, ""), flinch: w.endsWith("!") ? "move" : w.endsWith("?") ? "passive" : null }));
+/** "aK": the first sync of an Arc Suit pair. "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive), then Carmine; "-" is no action. */
+const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: /^[sa]/.test(w), busy: w.startsWith("a"), actor: w.replace(/^[sa]|[!?]$/g, ""), flinch: w.endsWith("!") ? "move" : w.endsWith("?") ? "passive" : null }));
 
 test("a row holds one move of each pair, and a sync move starts the next one", () => {
   assert.deepEqual(usualRows(steps("A B sA A B C sA A B")), { starts: [2, 6], lost: [] });
@@ -35,6 +35,11 @@ test("when all enemies flinch, one attack is lost and the row goes on, but not f
   assert.deepEqual(usualRows(steps("A B C! C")), { starts: [3], lost: [] });
   assert.deepEqual(usualRows(steps("A B C? C")), { starts: [], lost: [3] }, "a flinch from its passive (Staggering) lets it go on");
   assert.deepEqual(usualRows(steps("A B C! C A B C")), { starts: [3], lost: [6] }, "a trainer move doesn't use up the flinch");
+});
+
+test("an Arc Suit pair can't queue a move right after its first sync, the other pairs can", () => {
+  assert.deepEqual(usualRows(steps("sK R B K")), { starts: [], lost: [] });
+  assert.deepEqual(usualRows(steps("aK R B K sK K")), { starts: [3, 4], lost: [] });
 });
 
 test("rows can be split and joined by hand", () => {

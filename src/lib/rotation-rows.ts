@@ -10,6 +10,8 @@ export interface RowStep {
   action: boolean; sync: boolean; /** The pair that acts. */ actor: string;
   /** This action made every enemy on the field flinch: by its own text, or by a passive of the pair (Staggering). */
   flinch: "move" | "passive" | null;
+  /** The first sync move of an Arc Suit pair, which can't queue a move right after it. */
+  busy?: boolean;
 }
 
 /** Between two enemy attacks each pair makes one move at most, and a sync move can go in front. */
@@ -19,7 +21,7 @@ const MOVES_PER_ROW = 3;
  * Steps (from 0) before which the enemies attack, by Ryan's rule; BattlePlanner's search plays by the same one (turn-order.ts). A row
  * holds one move of each pair, and starts with the sync move if there is one. When every enemy flinches, their next attack is lost and the
  * row goes on; `lost` are those places. The pair that made them flinch can't use that, as the enemies still have trainer moves, unless
- * the flinch comes from its passive.
+ * the flinch comes from its passive. After its first sync move an Arc Suit pair waits for the enemies too.
  */
 export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: number[] } {
   const starts: number[] = [], lost: number[] = [];
@@ -35,7 +37,7 @@ export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: 
       moves = 0;
       synced = false;
     }
-    if (step.sync) synced = true;
+    if (step.sync) { synced = true; if (step.busy) moved.push(step.actor); }
     else { moved.push(step.actor); moves++; }
     if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null };
   });
@@ -98,8 +100,9 @@ export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemies
   standing(turn.enemiesAfter).length > 0 && standing(turn.enemiesAfter).every(flinching) && !standing(turn.enemiesBefore).every(flinching);
 
 /** What the rule needs to know of each step; `turn` is null for one that wasn't possible. */
-export const rowSteps = (steps: readonly { kind: string; turn: SessionTurn | null }[]): RowStep[] =>
+export const rowSteps = ({ builds }: Pick<BattleSession, "builds">, steps: readonly { kind: string; turn: SessionTurn | null }[]): RowStep[] =>
   steps.map(({ kind, turn }) => ({ action: kind === "action" && turn !== null, sync: turn?.action.kind === "sync", actor: turn?.action.actorPairId ?? "",
+    busy: turn?.action.kind === "sync" && !turn.before.pairStates[turn.action.actorPairId]?.syncsUsed && builds.some(({ pair }) => pair.id === turn.action.actorPairId && pair.displayName.startsWith("Arc Suit")),
     flinch: !turn || !madeAllFlinch(turn) ? null : turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive" }));
 
 /* ---------- state ---------- */
@@ -295,7 +298,7 @@ export function timelineOf(session: BattleSession, steps: readonly { kind: strin
   const turns = steps.map((s) => (s.turn === null ? null : session.history[s.turn] ?? null));
   const health = healthOf(session), full = startHealth(session);
   let left = full;
-  const usual = usualRows(rowSteps(steps.map((s, i) => ({ kind: s.kind, turn: turns[i]! }))));
+  const usual = usualRows(rowSteps(session, steps.map((s, i) => ({ kind: s.kind, turn: turns[i]! }))));
   const starts = custom ? [...custom] : usual.starts;
   const opening: Snapshot = { battle: session.initialBattle, enemies: session.initialEnemies };
   let now = opening;

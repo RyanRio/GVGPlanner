@@ -1,6 +1,6 @@
 // Finds a strong move order for a team with BattlePlanner's search. In the simulator (Find a rotation) the builds are the user's, so only
-// the order is looked for. In the Rotations tab everyone is at full investment, so the sync grids are searched too: the best grid
-// depends on the order. It takes a while, so it runs in workers (rotation-finder-worker.ts) and only the order and the grids come
+// the order is looked for. In the Rotations tab everyone is at full investment, so the sync grids and lucky skills are searched too: the
+// best ones depend on the order. It takes a while, so it runs in workers (rotation-finder-worker.ts) and only the order and the builds come
 // back, to be played here like any other rotation. The number of actions is the user's estimate of how long the team survives; how
 // long fields last, the gauge, the enemies' turns and the MP refreshes it may count on follow from it (limitsOf).
 import type { BattleSession, GaugeGainOf, RotationResult, SessionSetup } from "@battleplanner/engine";
@@ -21,12 +21,14 @@ export interface FoundRotation {
   steps: RotationStep[];
   /** Sync grid cells per pair, in the team's order, most important first; null = the builds were left alone. */
   grids: number[][] | null;
+  /** Lucky skill per pair, in the team's order; null = left alone. */
+  luckySkills: (number | null)[] | null;
   /** Average damage, none counted past an enemy's HP. */
   total: number;
 }
 export type FinderReply = { found: FoundRotation } | { error: string };
 
-type Engine = Pick<typeof import("@battleplanner/engine"), "searchRotation" | "searchRotationAndGrids" | "gaugeInTime" | "enemyTurnLimits" | "FIELD_SECONDS_PER_ACTION" | "SECONDS_PER_ACTION">;
+type Engine = Pick<typeof import("@battleplanner/engine"), "searchRotation" | "searchRotationAndGrids" | "LUCKY_SKILLS" | "gaugeInTime" | "enemyTurnLimits" | "FIELD_SECONDS_PER_ACTION" | "SECONDS_PER_ACTION">;
 /** What of a BattleKit the finder needs. */
 type Search = { engine: Engine; gaugeGain: GaugeGainOf };
 interface Effort { beamWidth?: number; tries?: number; rounds?: number; gridTries?: number }
@@ -35,8 +37,8 @@ interface Effort { beamWidth?: number; tries?: number; rounds?: number; gridTrie
 const limitsOf = ({ engine, gaugeGain }: Search, maxActions: number) => ({ maxActions, maxGauge: engine.gaugeInTime(maxActions * engine.SECONDS_PER_ACTION, true), gaugeGain,
   secondsPerAction: engine.FIELD_SECONDS_PER_ACTION, enemyTurns: engine.enemyTurnLimits(maxActions / ACTIONS_PER_TICKET), luck: Math.floor((maxActions - 1) / ACTIONS_PER_TICKET) });
 
-const stepsOf = (engine: Engine, found: RotationResult): RotationStep[] => found.steps.map(({ action, lucky }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id,
-  targetId: found.session.initialEnemies[0]!.id, selected: lucky ? [lucky.id] : [], note: "", durationSeconds: engine.FIELD_SECONDS_PER_ACTION, observed: null }));
+const stepsOf = (engine: Engine, found: RotationResult): RotationStep[] => found.steps.map(({ action, lucky, fieldSeconds }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id,
+  targetId: found.session.initialEnemies[0]!.id, selected: lucky ? [lucky.id] : [], note: "", durationSeconds: fieldSeconds ?? engine.FIELD_SECONDS_PER_ACTION, observed: null }));
 
 /** The search for an order. The gauge is limited over the whole attack, not per move, as a player waits for it; damage past an enemy's HP doesn't count, and
  *  an enemy leaves the field once average damage brings it down, so the order moves on to the others. */
@@ -46,11 +48,11 @@ export function findSteps(kit: Search, { session, maxActions }: { session: Battl
   return stepsOf(kit.engine, found).map((step) => ({ ...step, targetId: session.target }));
 }
 
-/** The search for an order and the grids for it, on the same terms. */
+/** The search for an order, with the grids and lucky skills for it, on the same terms. */
 export function findWithGrids(kit: Search, setup: SessionSetup, maxActions: number, seed: number, effort: Effort = {}): FoundRotation {
   const found = kit.engine.searchRotationAndGrids({ ...setup, enforceGauge: false },
-    { ...limitsOf(kit, maxActions), seed, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 1500, rounds: effort.rounds ?? 6, gridTries: effort.gridTries ?? 300, enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
-  return { steps: stepsOf(kit.engine, found), grids: found.builds.map((b) => b.selectedGridCellIds), total: found.total };
+    { ...limitsOf(kit, maxActions), seed, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 1500, rounds: effort.rounds ?? 6, gridTries: effort.gridTries ?? 300, luckySkills: kit.engine.LUCKY_SKILLS.map((s) => s.id), enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
+  return { steps: stepsOf(kit.engine, found), grids: found.builds.map((b) => b.selectedGridCellIds), luckySkills: found.builds.map((b) => b.luckySkillId ?? null), total: found.total };
 }
 
 /** The one with more damage; of two that do the same, the shorter one. */
