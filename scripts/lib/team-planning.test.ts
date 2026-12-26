@@ -123,6 +123,11 @@ test("tentative runs (unplanned, or score vs HP mismatch) stay out of team damag
   const cells = summarizeChallenge(challenge, plan, [planned], scores);
   assert.equal(cells[0]!.entries[0]!.tentative?.reason, "mismatch");
   assert.equal(teamDamage(t, cells)[3], undefined);
+  // Someone marked it as possibly wrong.
+  const marked = summarizeChallenge(challenge, plan, [{ ...planned, uncertain: true }]);
+  assert.equal(marked[0]!.entries[0]!.tentative?.reason, "uncertain");
+  assert.equal(teamDamage(t, marked)[3], undefined);
+  assert.equal(marked[0]!.entries[0]!.hpAfter.center, 4_000_000);
 });
 
 test("no qualifying run in this challenge: the most recent earlier challenge's runs, labelled, until one exists", () => {

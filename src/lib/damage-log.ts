@@ -76,7 +76,7 @@ export function orderedCellReports(plan: BattlePlan, reports: BattleReport[], sl
 
 /**
  * One battle's damage chain. Runs are marked tentative when unplanned (not a plan attempt or an
- * opening-lineup run) or when their screenshot score disagrees with the HP drop (needs `scores`).
+ * opening-lineup run), when someone marked them uncertain, or when their screenshot score disagrees with the HP drop (needs `scores`).
  * Tentative runs stay in the chain (HP is HP) but are left out of the rates.
  */
 export function summarizeCell(

@@ -73,10 +73,12 @@ export function scoreDamage(score, fullTotal, points = null) {
 /**
  * Is a run tentative? Tentative runs are recorded and shown, but left out of everything that works
  * out how much damage a team does. Returns null, or { reason, text }:
+ * - "uncertain": someone marked the report as possibly wrong (wrong team, missing damage);
  * - "unplanned": no planned attempt (planned === false);
  * - "mismatch": the score total and the HP-chain total disagree by more than 5% of full HP.
  */
-export function tentativeReason({ planned = true, chainTotal = null, scoreTotal = null, fullTotal = null }) {
+export function tentativeReason({ uncertain = false, planned = true, chainTotal = null, scoreTotal = null, fullTotal = null }) {
+  if (uncertain) return { reason: "uncertain", text: "marked as uncertain" };
   if (planned === false) return { reason: "unplanned", text: "unplanned run" };
   if (chainTotal != null && scoreTotal != null && fullTotal > 0 && Math.abs(chainTotal - scoreTotal) > TENTATIVE_TOLERANCE * fullTotal)
     return { reason: "mismatch", text: `score says ${fmt(scoreTotal)}, HP drop ${fmt(chainTotal)}` };
@@ -102,6 +104,7 @@ export function markTentative(entries, { plannedIds = null, opening = [], scores
   for (const e of entries) {
     if (!["completed", "in_progress"].includes(e.report.status)) continue;
     e.tentative = tentativeReason({
+      uncertain: Boolean(e.report.uncertain),
       planned: isPlannedReport(e.report, plannedIds, opening),
       chainTotal: e.complete ? e.total : null,
       scoreTotal: scoreDamage(scoreOf(scores, e.report.id), fullTotal, points),

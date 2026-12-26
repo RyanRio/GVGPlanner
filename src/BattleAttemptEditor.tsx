@@ -794,6 +794,10 @@ function RunContextFields({
           onChange={(e) => onChange({ ...report, rotationText: e.target.value || null })}
         />
       </label>
+      <label className="inline-check">
+        <input type="checkbox" checked={report.uncertain ?? false} onChange={(e) => onChange({ ...report, uncertain: e.target.checked })} />
+        <span>Uncertain: the team or damage may be reported wrong. Its tickets and HP still count, but not its team damage.</span>
+      </label>
     </fieldset>
   );
 }
