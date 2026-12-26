@@ -32,7 +32,7 @@ export interface TeamSetupProps {
   access: BuildAccess;
   initialTeamId: string | null;
   initialMemberId?: string | null;
-  /** Nobody's roster: every pair at full investment with a gym build. */
+  /** Nobody's roster: every pair at full investment with a gym build, or one of a player's. */
   fullInvestment?: boolean;
   isAdmin: boolean;
   /** Opens the build window; absent for guests, who can't read builds. */
@@ -294,7 +294,8 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
       {s.team.slots.map((slot, i) => {
         const pairId = s.pairChoice[i] ?? slot.pairId;
         const owned = s.member?.pairs.find((p) => p.pairId === pairId);
-        const options = s.access.builds.filter((b) => b.pairId === pairId && (!s.fullInvestment || b.memberSlug === null));
+        // The gym's first. A player's build works for everyone here: at full investment only its grid, lucky skill and gear count.
+        const options = s.access.builds.filter((b) => b.pairId === pairId).sort((a, b) => Number(a.memberSlug !== null) - Number(b.memberSlug !== null));
         const chosen = s.buildChoice[i] ? s.buildById.get(s.buildChoice[i]!) : undefined;
         return (
           <div key={i} className="damage-slot">
@@ -318,9 +319,9 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
                 {options.map((b) => <option key={b.id} value={b.id}>{memberName(b.memberSlug)}: {b.name}{b.isDefault ? " ★" : ""}</option>)}
               </select></label>
             {chosen && !s.fullInvestment && <small>{buildSummary(chosen)}</small>}
-            {s.fullInvestment && !s.isAdmin ? null : s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
+            {s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
               s.setBuildChoice((prev) => prev.map((id, j) => (j === i ? b.id : id)));
-            }} /> : <small className="muted-text">Guests only see the gym's builds</small>}
+            }} /> : !s.fullInvestment && <small className="muted-text">Guests only see the gym's builds</small>}
           </div>
         );
       })}
