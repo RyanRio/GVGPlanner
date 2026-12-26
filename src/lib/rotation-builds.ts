@@ -20,10 +20,14 @@ export const buildFromRotation = (pairId: string, rotation: string, setup: Setup
 export function rotationBuildsFor(pairId: string, saved: readonly SavedSimulation[]): RotationBuild[] {
   const out: RotationBuild[] = [];
   for (const { name, recipe } of latestVersions(saved).sort((a, b) => a.name.localeCompare(b.name))) {
-    const setup = recipe?.builds.find((b) => b.pairId === pairId), rotation = name || "Untitled";
-    if (!setup?.gridCellIds.length) continue;
-    const same = out.find((b) => sameSetup(b.build, setup));
-    if (same) same.rotations.push(rotation); else out.push({ rotations: [rotation], build: buildFromRotation(pairId, rotation, setup) });
+    const rotation = name || "Untitled";
+    // The attacks of a chain can have the pair with different builds.
+    for (const setup of [recipe, ...(recipe?.next ?? [])].flatMap((r) => r?.builds.filter((b) => b.pairId === pairId) ?? [])) {
+      if (!setup.gridCellIds.length) continue;
+      const same = out.find((b) => sameSetup(b.build, setup));
+      if (!same) out.push({ rotations: [rotation], build: buildFromRotation(pairId, rotation, setup) });
+      else if (!same.rotations.includes(rotation)) same.rotations.push(rotation);
+    }
   }
   return out;
 }

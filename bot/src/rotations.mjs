@@ -47,12 +47,21 @@ export function rotationEntries(saved, leaders = []) {
       target: !shared ? leader?.name ?? `Leader ${newest.leaderSlot}` : shared.leaderType === "any" ? "Any leader" : `${shared.leaderType}-weak leaders`,
     };
     versions.forEach((v) => entry.ids.add(v.id));
-    entry.runs = [...entry.runs, { ...newest, shared, weakness: !shared ? leader?.weakness : shared.leaderType === "any" ? shared.attackType : shared.leaderType }].sort((a, b) => runOrder(a.shared) - runOrder(b.shared));
+    const weakness = !shared ? leader?.weakness : shared.leaderType === "any" ? shared.attackType : shared.leaderType;
+    entry.runs = [...entry.runs, { ...newest, shared, weakness }].sort((a, b) => runOrder(a.shared) - runOrder(b.shared));
+    // Attacks in a row, saved as one rotation (src/lib/attack-chain.ts): each goes on from the one before.
+    const next = shared ? [] : newest.recipe?.next ?? [];
+    if (next.length) entry.runs[0].attack = 0;
+    next.forEach((a, i) => entry.runs.push({ ...newest, shared, weakness, pairIds: a.builds.map((b) => b.pairId), tickets: a.tickets, attack: i + 1 }));
     entries.set(id, entry);
   }
   return [...entries.values()].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
 }
 
+const isChain = (entry) => entry.runs.some((r) => r.attack > 0);
+const labelOf = (run) => (run.attack === undefined ? runLabel(run.shared) : `Attack ${run.attack + 1}`);
+/** "2 tickets", or "1-2 tickets" for a chain. */
+const ticketsOf = (entry) => (isChain(entry) ? `${entry.runs.map((r) => r.tickets).join("-")} tickets` : count(entry.runs[0].tickets, "ticket"));
 const pairsOf = (run, catalog) => run.pairIds.map((id) => shortTrainer(trainer(catalog, id))).join(", ");
 
 /** The folders as options, with those past Discord's 25 behind a last one that shows the next ones. */
@@ -73,6 +82,8 @@ const slowButton = (entry) => new ButtonBuilder().setCustomId(`${ROTATION_PREFIX
 export function slowMenu(runs) {
   const options = [{ label: "The whole rotation", description: "Or you don't know which move", value: `${runs[0].id}:` }];
   for (const run of runs) {
+    // A report names a step of the first attack.
+    if (run.attack > 0) continue;
     const moves = new Map();
     (run.recipe?.steps ?? []).forEach((s, step) => {
       if (s.kind !== "action") return;
@@ -80,7 +91,7 @@ export function slowMenu(runs) {
       moves.set(key, { label: s.label, step: moves.get(key)?.step ?? step, times: (moves.get(key)?.times ?? 0) + 1 });
     });
     for (const { label, step, times } of moves.values())
-      options.push({ label: label.slice(0, 100), description: [runLabel(run.shared), times > 1 ? `used ${times} times` : "used once"].filter(Boolean).join(" · "), value: `${run.id}:${step}` });
+      options.push({ label: label.slice(0, 100), description: [labelOf(run), times > 1 ? `used ${times} times` : "used once"].filter(Boolean).join(" · "), value: `${run.id}:${step}` });
   }
   return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}slowpick`).setPlaceholder("What takes too long?").addOptions(options.slice(0, PAGE)));
 }
@@ -108,7 +119,7 @@ export function rotationMenu(folders, catalog, { folder = null, folderPage = nul
   const at = Math.min(Math.max(0, page), pages - 1);
   rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${ROTATION_PREFIX}pick:${at}:${key}`).setPlaceholder(`Pick a rotation in ${folder.name}`)
     .addOptions(entries.slice(at * PAGE, (at + 1) * PAGE).map((e) => ({
-      label: e.name.slice(0, 100), description: `${e.target} · ${count(e.runs[0].tickets, "ticket")} · ${pairsOf(e.runs[0], catalog)}`.slice(0, 100), value: e.runs[0].id, default: e === shown,
+      label: e.name.slice(0, 100), description: `${e.target} · ${ticketsOf(e)} · ${pairsOf(e.runs[0], catalog)}`.slice(0, 100), value: e.runs[0].id, default: e === shown,
     })))));
   const buttons = [];
   if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary), slowButton(shown));
@@ -122,8 +133,8 @@ export function rotationMenu(folders, catalog, { folder = null, folderPage = nul
 /** The rotation as messages Discord takes, split between lines where it is too long for one. */
 export function rotationMessages(entry, texts, catalog) {
   const parts = entry.runs.flatMap((run, i) => [
-    ...(entry.runs.length > 1 ? [`__${runLabel(run.shared)}__ · ${escapeMarkdown(pairsOf(run, catalog))}`] : []), ...escapeMarkdown(texts[i]).split("\n"), ""]);
-  const lines = [`**${escapeMarkdown(entry.name)}** · ${entry.target} · ${count(entry.runs[0].tickets, "ticket")}${entry.runs.length > 1 ? " per run" : ` · ${escapeMarkdown(pairsOf(entry.runs[0], catalog))}`}`, ...parts];
+    ...(entry.runs.length > 1 ? [`__${labelOf(run)}__ · ${escapeMarkdown(pairsOf(run, catalog))}`] : []), ...escapeMarkdown(texts[i]).split("\n"), ""]);
+  const lines = [`**${escapeMarkdown(entry.name)}** · ${entry.target} · ${ticketsOf(entry)}${isChain(entry) ? "" : entry.runs.length > 1 ? " per run" : ` · ${escapeMarkdown(pairsOf(entry.runs[0], catalog))}`}`, ...parts];
   const messages = [""];
   for (const line of lines) {
     if (messages.at(-1).length + line.length + 1 > LIMIT) messages.push("");
@@ -154,7 +165,7 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     if (!written.has(key)) {
       const pairIds = [...new Set(entry.runs.flatMap((r) => r.pairIds))];
       const builds = await backend.buildsFor(null, pairIds);
-      const runs = entry.runs.map(({ pairIds: ids, tickets, shared, recipe, weakness }) => ({ pairIds: ids, tickets, shared, recipe, weakness: weakness || "Normal" }));
+      const runs = entry.runs.map(({ pairIds: ids, tickets, shared, recipe, weakness, attack = 0 }) => ({ pairIds: ids, tickets, shared, recipe, weakness: weakness || "Normal", attack }));
       const texts = await queued(() => write({ runs, builds, names: Object.fromEntries(pairIds.map((id) => [id, trainer(catalog, id)])) }));
       written.set(key, { at: now(), texts });
     }

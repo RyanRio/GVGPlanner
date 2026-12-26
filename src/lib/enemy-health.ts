@@ -51,7 +51,10 @@ export const isGamble = (call: FaintCall) => !call.certain && !call.open;
 /** As a lucky effect, like those of moves (`luckText` in rotation-replay.ts). */
 export const faintLuck = (call: FaintCall) => `${Math.round((call.down ? call.chance : 1 - call.chance) * 100)}% chance: ${call.label} ${call.down ? "faints" : "survives"}`;
 
-export const startHealth = (session: Pick<BattleSession, "initialEnemies">): EnemyHealth[] => session.initialEnemies.map((e) => {
+/** What an earlier attack left of the enemies. It is kept on the session, which the engine hands on as it is, so everything that reads health starts from it. */
+export interface Carried { carried?: readonly EnemyHealth[] }
+
+export const startHealth = (session: Pick<BattleSession, "initialEnemies"> & Carried): EnemyHealth[] => session.carried ? [...session.carried] : session.initialEnemies.map((e) => {
   const maxHp = e.maxHp || null, spread = maxHp ? new Float64Array(STEPS) : null;
   if (spread) spread[0] = 1;
   return { id: e.id, label: e.label, maxHp, left: maxHp ? { mean: maxHp, low: maxHp, high: maxHp } : null, dealt: 0, down: Boolean(e.fainted), spread, gone: 0, range: [0, 0] };
@@ -115,7 +118,7 @@ const rule = (chance: number, picks: readonly string[], id: string): Pick<FaintC
 };
 
 /** Health after each turn of a battle as it was recorded: whoever the battle has as fainted is down. */
-export function healthOf(session: Pick<BattleSession, "initialEnemies" | "history">): TurnHealth[] {
+export function healthOf(session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): TurnHealth[] {
   let health = startHealth(session);
   return session.history.map((turn) => {
     const now = readTurn(health, turn);
@@ -123,6 +126,11 @@ export function healthOf(session: Pick<BattleSession, "initialEnemies" | "histor
     return now;
   });
 }
+/** What the enemies have left after the last turn. */
+export const healthAtEnd = (session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): EnemyHealth[] => healthOf(session).at(-1)?.health ?? startHealth(session);
+/** Average HP each enemy starts this attack with, in the session's order; null when its HP isn't known. */
+export const startHp = ({ carried, initialEnemies }: Pick<BattleSession, "initialEnemies"> & Carried): (number | null)[] => initialEnemies.map((e, i) => (carried ? carried[i]!.left?.mean ?? null : e.maxHp || null));
+
 export function readTurn(health: readonly EnemyHealth[], turn: Pick<SessionTurn, "perEnemy" | "enemiesAfter" | "selectedOutcomeIds">): TurnHealth {
   const fainted = (id: string) => Boolean(turn.enemiesAfter.find((e) => e.id === id)?.fainted);
   const now = afterTurn(health, turn, (id, chance) => {
@@ -156,7 +164,9 @@ export function settleTurn(session: BattleSession, health: readonly EnemyHealth[
 }
 
 /** The same rule by averages, for the rotation search: `dealt` = average damage so far to each enemy, in the session's order. */
-export const settleByAverage = (session: BattleSession, dealt: readonly number[]): BattleSession =>
-  faintEnemies(session, session.enemies.filter((e, i) => !e.fainted && e.maxHp && dealt[i]! >= e.maxHp).map((e) => e.id));
+export const settleByAverage = (session: BattleSession & Carried, dealt: readonly number[]): BattleSession => {
+  const hp = startHp(session);
+  return faintEnemies(session, session.enemies.filter((e, i) => !e.fainted && hp[i] && dealt[i]! >= hp[i]!).map((e) => e.id));
+};
 
 export const allDown = (session: Pick<BattleSession, "enemies">) => session.enemies.every((e) => e.fainted);

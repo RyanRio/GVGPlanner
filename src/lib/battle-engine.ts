@@ -1,7 +1,7 @@
 // Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
 // scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
 // or build editor opens, so the engine and its data stay out of the main bundle.
-import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, GaugeGainOf, SessionSetup } from "@battleplanner/engine";
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, GaugeGainOf, SessionEnemy, SessionSetup } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
@@ -9,6 +9,7 @@ import { teamScore, type TeamScore } from "../../shared/team-forecast.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
+import { faintEnemies, healthAtEnd, startHp, type Carried } from "./enemy-health";
 import { DISTRIBUTION_ASSUMPTION, damageDistribution, hitRolls, rollStats, type DamageStats, type RollHit } from "./damage-distribution";
 import {
   buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
@@ -346,9 +347,26 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 }
 
 /** The battle a simulation runs in, apart from the team. */
+/** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
+export const onlyLasting = ({ affected, cheer }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}) });
+const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs and conditions the attack before left. Flinching and Move Breaks are over, and fields and the team's own boosts are gone.";
+/** What stays on an enemy when the attack ends. */
+const leftOn = (e: SessionEnemy) => ({
+  ...Object.fromEntries((["attackRank", "defenseRank", "specialAttackRank", "specialDefenseRank", "speedRank", "accuracyRank", "evasivenessRank", "criticalRateRank"] as const).map((k) => [k, e[k] ?? 0])),
+  typeRebuffRanks: { ...e.typeRebuffRanks }, conditions: e.conditions.filter((c) => !/^flinch/i.test(c)),
+});
+/** A battle that has just started, with the health the attack before left; enemies that fell in it aren't there. */
+function goOn(start: BattleSession, after: BattleSession): BattleSession & Carried {
+  const carried = healthAtEnd(after);
+  const s = faintEnemies(start, start.enemies.filter((_, i) => after.enemies[i]?.fainted || carried[i]?.down).map((e) => e.id));
+  return { ...s, carried, initialBattle: structuredClone(s.battle), initialEnemies: structuredClone(s.enemies) };
+}
+
 export interface SimulationBattle {
   center: ExportUnit; side: ExportUnit | null; battle: BattleContext; opponentCount: 1 | 2 | 3;
   setup: EnemySetupState; tickets: 1 | 2 | 3; ticketTable: readonly TicketRow[];
+  /** The attack before, as it ended: this one meets the enemies as that left them, and `setup` only adds a cheer. */
+  after?: BattleSession | null;
 }
 
 /**
@@ -357,9 +375,11 @@ export interface SimulationBattle {
  */
 export function startPreparedSimulation(team: PreparedTeam, input: SimulationBattle): SimulationStart {
   const { kit, builds } = team;
-  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, input.setup, input.battle);
+  const after = input.after ?? null;
+  const enemySetup = after ? onlyLasting(input.setup) : input.setup;
+  const { enemy, weaknessTypeId, fields, modelled, assumptions: enemyAssumptions, unmodelled } = enemyFromUnit(input.center, enemySetup, input.battle);
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
-  const assumptions = [...team.assumptions, ...enemyAssumptions,
+  const assumptions = [...team.assumptions, ...enemyAssumptions, ...(after ? [LEFT_ASSUMPTION] : []),
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
     DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP."];
   const side = input.side;
@@ -367,7 +387,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   if (input.opponentCount > 1 && side) {
     if (side.defense !== input.center.defense || side.specialDefense !== input.center.specialDefense || side.weakness !== input.center.weakness)
       assumptions.push(`Sides use the center's Def ${input.center.defense} / Sp. Def ${input.center.specialDefense} / ${input.center.weakness} (the simulator shares them); the sides' own are Def ${side.defense} / Sp. Def ${side.specialDefense} / ${side.weakness}.`);
-    const sideMapped = enemyFromUnit(side, input.setup, input.battle);
+    const sideMapped = enemyFromUnit(side, enemySetup, input.battle);
     sideEnemy = sideMapped.enemy;
     for (const u of sideMapped.unmodelled) if (!unmodelled.includes(u)) unmodelled.push(u);
     for (const m of sideMapped.modelled) if (!modelled.some((x) => x.text === m.text)) { modelled.push(m); assumptions.push(`Side passive ${m.text} (sides only) = ${m.modelled}.`); }
@@ -382,11 +402,12 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
     criticalProtection: sideEnemy.criticalProtection, enduring: sideEnemy.enduring, canMakeMovesMiss: sideEnemy.canMakeMovesMiss,
   } : undefined;
   const setup: SessionSetup = {
-    builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyOverrides: [undefined, sideOverrides, sideOverrides], enemyHp: hp,
+    builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
+    enemyOverrides: [undefined, sideOverrides, sideOverrides].map((own, i) => (after?.enemies[i] ? { ...own, ...leftOn(after.enemies[i]) } : own)),
     opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
     initialFields: fields,
   };
-  const session = startFrom(kit.engine, setup);
+  const session = after ? goOn(startFrom(kit.engine, setup), after) : startFrom(kit.engine, setup);
   const byPair = kit.engine.mechanicsByTeam(builds, kit.mechanics);
   return { session, setup, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), gridProblems: team.gridProblems, data: kit.manifest,
     labels: Object.fromEntries(builds.map((b, i) => [b.pair.id, team.labels[i]!])) };
@@ -406,10 +427,10 @@ export async function sessionFromReference(raw: unknown): Promise<BattleSession>
  * Per-enemy and total damage dealt over a session: each turn's per-enemy rolls are independent hits, capped at each
  * enemy's max HP (see damage-distribution.ts). Turns saved without roll lists use 11 rolls spread over their range.
  */
-export function damageDealt(session: BattleSession): { perEnemy: Record<string, DamageStats>; total: DamageStats } {
+export function damageDealt(session: BattleSession & Carried): { perEnemy: Record<string, DamageStats>; total: DamageStats } {
   const hits: RollHit[] = session.history.flatMap((turn) => turn.perEnemy.map((hit) => ({
     enemyId: hit.targetId, rolls: hitRolls(hit),
   })));
-  const hpCaps = Object.fromEntries(session.enemies.map((e) => [e.id, e.maxHp ?? null]));
+  const hp = startHp(session), hpCaps = Object.fromEntries(session.enemies.map((e, i) => [e.id, hp[i]]));
   return damageDistribution(hits, { hpCaps });
 }

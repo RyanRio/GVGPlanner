@@ -1,5 +1,6 @@
 // Simulator › Compare players: one rotation played with every player's investment, builds and gear (lib/rotation-compare.ts).
 import { useEffect, useMemo, useState } from "react";
+import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, TicketRow } from "../shared/challenge-export.mjs";
 import { gearTypeId, teamGearChoice } from "../shared/gear-sets.mjs";
 import { hasGear } from "./lib/battle-builds";
@@ -18,8 +19,8 @@ type Result = { team: PlayerTeam; run: PlayerRun } | { error: string };
 const RECORDED = "recorded";
 const MOST_COLUMNS = 3;
 
-export function RotationCompare({ kit, rotation, recordedName = "This rotation", battle, opponentCount, enemySetup, tickets, ticketTable, team, leaderType, members, access, catalog, developer }: {
-  kit: BattleKit; rotation: Rotation; /** What the row the others are compared with is called. */ recordedName?: string; battle: ExportBattle; opponentCount: 1 | 2 | 3; enemySetup: EnemySetupState | null; tickets: TicketCount; ticketTable: readonly TicketRow[];
+export function RotationCompare({ kit, rotation, recordedName = "This rotation", battle, opponentCount, enemySetup, after = null, tickets, ticketTable, team, leaderType, members, access, catalog, developer }: {
+  kit: BattleKit; rotation: Rotation; /** What the row the others are compared with is called. */ recordedName?: string; battle: ExportBattle; opponentCount: 1 | 2 | 3; enemySetup: EnemySetupState | null; /** The attack before it in a chain, which everybody goes on from. */ after?: BattleSession | null; tickets: TicketCount; ticketTable: readonly TicketRow[];
   team: TeamTemplate | null; leaderType: string | null; members: ImportedMember[]; access: BuildAccess; catalog: PairCatalog; developer: boolean;
 }) {
   const [mode, setMode] = useState<BuildMode>("own");
@@ -39,7 +40,7 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
       try {
         const center = battle.units.find((u) => u.position === "center"), side = battle.units.find((u) => u.position === "sides") ?? null;
         if (!center) throw new Error("This battle has no enemy stats yet.");
-        const { battle: start } = rotationBattle(kit, rotation, { center, side, battle, opponentCount, tickets, ticketTable }, enemySetup);
+        const { battle: start } = rotationBattle(kit, rotation, { center, side, battle, opponentCount, tickets, ticketTable, after }, enemySetup);
         const done = new Map<string, Result>();
         for (const p of players) {
           // Let the page draw between players.
@@ -63,7 +64,7 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
       }
     })();
     return () => { stale = true; };
-  }, [kit, rotation, battle, opponentCount, enemySetup, tickets, ticketTable, team, leaderType, access, catalog, players, mode, recorded]);
+  }, [kit, rotation, battle, opponentCount, enemySetup, after, tickets, ticketTable, team, leaderType, access, catalog, players, mode, recorded]);
 
   const rows = players.map((p) => ({ p, result: results.get(p.key) }))
     .sort((a, b) => (b.result && "run" in b.result ? b.result.run.total : -1) - (a.result && "run" in a.result ? a.result.run.total : -1));

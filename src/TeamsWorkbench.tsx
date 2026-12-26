@@ -41,7 +41,7 @@ import { TeamPreview } from "./TeamPreview";
 import { rotationsForLeader, usesTeam, type RotationPlace } from "./lib/rotation-list";
 import { damageOf, maxKey, maxJobs, rankedRun, useMaxRuns } from "./lib/max-runs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import type { OpenedRotation } from "./Simulator";
+import type { OpenedChain, OpenedRotation } from "./Simulator";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 // The engine-backed views load on first open (BattlePlanner engine + data stay out of the main bundle).
@@ -127,7 +127,7 @@ export function TeamsWorkbench({
   const [rotationFolders, setRotationFolders] = useState<OwnFolder[] | null>(null);
   /** The rotation to open in the Rotations tab, and the battle to open in the simulator. */
   const [rotationPick, setRotationPick] = useState<RotationPlace | null>(null);
-  const [openedBattle, setOpenedBattle] = useState<OpenedRotation | null>(null);
+  const [openedBattle, setOpenedBattle] = useState<OpenedRotation | OpenedChain | null>(null);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot) ?? challenge.leaders[0];

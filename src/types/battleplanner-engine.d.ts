@@ -92,6 +92,7 @@ declare module "@battleplanner/engine" {
   export interface SessionEnemy {
     id: string; label: string; maxHp?: number; fainted?: boolean; conditions: string[];
     defense: number; specialDefense: number; defenseRank: number; specialDefenseRank: number; attackRank: number; specialAttackRank: number;
+    speedRank?: number; accuracyRank?: number; evasivenessRank?: number; criticalRateRank?: number;
     typeRebuffRanks: Partial<Record<number, number>>;
   }
   export interface SessionBuildPair { id: string; trackerPairId: string; displayName: string; forms?: Array<{ name: string; kind: string }>; baseForm?: string }

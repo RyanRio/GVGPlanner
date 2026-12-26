@@ -1,6 +1,6 @@
 // Worker thread for /rotation: plays saved rotations with the site's own code (src/lib/max-rotation.ts) and writes them as text
 // (src/lib/rotation-text.ts), so the bot and "Copy as text" on the site say the same.
-// workerData: { root, runs: [{ pairIds, tickets, shared, recipe, weakness }], builds, names: pair id → trainer }. Answers { texts } or { error }.
+// workerData: { root, runs: [{ pairIds, tickets, shared, recipe, weakness, attack }], builds, names: pair id → trainer }. Answers { texts } or { error }.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
@@ -45,10 +45,14 @@ try {
   const site = await loadSite();
   const kit = await loadKit(site);
   const texts = [];
-  for (const { pairIds, tickets, shared, recipe: stored, weakness } of runs) {
+  let last = null;
+  for (const { pairIds, tickets, shared, recipe: stored, weakness, attack } of runs) {
     const recipe = site.readRecipe(stored);
     if (!recipe) throw new Error("This rotation was saved without its steps. Open it on the site and save it again.");
-    const run = await site.playAtMax({ pairIds, tickets, shared, team: null, saved: { recipe } }, {
+    // The attacks of a chain come in order, and each goes on from the one before.
+    const source = { pairIds, tickets, shared, team: null, saved: { recipe }, attack: attack ?? 0, before: attack ? last : null };
+    last = source;
+    const run = await site.playAtMax(source, {
       battles: [anyBattle(weakness)], slot: 1, circuit: 1, ticketTable: DEFAULT_TICKETS, leaderType: weakness, cheer: false,
       access: { builds, gearSets: [], teamGear: [] }, catalog: { byId: new Map(pairIds.map((id) => [id, { label: names[id] ?? id }])) },
     }, kit);
