@@ -1,0 +1,114 @@
+// The gear % a chain of attacks needs (src/lib/chain-gear.ts), against BattlePlanner's engine.
+//   npm.cmd run test:rotations
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { BattleSession } from "@battleplanner/engine";
+import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import { damageOfAttack, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
+import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
+import { chainGear, gearAttacks, gearInUse, gearLines, MOST_GEAR, splitText, stageWith, type GearSplit } from "../../src/lib/chain-gear";
+import { canPlay, playedBy } from "../../src/lib/chain-player";
+import { healthAtEnd } from "../../src/lib/enemy-health";
+import { atLevel } from "../../src/lib/rotation-compare";
+import { findSteps } from "../../src/lib/rotation-finder";
+import { replayRotation, rotationSteps } from "../../src/lib/rotation-replay";
+import type { ImportedMember, ImportedPair, PairCatalog } from "../../src/types";
+import { gymGearSet } from "../../shared/gear-sets.mjs";
+import { skip, testKit } from "./engine-test-kit";
+
+const kit = skip ? null : await testKit();
+// Sabi & Rhyperior attacks (physical Ground), with Rika & Great Tusk and Red (1996).
+const IDS = ["247|0464", "201|0984", "084|0025|2"], GROUND = 9;
+const unit = (position: "center" | "sides", hp: number): ExportUnit => ({ position, hp, attack: 300, defense: 120, specialAttack: 300, specialDefense: 120, speed: 300,
+  weakness: "Ground", focus: null, passives: [], adjustments: [], damageReduction: null });
+const fieldWith = (center: number, side: number) => ({ center: unit("center", center), side: unit("sides", side), battle: { rule: null, units: [unit("center", center), unit("sides", side)] },
+  ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }, { tickets: 2, seconds: 120, syncBuff: 2 }, { tickets: 3, seconds: 150, syncBuff: 5 }] as const });
+
+const play = (s: BattleSession, maxActions = 9) => replayRotation(kit!.engine, s, findSteps(kit!, { session: s, maxActions }, { beamWidth: 3, tries: 20 })).session;
+const attack = (session: BattleSession): ChainAttack => ({ session, plan: rotationSteps(session), tickets: 1, teamId: null, enemySetup: {}, details: null, rows: null });
+/** A 1-1 with the gym's 30% moves. */
+async function chainOn(center: number, side: number) {
+  const field = fieldWith(center, side) as never as Parameters<typeof startAfter>[3];
+  const team = await prepareTeam(IDS.map((pairId) => ({ pairId, label: pairId, roster: atLevel(null, pairId, 5) as ImportedPair, build: null })), { choice: { kind: "set", set: gymGearSet(GROUND)!, via: "gym" }, attackTypeId: GROUND }, kit!);
+  const one = play(startPreparedSimulation(team, { ...field, opponentCount: 3, setup: {}, tickets: 1 }).session);
+  const two = play(startAfter(kit!, one.builds, IDS, field, { tickets: 1, setup: {} }, one).session);
+  return { field, attacks: [attack(one), attack(two)] };
+}
+const big = skip ? null : await chainOn(400_000_000, 200_000_000);
+const queryFor = async ({ field, attacks }: NonNullable<typeof big>, delaySync = false) => ({ field, delaySync, attacks: (await gearAttacks(kit!, attacks, GROUND, () => null, () => GROUND))! });
+const dealt = (left: { mean: number }[]) => 800_000_000 - left.reduce((s, e) => s + e.mean, 0);
+
+test("the gym's 30% gives exactly what the chain counts with, and more gear more damage", { skip }, async () => {
+  const query = await queryFor(big!), left = (s: GearSplit) => stageWith(kit!, query, s).left.map((e) => Math.round(e.mean));
+  assert.deepEqual(gearInUse(big!.attacks), { move: 30, sync: 0 });
+  assert.deepEqual(left({ move: 30, sync: 0 }), healthAtEnd(big!.attacks[1]!.session).map((e) => Math.round(e.left!.mean)));
+  const damage = [0, 10, 30, 36].map((move) => dealt(stageWith(kit!, query, { move, sync: 0 }).left));
+  assert.ok(damage.every((d, i) => !i || d > damage[i - 1]!), damage.join());
+  assert.ok(dealt(stageWith(kit!, query, { move: 0, sync: 30 }).left) > damage[0]!);
+});
+
+test("the least gear that clears the stage is enough, and one less isn't", { skip }, async () => {
+  // Enemies that fall somewhere between no gear % and all of it.
+  const hurt = (move: number) => stageWith(kit!, bigQuery, { move, sync: 0 }).left.map((e, i) => (i ? 200e6 : 400e6) - e.mean);
+  const bigQuery = await queryFor(big!), low = hurt(0), high = hurt(MOST_GEAR);
+  const center = Math.round((low[0]! + high[0]!) / 2);
+  const query = { ...bigQuery, attacks: [...bigQuery.attacks], field: fieldWith(center, 1_000) as never };
+  // The same moves on the smaller stage.
+  const enemies = <S extends BattleSession>(s: S): S => { const size = (list: S["enemies"]) => list.map((e, i) => ({ ...e, maxHp: i ? 1_000 : center })); return { ...s, enemies: size(s.enemies), initialEnemies: size(s.initialEnemies) }; };
+  query.attacks[0] = { ...query.attacks[0]!, session: enemies(query.attacks[0]!.session) };
+  const started = performance.now(), { sure, half, most } = chainGear(kit!, query);
+  console.log(`${Math.round(performance.now() - started)} ms`, JSON.stringify({ sure, half, most }));
+  assert.equal(most, null);
+  assert.ok(sure.move! > 0 && sure.move! <= MOST_GEAR && half.move! <= sure.move!);
+  assert.ok(stageWith(kit!, query, { move: sure.move!, sync: 0 }).chance >= 0.99);
+  assert.ok(stageWith(kit!, query, { move: sure.move! - 1, sync: 0 }).chance < 0.99);
+  if (sure.both) assert.ok(sure.both.move + sure.both.sync < Math.min(sure.move!, sure.sync ?? Infinity) && stageWith(kit!, query, sure.both).chance >= 0.99);
+});
+
+test("a stage that no gear clears says what is left at best", { skip }, async () => {
+  const started = performance.now(), { sure, half, most } = chainGear(kit!, await queryFor(big!));
+  console.log(`${Math.round(performance.now() - started)} ms`, JSON.stringify(most));
+  assert.deepEqual([sure, half], [{ move: null, sync: null, both: null }, { move: null, sync: null, both: null }]);
+  assert.equal(most!.move + most!.sync, MOST_GEAR);
+  assert.deepEqual([most!.chance, most!.left.length], [0, 3]);
+});
+
+test("a split in words", () => {
+  assert.deepEqual([{ move: 27, sync: 0 }, { move: 0, sync: 9 }, { move: 12, sync: 9 }, { move: 0, sync: 0 }].map(splitText), ["27% moves", "9% sync moves", "12% moves and 9% sync moves", "no gear %"]);
+});
+
+test("a player's own levels, builds and gear go through the whole chain", { skip }, async () => {
+  const player = (level: number, ids = IDS): ImportedMember => ({ id: `p${level}`, displayName: "P", unmatchedKeys: [], premiumCounts: {}, pairs: ids.map((id) => atLevel(null, id, level) as ImportedPair) }) as never;
+  const { field, attacks } = big!, catalog = { byId: new Map(IDS.map((id) => [id, { type: "Ground", label: id, trainerAlt: "", trainerName: id }])) } as unknown as PairCatalog;
+  const access = { builds: [], gearSets: [], teamGear: [] } as never;
+  const by = (member: ImportedMember, own = access) => playedBy(member, attacks, { kit: kit!, field, leaderType: "Ground", teams: [], access: own, catalog });
+  const damage = (list: readonly ChainAttack[]) => list.map((a) => Math.round(damageOfAttack(a.session)));
+  // Everybody at 5/5 with the gym's gear is what the chain was made with.
+  const full = await by(player(5)), low = await by(player(2));
+  assert.deepEqual(damage(full.attacks), damage(attacks));
+  assert.ok(damage(low.attacks).every((d, i) => d < damage(attacks)[i]!), `${damage(low.attacks)} vs ${damage(attacks)}`);
+  // The second attack goes on from what this player's first one left, not from the plan's.
+  const left = healthAtEnd(low.attacks[1]!.session).reduce((s, e) => s + e.left!.mean, 0);
+  assert.ok(Math.abs(800_000_000 - left - damageOfAttack(low.attacks[0]!.session) - damageOfAttack(low.attacks[1]!.session)) < 1);
+  assert.ok(low.notes.some((n) => n.startsWith("No build for")));
+  // The gear they have now gives their own result, also when a sync move isn't ready where the plan has it.
+  const isSync = (step: ChainAttack["plan"][number]) => step.kind === "action" && attacks[0]!.session.actions.find((a) => a.id === step.actionId)?.kind === "sync";
+  assert.ok(attacks[0]!.plan.some(isSync));
+  const early = attacks.map((a, i) => ({ ...a, plan: i ? a.plan : [...a.plan].sort((x, y) => Number(isSync(y)) - Number(isSync(x))) }));
+  const late = await playedBy(player(2), early, { kit: kit!, field, leaderType: "Ground", teams: [], access, catalog });
+  const again = stageWith(kit!, await queryFor({ field, attacks: late.attacks }, true), { move: 30, sync: 0 });
+  assert.deepEqual(again.left.map((e) => Math.round(e.mean)), healthAtEnd(late.attacks[1]!.session).map((e) => Math.round(e.left!.mean)));
+  // Their own gear counts: a default set for sync moves.
+  const sync = { ...gymGearSet(GROUND, "sync")!, id: "mine", memberSlug: "p5", isDefault: true };
+  assert.deepEqual(gearInUse((await by(player(5), { builds: [], gearSets: [sync], teamGear: [] } as never)).attacks), { move: 0, sync: 30 });
+  assert.deepEqual([canPlay(attacks, player(5)), canPlay(attacks, player(5, IDS.slice(1)))], [true, false]);
+});
+
+test("the answer in sentences", () => {
+  const none = { move: null, sync: null, both: null };
+  assert.deepEqual(gearLines({ sure: { move: 25, sync: null, both: { move: 12, sync: 9 } }, half: { move: 14, sync: 33, both: null }, most: null }),
+    ["To surely clear it: 25% moves, or 12% moves and 9% sync moves.", "For an even chance: 14% moves, or 33% sync moves.", "Sync moves gear alone can't surely do it.", "More than 30% takes pieces that rolled the same effect twice."]);
+  assert.deepEqual(gearLines({ sure: none, half: none, most: { move: 36, sync: 0, chance: 0, left: [{ label: "Center", mean: 4_400_000 }] } }), ["No gear is enough: even 36% moves, the most there is, leaves Center 4.4M."]);
+  assert.deepEqual(gearLines({ sure: none, half: { move: 30, sync: null, both: null }, most: { move: 36, sync: 0, chance: 0.89, left: [] } }), ["For an even chance: 30% moves.", "No gear surely clears it: even 36% moves, the most there is, clears it in 89% of cases."]);
+  assert.deepEqual(gearLines({ sure: { move: 0, sync: 0, both: null }, half: { move: 0, sync: 0, both: null }, most: null }), ["The stage falls without any gear %."]);
+});

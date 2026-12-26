@@ -2,14 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, TicketRow } from "../shared/challenge-export.mjs";
-import { gearTypeId, teamGearChoice } from "../shared/gear-sets.mjs";
-import { hasGear } from "./lib/battle-builds";
-import type { BattleKit, TeamGearInput } from "./lib/battle-engine";
+import type { BattleKit } from "./lib/battle-engine";
 import type { EnemySetupState } from "./lib/battle-engine-bridge";
 import { formatDamage } from "./lib/damage-log";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { shortLabel } from "./lib/pair-label";
-import { missingPairs, NO_CHOICES, playerTeam, recordedRun, rotationBattle, runPlayer, type BuildMode, type PlayerRun, type PlayerTeam, type Rotation, type SlotChoice } from "./lib/rotation-compare";
+import { missingPairs, NO_CHOICES, playerGear, playerTeam, recordedRun, rotationBattle, runPlayer, type BuildMode, type PlayerRun, type PlayerTeam, type Rotation, type SlotChoice } from "./lib/rotation-compare";
 import type { TeamTemplate, TicketCount } from "./lib/team-planning";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
@@ -48,11 +46,7 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
           if (stale) return;
           try {
             const own = playerTeam(rotation, p.member, mode, access.builds, p.choices);
-            const attackTypeId = gearTypeId(leaderType);
-            const gear: TeamGearInput = { attackTypeId, choice: teamGearChoice({
-              team: team ?? { id: "", slots: rotation.pairIds.map((pairId) => ({ pairId })) }, sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug: p.member.id,
-              manualNumbers: own.slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(catalog.byId.get(id)?.type) }) };
-            done.set(p.key, { team: own, run: await runPlayer({ kit, rotation, battle: start, team: own, gear: mode === "same" ? "same" : gear, baseline: recorded.replay }) });
+            done.set(p.key, { team: own, run: await runPlayer({ kit, rotation, battle: start, team: own, gear: mode === "same" ? "same" : playerGear(p.member, team, own, leaderType, access, catalog), baseline: recorded.replay }) });
           } catch (e) {
             done.set(p.key, { error: e instanceof Error ? e.message : String(e) });
           }

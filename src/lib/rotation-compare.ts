@@ -2,14 +2,16 @@
 // prepared as the damage check does it, started in the rotation's battle and played through the recorded steps
 // (rotation-replay.ts). Used by src/RotationCompare.tsx; no Supabase.
 import type { BattleSession } from "@battleplanner/engine";
-import type { ImportedMember, ImportedPair } from "../types";
-import { defaultBuildFor, NO_GEAR, resolveBuild, type MemberBuild } from "./battle-builds";
+import { gearTypeId, teamGearChoice } from "../../shared/gear-sets.mjs";
+import type { ImportedMember, ImportedPair, PairCatalog } from "../types";
+import { defaultBuildFor, hasGear, NO_GEAR, resolveBuild, type MemberBuild } from "./battle-builds";
 import {
   damageDealt, prepareTeam, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type GearedBuild, type PreparedTeam, type SimulationBattle, type TeamGearInput,
 } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { inferEnemySetup, replayRotation, rewindSession, rotationSteps, summarizeRun, type RotationRun, type RotationStep } from "./rotation-replay";
-import { buildLabel } from "./team-planning";
+import type { BuildAccess } from "./member-builds-data";
+import { buildLabel, type TeamTemplate } from "./team-planning";
 
 /** "own" = each player's own builds and gear; "same" = the rotation's grids, lucky skills and gear, with each player's levels. */
 export type BuildMode = "own" | "same";
@@ -71,6 +73,14 @@ export function playerTeam(rotation: Rotation, member: ImportedMember, mode: Bui
     };
   });
   return { slots: parts.map((p) => p.slot), investment: parts.map((p) => p.investment), buildNames: parts.map((p) => p.buildName) };
+}
+
+/** The gear a member has on for a team: their own choice for it, else their default set, else the gym's. `leaderType` = what the rotation attacks. */
+export function playerGear(member: Pick<ImportedMember, "id">, team: TeamTemplate | null, { slots }: PlayerTeam, leaderType: string | null, access: BuildAccess, catalog: PairCatalog): TeamGearInput {
+  const attackTypeId = gearTypeId(leaderType);
+  return { attackTypeId, choice: teamGearChoice({
+    team: team ?? { id: "", slots: slots.map(({ pairId }) => ({ pairId })) }, sets: access.gearSets ?? [], choices: access.teamGear ?? [], memberSlug: member.id,
+    manualNumbers: slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(catalog.byId.get(id)?.type) }) };
 }
 
 export interface PlayerRun extends RotationRun { notes: string[] }

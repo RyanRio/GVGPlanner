@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import { chainName, damageOfAttack, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
+import { chainName, damageOfAttack, fieldIn, leftText, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit, type SimulationDetails } from "./lib/battle-engine";
 import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { allDown, healthAtEnd, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
@@ -20,6 +20,7 @@ import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link
 import { useDeveloperMode } from "./lib/settings";
 import { copyName, enemiesDealt, rotationRecord, rotationReference, type RotationOrigin } from "./lib/rotation-record";
 import { estimateChange, simulationUnitDamage } from "./lib/simulation-estimates";
+import { ChainCheck } from "./ChainCheck";
 import { DamageFigure } from "./DamageFigure";
 import { HealthBar, HealthFigure, HealthList } from "./HealthList";
 import {
@@ -136,9 +137,9 @@ export default function Simulator(props: TeamSetupProps & {
 
   /** The stage as the engine takes it. */
   function fieldOf({ slot, circuit }: Pick<Origin, "slot" | "circuit">) {
-    const battle = exported?.battles.find((b) => b.circuit === circuit && b.slot === slot), center = battle?.units.find((u) => u.position === "center");
-    if (!exported || !battle || !center) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
-    return { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, ticketTable: exported.tickets };
+    const field = exported && fieldIn(exported, slot, circuit);
+    if (!field) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
+    return field;
   }
   /** Opens one of the attacks. */
   function openAttack(list: ChainAttack[], to: number) {
@@ -249,6 +250,7 @@ export default function Simulator(props: TeamSetupProps & {
     const open = { session, plan: own?.session === session ? own.plan : rotationSteps(session), tickets, teamId, enemySetup, details, rows };
     return chain.length ? chain.map((a, i) => (i === at ? open : a)) : [open];
   }, [session, origin, chain, at, details, rows]);
+  const field = useMemo(() => (exported && origin && !origin.imported ? fieldIn(exported, origin.slot, origin.circuit) : null), [exported, origin]);
   const outcome = useMemo(() => stageOutcome(attacks.length ? healthAtEnd(attacks.at(-1)!.session) : [], attacks.flatMap((a) => luckOfAttack(a.session))), [attacks]);
 
   /** A new battle with the steps played in it. Refused when one doesn't work with these builds. */
@@ -414,6 +416,7 @@ export default function Simulator(props: TeamSetupProps & {
             {last && battle && outcome.kind !== "falls" && !adding && <button className="primary-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => setAdding(true)}>Next attack</button>}
             {at > 0 && <button className="ghost-button" type="button" disabled={busy} onClick={() => { if (!session.history.length || window.confirm(`Remove attack ${at + 1} and its moves?`)) removeAttack(); }}>Remove attack {at + 1}</button>}
           </div>
+          {field && editable && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && <ChainCheck kit={kit} attacks={attacks} field={field} delaySync={false} leaderType={leader?.weaknessType ?? ""} teams={props.teams} members={props.members} access={props.access} catalog={catalog} />}
           {adding && <NextAttackForm number={attacks.length + 1} teams={setup.attackTeams} cheer={Boolean(origin.enemySetup?.cheer)} busy={busy} onStart={(a) => void addAttack(a)} onCancel={() => setAdding(false)} />}
         </section>
       )}
@@ -486,8 +489,6 @@ export default function Simulator(props: TeamSetupProps & {
 
 const rank = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
-/** What the enemies still have, for a stage that stands. */
-const leftText = (health: readonly EnemyHealth[]) => `Left on average: ${health.filter((e) => !e.down && e.left).map((e) => `${e.label} ${formatDamage(e.left!.mean)}`).join(", ")}`;
 
 /** Who attacks next, on what this attack leaves. */
 function NextAttackForm({ number, teams, cheer: before, busy, onStart, onCancel }: {

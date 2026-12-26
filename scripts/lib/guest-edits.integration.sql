@@ -106,6 +106,10 @@ begin
   -- Their roster and builds, nobody else's.
   perform public.save_member_roster_pairs(v_ann_id, jsonb_build_array(jsonb_build_object('pair_id', v_pairs[1], 'raw_value', '4|1|5|0|1|0', 'is_ex', true)));
   perform pg_temp.refused(format('select public.save_member_roster_pairs((select id from public.gym_roster_members where member_slug = %L), %L)', 'zq-member', '[{"pair_id":"x"}]'), 'Not allowed%');
+  -- A whole import (Roster > Import) replaces it, into the same guest entry.
+  perform public.import_member_roster(v_slug, 'Ann', '{}', jsonb_build_array(jsonb_build_object('pair_id', v_pairs[1], 'sync_level', 5, 'is_ex', true, 'raw_value', '4|1|5|0|1|0'), jsonb_build_object('pair_id', v_pairs[2], 'sync_level', 3, 'is_ex', true, 'raw_value', '2|1|5|0|1|0')), '[]');
+  if (select count(*) from public.member_current_roster where member_id = v_ann_id) <> 2 or not (select is_guest from public.gym_roster_members where id = v_ann_id) then raise exception 'The guest''s import did not arrive'; end if;
+  perform pg_temp.refused('select public.import_member_roster(''zq-member'', ''Zq Member'', ''{}'', ''[]'', ''[]'')', 'You may only import your linked roster');
   insert into public.gym_member_builds (gym_id, member_id, pair_id, name) values (v_gym, v_ann_id, v_pairs[1], 'Ann''s');
   perform pg_temp.refused(format('insert into public.gym_member_builds (gym_id, member_id, pair_id, name) select gym_id, id, %L, %L from public.gym_roster_members where member_slug = %L', v_pairs[1], 'x', 'zq-member'), '%');
   perform pg_temp.refused(format('insert into public.gym_member_builds (gym_id, member_id, pair_id, name) values (%L, null, %L, %L)', v_gym, v_pairs[1], 'x'), '%');
