@@ -7,8 +7,8 @@ type Snapshot = {
   challenge: unknown;
   typePairs: unknown[];
   templates: unknown[];
-  /** The gym's own builds; members' builds aren't included. Missing before migration 20261226160000. */
-  builds?: unknown[];
+  /** The gym's own builds; members' builds aren't included. */
+  builds: unknown[];
   workspace: unknown;
   runScores: unknown[];
 };

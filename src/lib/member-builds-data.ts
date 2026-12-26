@@ -63,7 +63,7 @@ function mapRow(row: Row): MemberBuild {
 export async function fetchBuildAccess(): Promise<BuildAccess> {
   if (!supabase) throw new Error("Supabase is not configured.");
   const guest = guestSnapshot();
-  if (guest) return { builds: ((guest.builds ?? []) as Row[]).map(mapRow), memberIds: new Map(), mySlug: null, ...NO_GEAR_ACCESS };
+  if (guest) return { builds: (guest.builds as Row[]).map(mapRow), memberIds: new Map(), mySlug: null, ...NO_GEAR_ACCESS };
   const [builds, members, me, gear] = await Promise.all([
     supabase.from("gym_member_builds").select("*, gym_roster_members(member_slug)").order("updated_at", { ascending: false }),
     supabase.from("gym_roster_members").select("id, member_slug"),

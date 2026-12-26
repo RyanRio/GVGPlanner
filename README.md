@@ -195,7 +195,7 @@ There are two kinds of guests.
 
 **The shared guest login** is read-only: email and password through **Guest sign-in** on the login page, or by opening `/guest`. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams, presets and rotations of one Gym Battle get generic names. Boss names, the challenge name and game data are shown as they are. Admins can look at the site this way with **Settings › View as guest**.
 
-The database enforces both. The shared login can't query gym tables and reads only `read_guest_snapshot()` and `read_guest_rotations()`, which copy listed fields; a new field that view needs has to be added there. Apply `20261226160000_guest_edits.sql` before deploying the site or restarting the bot. SQL tests: `scripts/lib/guest-edits.integration.sql` and `scripts/lib/guest-access.integration.sql` (rolled back).
+The database enforces both. The shared login can't query gym tables and reads only `read_guest_snapshot()` and `read_guest_rotations()`, which copy listed fields; a new field that view needs has to be added there. Apply `20261226153321_guest_edits.sql` before deploying the site or restarting the bot. SQL tests: `scripts/lib/guest-edits.integration.sql` and `scripts/lib/guest-access.integration.sql` (rolled back).
 
 To set up the shared guest login:
 
