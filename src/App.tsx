@@ -284,7 +284,7 @@ function App() {
         catalogRequest,
         fetchImportedMembers(catalogRequest),
         fetchCurrentChallenge(),
-        currentProfile.appRole === "admin" ? fetchChallengeList() : Promise.resolve([]),
+        currentProfile.appRole !== "guest" ? fetchChallengeList() : Promise.resolve([]),
         fetchTypePairCatalog()
       ]);
 
@@ -637,7 +637,9 @@ function App() {
   const isGuest = profile.appRole === "guest";
   /** Signed in with Discord and linked as a guest: sees what members see, and only changes what is theirs. */
   const linkedGuest = profile.guestId !== null;
-  const planningChallenge = (isAdmin ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
+  /** Admins plan any Gym Battle. Members and linked guests see the current one, and pick any on Builds & Damage, which shows no plan. */
+  const canPickChallenge = isAdmin || (!isGuest && activeView === "tools");
+  const planningChallenge = (canPickChallenge ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
   return (
     <div className="shell">
@@ -654,7 +656,7 @@ function App() {
             </div>
           </div>
 
-          {isAdmin && <label className="field planning-challenge-picker"><span>Planning challenge</span><select aria-label="Planning challenge" value={planningChallenge?.id ?? ""} onChange={(event) => {
+          {canPickChallenge && <label className="field planning-challenge-picker"><span>{isAdmin ? "Planning challenge" : "Gym Battle"}</span><select aria-label={isAdmin ? "Planning challenge" : "Gym Battle"} value={planningChallenge?.id ?? ""} onChange={(event) => {
             if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
@@ -970,7 +972,11 @@ function App() {
         )}
         {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={players} everyone={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} guestId={profile.guestId} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
           view={isBattleView(activeView) ? activeView : "battle-plan"}
-          visible={isBattleView(activeView)} onView={setActiveView} />}
+          visible={isBattleView(activeView)} onView={(view) => {
+            // Opened from a team: stays with the Gym Battle that team was looked at in.
+            if (!isAdmin && view === "tools") setPlanningChallengeId("");
+            setActiveView(view);
+          }} />}
       </main>
     </div>
   );

@@ -204,7 +204,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
             </li>
           ))}
         </ol>
-      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader and number of tickets.` : `${folder.name} is empty. Open a rotation to put it in.`}</p>
+      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader and number of tickets.` : ownFolder?.rotations.length ? `What is in ${folder.name} belongs to another Gym Battle or was deleted. Pick the Gym Battle at the top of the page.` : `${folder.name} is empty.${canFile ? " Open a rotation to put it in." : ""}`}</p>
         : <p className="empty-state">No rotations {leader === "all" ? "yet. Pick a leader to find some for its teams, or build one in the simulator." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
       {leader === "all" ? rows.length > 0 && <p className="helper">Pick a leader to find rotations for teams that have none.</p>
         : without.length > 0 && exported && (
