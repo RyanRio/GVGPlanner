@@ -2,8 +2,10 @@
 // Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs
 // and conditions the one before left (SimulationBattle.after), so changing one plays the later ones again.
 import type { BattleSession } from "@battleplanner/engine";
+import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { startPreparedSimulation, type BattleKit, type GearedBuild, type SimulationBattle, type SimulationDetails } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
+import { formatDamage } from "./damage-log";
 import { faintLuck, healthAtEnd, healthOf, isGamble, startHealth, type Carried, type EnemyHealth } from "./enemy-health";
 import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationStep } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
@@ -21,17 +23,22 @@ export interface ChainAttack {
   /** Rows of the timeline set by hand. */
   rows: number[] | null;
 }
-type Field = Pick<SimulationBattle, "center" | "side" | "battle" | "ticketTable">;
+export type ChainField = Pick<SimulationBattle, "center" | "side" | "battle" | "ticketTable">;
+/** The stage as the engine takes it; null without enemy stats. */
+export function fieldIn(exported: ChallengeExport, slot: number, circuit: number): ChainField | null {
+  const battle = exported.battles.find((b) => b.circuit === circuit && b.slot === slot), center = battle?.units.find((u) => u.position === "center");
+  return battle && center ? { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, ticketTable: exported.tickets } : null;
+}
 
 /** The start of an attack with these builds on the enemies as `after` left them. */
-export function startAfter(kit: BattleKit, builds: BattleSession["builds"], labels: string[], field: Field, attack: { tickets: TicketCount; setup: EnemySetupState }, after: BattleSession): { session: BattleSession; details: SimulationDetails } {
+export function startAfter(kit: BattleKit, builds: BattleSession["builds"], labels: string[], field: ChainField, attack: { tickets: TicketCount; setup: EnemySetupState }, after: BattleSession): { session: BattleSession; details: SimulationDetails } {
   const { session, setup: _setup, ...details } = startPreparedSimulation({ kit, builds: builds as unknown as GearedBuild[], labels, assumptions: [], gridProblems: [] },
     { ...field, ...attack, opponentCount: after.context.opponentCount, after });
   return { session, details };
 }
 
 /** Every attack after `from` played again on what the ones before it leave now. `lost` = moves that don't work any more, in all of them. */
-export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: number, field: Field): { attacks: ChainAttack[]; lost: number } {
+export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: number, field: ChainField): { attacks: ChainAttack[]; lost: number } {
   const out = attacks.slice(0, from + 1);
   let lost = 0;
   for (const attack of attacks.slice(from + 1)) {
@@ -78,7 +85,7 @@ export function stageOutcome(health: readonly EnemyHealth[], luck: readonly stri
   return { kind, chance, odds: luck.length ? luckOdds([{ luck }]) : 1, luck: luck.length };
 }
 
-const percent = (p: number) => (p < 0.01 ? "under 1%" : `${Math.min(99, Math.round(p * 100))}%`);
+export const percent = (p: number) => (p < 0.01 ? "under 1%" : `${Math.min(99, Math.round(p * 100))}%`);
 /** In a sentence without a period; `attacks` = how many attacks it took. */
 export function outcomeText({ kind, chance }: StageOutcome, attacks: number): string {
   const after = attacks > 1 ? `after ${attacks} attacks` : "in one attack";
@@ -87,6 +94,9 @@ export function outcomeText({ kind, chance }: StageOutcome, attacks: number): st
 }
 export const luckNote = ({ kind, luck, odds }: StageOutcome): string => (!luck || kind === "stands" || kind === "unknown" ? ""
   : `Counts on ${luck} lucky effect${luck === 1 ? "" : "s"}${odds === null ? "" : `, ${percent(odds)} likely${luck === 1 ? "" : " together"}`}`);
+
+/** What is left of whoever still stands, without a period. */
+export const leftText = (health: readonly EnemyHealth[]) => `Left on average: ${health.filter((e) => !e.down && e.left).map((e) => `${e.label} ${formatDamage(e.left!.mean)}`).join(", ")}`;
 
 /** "1-2" for a 1-ticket attack followed by a 2-ticket one. */
 export const ticketPattern = (tickets: readonly number[]) => tickets.join("-");

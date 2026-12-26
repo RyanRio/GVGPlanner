@@ -1138,6 +1138,13 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .stage-outcome.maybe { border-left-color: var(--warn); }
 .stage-outcome p { display: grid; gap: 2px; margin: 0; }
 .stage-outcome small { color: var(--muted); }
+/* The stage with one of the players, and the gear % it needs (ChainCheck.tsx, ChainGear.tsx) */
+.chain-check { display: grid; gap: 10px; }
+.chain-check p { margin: 0; }
+.chain-check small { color: var(--muted); }
+.chain-check .field { justify-self: start; max-width: 100%; }
+.chain-gear, .player-outcome { display: grid; gap: 2px; }
+.stage-outcome .chain-check { flex-basis: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
 .next-attack { display: grid; flex: 1 1 100%; gap: 10px; }
 .rot-finder { display: grid; gap: 10px; justify-items: start; }
 .rot-finder input { width: 6rem; }
