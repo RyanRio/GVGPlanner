@@ -45,6 +45,9 @@ test("the gym's 30% gives exactly what the chain counts with, and more gear more
   const damage = [0, 10, 30, 36, 45].map((move) => dealt(stageWith(kit!, query, { move, sync: 0 }).left));
   assert.ok(damage.every((d, i) => !i || d > damage[i - 1]!), damage.join());
   assert.ok(dealt(stageWith(kit!, query, { move: 0, sync: 30 }).left) > damage[0]!);
+  // The first attack counts with the asked gear too, not with what it was planned with.
+  const first = { ...query, attacks: query.attacks.slice(0, 1) }, alone = (move: number) => dealt(stageWith(kit!, first, { move, sync: 0 }).left);
+  assert.ok(alone(30) > alone(0));
 });
 
 test("the least gear that clears the stage is enough, and one less isn't", { skip }, async () => {

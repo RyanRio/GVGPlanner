@@ -8,13 +8,20 @@ import { newBuild, type MemberBuild } from "../../src/lib/battle-builds";
 import { damageDealt, prepareTeam, startPreparedSimulation, type EnginePair, type SimulationBattle } from "../../src/lib/battle-engine";
 import { atLevel, missingPairs, playerTeam, recordedRun, rotationBattle, rotationOf, runPlayer } from "../../src/lib/rotation-compare";
 import { withFaintPick } from "../../src/lib/enemy-health";
-import { readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
+import { currentRefreshIds, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair } from "../../src/types";
 import { moveLevel } from "../../shared/team-fielding.mjs";
 import { gridState } from "../../shared/sync-grid.mjs";
 import { skip, testKit } from "./engine-test-kit";
 
 const kit = skip ? null : await testKit();
+
+test("a recorded MP refresh is found again after the passives moved in the build", () => {
+  const offered = ["10159:mp-refresh:39", "10159:mp-refresh:41", "446:mp-refresh:38", "10159:gauge-refresh:12"];
+  assert.deepEqual(currentRefreshIds(["10159:mp-refresh:38", "10159:mp-refresh:40"], offered), ["10159:mp-refresh:39", "10159:mp-refresh:41"]);
+  assert.deepEqual(currentRefreshIds(["10159:mp-refresh:39", "10159:mp-refresh:38"], offered), ["10159:mp-refresh:39", "10159:mp-refresh:41"], "one still offered stays");
+  assert.deepEqual(currentRefreshIds(["7:mp-refresh:1", "fam#0:proc"], offered), ["7:mp-refresh:1", "fam#0:proc"], "a build without it doesn't get another move's");
+});
 
 // Sabi & Rhyperior attacks (physical Ground), with Rika & Great Tusk and Red (1996).
 const IDS = ["247|0464", "201|0984", "084|0025|2"];

@@ -74,7 +74,8 @@ export function stageWith(kit: BattleKit, { attacks, field, delaySync }: ChainGe
   let last: BattleSession | null = null, gambles = 1;
   for (const attack of attacks) {
     const builds = withGear(attack, split), { session, tickets, enemySetup } = attack;
-    const start: BattleSession = last ? startAfter(kit, builds, builds.map((b) => b.pair.displayName), field, { tickets, setup: enemySetup ?? {} }, last).session : { ...session, builds };
+    const start: BattleSession = last ? startAfter(kit, builds, builds.map((b) => b.pair.displayName), field, { tickets, setup: enemySetup ?? {} }, last).session
+      : { ...session, builds, context: { ...session.context, builds } };
     last = replayRotation(kit.engine, start, attack.plan, { delaySync }).session;
     // The rotation goes on as if these had fallen, so all of them have to.
     gambles *= healthOf(last).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
