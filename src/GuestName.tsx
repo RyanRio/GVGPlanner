@@ -11,7 +11,7 @@ export function GuestNameBar() {
   const name = useGuestName();
   return (
     <p className="helper guest-name-bar">
-      {name ? <>What you save is tagged <GuestBadge name={name} />, and only you can change it.</> : "You can make teams and rotations. Enter a name first, so the gym knows who made them."}
+      {name ? <>What you save is tagged <GuestBadge name={name} /></> : "You can make teams and rotations. Enter a name first, so the gym knows who made them."}
       <button type="button" className="ghost-button" onClick={askGuestName}>{name ? "Change name" : "Enter your name"}</button>
     </p>
   );

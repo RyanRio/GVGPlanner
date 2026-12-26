@@ -61,6 +61,8 @@ export function cheerPairIds(teams: Pick<TeamTemplate, "purpose" | "slots">[], t
 /* ---------------- Types ---------------- */
 
 export const forAllTypes = (team: Pick<TeamTemplate, "types">) => team.types.length === 0;
+/** An attack team for no type in particular: it fits every leader without a super-effective-only rule. Setup and cheer teams for every type are not off-type. */
+export const isOffType = (team: Pick<TeamTemplate, "types" | "purpose">) => team.purpose === "attack" && forAllTypes(team);
 /** Does the team list this weakness type (not counting "all types")? */
 export const hitsType = (team: Pick<TeamTemplate, "types">, weaknessType: string) =>
   team.types.some((t) => t.toLowerCase() === weaknessType.toLowerCase());
