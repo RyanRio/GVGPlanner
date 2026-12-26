@@ -27,6 +27,9 @@ export interface RotationRunSource {
   saved: SavedSimulation;
   /** Every saved version, newest first. */
   versions: readonly SavedSimulation[];
+  /** Its place in a chain of attacks on the same enemies (attack-chain.ts), from 0; `before` = the one it goes on from. */
+  attack: number;
+  before: RotationRunSource | null;
 }
 /** A rotation as the planner sees it: one run, or a first run and the one repeated after it. */
 export interface RotationEntry {
@@ -77,10 +80,16 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
   const chains = new Map<string, RotationEntry>(), own: RotationEntry[] = [];
   for (const [line, versions] of rotationVersions(saved)) {
     const newest = versions[0]!, shared = sharedOf(versions), team = gymTeamOf(newest.pairIds);
-    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: newest.guestName, guestId: newest.guestId, saved: newest, versions };
+    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: newest.guestName, guestId: newest.guestId, saved: newest, versions, attack: 0, before: null };
     if (!shared) {
-      if (newest.leaderSlot === slot) own.push({ id: line, name: newest.name || "Untitled", slot, anyLeader: false, attackType: null,
-        runs: [{ ...run, label: "", team: templates.find((t) => t.id === newest.teamId) ?? team ?? teams.find((t) => teamHasPairs(t, newest.pairIds)) ?? null }] });
+      if (newest.leaderSlot !== slot) continue;
+      const teamFor = (id: string | null, pairIds: readonly string[]) => templates.find((t) => t.id === id) ?? gymTeamOf(pairIds) ?? teams.find((t) => teamHasPairs(t, pairIds)) ?? null, next = newest.recipe?.next ?? [];
+      const runs: RotationRunSource[] = [{ ...run, label: next.length ? attackLabel(0) : "", team: teamFor(newest.teamId, newest.pairIds) }];
+      next.forEach((a, i) => {
+        const pairIds = a.builds.map((b) => b.pairId);
+        runs.push({ ...run, key: `${line}#${i + 2}`, label: attackLabel(i + 1), pairIds, tickets: a.tickets, team: teamFor(a.teamId, pairIds), attack: i + 1, before: runs[i]! });
+      });
+      own.push({ id: line, name: newest.name || "Untitled", slot, anyLeader: false, attackType: null, runs });
       continue;
     }
     if (shared.leaderType !== "any" && shared.leaderType !== leader.weaknessType && !team) continue;
@@ -90,6 +99,10 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
   }
   return [...[...chains.values()].sort((a, b) => a.name.localeCompare(b.name)), ...own];
 }
+
+const attackLabel = (attack: number) => `Attack ${attack + 1}`;
+/** Whether its runs are attacks in a row that each go on from the one before, unlike a first run and the one repeated after it. */
+export const isChain = (entry: Pick<RotationEntry, "runs">) => entry.runs.some((r) => r.attack > 0);
 
 export const usesTeam = (entry: RotationEntry, team: TeamTemplate) => entry.runs.some((r) => r.team?.id === team.id || teamHasPairs(team, r.pairIds));
 

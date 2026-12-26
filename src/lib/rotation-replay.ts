@@ -10,7 +10,7 @@
 // the last one fell is left out.
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
-import { allDown, faintLuck, isFaintPick, isGamble, readTurn, healthOf, settleTurn, startHealth, type FaintCall } from "./enemy-health";
+import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, readTurn, settleTurn, type FaintCall } from "./enemy-health";
 import { readConditions, type EnemySetupState } from "./battle-engine-bridge";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
@@ -97,7 +97,7 @@ const COUNTDOWN = /cannot sync with \d+ countdown/;
 
 export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false } = {}): { session: BattleSession; steps: ReplayedStep[] } {
   let session = start;
-  let health = healthOf(start).at(-1)?.health ?? startHealth(start);
+  let health = healthAtEnd(start);
   const play = (step: RotationStep): ReplayedStep => {
     const notes: string[] = [];
     const chance: string[] = [];
@@ -234,11 +234,15 @@ export interface RotationRecipe {
   /** The rotation this is a newer version of (`lineOf` in rotation-list.ts); null: a rotation of its own. Left out by saves from before versions. */
   line?: string | null;
   shared?: SharedRotation;
+  /** The attacks that follow this one on what it left of the enemies (attack-chain.ts), in order. */
+  next?: NextAttack[];
 }
-export type RecipeExtra = Partial<Pick<RotationRecipe, "found" | "rows" | "line" | "shared">>;
+/** A later attack of a chain. `enemySetup` holds only what counts throughout, such as a cheer. */
+export interface NextAttack extends Pick<RotationRecipe, "enemySetup" | "steps" | "builds" | "rows"> { tickets: 1 | 2 | 3; teamId: string | null }
+export type RecipeExtra = Partial<Pick<RotationRecipe, "found" | "rows" | "line" | "shared" | "next">>;
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line, shared }: RecipeExtra = {}): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }), ...(shared ? { shared } : {}),
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line, shared, next }: RecipeExtra = {}): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }), ...(shared ? { shared } : {}), ...(next?.length ? { next } : {}),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
 
@@ -254,12 +258,20 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const raw = gvgplanner as Partial<Record<keyof RotationRecipe, unknown>> | null;
   const start = readRotationStart({ gvgplanner: raw });
   if (!start || !Array.isArray(raw?.steps) || !Array.isArray(raw.builds)) return null;
+  // A later attack is a recipe of its own. When one can't be read, the ones before it still can.
+  const next: NextAttack[] = [];
+  for (const own of Array.isArray(raw.next) ? raw.next as (Partial<NextAttack> | null)[] : []) {
+    const recipe = readRecipe({ ...own, next: undefined, shared: undefined, line: undefined });
+    if (!recipe || recipe.builds.length !== 3 || ![1, 2, 3].includes(own!.tickets!)) break;
+    const { enemySetup, steps, builds, rows } = recipe;
+    next.push({ enemySetup, steps, builds, ...(rows ? { rows } : {}), tickets: own!.tickets!, teamId: typeof own!.teamId === "string" ? own!.teamId : null });
+  }
   const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
   const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
   const shared = readShared(raw.shared);
-  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}), ...(shared ? { shared } : {}) } : null;
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}), ...(shared ? { shared } : {}), ...(next.length ? { next } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */

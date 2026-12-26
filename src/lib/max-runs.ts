@@ -5,18 +5,20 @@ import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import type { GymChallenge, PairCatalog } from "../types";
 import type { MaxContext, MaxRun } from "./max-rotation";
 import type { BuildAccess } from "./member-builds-data";
-import { damagePerTicket, type EnemyFigure, type RotationEntry, type RotationRunSource } from "./rotation-list";
+import { damagePerTicket, isChain, type EnemyFigure, type RotationEntry, type RotationRunSource } from "./rotation-list";
 
 export type MaxResult = MaxRun | { error: string };
 export interface MaxJob { key: string; cacheKey: string; source: RotationRunSource; context: MaxContext }
 
 export const maxKey = (entry: Pick<RotationEntry, "slot">, run: Pick<RotationRunSource, "key">) => `${entry.slot}|${run.key}`;
 
+const before = (source: RotationRunSource): RotationRunSource[] => (source.before ? [...before(source.before), source.before] : []);
+
 export function maxJobs(entries: readonly RotationEntry[], { exported, challenge, circuit, access, catalog, cheer }: {
   exported: ChallengeExport; challenge: GymChallenge; circuit: number; access: BuildAccess; catalog: PairCatalog; cheer: boolean;
 }): MaxJob[] {
   return entries.flatMap((entry) => entry.runs.map((source): MaxJob => ({
-    key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, source.saved.id, circuit, cheer, source.team?.id, source.team?.defaultGear].join("|"),
+    key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, source.saved.id, circuit, cheer, source.team?.id, source.team?.defaultGear, ...before(source).map((r) => `${r.team?.id}:${r.team?.defaultGear}`)].join("|"),
     context: { battles: exported.battles, slot: entry.slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === entry.slot)?.weaknessType ?? "", access, catalog, cheer },
   })));
 }
@@ -89,5 +91,7 @@ export function damageOf(entry: RotationEntry, result: (run: RotationRunSource) 
   const runs = entry.runs.map((r) => ({ r, result: result(r) }));
   if (runs.some((x) => !x.result)) return undefined;
   if (runs.some((x) => "error" in x.result!)) return null;
+  // The attacks of a chain belong together: all their damage by all their tickets.
+  if (isChain(entry)) return runs.reduce((s, x) => s + (x.result as MaxRun).total, 0) / runs.reduce((s, x) => s + x.r.tickets, 0);
   return damagePerTicket(runs.map((x) => rankedRun(x.result as MaxRun, x.r.tickets)));
 }

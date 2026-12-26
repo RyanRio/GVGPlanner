@@ -5,14 +5,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import { damageDealt, loadBattleKit, sessionFromReference, type BattleKit, type SimulationDetails } from "./lib/battle-engine";
+import { chainName, damageOfAttack, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
+import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit, type SimulationDetails } from "./lib/battle-engine";
 import { startingSyncBuffs } from "./lib/battle-engine-bridge";
-import { allDown, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
+import { allDown, healthAtEnd, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { maxSlot, startAtMax } from "./lib/max-rotation";
 import { lineOf, type RotationPlace } from "./lib/rotation-list";
 import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
-import { rotationOf } from "./lib/rotation-compare";
+import { rotationBattle, rotationOf } from "./lib/rotation-compare";
 import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
@@ -52,6 +53,8 @@ export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin
   guestId: string | null;
   /** Nobody has tried it in game. */
   found: boolean }
+/** A saved chain of attacks, which the simulator loads itself. */
+export interface OpenedChain { savedId: string; origin: Pick<RotationOrigin, "slot" | "circuit" | "teamId"> }
 
 /** The rows our rule gives this battle, and the enemy attacks lost to flinching. */
 const ruleOf = (session: BattleSession) => usualRows(battleRows(session));
@@ -60,7 +63,7 @@ const savedRows = (reference: unknown) => readRecipe((reference as { gvgplanner?
 
 export default function Simulator(props: TeamSetupProps & {
   cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; guestId: string | null; onEstimatesChanged: () => Promise<void>;
-  opened: OpenedRotation | null; onOpened: () => void; onSaved: () => Promise<void>; /** Goes to the Rotations tab, to one rotation when `place` is given. */ onRotations: (place?: RotationPlace) => void;
+  opened: OpenedRotation | OpenedChain | null; onOpened: () => void; onSaved: () => Promise<void>; /** Goes to the Rotations tab, to one rotation when `place` is given. */ onRotations: (place?: RotationPlace) => void;
 }) {
   const developer = useDeveloperMode();
   const setup = useTeamSetup({ ...props, fullInvestment: true });
@@ -70,6 +73,10 @@ export default function Simulator(props: TeamSetupProps & {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [details, setDetails] = useState<Details | null>(null);
   const [kit, setKit] = useState<BattleKit | null>(null);
+  /** The attacks on the same enemies, once there is more than one; the one at `at` is open, and its state here is the newest. */
+  const [chain, setChain] = useState<ChainAttack[]>([]);
+  const [at, setAt] = useState(0);
+  const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<"moves" | "players">("moves");
   const [selected, setSelected] = useState<number | null>(null);
   const [rows, setRows] = useState<number[] | null>(null);
@@ -93,7 +100,8 @@ export default function Simulator(props: TeamSetupProps & {
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (props.opened) { show({ ...props.opened, origin: { ...props.opened.origin, imported: false }, id: null }); props.onOpened(); }
+    if (props.opened && "savedId" in props.opened) { void openSaved(props.opened.savedId); props.onOpened(); }
+    else if (props.opened) { show({ ...props.opened, origin: { ...props.opened.origin, imported: false }, id: null }); props.onOpened(); }
     else if (linked) void openSaved(linked);
     // Leaving the simulator (or changing the leader) closes the rotation, so the address shouldn't name it any more.
     return () => showRotationInUrl(null);
@@ -111,15 +119,68 @@ export default function Simulator(props: TeamSetupProps & {
     return again.steps.some((s) => s.status === "skipped" && !s.over) ? saved : again.session;
   }
   /** Show a battle; `id` = the saved rotation it is. */
-  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; guestId?: string | null; found: boolean }) {
+  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; guestId?: string | null; found: boolean; chain?: ChainAttack[] }) {
+    setChain(next.chain ?? []); setAt(0); setAdding(false);
     setLine(next.line); setShared(next.shared ?? null); setMadeBy(next.guestId ?? null); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
     setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setNotice(""); setTab("moves");
   }
   /** `own` = the rows it has now; left out: they stay, and a new last step goes where the rule puts it. */
   function update(next: BattleSession, select: number | null, own: number[] | null = rows && followRows(rows, battleRows(next), next.history.length > (session?.history.length ?? 0))) {
-    setRows(own && next.history.length && own.join() !== ruleOf(next).starts.join() ? own : null);
-    setSession(next); setChanged(true); setSelected(select); setSavedId(null); showRotationInUrl(null); setEstimatePlan(null); setError(""); setNotice("");
+    const kept = own && next.history.length && own.join() !== ruleOf(next).starts.join() ? own : null;
+    // The attacks after this one meet other enemies now.
+    const linked = kit && origin && at < chain.length - 1 ? relink(kit, chain.map((a, i) => (i === at ? { ...a, session: next, plan: rotationSteps(next), rows: kept } : a)), at, fieldOf(origin)) : null;
+    if (linked) setChain(linked.attacks);
+    setRows(kept); setAdding(false);
+    setSession(next); setChanged(true); setSelected(select); setSavedId(null); showRotationInUrl(null); setEstimatePlan(null); setError(""); setNotice(linked?.lost ? `${count(linked.lost, "move")} of the later attacks can't be used any more after this change.` : "");
   }
+
+  /** The stage as the engine takes it. */
+  function fieldOf({ slot, circuit }: Pick<Origin, "slot" | "circuit">) {
+    const battle = exported?.battles.find((b) => b.circuit === circuit && b.slot === slot), center = battle?.units.find((u) => u.position === "center");
+    if (!exported || !battle || !center) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
+    return { center, side: battle.units.find((u) => u.position === "sides") ?? null, battle, ticketTable: exported.tickets };
+  }
+  /** Opens one of the attacks. */
+  function openAttack(list: ChainAttack[], to: number) {
+    const { session: s, tickets, teamId, enemySetup, details: d, rows: r, plan } = list[to]!;
+    setChain(list.length > 1 ? list : []); setAt(to); setSession(s); setDetails(d); setRows(r); setOrigin((o) => o && { ...o, tickets, teamId, enemySetup });
+    setSelected(null); setEstimatePlan(null); setAdding(false); setTab("moves"); setError("");
+    setNotice(plan.length > s.history.length ? `${count(plan.length - s.history.length, "move")} left out: not possible or not needed after what the attacks before do now.` : "");
+  }
+  /** The chain is another one now, so it isn't the saved one any more. */
+  function rechained(list: ChainAttack[]) {
+    // A chain made from a single rotation is a new one: saving it must not replace that rotation.
+    if (chain.length < 2) { setLine(null); setShared(null); setOpenedName(""); }
+    setName(chainName(name, list.map((a) => a.tickets))); setChanged(true); setSavedId(null); showRotationInUrl(null);
+  }
+  /** One more attack on what the last one left; `teamId` null = the same team with the same builds. */
+  async function addAttack({ teamId, tickets, cheer }: { teamId: string | null; tickets: TicketCount; cheer: boolean }) {
+    await run(async () => {
+      if (!kit || !session || !origin || !exported) return;
+      const field = fieldOf(origin), opponentCount = session.context.opponentCount;
+      const list = [...attacks];
+      // Rotations from before the setup was saved: worked out from their start, as for the comparison.
+      if (!list[0]!.enemySetup) list[0] = { ...list[0]!, enemySetup: rotationBattle(kit, rotationOf(list[0]!.session, label), { ...field, opponentCount, tickets: list[0]!.tickets }, null).battle.setup };
+      const { cheer: _, ...lasting } = onlyLasting(list[0]!.enemySetup!), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
+      const next = teamId ? props.teams.find((t) => t.id === teamId) : null;
+      let started: Pick<ChainAttack, "session" | "details">;
+      if (next) {
+        const full = await Promise.all(next.slots.map((s) => maxSlot(kit, s.pairId, label(s.pairId), props.access)));
+        const { session: fresh, setup: _setup, gear: _gear, ...rest } = await startAtMax(kit, full, next, enemySetup, tickets, { battles: exported.battles, slot: origin.slot, circuit: origin.circuit, ticketTable: exported.tickets,
+          leaderType: leader?.weaknessType ?? "", access: props.access, catalog, cheer: false }, opponentCount, session);
+        started = { session: fresh, details: rest };
+      } else started = startAfter(kit, session.builds, session.builds.map((b) => label(b.pair.trackerPairId)), field, { tickets, setup: enemySetup }, session);
+      list.push({ ...started, plan: [], tickets, teamId: next?.id ?? origin.teamId, enemySetup, rows: null });
+      rechained(list);
+      openAttack(list, list.length - 1);
+    });
+  }
+  const removeAttack = () => void run(() => {
+    if (!kit || !origin) return;
+    const list = relink(kit, attacks.filter((_, i) => i !== at), at - 1, fieldOf(origin)).attacks;
+    rechained(list);
+    openAttack(list, at - 1);
+  });
 
   /** A new rotation starts with everyone at full investment, like the Rotations tab; whose roster can do it is what Compare players shows. */
   async function start() {
@@ -144,8 +205,11 @@ export default function Simulator(props: TeamSetupProps & {
       // One without its battle (entered by hand, or read by the shared guest login) only has its steps, which the Rotations tab plays.
       if (sim.recipe && !(sim.reference as { initial?: unknown }).initial) { props.onRotations({ line: lineOf(sim), slot }); return; }
       const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
-      show({ session: withFaints(k, s), kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, guestId: sim.guestId, found: sim.recipe?.found ?? false, name: sim.name,
-        origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
+      const first = withFaints(k, s), enemySetup = readRotationStart(sim.reference)?.enemySetup ?? null, saved = (sim.reference as { next?: unknown[] }).next ?? [];
+      const later = await Promise.all((sim.recipe?.next ?? []).map(async ({ steps: plan, tickets, teamId, enemySetup: own, rows: r }, i): Promise<ChainAttack> => ({ session: await sessionFromReference(saved[i]), plan, tickets, teamId, enemySetup: own, details: null, rows: r ?? null })));
+      const linked = later.length ? relink(k, [{ session: first, plan: rotationSteps(first), tickets: sim.tickets, teamId: sim.teamId, enemySetup, details: null, rows: savedRows(sim.reference) }, ...later], 0, fieldOf({ slot, circuit: sim.circuit })).attacks : [];
+      show({ session: first, chain: linked, kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, guestId: sim.guestId, found: sim.recipe?.found ?? false, name: sim.name,
+        origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup } });
     });
   }
   async function importFile(file: File) {
@@ -176,6 +240,16 @@ export default function Simulator(props: TeamSetupProps & {
   const battle = origin ? exported?.battles.find((b) => b.circuit === origin.circuit && b.slot === origin.slot) ?? null : null;
   const leader = challenge.leaders.find((l) => l.slotNumber === (origin?.slot ?? props.slot));
   const rotation = useMemo(() => (session ? rotationOf(session, label) : null), [session, catalog]);
+
+  /** Every attack as it is now. */
+  const attacks = useMemo((): ChainAttack[] => {
+    if (!session || !origin) return [];
+    const own = chain[at], { tickets, teamId, enemySetup } = origin;
+    // One that was only looked at keeps the moves it is meant to have.
+    const open = { session, plan: own?.session === session ? own.plan : rotationSteps(session), tickets, teamId, enemySetup, details, rows };
+    return chain.length ? chain.map((a, i) => (i === at ? open : a)) : [open];
+  }, [session, origin, chain, at, details, rows]);
+  const outcome = useMemo(() => stageOutcome(attacks.length ? healthAtEnd(attacks.at(-1)!.session) : [], attacks.flatMap((a) => luckOfAttack(a.session))), [attacks]);
 
   /** A new battle with the steps played in it. Refused when one doesn't work with these builds. */
   function played(k: BattleKit, from: BattleSession, next: RotationStep[], what: string): BattleSession {
@@ -226,7 +300,8 @@ export default function Simulator(props: TeamSetupProps & {
     if (!kit || !session || !origin) throw new Error("There is no rotation to save.");
     const into = copy ? null : line;
     // Two of the same name couldn't be told apart in the list.
-    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session, origin, name: copy && name === openedName ? copyName(name) : name, rows: rows ?? undefined, found, line: into, shared: copy ? null : shared }));
+    const [{ session: first, tickets, teamId, enemySetup, rows: firstRows }, ...later] = attacks as [ChainAttack, ...ChainAttack[]];
+    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session: first, origin: { ...origin, tickets, teamId, enemySetup }, later, name: copy && name === openedName ? copyName(name) : name, rows: firstRows ?? undefined, found, line: into, shared: copy ? null : shared }));
     return { id, line: into ?? `saved:${id}` };
   }
   /** Saves without leaving the simulator, for an estimate that rests on the rotation. */
@@ -281,6 +356,8 @@ export default function Simulator(props: TeamSetupProps & {
 
   const recorded = team ? teamDamage(team, props.cells, props.earlier)[origin.tickets] : undefined;
   const calculated = team ? props.calculated.find((c) => c.teamId === team.id && c.leaderSlot === origin.slot && c.circuit === origin.circuit && c.tickets === origin.tickets) : undefined;
+  /** An attack without moves can't be saved. */
+  const unfinished = attacks.some((a) => !a.session.history.length), last = at === attacks.length - 1;
   const unaccounted = details?.unmodelled.length ?? 0;
 
   return (
@@ -293,20 +370,20 @@ export default function Simulator(props: TeamSetupProps & {
             {leader?.leaderName} C{origin.circuit} ·{" "}
             <select aria-label="Tickets" value={origin.tickets} onChange={(e) => {
               const tickets = Number(e.target.value) as TicketCount;
-              void run(() => { const next = withFaints(kit, kit.engine.changeStartingSyncBuffs(session, startingSyncBuffs(exported?.tickets ?? [], tickets))); update(next, selected); setOrigin({ ...origin, tickets }); });
+              void run(() => { const next = withFaints(kit, kit.engine.changeStartingSyncBuffs(session, startingSyncBuffs(exported?.tickets ?? [], tickets))); update(next, selected); setOrigin({ ...origin, tickets }); if (chain.length) setName(chainName(name, attacks.map((a, i) => (i === at ? tickets : a.tickets)))); });
             }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{count(t, "ticket")}</option>)}</select>
           </span>
         </div>
         <div className="button-row">
           {!props.isGuest && (savedId
             ? <button className="primary-button" type="button" disabled={busy} onClick={() => void copyLink(savedId)}>{copied ? "Link copied" : "Copy link"}</button>
-            : canReplace && <button className="primary-button" type="button" disabled={busy || !session.history.length || (line !== null && !changed)} onClick={() => void save(false)}>Save</button>)}
-          {!props.isGuest && line && <button className={canReplace ? "ghost-button" : "primary-button"} type="button" disabled={busy || !session.history.length} onClick={() => void save(true)}>Save as copy</button>}
-          {developer && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
+            : canReplace && <button className="primary-button" type="button" disabled={busy || unfinished || (line !== null && !changed)} onClick={() => void save(false)}>Save</button>)}
+          {!props.isGuest && line && <button className={canReplace ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished} onClick={() => void save(true)}>Save as copy</button>}
+          {developer && attacks.length === 1 && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
           <button className="ghost-button" type="button" onClick={() => {
-            if (session.history.length && !savedId && (changed || !line) && !window.confirm("Close this rotation without saving it?")) return;
+            if (attacks.some((a) => a.session.history.length) && !savedId && (changed || !line) && !window.confirm("Close this rotation without saving it?")) return;
             if (line) { props.onRotations({ line, slot: origin.slot }); return; }
-            setSession(null); setOrigin(null); setDetails(null); setSavedId(null); setError(""); showRotationInUrl(null);
+            setSession(null); setChain([]); setAt(0); setOrigin(null); setDetails(null); setSavedId(null); setError(""); showRotationInUrl(null);
           }}>Close</button>
         </div>
       </header>
@@ -316,7 +393,30 @@ export default function Simulator(props: TeamSetupProps & {
 
       {notice && <p className="helper" role="status">{notice}</p>}
 
+      {attacks.length > 1 && (
+        <ol className="chain" aria-label="Attacks">
+          {attacks.map((a, i) => (
+            <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at) openAttack(attacks, i); }}>
+              <TeamPreview team={a.session.builds.map((b) => b.pair.trackerPairId)} catalog={catalog} />
+              <span><strong>Attack {i + 1}</strong><small>{count(a.tickets, "ticket")}</small></span>
+              <span className="num">{a.session.history.length ? formatDamage(damageOfAttack(a.session)) : "No moves yet"}</span>
+            </button></li>
+          ))}
+        </ol>
+      )}
+
       <EnemyBars health={left} session={session} kit={kit} dealt={dealt} developer={developer} onTarget={(id) => setSession(kit.engine.setTarget(session, id))} onEvent={event} />
+
+      {(attacks.length > 1 || session.history.length > 0) && (
+        <section className={`stage-outcome ${outcome.kind}`} aria-label="Does the stage fall?">
+          <p role="status"><strong>{outcomeText(outcome, attacks.length)}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>
+          <div className="button-row">
+            {last && battle && outcome.kind !== "falls" && !adding && <button className="primary-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => setAdding(true)}>Next attack</button>}
+            {at > 0 && <button className="ghost-button" type="button" disabled={busy} onClick={() => { if (!session.history.length || window.confirm(`Remove attack ${at + 1} and its moves?`)) removeAttack(); }}>Remove attack {at + 1}</button>}
+          </div>
+          {adding && <NextAttackForm number={attacks.length + 1} teams={setup.attackTeams} cheer={Boolean(origin.enemySetup?.cheer)} busy={busy} onStart={(a) => void addAttack(a)} onCancel={() => setAdding(false)} />}
+        </section>
+      )}
 
       <div className="tab-row" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "moves"} className={`tab-button ${tab === "moves" ? "active" : ""}`} onClick={() => setTab("moves")}>Rotation</button>
@@ -338,8 +438,8 @@ export default function Simulator(props: TeamSetupProps & {
                 if (editable) edit(steps.slice(0, -1), null); else update(kit.engine.undo(session), null);
               }}>Undo</button>
             </div>
-            {!steps.length && <RotationFinder key={origin.tickets} session={session} tickets={origin.tickets} onFound={(order) => void run(() => {
-              const next = played(kit, session, order, "The rotation found"); update(next, null); setFound(true); setName(`Found rotation · C${origin.circuit}`);
+            {!steps.length && <RotationFinder key={`${at}-${origin.tickets}`} session={session} tickets={origin.tickets} onFound={(order) => void run(() => {
+              const next = played(kit, session, order, "The rotation found"); update(next, null); setFound(true); if (!chain.length) setName(`Found rotation · C${origin.circuit}`);
             })} onError={setError} />}
             <StepRows health={health} session={session} steps={steps} rows={rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo}
               onRows={(own) => update(session, selected, own)} details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} calls={i === steps.length - 1 && undecided.length ? [] : health[i]?.calls ?? []} onFaint={(id, down) => decide(i, id, down)} />} />
@@ -347,12 +447,12 @@ export default function Simulator(props: TeamSetupProps & {
         </div>
       ) : steps.length === 0 ? <p className="empty-state">Add some moves first.</p>
         : origin.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
-        : <RotationCompare kit={kit} rotation={rotation} battle={battle} opponentCount={session.context.opponentCount} enemySetup={origin.enemySetup} tickets={origin.tickets}
+        : <RotationCompare kit={kit} rotation={rotation} battle={battle} opponentCount={session.context.opponentCount} enemySetup={origin.enemySetup} after={at ? attacks[at - 1]!.session : null} tickets={origin.tickets}
             ticketTable={exported?.tickets ?? []} team={team} leaderType={leader?.weaknessType ?? null} members={props.members} access={props.access} catalog={catalog} developer={developer} />}
 
       {unaccounted > 0 && !developer && <p className="helper">Some enemy effects aren't counted, so real damage may be lower.</p>}
       {details && details.gridProblems.length > 0 && <p className="warning">{details.gridProblems.join(" ")}</p>}
-      {(developer || recorded || calculated) && team && (
+      {(developer || recorded || calculated) && team && attacks.length === 1 && (
         <details className="rot-more">
           <summary>Recorded damage</summary>
           <RecordedVsCalculated tickets={origin.tickets} recorded={recorded} calculated={calculated} />
@@ -385,6 +485,35 @@ export default function Simulator(props: TeamSetupProps & {
 }
 
 const rank = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+
+/** What the enemies still have, for a stage that stands. */
+const leftText = (health: readonly EnemyHealth[]) => `Left on average: ${health.filter((e) => !e.down && e.left).map((e) => `${e.label} ${formatDamage(e.left!.mean)}`).join(", ")}`;
+
+/** Who attacks next, on what this attack leaves. */
+function NextAttackForm({ number, teams, cheer: before, busy, onStart, onCancel }: {
+  number: number; teams: readonly { id: string; name: string }[]; cheer: boolean; busy: boolean; onStart: (attack: { teamId: string | null; tickets: TicketCount; cheer: boolean }) => void; onCancel: () => void;
+}) {
+  const [teamId, setTeamId] = useState("");
+  const [tickets, setTickets] = useState<TicketCount>(1);
+  const [cheer, setCheer] = useState(before);
+  return (
+    <div className="next-attack">
+      <div className="damage-controls">
+        <label className="field"><span>Team</span>
+          <select autoFocus value={teamId} onChange={(e) => setTeamId(e.target.value)}><option value="">Same team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label className="field"><span>Tickets</span>
+          <select value={tickets} onChange={(e) => setTickets(Number(e.target.value) as TicketCount)}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="field"><span>Cheer</span>
+          <select value={cheer ? "1" : "0"} onChange={(e) => setCheer(e.target.value === "1")}><option value="0">none</option><option value="1">+50% power</option></select></label>
+      </div>
+      <p className="helper">The enemies keep the damage, stat drops, rebuffs and conditions from attack {number - 1}. Flinching, Move Breaks, fields and the team's boosts are over.</p>
+      <div className="button-row">
+        <button className="primary-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer })}>{busy ? "Loading…" : `Start attack ${number}`}</button>
+        <button className="ghost-button" type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
 
 /** The rolls decide whether an enemy is down: the planner says which way the rotation goes on. */
 function FaintChoice({ call, onPick }: { call: FaintCall; onPick: (down: boolean) => void }) {

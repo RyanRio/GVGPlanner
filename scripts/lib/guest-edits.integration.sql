@@ -70,7 +70,7 @@ begin
   -- What the gym saved: a team, a rotation of this Gym Battle, and one for every Gym Battle.
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, notes) values (v_gym, 'ZqSECRET', 'Fire', array['Fire'], 'attack', v_slots, 'ZqSECRET') returning id into v_gym_team;
   insert into public.gym_battle_simulations (gym_id, challenge_id, leader_slot, circuit, pair_ids, tickets, name, reference, data_version, created_by)
-    values (v_gym, v_challenge, 1, 1, v_pairs, 3, 'ZqSECRET', jsonb_build_object('schemaVersion', 2, 'private', 'ZqSECRET', 'gvgplanner', c_recipe), 'test', v_admin) returning id into v_gym_sim;
+    values (v_gym, v_challenge, 1, 1, v_pairs, 3, 'ZqSECRET', jsonb_build_object('schemaVersion', 2, 'private', 'ZqSECRET', 'gvgplanner', c_recipe || jsonb_build_object('next', jsonb_build_array(c_recipe || '{"tickets":2,"teamId":null,"private":"ZqSECRET"}'))), 'test', v_admin) returning id into v_gym_sim;
   insert into public.gym_battle_simulations (gym_id, circuit, pair_ids, tickets, name, reference, data_version, created_by)
     values (v_gym, 1, v_pairs, 3, 'ZqSECRET', jsonb_build_object('schemaVersion', 2, 'gvgplanner', c_recipe || '{"line":"shared:zs","shared":{"chain":"Zs chain","run":"only","leaderType":"any","attackType":"Fire","note":"ZqSECRET"}}'), 'test', v_admin)
     returning id into v_shared_sim;
@@ -173,6 +173,8 @@ begin
   v_seen := public.read_guest_rotations(v_challenge);
   if v_seen::text ~ 'ZqSECRET|Zq |Ann''s|"Ann' then raise exception 'A name or note leaked'; end if;
   if not v_seen @> jsonb_build_array(jsonb_build_object('id', v_gym_sim)) or not v_seen @> jsonb_build_array(jsonb_build_object('id', v_shared_sim, 'name', 'Zs chain')) then raise exception 'Guests should see the gym''s rotations'; end if;
+  if not v_seen @> jsonb_build_array(jsonb_build_object('id', v_gym_sim, 'gvgplanner', jsonb_build_object('next', jsonb_build_array(jsonb_build_object('tickets', 2, 'steps', jsonb_build_array(jsonb_build_object('label', 'Move')))))))
+    or jsonb_array_length(jsonb_path_query_array(v_seen, '$[*].gvgplanner.next')) <> 1 then raise exception 'Guests should see the later attacks of a chain, and no others'; end if;
   if v_seen @> jsonb_build_array(jsonb_build_object('id', v_first)) then raise exception 'Only the newest version should be listed'; end if;
   perform pg_temp.refused(format('insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots) values (%L, %L, %L, %L, %L, %L)', v_gym, 'x', 'Fire', '{Fire}', 'attack', v_slots), '%');
   perform pg_temp.refused(format('insert into public.gym_battle_simulations (gym_id, challenge_id, leader_slot, circuit, pair_ids, tickets, reference, data_version) values (%L, %L, 1, 1, %L, 1, %L, %L)', v_gym, v_challenge, v_pairs, '{"schemaVersion":2}', 'x'), '%');

@@ -30,6 +30,13 @@ test("a chain is one entry, and the newest version of each run counts", () => {
   assert.ok(entries[0].ids.has("s0"), "a menu from before the edit still finds it");
   assert.deepEqual(entries.map((e) => e.runs[0].weakness), ["Electric", "Grass", "Grass"]);
 });
+test("attacks in a row are one entry with a run for each", () => {
+  const next = [{ tickets: 1, steps: [], builds: [{ pairId: "084|0025|2" }] }];
+  const [entry] = rotationEntries([own("c", { recipe: { line: null, steps: [{ kind: "action", actorId: "a", actionId: "b", label: "Hit" }], builds: [], next } })], leaders);
+  assert.deepEqual(entry.runs.map((r) => [r.attack, r.tickets, r.pairIds]), [[0, 2, ["067|0642"]], [1, 1, ["084|0025|2"]]]);
+  const [text] = rotationMessages(entry, ["Hit", "Bolt"], catalog);
+  assert.equal(text, "**Own c** · Misty · 2-1 tickets\n__Attack 1__ · Hilbert\nHit\n\n__Attack 2__ · Red\nBolt");
+});
 test("the menu keeps to Discord's 25 options and pages the rest", () => {
   const folders = foldersOf(Array.from({ length: 30 }, (_, i) => own(`r${i}`)));
   const [first, second] = [0, 1].map((page) => rotationMenu(folders, catalog, { folder: folders[0], page }).slice(1).map((r) => r.toJSON()));
@@ -141,5 +148,10 @@ test("the worker writes it as the site does", { skip: findBattlePlannerRoot() ? 
   const texts = await writeRotations({ runs: entry.runs, builds: [], names });
   assert.match(texts[0], /^Blue Discharge, Red TM \(I Better\)\n\nBlue sync, Hilbert Wildbolt \(1 SMUN\), .*\n\nRed sync, Hilbert TM \(Path on Red\), .*Red Glorious \(9 SMUN\)$/);
   assert.match(texts[1], /^Juliana sync/);
+  const { shared: _, ...first } = entry.runs[0].recipe, next = [{ ...entry.runs[1].recipe, tickets: 1 }];
+  const chain = rotationEntries([own("c", { pairIds: entry.runs[0].pairIds, recipe: { ...first, next } })], leaders)[0];
+  const [one, two] = await writeRotations({ runs: chain.runs, builds: [], names });
+  assert.equal(one, texts[0]);
+  assert.match(two, /^Juliana sync/);
   await assert.rejects(writeRotations({ runs: [{ ...entry.runs[0], recipe: {} }], builds: [], names }), /without its steps/);
 });

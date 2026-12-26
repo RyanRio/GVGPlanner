@@ -1125,6 +1125,20 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .rot-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.78rem; }
 .rot-state { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 16px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .rot-state > span:not(.badge) { display: grid; line-height: 1.25; }
+/* Attacks in a row (attack-chain.ts) */
+.chain { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chain li { flex: 0 1 320px; min-width: 0; }
+.chain button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chain button:hover { border-color: var(--accent); }
+.chain button[aria-current] { border-color: var(--accent); background: var(--accent-soft); }
+.chain button > span:not(:first-child) { display: grid; line-height: 1.25; }
+.chain .num { margin-left: auto; font-variant-numeric: tabular-nums; }
+.stage-outcome { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius); }
+.stage-outcome.falls { border-left-color: var(--ok); }
+.stage-outcome.maybe { border-left-color: var(--warn); }
+.stage-outcome p { display: grid; gap: 2px; margin: 0; }
+.stage-outcome small { color: var(--muted); }
+.next-attack { display: grid; flex: 1 1 100%; gap: 10px; }
 .rot-finder { display: grid; gap: 10px; justify-items: start; }
 .rot-finder input { width: 6rem; }
 .rot-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; }

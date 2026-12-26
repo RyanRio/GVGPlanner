@@ -4,7 +4,7 @@
 // back, to be played here like any other rotation. The number of actions is the user's estimate of how long the team survives; how
 // long fields last, the gauge, the enemies' turns and the MP refreshes it may count on follow from it (limitsOf).
 import type { BattleSession, GaugeGainOf, RotationResult, SessionSetup } from "@battleplanner/engine";
-import { settleByAverage } from "./enemy-health";
+import { settleByAverage, startHp } from "./enemy-health";
 import type { RotationStep } from "./rotation-replay";
 
 export const FINDER_ACTIONS = { min: 4, max: 30 } as const;
@@ -44,7 +44,7 @@ const stepsOf = (engine: Engine, found: RotationResult): RotationStep[] => found
  *  an enemy leaves the field once average damage brings it down, so the order moves on to the others. */
 export function findSteps(kit: Search, { session, maxActions }: { session: BattleSession; maxActions: number }, effort: Effort = {}): RotationStep[] {
   const found = kit.engine.searchRotation({ ...session, battle: { ...session.battle, enforceGauge: false } },
-    { ...limitsOf(kit, maxActions), beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 2500, enemyHp: session.enemies.map((e) => e.maxHp ?? 0), settle: settleByAverage });
+    { ...limitsOf(kit, maxActions), beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 2500, enemyHp: startHp(session).map((hp) => hp ?? 0), settle: settleByAverage });
   return stepsOf(kit.engine, found).map((step) => ({ ...step, targetId: session.target }));
 }
 
