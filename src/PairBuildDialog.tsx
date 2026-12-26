@@ -2,11 +2,11 @@
 // over whatever needs a build (team cards, the team editor, damage check, simulator, Builds tab). Everyone sees every
 // build; Discord-linked members edit their own and copy others'; admins edit any build and the gym's.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildProblems, buildSummary, copyBuild, effectivePotential, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";
+import { buildProblems, buildSummary, copyBuild, defaultBuildFor, effectivePotential, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";
 import { loadBattleKit, type BattleKit, type EnginePair } from "./lib/battle-engine";
 import type { MoveLevel, Superawakening } from "./lib/battle-engine-bridge";
 import { deleteMemberBuild, saveMemberBuild, setDefaultMemberBuild, type BuildAccess } from "./lib/member-builds-data";
-import { rotationBuildsFor, sameSetup } from "./lib/rotation-builds";
+import { cellsApart, rotationBuildsFor, sameSetup, withoutFree } from "./lib/rotation-builds";
 import type { SavedSimulation } from "./lib/simulations-data";
 import SyncGridEditor from "./SyncGridEditor";
 import { TeamPreview } from "./TeamPreview";
@@ -28,8 +28,16 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
   const { pairId, start } = request;
   const me = access.mySlug;
   const forPair = access.builds.filter((b) => b.pairId === pairId);
-  // One the gym has saved is listed as a gym build only.
-  const fromRotations = useMemo(() => rotationBuildsFor(pairId, simulations).filter(({ build }) => !access.builds.some((b) => b.pairId === pairId && b.memberSlug === null && sameSetup(b, build))), [pairId, simulations, access.builds]);
+  /** The pair's grid, to tell builds apart that only list free cells differently; null until loaded. */
+  const [battle, setBattle] = useState<{ kit: BattleKit; pair: EnginePair } | null>(null);
+  const plain = <S extends Pick<MemberBuild, "gridCellIds" | "luckySkillId">>(b: S) => withoutFree(b, battle?.pair.grid ?? []);
+  const inRotations = useMemo(() => rotationBuildsFor(pairId, simulations, battle?.pair.grid), [pairId, simulations, battle]);
+  const usedIn = (b: MemberBuild) => inRotations.find(({ build }) => sameSetup(plain(b), plain(build)))?.rotations ?? [];
+  // One the gym has saved is listed as a gym build only, with its rotations.
+  const fromRotations = inRotations.filter(({ build }) => !forPair.some((b) => b.memberSlug === null && sameSetup(plain(b), plain(build))));
+  const gymDefault = defaultBuildFor(access.builds, null, pairId);
+  /** The build whose grid is shown in the list. */
+  const [shownGrid, setShownGrid] = useState<string | null>(null);
   const owners = members.filter((m) => m.pairs.some((p) => p.pairId === pairId));
   const canWrite = (slug: string | null) => isAdmin || (slug !== null && slug === me);
   const memberName = (slug: string | null) => (slug ? members.find((m) => m.id === slug)?.displayName ?? slug : "the gym");
@@ -47,10 +55,17 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
   const dirty = useRef(false);
   const onDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
 
-  // Names for the lucky skills of the rotations' builds.
-  const [luckySkills, setLuckySkills] = useState<BattleKit["engine"]["LUCKY_SKILLS"]>([]);
-  useEffect(() => { if (fromRotations.length) loadBattleKit().then((k) => setLuckySkills(k.engine.LUCKY_SKILLS), () => { /* listed without a name */ }); }, [fromRotations.length]);
-  const luckyName = (id: number) => luckySkills.find((s) => s.id === id)?.name ?? "lucky skill";
+  useEffect(() => {
+    let stale = false;
+    loadBattleKit().then(async (kit) => {
+      const engineId = kit.crosswalk([pairId]).byGvgId.get(pairId);
+      if (engineId) { const loaded = await kit.loadPair(engineId); if (!stale) setBattle({ kit, pair: loaded }); }
+    }).catch(() => { /* listed without the lucky skill's name and the grid */ });
+    return () => { stale = true; };
+  }, [pairId]);
+  const luckyName = (id: number) => battle?.kit.engine.LUCKY_SKILLS.find((s) => s.id === id)?.name ?? "lucky skill";
+  const gridButton = (b: MemberBuild) => battle && b.gridCellIds.length > 0 && <button className="ghost-button" type="button" aria-expanded={shownGrid === b.id} onClick={() => setShownGrid(shownGrid === b.id ? null : b.id)}>{shownGrid === b.id ? "Hide grid" : "Show grid"}</button>;
+  const gridOf = (b: MemberBuild) => battle && shownGrid === b.id && <SyncGridEditor kit={battle.kit} pair={battle.pair} initialSelection={b.gridCellIds} moveLevel={b.moveLevel ?? 5} readOnly onChange={() => {}} />;
 
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
 
@@ -106,22 +121,26 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
                 <h3>{title}</h3>
                 <div className="build-grid">
                   {list.map((b) => (
-                    <article key={b.id} className="build-card">
+                    <article key={b.id} className={`build-card ${shownGrid === b.id ? "wide" : ""}`}>
                       <header>
                         {b.isDefault && <span className="badge" title="Used by the damage check">★ default</span>}
                         <strong>{b.name}</strong>
                         {b.memberSlug && b.memberSlug !== me && <small>{memberName(b.memberSlug)}</small>}
                       </header>
                       <p>{buildSummary(b)}</p>
+                      {b.luckySkillId && <p>{luckyName(b.luckySkillId)}</p>}
+                      {usedIn(b).length > 0 && <p className="helper">Same grid and lucky skill in: {usedIn(b).join(" · ")}</p>}
                       {b.notes && <p className="helper">{b.notes}</p>}
                       {b.copiedFromId && <small className="muted-text">Copied from another build</small>}
                       <div className="button-row">
+                        {gridButton(b)}
                         {canWrite(b.memberSlug) && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit(cloneBuild(b))}>Edit</button>}
                         {canWrite(b.memberSlug) && !b.isDefault && <button className="ghost-button" type="button" disabled={busy} onClick={() => void act(() => setDefaultMemberBuild(b.id))}>Make default</button>}
                         {me && b.memberSlug !== me && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit(copyBuild(b, me, memberName(b.memberSlug)))}>Copy to my roster</button>}
                         {canWrite(b.memberSlug) && <button className="ghost-button danger" type="button" disabled={busy}
                           onClick={() => { if (window.confirm(`Delete build "${b.name}"?`)) void act(() => deleteMemberBuild(b.id)); }}>Delete</button>}
                       </div>
+                      {gridOf(b)}
                       {isAdmin && (
                         <div className="copy-to">
                           <select aria-label={`Copy ${b.name} to`} value="" disabled={busy}
@@ -139,17 +158,20 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
             ))}
             {fromRotations.length > 0 && (
               <section className="build-group">
-                <h3>From rotations</h3>
+                <h3>In rotations</h3>
+                <p className="helper">Copies that belong to the rotations, so that editing a build never changes a rotation's damage. Change one in its rotation, under Builds.</p>
                 <div className="build-grid">
                   {fromRotations.map(({ rotations, build }) => (
-                    <article key={build.id} className="build-card">
+                    <article key={build.id} className={`build-card ${shownGrid === build.id ? "wide" : ""}`}>
                       <header><strong>{rotations.join(" · ")}</strong></header>
-                      <p>{build.gridCellIds.length} grid cells{build.luckySkillId ? ` · ${luckyName(build.luckySkillId)}` : ""}</p>
-                      <p className="helper">Used in Rotations. See its grid there under Builds, or save it as a build here.</p>
+                      <p>{plain(build).gridCellIds.length} grid cells{build.luckySkillId ? ` · ${luckyName(build.luckySkillId)}` : ""}</p>
+                      {gymDefault && battle && <p className="helper">{cellsApart(plain(gymDefault), plain(build)) || "No"} cells apart from the gym's default</p>}
                       <div className="button-row">
+                        {gridButton(build)}
                         {isAdmin && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit(cloneBuild(build))}>Save as gym build…</button>}
                         {me && <button className="ghost-button" type="button" disabled={busy} onClick={() => edit({ ...cloneBuild(build), memberSlug: me })}>Copy to my builds…</button>}
                       </div>
+                      {gridOf(build)}
                     </article>
                   ))}
                 </div>

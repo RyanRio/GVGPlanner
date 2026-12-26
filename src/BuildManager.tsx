@@ -5,10 +5,12 @@ import { ANY_TYPE, buildPairGroups, GENERALISTS, type BuildFilter, type BuildSco
 import type { TeamTemplate } from "./lib/team-planning";
 import { pokemonTypes, type TypePairEntry } from "./lib/type-pair-catalog";
 import type { BuildAccess } from "./lib/member-builds-data";
+import { pairsInRotations } from "./lib/rotation-builds";
+import type { SavedSimulation } from "./lib/simulations-data";
 import { PairTile } from "./PairTile";
 import type { ImportedMember, PairCatalog } from "./types";
 
-export default function BuildManager({ leaderType, leaderTypes, teams, typeCatalog, members, catalog, access, isAdmin, onOpenBuild }: {
+export default function BuildManager({ leaderType, leaderTypes, teams, typeCatalog, members, catalog, access, simulations, isAdmin, onOpenBuild }: {
   /** The selected leader's weakness type: the type shown first. */
   leaderType: string;
   /** Every weakness type in this challenge, listed first. */
@@ -18,6 +20,8 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
   members: ImportedMember[];
   catalog: PairCatalog;
   access: BuildAccess;
+  /** Rotations have builds of their own, listed here too. */
+  simulations: readonly SavedSimulation[];
   isAdmin: boolean;
   onOpenBuild: OpenBuild;
 }) {
@@ -30,8 +34,9 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
     for (const b of access.builds) map.set(b.pairId, [...(map.get(b.pairId) ?? []), b]);
     return map;
   }, [access.builds]);
-  const groups = useMemo(() => buildPairGroups({ catalog: catalog.byId, typeCatalog, teams, filter, mine, built: new Set(builds.keys()) }),
-    [catalog, typeCatalog, teams, filter, mine, builds]);
+  const inRotations = useMemo(() => pairsInRotations(simulations), [simulations]);
+  const groups = useMemo(() => buildPairGroups({ catalog: catalog.byId, typeCatalog, teams, filter, mine, built: new Set([...builds.keys(), ...inRotations]) }),
+    [catalog, typeCatalog, teams, filter, mine, builds, inRotations]);
   const searching = filter.query.trim() !== "";
   const types: [string, string][] = [
     ...[...leaderTypes, ...pokemonTypes.filter((t) => !leaderTypes.includes(t))].map((t): [string, string] => [t, t]),
@@ -42,7 +47,7 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
   return (
     <div className="step-body build-manager">
       <p className="helper">
-        Click a pair to see, add or change its builds. A gym build applies to everyone who hasn't saved their own.
+        Click a pair to see all its builds: the gym's, the players' and those in rotations. A gym build applies to everyone who hasn't saved their own; a rotation keeps its own copy, which you change in the rotation.
         {!me && !isAdmin && " Sign in with Discord to save your own builds; this login can only read them."}
       </p>
       <div className="build-toolbar">
@@ -71,12 +76,13 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
               const saved = builds.get(p.pairId) ?? [];
               const gym = saved.some((b) => b.memberSlug === null);
               const own = saved.filter((b) => b.memberSlug !== null).length;
-              const status = [gym ? "gym build" : "", own ? `${own} member build${own === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+              const status = [gym ? "gym build" : "", own ? `${own} member build${own === 1 ? "" : "s"}` : "", inRotations.has(p.pairId) ? "in rotations" : ""].filter(Boolean).join(", ");
               return (
                 <li key={p.pairId}>
                   <PairTile pair={p} detail={p.pokemonName} title={`${p.label}${status ? ` (${status})` : ""}`} label={`${p.label}, ${status || "no builds"}`}
                     onClick={() => onOpenBuild({ pairId: p.pairId, start: "list" })}>
                     {gym && <b className="pair-tile-gym">Gym</b>}
+                    {inRotations.has(p.pairId) && <b className="pair-tile-rotation">Rotation</b>}
                     {own > 0 && <b className="pair-tile-count">{own}</b>}
                   </PairTile>
                 </li>
@@ -85,7 +91,7 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
           </ul>
         </section>
       ))}
-      {groups.length ? <p className="helper"><b className="pair-tile-gym">Gym</b> has a gym build · <b className="pair-tile-count">2</b> number of member builds</p>
+      {groups.length ? <p className="helper"><b className="pair-tile-gym">Gym</b> has a gym build · <b className="pair-tile-count">2</b> number of member builds · <b className="pair-tile-rotation">Rotation</b> has builds in rotations</p>
         : <p className="empty-state">No pairs match.</p>}
     </div>
   );

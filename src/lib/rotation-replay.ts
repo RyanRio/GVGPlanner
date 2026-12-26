@@ -12,6 +12,7 @@ import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner
 import { hitRolls, type DamageStats } from "./damage-distribution";
 import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, readTurn, settleTurn, type FaintCall } from "./enemy-health";
 import { readConditions, type EnemySetupState } from "./battle-engine-bridge";
+import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
   "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
@@ -223,10 +224,14 @@ export interface SharedRotation {
   attackType: string;
   note: string;
 }
+/** Gear a rotation is meant to be played with, shared by its three pairs. A copy, like the grids: changing a member's set leaves it alone. */
+export interface RotationGear { name: string; slots: GearSlots }
 export interface RotationRecipe {
   enemySetup: EnemySetupState;
   steps: RotationStep[];
   builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null }[];
+  /** Left out: the team's default gear. */
+  gear?: RotationGear;
   /** From the rotation finder, so nobody has tried it. */
   found: boolean;
   /** Steps (from 0) that start a row of the timeline, set by hand; left out: the usual rule (rotation-rows.ts). */
@@ -238,11 +243,11 @@ export interface RotationRecipe {
   next?: NextAttack[];
 }
 /** A later attack of a chain. `enemySetup` holds only what counts throughout, such as a cheer. */
-export interface NextAttack extends Pick<RotationRecipe, "enemySetup" | "steps" | "builds" | "rows"> { tickets: 1 | 2 | 3; teamId: string | null }
-export type RecipeExtra = Partial<Pick<RotationRecipe, "found" | "rows" | "line" | "shared" | "next">>;
+export interface NextAttack extends Pick<RotationRecipe, "enemySetup" | "steps" | "builds" | "gear" | "rows"> { tickets: 1 | 2 | 3; teamId: string | null }
+export type RecipeExtra = Partial<Pick<RotationRecipe, "found" | "rows" | "line" | "shared" | "next">> & { gear?: RotationGear | null };
 
-export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line, shared, next }: RecipeExtra = {}): RotationRecipe => ({
-  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }), ...(shared ? { shared } : {}), ...(next?.length ? { next } : {}),
+export const recipeOf = (session: BattleSession, enemySetup: EnemySetupState, { found = false, rows, line, shared, next, gear }: RecipeExtra = {}): RotationRecipe => ({
+  enemySetup, steps: rotationSteps(session), found, ...(rows ? { rows } : {}), ...(line === undefined ? {} : { line }), ...(shared ? { shared } : {}), ...(next?.length ? { next } : {}), ...(gear ? { gear } : {}),
   builds: session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null })),
 });
 
@@ -251,6 +256,13 @@ function readShared(raw: unknown): SharedRotation | null {
   const run = (["first", "next", "only"] as const).find((r) => r === s?.run);
   return run && typeof s?.chain === "string" && typeof s.leaderType === "string" && typeof s.attackType === "string"
     ? { chain: s.chain, run, leaderType: s.leaderType, attackType: s.attackType, note: typeof s.note === "string" ? s.note : "" } : null;
+}
+
+function readGear(raw: unknown): RotationGear | null {
+  const g = raw as { name?: unknown; slots?: unknown } | null | undefined;
+  if (!g || typeof g !== "object" || !g.slots || typeof g.slots !== "object") return null;
+  const slots = normalizeGearSlots(g.slots);
+  return GEAR_SLOTS.some((s) => slots[s]) ? { name: typeof g.name === "string" && g.name ? g.name : "Own gear", slots } : null;
 }
 
 /** The recipe of a saved rotation's `gvgplanner` part; null for one saved before recipes were stored. */
@@ -263,15 +275,15 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   for (const own of Array.isArray(raw.next) ? raw.next as (Partial<NextAttack> | null)[] : []) {
     const recipe = readRecipe({ ...own, next: undefined, shared: undefined, line: undefined });
     if (!recipe || recipe.builds.length !== 3 || ![1, 2, 3].includes(own!.tickets!)) break;
-    const { enemySetup, steps, builds, rows } = recipe;
-    next.push({ enemySetup, steps, builds, ...(rows ? { rows } : {}), tickets: own!.tickets!, teamId: typeof own!.teamId === "string" ? own!.teamId : null });
+    const { enemySetup, steps, builds, rows, gear } = recipe;
+    next.push({ enemySetup, steps, builds, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}), tickets: own!.tickets!, teamId: typeof own!.teamId === "string" ? own!.teamId : null });
   }
   const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
   const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;
-  const shared = readShared(raw.shared);
-  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}), ...(shared ? { shared } : {}), ...(next.length ? { next } : {}) } : null;
+  const shared = readShared(raw.shared), gear = readGear(raw.gear);
+  return valid ? { ...start, steps, builds, found: raw.found === true, ...(rows ? { rows } : {}), ...(raw.line === null || typeof raw.line === "string" ? { line: raw.line } : {}), ...(shared ? { shared } : {}), ...(gear ? { gear } : {}), ...(next.length ? { next } : {}) } : null;
 }
 
 /** What a saved rotation needs besides BattlePlanner's reference to be started with other builds; stored inside the reference. */

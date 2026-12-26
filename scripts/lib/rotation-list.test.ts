@@ -7,9 +7,10 @@ import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "..
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf, rankedRun, setupPays } from "../../src/lib/max-runs";
-import { rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
+import { gymGearSet } from "../../shared/gear-sets.mjs";
+import { pairsInRotations, rotationBuildsFor, sameSetup, withDraft } from "../../src/lib/rotation-builds";
 import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
-import { rotationRecord } from "../../src/lib/rotation-record";
+import { rebuiltRecord, rotationRecord } from "../../src/lib/rotation-record";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { TeamTemplate } from "../../src/lib/team-planning";
@@ -241,4 +242,38 @@ test("a guest's rotation keeps its tag, and a guest's team leaves the gym's rota
   const pairs = [KIERAN, BALL_GUY, RED], conga = (teams: TeamTemplate[]) => listed(1, [], teams).find((e) => e.name === "Grass conga")!.runs[0]!;
   assert.equal(conga([team("guest", pairs, { guestName: "Bob" })]).team, null);
   assert.equal(conga([team("guest", pairs, { guestName: "Bob" }), team("gym", pairs)]).team?.id, "gym");
+});
+
+test("other builds and gear in a rotation are saved with every step, and only there", { skip }, async () => {
+  const source = conga().runs[0]!, before = await playAtMax(source, context(), kit!), pairId = source.pairIds.find((id) => id === RED)!;
+  const own = before.session.builds.find((b) => b.pair.trackerPairId === pairId)!, gear = { name: "Test", slots: gymGearSet(5, "sync")!.slots };
+  const stored = source.saved.recipe!, draft = { builds: { [pairId]: { gridCellIds: own.selectedGridCellIds.slice(0, 5), luckySkillId: 7 } }, gear };
+  const recipe = withDraft(stored, 0, draft), changed = { ...source, saved: { ...source.saved, recipe } };
+  assert.equal(stored.gear, undefined);
+  assert.deepEqual(recipe.builds.filter((b) => b.pairId !== pairId), stored.builds.filter((b) => b.pairId !== pairId));
+  const run = await playAtMax(changed, context(), kit!);
+  assert.deepEqual([run.gearChoice.kind === "set" && run.gearChoice.via, before.ownGear, run.ownGear?.name], ["rotation", null, "Test"]);
+  assert.notEqual(run.total, before.total);
+  assert.ok(run.session.builds.every((b) => b.resolvedGear?.damageEffects.every((e) => e.family === "syncMoveDamage")));
+  // What is saved plays the same, with a changed gym build too.
+  const record = rebuiltRecord(rotationRecord({ challengeId: "c", kit: kit!, session: run.session, name: "x", line: source.key, shared: source.shared,
+    origin: { slot: 1, circuit: 4, teamId: null, tickets: 1, memberId: null, enemySetup: recipe.enemySetup, gear } }), recipe, { line: source.key, shared: source.shared });
+  const read = readRecipe(JSON.parse(JSON.stringify((record.reference as { gvgplanner: unknown }).gvgplanner)))!;
+  assert.deepEqual([read.steps, read.gear, read.line, read.shared], [stored.steps, gear, source.key, source.shared]);
+  const gym = { ...newBuild(pairId, null, "Gym"), isDefault: true, gridCellIds: [...own.selectedGridCellIds], luckySkillId: 1 }, ctx = context();
+  const again = await playAtMax({ ...source, saved: { ...source.saved, recipe: read } }, { ...ctx, access: { ...ctx.access, builds: [...ctx.access.builds, gym] } }, kit!);
+  assert.equal(again.total, run.total);
+  assert.ok(!again.gymBuilds.includes(pairId));
+  // Back to the team's default.
+  assert.equal("gear" in withDraft(read, 0, { builds: {}, gear: null }), false);
+});
+
+test("a draft changes only its own attack of a chain, and free cells don't tell builds apart", () => {
+  const builds = [{ pairId: RED, moveLevel: 5, gridCellIds: [1, 2], luckySkillId: 7 }], next = { tickets: 1 as const, teamId: null, enemySetup: {}, steps: [], builds };
+  const out = withDraft({ ...recipe(null), builds, next: [next, next] }, 2, { builds: { [RED]: { gridCellIds: [3], luckySkillId: 8 } } });
+  assert.deepEqual([out.builds, out.next![0]!.builds, out.next![1]!.builds], [builds, builds, [{ pairId: RED, moveLevel: 5, gridCellIds: [3], luckySkillId: 8 }]]);
+  const list = [saved({ id: "a", name: "A", recipe: { ...recipe(null), builds } }), saved({ id: "b", name: "B", recipe: { ...recipe(null), builds: [{ ...builds[0]!, gridCellIds: [1, 2, 9] }] } })];
+  assert.deepEqual(rotationBuildsFor(RED, list).map((b) => b.rotations), [["A"], ["B"]]);
+  assert.deepEqual(rotationBuildsFor(RED, list, [{ cellId: 9, energyCost: 0 }]).map((b) => b.rotations), [["A", "B"]]);
+  assert.deepEqual([...pairsInRotations(list)], [RED]);
 });

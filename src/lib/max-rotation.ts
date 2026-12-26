@@ -2,7 +2,7 @@
 // chosen circuit (rotation-replay.ts), so a planner sees what is possible before looking at who can do it.
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, TicketRow } from "../../shared/challenge-export.mjs";
-import { gearChoiceText, gearTypeId, teamGearChoice } from "../../shared/gear-sets.mjs";
+import { gearChoiceText, gearTypeId, teamGearChoice, type GearChoice } from "../../shared/gear-sets.mjs";
 import type { ImportedPair, PairCatalog } from "../types";
 import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
 import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationDetails } from "./battle-engine";
@@ -11,7 +11,7 @@ import { healthAtEnd, type EnemyHealth } from "./enemy-health";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
 import { isPrepared, type EnemyFigure, type RotationRunSource } from "./rotation-list";
-import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
+import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationGear, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
 import { fetchSimulation, type SavedSimulation } from "./simulations-data";
 import type { TeamTemplate, TicketCount } from "./team-planning";
 
@@ -43,6 +43,15 @@ export interface MaxRun extends RotationRun {
   /** The steps as they are in the rotation; `steps` says how each went. */
   played: RotationStep[];
   gear: string;
+  gearChoice: GearChoice;
+  /** Gear saved with the rotation. */
+  ownGear: RotationGear | null;
+  /** What it would be without gear of its own. */
+  defaultGear: GearChoice;
+  /** The type gear is chosen for. */
+  attackTypeId: number | null;
+  /** Pairs the rotation has no grid at 5/5 for: they have the gym's default build, and change with it. */
+  gymBuilds: string[];
   /** Rows of the timeline set by hand. */
   rows: number[] | null;
   /** What keeps the figure from being the pairs' best: a missing grid. */
@@ -54,6 +63,8 @@ const isDown = (e: EnemyHealth | undefined) => Boolean(e && (e.down || e.gone >=
 
 type OwnBuild = Pick<RotationRecipe["builds"][number], "pairId" | "moveLevel" | "gridCellIds" | "luckySkillId">;
 
+const keepsOwn = (own: OwnBuild | undefined, gym: unknown) => Boolean(own && own.gridCellIds.length > 0 && (own.moveLevel === 5 || !gym));
+
 /**
  * A pair at full investment. The rotation's own grid is kept when it was made for 5/5, since its order can depend on it; otherwise
  * the gym's default build is used, and the rotation's smaller grid only when the gym has none. A rotation that names no grid only sets
@@ -64,8 +75,7 @@ export async function maxSlot(kit: BattleKit, pairId: string, label: string, acc
   if (!engineId) throw new Error(`No battle data for ${label}.`);
   const pair = await kit.loadPair(engineId);
   const gym = defaultBuildFor(access.builds, null, pairId);
-  const useOwn = own && own.gridCellIds.length > 0 && (own.moveLevel === 5 || !gym);
-  const base = useOwn ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null }
+  const base = own && keepsOwn(own, gym) ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null }
     : own?.luckySkillId && !own.gridCellIds.length ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), luckySkillId: own.luckySkillId } : gym;
   return {
     pairId, label, owner: "the full-investment", roster: atLevel(null, pairId, "superawakening" in pair && pair.superawakening ? 10 : 5) as ImportedPair,
@@ -101,14 +111,15 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
 }
 
 /** The battle before the first step, for a team at full investment. */
-export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext, opponentCount?: 1 | 2 | 3, after: BattleSession | null = null) {
+export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext, opponentCount?: 1 | 2 | 3, after: BattleSession | null = null, own: RotationGear | null = null) {
   const attackTypeId = gearTypeId(ctx.leaderType);
-  const choice = teamGearChoice({
+  const defaultGear = teamGearChoice({
     team: team ?? { id: "", slots: slots.map(({ pairId }) => ({ pairId })) }, sets: ctx.access.gearSets ?? [], choices: ctx.access.teamGear ?? [], memberSlug: null,
     manualNumbers: slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(ctx.catalog.byId.get(id)?.type),
   });
+  const choice: GearChoice = own ? { kind: "set", via: "rotation", set: { id: "", memberSlug: "", name: own.name, isDefault: false, notes: "", slots: own.slots } } : defaultGear;
   const prepared = await prepareTeam(slots, { choice, attackTypeId }, kit);
-  return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets, opponentCount), setup, after }), gear: gearChoiceText(choice) };
+  return { ...startPreparedSimulation(prepared, { ...battleInput(ctx, ctx.circuit, tickets, opponentCount), setup, after }), gear: gearChoiceText(choice), gearChoice: choice, defaultGear, attackTypeId };
 }
 
 /** Plays the steps from a start and says what every enemy took. */
@@ -129,17 +140,18 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const kit = loadedKit ?? await loadBattleKit();
   const first = await savedRecipe(source.saved, ctx);
   const before = source.before ? await playAtMax(source.before, ctx, kit) : null;
-  const recipe: Pick<RotationRecipe, "enemySetup" | "steps" | "builds" | "rows"> | undefined = source.before ? first.next?.[source.attack - 1] : first;
+  const recipe: Pick<RotationRecipe, "enemySetup" | "steps" | "builds" | "gear" | "rows"> | undefined = source.before ? first.next?.[source.attack - 1] : first;
   if (!recipe) throw new Error("This attack was saved without its moves.");
   const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
   const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
   const { steps } = recipe;
-  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType }, undefined, before?.session);
+  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType }, undefined, before?.session, recipe.gear);
+  const gymBuilds = source.pairIds.filter((id) => { const gym = defaultBuildFor(ctx.access.builds, null, id); return gym && !keepsOwn(recipe.builds.find((b) => b.pairId === id), gym); });
   const play = async (enemies: EnemySetupState, fresh: MaxRun | null): Promise<MaxRun> => {
-    const { session, setup: _, gear, ...details } = await start(enemies);
+    const { session, setup: _, gear, gearChoice, defaultGear, attackTypeId, ...details } = await start(enemies);
     const { replay, run, figures, health } = playFrom(kit, session, steps);
     return {
-      ...run, kit, health, before, session: replay.session, details, enemySetup: enemies, played: steps, gear, found: first.found, rows: recipe.rows ?? null, figures, fresh,
+      ...run, kit, health, before, session: replay.session, details, enemySetup: enemies, played: steps, gear, gearChoice, ownGear: recipe.gear ?? null, defaultGear, attackTypeId, gymBuilds, found: first.found, rows: recipe.rows ?? null, figures, fresh,
       notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
     };
   };

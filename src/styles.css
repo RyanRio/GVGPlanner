@@ -959,6 +959,8 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .pair-tile-gym, .pair-tile-count { padding: 1px 6px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; }
 .pair-tile-gym { background: var(--accent); color: var(--accent-ink); }
 .pair-tile-count { background: var(--surface-3); color: var(--ink); }
+.pair-tile-rotation { padding: 1px 6px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); font-size: 0.66rem; font-weight: 700; }
+.build-card.wide { grid-column: 1 / -1; }
 .pair-tile .pair-tile-gym { position: absolute; top: 4px; left: 4px; }
 .pair-tile .pair-tile-count { position: absolute; top: 4px; right: 4px; }
 .build-dialog { width: min(1080px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
@@ -1247,6 +1249,18 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-build > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rotation-build h4, .rotation-build header p { margin: 0; }
 .rotation-build header .button-row { margin-left: auto; }
+.rotation-gear { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.rotation-gear > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 14px; }
+.rotation-gear h4, .rotation-gear header p { margin: 0; }
+.rotation-gear summary { cursor: pointer; }
+.rotation-gear .gear-slots { margin-top: 10px; }
+.rotation-gear .field { min-width: min(100%, 320px); }
+.rotation-kit { display: flex; flex-wrap: wrap; align-items: start; gap: 10px 20px; }
+.rotation-kit .field { flex: 0 1 240px; min-width: 0; }
+.rotation-kit select, .rotation-gear select { width: 100%; min-width: 0; }
+.rotation-kit p { flex: 1 1 240px; display: grid; gap: 4px; margin: 0; font-size: 0.9rem; }
+.rotation-kit small { color: var(--muted); }
+.rotation-savebar { margin: 0; padding: 12px 0; }
 .rotation-build summary { cursor: pointer; }
 .rotation-build details[open] > summary { margin-bottom: 10px; }
 .rotation-conditions { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
