@@ -50,11 +50,12 @@ export function resolveThemes(catalog, text) {
 /** "30010103, Fire Moves ↑ 3%" → effect ids (by id or exact name). */
 export function resolveEffects(catalog, text) {
   const effects = Object.values(catalog.skillGear.effects);
-  return [...new Set(splitList(text).map((part) => {
+  // A piece can roll the same effect more than once, and every one counts.
+  return splitList(text).map((part) => {
     const e = effects.find((x) => String(x.passiveSkillId) === part) ?? effects.find((x) => norm(x.name) === norm(part));
     if (!e) throw new Error(`No skill gear effect "${part}". Pick effects from the list.`);
     return e.passiveSkillId;
-  }))];
+  });
 }
 export function resolveFeather(catalog, text) {
   const t = String(text ?? "").trim();
@@ -65,13 +66,13 @@ export function resolveFeather(catalog, text) {
 }
 
 /** Autocomplete for a comma list: keeps the entries before the last, completes the last. `entries` [{ name, value }]. */
-function listChoices(typed, entries, { label = (e) => e.name } = {}) {
+function listChoices(typed, entries, { label = (e) => e.name, repeat = false } = {}) {
   const parts = String(typed ?? "").split(",");
   const last = norm(parts.pop());
   const before = parts.map((p) => p.trim()).filter(Boolean);
   const tokens = last.split(" ").filter(Boolean);
   return entries
-    .filter((e) => !before.includes(e.value) && tokens.every((q) => norm(`${e.name} ${e.search ?? ""}`).includes(q)))
+    .filter((e) => (repeat || !before.includes(e.value)) && tokens.every((q) => norm(`${e.name} ${e.search ?? ""}`).includes(q)))
     .slice(0, 25)
     .map((e) => {
       const value = [...before, e.value].join(", ");
@@ -86,7 +87,7 @@ export const themeChoices = (catalog, typed) =>
 /** Effect ids as values (names can be long); damage-reduction effects are marked as not modelled. */
 export const effectChoices = (catalog, typed) =>
   listChoices(typed, Object.values(catalog.skillGear.effects).map((e) => ({ name: e.name, value: String(e.passiveSkillId), search: `${e.family} ${e.description}`, family: e.family })),
-    { label: (e) => `${e.name}${e.family === "damageReduction" ? " (DR, not modelled)" : ""}` });
+    { label: (e) => `${e.name}${e.family === "damageReduction" ? " (DR, not modelled)" : ""}`, repeat: true });
 export const featherChoices = (catalog, typed) =>
   listChoices(typed, catalog.skillGear.feathers.map((f) => ({ name: f.name, value: f.itemId, search: f.kind })));
 

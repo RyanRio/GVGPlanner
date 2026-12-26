@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import type { BattleKit, DamageCheckSlot, EngineIndexPair, EnginePair } from "../../src/lib/battle-engine";
 import { buildPairCrosswalk } from "../../src/lib/battle-engine-bridge";
 import { DEFAULT_SITUATION, compareGear, verdict, winnerOf, type GearSituation } from "../../src/lib/gear-compare";
-import type { GearSlots, SkillGearPieceData } from "../../shared/gear-sets.mjs";
+import { gearSetProblems, newGearSet, normalizeGearSlots, type GearSlots, type SkillGearPieceData } from "../../shared/gear-sets.mjs";
 import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
 
 const root = findBattlePlannerRoot();
@@ -133,4 +133,15 @@ test("verdict names both sets when it depends on the attack", () => {
   const row = (change: number) => ({ change }) as Parameters<typeof verdict>[0][number];
   assert.equal(verdict([row(2), row(-1), row(0)], "Old", "New"), "It depends on the attack: Old hits harder with 1 of 3, New with 1, 1 equal.");
   assert.equal(verdict([]), "These pairs have no attacks to compare.");
+});
+
+test("an effect that a piece rolled twice is allowed and counts twice", { skip }, async () => {
+  const gc = (await kit!.gearCatalog())!, physical = effect(1, 1, 3), gear = (ids: number[]) => set({ Bracelet: piece(2, [{ stat: "attack", value: 80 }], ids) });
+  const twice = gear([physical, physical]);
+  assert.deepEqual(gearSetProblems({ ...newGearSet("m"), slots: twice }), []);
+  assert.deepEqual(normalizeGearSlots(twice), twice);
+  assert.deepEqual(kit!.engine.teamGearSetProblems(gc, twice), []);
+  const { rows } = await compareGear({ slots: pairsOf(2).map(slot), a: gear([physical]), b: twice, situation: at({ attackTypeId: 2 }), kit: kit! });
+  const helped = rows.filter((r) => r.a.percent);
+  assert.ok(helped.length > 0 && helped.every((r) => r.a.percent === 3 && r.b.percent === 6 && r.b.damage > r.a.damage));
 });
