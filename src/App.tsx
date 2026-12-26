@@ -3,7 +3,6 @@ import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { toolFromUrl } from "./lib/tool-link";
 import { TypePairCatalog } from "./TypePairCatalog";
-import { GuestNameDialog } from "./GuestName";
 import { updateSettings, useSettings } from "./lib/settings";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
@@ -166,6 +165,8 @@ function App() {
   const guestViewError = useRef("");
   const [catalog, setCatalog] = useState<PairCatalog | null>(null);
   const [members, setMembers] = useState<ImportedMember[]>([]);
+  /** The gym's own: linked guests have a roster too, but aren't planned with. */
+  const players = useMemo(() => members.filter((m) => m.guestName === undefined), [members]);
   const [rosterEdits, setRosterEdits] = useState<RosterEdits>(NO_ROSTER_EDITS);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -535,16 +536,16 @@ function App() {
   }
 
   const leaderRecommendations = useMemo(
-    () => buildLeaderRecommendations(currentChallenge, members),
-    [currentChallenge, members]
+    () => buildLeaderRecommendations(currentChallenge, players),
+    [currentChallenge, players]
   );
   const assignmentPlan = useMemo(
     () =>
-      buildGreedyLeaderAssignments(currentChallenge, leaderRecommendations, members, {
+      buildGreedyLeaderAssignments(currentChallenge, leaderRecommendations, players, {
         setupDutyMemberIds: currentChallenge?.setupDutyMemberIds ?? setupDutyMemberIds,
         manualAssignments
       }),
-    [currentChallenge, leaderRecommendations, members, setupDutyMemberIds, manualAssignments]
+    [currentChallenge, leaderRecommendations, players, setupDutyMemberIds, manualAssignments]
   );
 
   async function handleExportWorkbook() {
@@ -552,11 +553,11 @@ function App() {
 
     exportGymChallengeWorkbook({
       challenge: currentChallenge,
-      members,
+      members: players,
       selectedRound,
       recommendations: leaderRecommendations,
       assignmentPlan,
-      manualAssignments: buildWorkbookManualAssignments(members, manualAssignments)
+      manualAssignments: buildWorkbookManualAssignments(players, manualAssignments)
     });
   }
 
@@ -634,11 +635,12 @@ function App() {
 
   const isAdmin = profile.appRole === "admin";
   const isGuest = profile.appRole === "guest";
+  /** Signed in with Discord and linked as a guest: sees what members see, and only changes what is theirs. */
+  const linkedGuest = profile.guestId !== null;
   const planningChallenge = (isAdmin ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
   return (
     <div className="shell">
-      {isGuest && <GuestNameDialog />}
       <main className="layout">
         <section className="panel compact-panel">
           <div className="panel-header compact-header">
@@ -700,7 +702,7 @@ function App() {
 
           {activeView === "roster" ? (
             <div className="import-card">
-              {isGuest && <p className="helper">Guest view: member names and discussion are hidden. You can make teams and rotations under your own name; everything else is read-only.</p>}
+              {isGuest && <p className="helper">Guest view: read-only, with member names and discussion hidden.</p>}
               <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
                 Sign out
               </button>
@@ -754,13 +756,13 @@ function App() {
                 )}
               </div>
             </section>
-            {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
+            {catalog && players.length > 0 && <CheerTeams members={players} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
         ) : activeView === "gauntlet" ? (
-          catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
+          catalog ? <GauntletPlanner members={linkedGuest ? members : players} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
         ) : activeView === "records" ? (
           catalog && !isGuest ? <Suspense fallback={<section className="panel"><p className="empty-state">Loading records…</p></section>}>
-            <RecordsPage catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} />
+            <RecordsPage catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} readOnly={linkedGuest} />
           </Suspense> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
@@ -966,7 +968,7 @@ function App() {
             </section>
           </div>
         )}
-        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={players} everyone={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} guestId={profile.guestId} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
           view={isBattleView(activeView) ? activeView : "battle-plan"}
           visible={isBattleView(activeView)} onView={setActiveView} />}
       </main>

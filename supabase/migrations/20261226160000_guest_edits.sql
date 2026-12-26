@@ -1,13 +1,285 @@
--- Guests can make teams and rotations. The guest login is shared, so they type a name first; it is kept in guest_name and
--- shown as a tag wherever the team or rotation is. Nobody checks the name: it says who wrote something, it doesn't protect it.
--- Guests still can't query or write any gym table. They read rotations through read_guest_rotations() and write through the
--- functions below, which only ever change rows a guest made under the same name.
--- Admins may call the same functions, for the site's "View as guest" setting.
+-- Guests who sign in with Discord. An officer links them with the bot (/gvg link with guest: True), which gives them a roster entry of
+-- their own marked is_guest. With it, everything that belongs to a player works for them: roster, builds and gear. They also make teams
+-- and rotations, which carry their name as a guest tag. They read what members read, but aren't players of the gym: plans, reports,
+-- schedules and member lists leave them out, and they change nothing that belongs to the gym or to others.
+-- The shared guest login (app_role guest) stays read-only. It can now see rotations.
 
-alter table public.gym_team_templates add column guest_name text check (guest_name = btrim(guest_name) and char_length(guest_name) between 1 and 30);
-alter table public.gym_battle_simulations add column guest_name text check (guest_name = btrim(guest_name) and char_length(guest_name) between 1 and 30);
+alter table public.gym_roster_members add column is_guest boolean not null default false;
+-- guest_id: whose it is. guest_name: the tag, which stays when the guest is removed.
+alter table public.gym_team_templates add column guest_id uuid references public.gym_roster_members(id) on delete set null, add column guest_name text;
+alter table public.gym_battle_simulations add column guest_id uuid references public.gym_roster_members(id) on delete set null, add column guest_name text;
 
--- The gym a guest, or an admin viewing as one, looks at; null for everyone else.
+-- The roster entry of a signed-in guest; null for everyone else.
+create function public.current_guest_id()
+returns uuid
+language sql stable security definer set search_path = '' as $$
+  select m.id from public.gym_roster_members m where m.id = public.current_roster_member_id() and m.is_guest
+$$;
+revoke all on function public.current_guest_id() from public, anon;
+grant execute on function public.current_guest_id() to authenticated;
+
+/* ---------- linking ---------- */
+-- The same Discord user always gets the same entry back, with what they made. Unlinking (link_discord_battle_member) ends their access.
+create function public.link_discord_battle_guest(p_guild_id text, p_channel_id text, p_actor_id text, p_role_ids text[], p_permissions bigint, p_user_id text, p_name text)
+returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  context jsonb := public.require_discord_context(p_guild_id, p_channel_id, p_actor_id, p_role_ids, p_permissions);
+  v_gym uuid := (context->>'gymId')::uuid;
+  v_name text := btrim(left(btrim(regexp_replace(coalesce(p_name, ''), '[[:space:][:cntrl:]]+', ' ', 'g')), 40));
+  v_slug text := 'guest-' || left(md5(v_gym::text || ':' || p_user_id), 12);
+begin
+  if not (context->>'officer')::boolean then raise exception 'Only gym officers can link Discord identities'; end if;
+  if p_user_id is null or p_user_id !~ '^[0-9]{17,20}$' then raise exception 'Discord user required'; end if;
+  if v_name = '' then raise exception 'The guest needs a name'; end if;
+  if exists (
+    select 1 from public.gym_discord_member_links l join public.gym_roster_members m on m.gym_id = v_gym and m.member_slug = l.member_slug
+    where l.guild_id = p_guild_id and l.discord_user_id = p_user_id and not m.is_guest
+  ) then raise exception 'This user is linked to a gym member. Unlink them first.'; end if;
+  insert into public.gym_roster_members as m (gym_id, member_slug, display_name, is_guest) values (v_gym, v_slug, v_name, true)
+    on conflict (gym_id, member_slug) do update set display_name = excluded.display_name, is_active = true;
+  insert into public.gym_discord_member_links (guild_id, discord_user_id, member_slug, linked_by) values (p_guild_id, p_user_id, v_slug, p_actor_id)
+    on conflict (guild_id, discord_user_id) do update set member_slug = excluded.member_slug, linked_by = p_actor_id, updated_at = now();
+  return v_name;
+end $$;
+revoke all on function public.link_discord_battle_guest(text, text, text, text[], bigint, text, text) from public, anon, authenticated;
+grant execute on function public.link_discord_battle_guest(text, text, text, text[], bigint, text, text) to service_role;
+
+/* ---------- teams ---------- */
+create policy "guests insert their teams" on public.gym_team_templates for insert to authenticated
+  with check (gym_id = public.current_gym_id() and guest_id = public.current_guest_id());
+create policy "guests update their teams" on public.gym_team_templates for update to authenticated
+  using (gym_id = public.current_gym_id() and guest_id = public.current_guest_id())
+  with check (gym_id = public.current_gym_id() and guest_id = public.current_guest_id());
+create policy "guests delete their teams" on public.gym_team_templates for delete to authenticated
+  using (gym_id = public.current_gym_id() and guest_id = public.current_guest_id());
+
+-- Whose a team is follows from who made it, never from what was sent. Damage estimates are the gym's to enter.
+create function public.set_team_guest() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_guest uuid := public.current_guest_id();
+begin
+  if tg_op = 'UPDATE' then
+    -- Removing a guest from the roster clears guest_id.
+    new.guest_name := old.guest_name;
+    new.guest_id := (select m.id from public.gym_roster_members m where m.id = old.guest_id);
+    if v_guest is not null then new.estimates := old.estimates; end if;
+    return new;
+  end if;
+  new.guest_id := v_guest;
+  new.guest_name := (select m.display_name from public.gym_roster_members m where m.id = v_guest);
+  if v_guest is not null then new.estimates := '{}'; end if;
+  return new;
+end $$;
+revoke all on function public.set_team_guest() from public, anon, authenticated;
+create trigger gym_team_templates_guest before insert or update on public.gym_team_templates
+  for each row execute function public.set_team_guest();
+
+/* ---------- rotations ---------- */
+-- A rotation's line, as lineOf in shared/rotation-versions.mjs has it.
+create function public.rotation_line(p_id uuid, p_reference jsonb)
+returns text
+language sql immutable set search_path = '' as $$
+  select coalesce(p_reference->'gvgplanner'->>'line', 'saved:' || p_id)
+$$;
+revoke all on function public.rotation_line(uuid, jsonb) from public, anon, authenticated;
+
+-- Guests save rotations of their own and new versions of those. A new version keeps the guest's tag, whoever saves it.
+create function public.set_rotation_guest() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_guest uuid := public.current_guest_id();
+  v_line text := new.reference->'gvgplanner'->>'line';
+begin
+  new.guest_id := null; new.guest_name := null;
+  if v_guest is not null then
+    if new.challenge_id is null or new.reference->'gvgplanner' ? 'shared' then raise exception 'Guests save rotations for one leader. Save a copy instead.'; end if;
+    if v_line is not null and (
+      not exists (select 1 from public.gym_battle_simulations s where s.gym_id = new.gym_id and s.guest_id = v_guest and public.rotation_line(s.id, s.reference) = v_line)
+      or exists (select 1 from public.gym_battle_simulations s where s.gym_id = new.gym_id and s.guest_id is distinct from v_guest and public.rotation_line(s.id, s.reference) = v_line)) then
+      raise exception 'Guests can only change their own rotations. Save a copy instead.'; end if;
+    new.guest_id := v_guest;
+    new.guest_name := (select m.display_name from public.gym_roster_members m where m.id = v_guest);
+  elsif v_line is not null then
+    select s.guest_id, s.guest_name into new.guest_id, new.guest_name from public.gym_battle_simulations s
+      where s.gym_id = new.gym_id and s.guest_name is not null and public.rotation_line(s.id, s.reference) = v_line limit 1;
+  end if;
+  return new;
+end $$;
+revoke all on function public.set_rotation_guest() from public, anon, authenticated;
+create trigger gym_battle_simulations_guest before insert on public.gym_battle_simulations
+  for each row execute function public.set_rotation_guest();
+
+-- Theirs also when an admin saved the version.
+create policy "guests delete their simulations" on public.gym_battle_simulations for delete to authenticated
+  using (gym_id = public.current_gym_id() and guest_id = public.current_guest_id());
+
+/* ---------- what stays the gym's ---------- */
+do $$
+declare v_table text; v_command text;
+begin
+  foreach v_table in array array['gym_clear_records', 'gym_player_videos', 'gym_rotation_folders', 'gym_rotation_folder_entries'] loop
+    foreach v_command in array array['insert', 'update', 'delete'] loop
+      execute format('create policy %I on public.%I as restrictive for %s to authenticated %s', 'guests do not ' || v_command, v_table, v_command,
+        case v_command when 'insert' then 'with check' else 'using' end || ' ((select public.current_guest_id()) is null)');
+    end loop;
+  end loop;
+end $$;
+
+create or replace function public.assert_battle_member(p_challenge uuid)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_gym uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if public.current_guest_id() is not null then raise exception 'Guests can''t write here'; end if;
+  select c.gym_id into v_gym from public.gym_challenges c
+    where c.id = p_challenge and c.gym_id = public.current_gym_id();
+  if v_gym is null then raise exception 'Challenge not found for your gym'; end if;
+  return v_gym;
+end
+$$;
+
+-- As they were, without guests: a guest can't be planned, report a run or have a schedule, and the bot lists them apart from the players.
+CREATE OR REPLACE FUNCTION public.validate_battle_attempts(p_attempts jsonb, p_gym uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare a jsonb;
+begin
+  if jsonb_typeof(p_attempts) is distinct from 'array' or jsonb_array_length(p_attempts) > 30 then raise exception 'A rotation must contain at most 30 attempts'; end if;
+  for a in select value from jsonb_array_elements(p_attempts) loop
+    if not coalesce(jsonb_typeof(a) = 'object' and a ?& array['id','memberId','purpose','tickets','day','team','notes']
+      and jsonb_typeof(a->'memberId') = 'string' and a->>'purpose' in ('setup','attack')
+      and jsonb_typeof(a->'tickets') = 'number' and (a->>'tickets')::integer between 1 and 3
+      and (a->'day' = 'null'::jsonb or (jsonb_typeof(a->'day') = 'number' and (a->>'day')::integer between 1 and 7))
+      and jsonb_typeof(a->'team') = 'array' and jsonb_typeof(a->'notes') = 'string', false) then raise exception 'Invalid rotation attempt'; end if;
+    perform (a->>'id')::uuid;
+    if a->>'id' is null then raise exception 'Attempt ID required'; end if;
+    if a->>'memberId' <> '' and not exists(select 1 from public.gym_roster_members m where m.gym_id = p_gym and m.member_slug = a->>'memberId' and not m.is_guest) then raise exception 'Player not in current gym'; end if;
+    if jsonb_array_length(a->'team') > 3 or
+      (select count(*) <> count(distinct value) from jsonb_array_elements(a->'team')) or
+      exists(select 1 from jsonb_array_elements(a->'team') p where jsonb_typeof(p) <> 'string' or not exists(select 1 from public.sync_pairs s where s.id = p #>> '{}')) then raise exception 'Invalid team: choose up to three distinct catalog pairs'; end if;
+  end loop;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.discord_schedule_target(context jsonb, p_member_slug text)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare target text := coalesce(nullif(p_member_slug, ''), context->>'memberId');
+begin
+  if target is null then raise exception 'Link your Discord account to a roster player first (an officer can use /gvg link)'; end if;
+  if target is distinct from context->>'memberId' and not coalesce((context->>'officer')::boolean, false) then
+    raise exception 'Only gym officers can change another player''s availability';
+  end if;
+  if not exists (select 1 from public.gym_roster_members where gym_id = (context->>'gymId')::uuid and member_slug = target and not is_guest) then
+    raise exception 'Unknown roster player %', target;
+  end if;
+  return target;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.require_discord_context(p_guild_id text, p_channel_id text, p_actor_id text, p_role_ids text[], p_permissions bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare integration public.gym_discord_integrations; member text; officer boolean;
+begin
+  select * into integration from public.gym_discord_integrations where guild_id = p_guild_id and enabled;
+  if integration.guild_id is null then raise exception 'Discord guild is not enabled'; end if;
+  if p_channel_id is null or p_channel_id !~ '^[0-9]{17,20}$'
+    or (not integration.allow_all_channels and not coalesce(p_channel_id = any(integration.channel_ids),false)) then
+    raise exception 'Use an approved reporting channel';
+  end if;
+  if p_actor_id is null or p_actor_id !~ '^[0-9]{17,20}$' then raise exception 'Discord actor required'; end if;
+  officer := coalesce(p_actor_id = any(integration.officer_user_ids) or p_role_ids && integration.officer_role_ids
+    or (integration.allow_manage_guild and (p_permissions & 40) <> 0),false);
+  select member_slug into member from public.gym_discord_member_links where guild_id = p_guild_id and discord_user_id = p_actor_id;
+  if not exists(select 1 from public.profiles where id = integration.reporting_profile_id and app_role = 'admin') then raise exception 'Reporting profile must be an admin'; end if;
+  return jsonb_build_object('gymId',integration.gym_id,'reportingProfileId',integration.reporting_profile_id,'memberId',member,'officer',officer,
+    'guest',exists(select 1 from public.gym_roster_members m where m.gym_id = integration.gym_id and m.member_slug = member and m.is_guest));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.read_discord_battle_context(p_guild_id text, p_channel_id text, p_actor_id text, p_role_ids text[], p_permissions bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare context jsonb; challenge uuid; gym uuid;
+begin
+  context := public.require_discord_context(p_guild_id,p_channel_id,p_actor_id,p_role_ids,p_permissions);
+  gym := (context->>'gymId')::uuid;
+  select id into challenge from public.gym_challenges where gym_id = gym and is_current;
+  return jsonb_build_object('actor',context,'challenge',
+    (select jsonb_build_object('id',c.id,'name',c.name,'notes',c.notes,
+      'leaders',(select jsonb_agg(jsonb_build_object('slot',slot_number,'name',leader_name,'weakness',weakness_type) order by slot_number) from public.gym_challenge_leaders where challenge_id = c.id),
+      'roundStats',(select coalesce(jsonb_agg(jsonb_build_object('roundNumber',round_number,'points',points,'middleHp',middle_hp,'sideHp',side_hp) order by round_number),'[]') from public.gym_challenge_round_stats where challenge_id = c.id),
+      'circuitCount',(select circuit_count from public.gym_battle_plans where challenge_id = c.id),
+      'schedule',coalesce(c.datamine->'schedule','[]'::jsonb),
+      'datamine',case when c.datamine is null then null else jsonb_build_object('tiers',c.datamine->'tiers') end,
+      'modifiers',(select jsonb_build_array(modifier_1,modifier_2,modifier_3) from public.gym_challenge_modifiers where challenge_id = c.id),
+      'pairLabels',(select coalesce(jsonb_object_agg(s.id,
+          case when (select count(*) from public.sync_pairs x where x.display_label = s.display_label) < 2 then s.display_label
+               when (select count(*) from public.sync_pairs x where x.display_label = s.display_label and x.type = s.type) = 1 and s.type <> '' then s.display_label || ' (' || s.type || ')'
+               else s.display_label || ' (' || coalesce(nullif(s.type,'') || ', ','') || s.id || ')' end),'{}')
+        from public.sync_pairs s
+        where s.id in (select jsonb_array_elements_text(a->'team') from public.gym_battle_plan_cells pc cross join lateral jsonb_array_elements(pc.attempts) a where pc.challenge_id = c.id)),
+      'teamNames',(select coalesce(jsonb_agg(distinct t.name),'[]') from public.gym_team_templates t where t.gym_id = gym))
+     from public.gym_challenges c where c.id = challenge),
+    'workspace',case when challenge is null then null else public.read_battle_workspace(challenge) end,
+    'members',(select coalesce(jsonb_agg(jsonb_build_object('id',member_slug,'name',display_name,'active',is_active) order by display_name),'[]') from public.gym_roster_members where gym_id = gym and not is_guest),
+    'guests',(select coalesce(jsonb_agg(jsonb_build_object('id',m.member_slug,'name',m.display_name,'userId',l.discord_user_id) order by m.display_name),'[]')
+      from public.gym_roster_members m left join public.gym_discord_member_links l on l.guild_id = p_guild_id and l.member_slug = m.member_slug
+      where m.gym_id = gym and m.is_guest),
+    'links',(select coalesce(jsonb_agg(jsonb_build_object('userId',discord_user_id,'memberId',member_slug)),'[]') from public.gym_discord_member_links l where guild_id = p_guild_id
+      and not exists (select 1 from public.gym_roster_members m where m.gym_id = gym and m.member_slug = l.member_slug and m.is_guest)),
+    'availability',(select coalesce(jsonb_agg(jsonb_build_object('memberId',member_slug,'timezone',timezone,'note',note)),'[]') from public.gym_member_availability where gym_id = gym),
+    'scheduleEntries',(select coalesce(jsonb_agg(jsonb_build_object('id',id,'memberId',member_slug,'kind',kind,'days',days,
+        'startDate',start_date,'endDate',end_date,'startTime',to_char(start_time,'HH24:MI'),'endTime',to_char(end_time,'HH24:MI'),
+        'startAt',start_at,'endAt',end_at,'note',note,'source',source) order by member_slug, created_at),'[]')
+      from public.gym_member_schedule_entries
+      where gym_id = gym and (end_at is null or end_at > now()) and (end_date is null or end_date >= current_date - 2)));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.read_discord_activity_context(p_guild_id text, p_channel_id text, p_actor_id text, p_role_ids text[], p_permissions bigint, p_member_slug text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare context jsonb; v_gym uuid; v_slug text; v_member public.gym_roster_members;
+begin
+  context := public.require_discord_context(p_guild_id, p_channel_id, p_actor_id, p_role_ids, p_permissions);
+  v_gym := (context->>'gymId')::uuid;
+  v_slug := coalesce(nullif(p_member_slug, ''), context->>'memberId');
+  if v_slug is not null then
+    select * into v_member from public.gym_roster_members where gym_id = v_gym and member_slug = v_slug;
+    if v_member.id is null then raise exception 'Unknown roster player %', v_slug; end if;
+  end if;
+  return jsonb_build_object(
+    'actor', jsonb_build_object('memberId', context->>'memberId', 'officer', coalesce((context->>'officer')::boolean, false)),
+    'members', (select coalesce(jsonb_agg(jsonb_build_object('id', member_slug, 'name', display_name, 'active', is_active) order by display_name), '[]')
+      from public.gym_roster_members where gym_id = v_gym and (not is_guest or member_slug = v_slug)),
+    'member', v_slug,
+    'builds', case when v_member.id is null then '[]'::jsonb else
+      (select coalesce(jsonb_agg(public.discord_member_build_json(b) order by b.updated_at desc), '[]') from public.gym_member_builds b
+        where b.gym_id = v_gym and b.member_id = v_member.id) end,
+    'roster', case when v_member.id is null then '[]'::jsonb else
+      (select coalesce(jsonb_agg(jsonb_build_object('pairId', r.pair_id, 'label', p.display_label, 'syncLevel', r.sync_level, 'isEx', r.is_ex,
+          'rawValue', coalesce(r.metadata->>'raw_value', '')) order by p.display_label), '[]')
+        from public.member_current_roster r join public.sync_pairs p on p.id = r.pair_id where r.member_id = v_member.id) end,
+    'labels', (select coalesce(jsonb_object_agg(p.id, p.display_label), '{}') from public.sync_pairs p
+      where p.id in (select pair_id from public.gym_member_builds where gym_id = v_gym and member_id = v_member.id)));
+end $function$;
+
+/* ---------- the shared guest login ---------- */
+-- The gym that login, or an admin viewing the site as it, looks at; null for everyone else.
 create function public.guest_gym_id()
 returns uuid
 language sql stable security definer set search_path = '' as $$
@@ -19,42 +291,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.guest_gym_id() from public, anon, authenticated;
 
-create function public.clean_guest_name(p_name text)
-returns text
-language plpgsql immutable set search_path = '' as $$
-declare v_name text := btrim(regexp_replace(coalesce(p_name, ''), '[[:space:][:cntrl:]]+', ' ', 'g'));
-begin
-  if char_length(v_name) not between 1 and 30 then raise exception 'Enter a name of at most 30 characters first'; end if;
-  return v_name;
-end $$;
-revoke all on function public.clean_guest_name(text) from public, anon, authenticated;
-
--- A rotation's line, as lineOf in shared/rotation-versions.mjs has it.
-create function public.rotation_line(p_id uuid, p_reference jsonb)
-returns text
-language sql immutable set search_path = '' as $$
-  select coalesce(p_reference->'gvgplanner'->>'line', 'saved:' || p_id)
-$$;
-revoke all on function public.rotation_line(uuid, jsonb) from public, anon;
-grant execute on function public.rotation_line(uuid, jsonb) to authenticated, service_role;
-create index gym_battle_simulations_guest_idx on public.gym_battle_simulations (gym_id) where guest_name is not null;
-
--- A new version of a guest's rotation keeps the guest's name, whoever saves it.
-create function public.keep_rotation_guest() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if new.guest_name is null then
-    select s.guest_name into new.guest_name from public.gym_battle_simulations s
-      where s.gym_id = new.gym_id and s.guest_name is not null
-        and public.rotation_line(s.id, s.reference) = public.rotation_line(new.id, new.reference) limit 1;
-  end if;
-  return new;
-end $$;
-revoke all on function public.keep_rotation_guest() from public, anon, authenticated;
-create trigger gym_battle_simulations_guest before insert on public.gym_battle_simulations
-  for each row execute function public.keep_rotation_guest();
-
--- As 20261210000100 made it, and now with what guests wrote, team gear and the gym's builds.
+-- As 20261210000100 made it, and now with team gear and the gym's builds, and without guests.
 create or replace function public.read_guest_snapshot()
 returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -92,7 +329,7 @@ begin
           )), '[]'::jsonb)
           from public.member_current_roster r where r.member_id = m.id)
       ) order by v_aliases->>m.member_slug), '[]'::jsonb)
-      from public.gym_roster_members m where m.gym_id = v_gym and m.is_active),
+      from public.gym_roster_members m where m.gym_id = v_gym and m.is_active and not m.is_guest),
 
     'challenge', case when v_challenge.id is null then null else jsonb_build_object(
       'id', v_challenge.id, 'name', v_challenge.name, 'notes', '', 'is_current', true,
@@ -138,13 +375,12 @@ begin
         order by t.useful_type, t.pair_id), '[]'::jsonb)
       from public.gym_type_pair_catalog t where t.gym_id = v_gym),
 
-    -- Team names are free text, so they are rebuilt from the Pokemon in each team. What guests wrote is theirs to read.
+    -- Team names are free text, so they are rebuilt from the Pokemon in each team.
     'templates', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', t.id, 'type', t.type, 'types', t.types, 'challenge_id', t.challenge_id,
         'leader_slot', t.leader_slot, 'purpose', t.purpose,
-        'guest_name', t.guest_name, 'default_gear', t.default_gear,
-        'name', coalesce(case when t.guest_name is not null then t.name end, (
+        'name', coalesce((
           select string_agg(c.pokemon_name, ' / ' order by e.n)
           from jsonb_array_elements(t.slots) with ordinality e(s, n)
           join public.sync_pairs c on c.id = e.s->>'pairId'), 'Team'),
@@ -153,11 +389,11 @@ begin
             'pairId', e.s->>'pairId', 'alternates', public.guest_pairs(e.s->'alternates')) order by e.n), '[]'::jsonb)
           from jsonb_array_elements(t.slots) with ordinality e(s, n)
           join public.sync_pairs c on c.id = e.s->>'pairId'),
-        'estimates', t.estimates, 'notes', case when t.guest_name is null then '' else t.notes end, 'updated_at', t.updated_at
+        'estimates', t.estimates, 'default_gear', t.default_gear, 'notes', '', 'updated_at', t.updated_at
       ) order by t.type, t.id), '[]'::jsonb)
       from public.gym_team_templates t where t.gym_id = v_gym),
 
-    -- The gym's own builds, which rotations are worked out with. Members' builds stay private.
+    -- The gym's own builds, which rotations are worked out with. Players' builds stay private.
     'builds', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', b.id, 'member_id', null, 'pair_id', b.pair_id, 'name', 'Gym build', 'is_default', b.is_default, 'move_level', b.move_level,
@@ -232,7 +468,7 @@ revoke all on function public.read_guest_snapshot() from public, anon;
 grant execute on function public.read_guest_snapshot() to authenticated;
 
 -- The newest version of each rotation for a Gym Battle and of those for every one. Notes are blank, and one that belongs to a single
--- Gym Battle gets a generic name, unless a guest wrote it. The recorded battle isn't included: its steps are enough to play it again.
+-- Gym Battle gets a generic name. The recorded battle isn't included: its steps are enough to play it again.
 create function public.read_guest_rotations(p_challenge_id uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -255,8 +491,7 @@ begin
       'id', n.id, 'challenge_id', n.challenge_id, 'leader_slot', n.leader_slot, 'circuit', n.circuit, 'team_template_id', n.team_template_id,
       'member_id', null, 'pair_ids', n.pair_ids, 'tickets', n.tickets, 'per_enemy', n.per_enemy, 'total_max', n.total_max,
       'battleplanner_commit', n.battleplanner_commit, 'data_version', n.data_version, 'created_by', '', 'created_at', n.created_at,
-      'guest_name', n.guest_name,
-      'name', case when n.guest_name is not null then n.name when n.shared is not null then n.shared->>'chain' else coalesce((
+      'name', case when n.shared is not null then n.shared->>'chain' else coalesce((
         select string_agg(c.pokemon_name, ' / ' order by e.i) from unnest(n.pair_ids) with ordinality e(pair_id, i)
         join public.sync_pairs c on c.id = e.pair_id), 'Rotation') || ' · C' || n.circuit end,
       'gvgplanner', jsonb_strip_nulls(jsonb_build_object(
@@ -265,138 +500,13 @@ begin
           'shared', case when n.shared is not null then n.shared || '{"note": ""}'::jsonb end))
         || jsonb_build_object(
           'enemySetup', n.recipe->'enemySetup', 'builds', n.recipe->'builds',
-          'steps', case when n.guest_name is not null then n.recipe->'steps' else (
+          'steps', (
             select coalesce(jsonb_agg(case when x ? 'note' then x || '{"note": ""}'::jsonb else x end order by i), '[]'::jsonb)
-            from jsonb_array_elements(n.recipe->'steps') with ordinality e(x, i)) end)
+            from jsonb_array_elements(n.recipe->'steps') with ordinality e(x, i)))
     ) order by n.created_at desc), '[]'::jsonb)
     from named n);
 end $$;
 revoke all on function public.read_guest_rotations(uuid) from public, anon;
 grant execute on function public.read_guest_rotations(uuid) to authenticated;
-
--- Makes a team, or changes one made under the same name. Damage estimates stay the gym's to enter.
-create function public.save_guest_team(p_guest_name text, p_team jsonb)
-returns void
-language plpgsql security definer set search_path = '' as $$
-declare
-  v_gym uuid := public.guest_gym_id();
-  v_guest text := public.clean_guest_name(p_guest_name);
-  v_id uuid := (p_team->>'id')::uuid;
-  v_old public.gym_team_templates;
-  v_types text[];
-  v_slots jsonb;
-  v_pairs text[];
-  v_challenge uuid := (p_team->>'challenge_id')::uuid;
-begin
-  if v_gym is null then raise exception 'Guest access required'; end if;
-  if v_id is null or jsonb_typeof(p_team->'slots') is distinct from 'array' or jsonb_typeof(p_team->'types') is distinct from 'array' then
-    raise exception 'Invalid team'; end if;
-  if jsonb_array_length(p_team->'slots') not between 1 and 3 then raise exception 'A team has one to three pairs'; end if;
-  if exists (select 1 from jsonb_array_elements(p_team->'slots') s where jsonb_typeof(s->'alternates') is distinct from 'array') then
-    raise exception 'Invalid team'; end if;
-  if char_length(coalesce(p_team->>'notes', '')) > 500 then raise exception 'Notes can be at most 500 characters'; end if;
-
-  select array_agg(distinct t) into v_types from jsonb_array_elements_text(p_team->'types') t;
-  v_types := coalesce(v_types, '{}');
-  if not v_types <@ array['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'] then
-    raise exception 'Unknown type'; end if;
-  select array_agg(p) into v_pairs from (
-    select s->>'pairId' as p from jsonb_array_elements(p_team->'slots') s
-    union all select a from jsonb_array_elements(p_team->'slots') s, jsonb_array_elements_text(s->'alternates') a) x;
-  if cardinality(v_pairs) > 30 or exists (select 1 from unnest(v_pairs) p where p is null or not exists (select 1 from public.sync_pairs c where c.id = p)) then
-    raise exception 'Unknown sync pair'; end if;
-  select jsonb_agg(jsonb_build_object('pairId', s->>'pairId', 'alternates', s->'alternates', 'minMoveLevel', 1, 'requireEx', false, 'requireExRole', false) order by i)
-    into v_slots from jsonb_array_elements(p_team->'slots') with ordinality e(s, i);
-  if v_challenge is not null and not exists (select 1 from public.gym_challenges c where c.id = v_challenge and c.gym_id = v_gym) then
-    raise exception 'Challenge is not in this gym'; end if;
-
-  -- One guest write at a time, so the limit below holds.
-  perform pg_advisory_xact_lock(hashtext('guest-writes:' || v_gym));
-  select * into v_old from public.gym_team_templates t where t.id = v_id;
-  if v_old.id is not null and (v_old.gym_id <> v_gym or lower(v_old.guest_name) is distinct from lower(v_guest)) then
-    raise exception 'Guests can only change teams made under their own name. Save a copy instead.'; end if;
-  if v_old.id is null and (select count(*) from public.gym_team_templates t where t.gym_id = v_gym and t.guest_name is not null) >= 200 then
-    raise exception 'There are already 200 guest teams. Delete some first.'; end if;
-
-  insert into public.gym_team_templates as t (id, gym_id, guest_name, name, type, types, challenge_id, leader_slot, purpose, damage_kind, slots, notes, default_gear)
-  values (v_id, v_gym, v_guest, btrim(p_team->>'name'), case when cardinality(v_types) = 1 then v_types[1] else 'Off-type' end, v_types,
-    v_challenge, (p_team->>'leader_slot')::integer, p_team->>'purpose', 'mixed', v_slots, coalesce(p_team->>'notes', ''), coalesce(p_team->>'default_gear', 'moves'))
-  on conflict (id) do update set name = excluded.name, type = excluded.type, types = excluded.types, challenge_id = excluded.challenge_id,
-    leader_slot = excluded.leader_slot, purpose = excluded.purpose, slots = excluded.slots, notes = excluded.notes, default_gear = excluded.default_gear;
-end $$;
-revoke all on function public.save_guest_team(text, jsonb) from public, anon;
-grant execute on function public.save_guest_team(text, jsonb) to authenticated;
-
-create function public.delete_guest_team(p_guest_name text, p_id uuid)
-returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  delete from public.gym_team_templates t
-    where t.id = p_id and t.gym_id = public.guest_gym_id() and lower(t.guest_name) = lower(public.clean_guest_name(p_guest_name));
-  if not found then raise exception 'Guests can only delete teams made under their own name.'; end if;
-end $$;
-revoke all on function public.delete_guest_team(text, uuid) from public, anon;
-grant execute on function public.delete_guest_team(text, uuid) to authenticated;
-
--- Saves a rotation for one leader of a Gym Battle: a new one, or a new version of one made under the same name. Only its steps and
--- builds are kept, not the recorded battle, and it can't become one for every Gym Battle.
-create function public.save_guest_rotation(p_guest_name text, p_rotation jsonb)
-returns uuid
-language plpgsql security definer set search_path = '' as $$
-declare
-  v_gym uuid := public.guest_gym_id();
-  v_guest text := public.clean_guest_name(p_guest_name);
-  v_recipe jsonb := p_rotation->'recipe';
-  v_line text := p_rotation->'recipe'->>'line';
-  v_pairs text[];
-  v_team uuid := (p_rotation->>'team_template_id')::uuid;
-  v_id uuid;
-begin
-  if v_gym is null then raise exception 'Guest access required'; end if;
-  if jsonb_typeof(v_recipe) is distinct from 'object' or jsonb_typeof(v_recipe->'steps') is distinct from 'array'
-    or jsonb_typeof(v_recipe->'builds') is distinct from 'array' or jsonb_typeof(v_recipe->'enemySetup') is distinct from 'object'
-    or jsonb_typeof(p_rotation->'pair_ids') is distinct from 'array' or p_rotation->>'challenge_id' is null or p_rotation->>'leader_slot' is null then
-    raise exception 'Invalid rotation'; end if;
-  if jsonb_array_length(v_recipe->'steps') not between 1 and 300 or octet_length(p_rotation::text) > 300000 then
-    raise exception 'This rotation is too long to save'; end if;
-  select array_agg(p order by i) into v_pairs from jsonb_array_elements_text(p_rotation->'pair_ids') with ordinality e(p, i);
-  if exists (select 1 from unnest(v_pairs) p where not exists (select 1 from public.sync_pairs c where c.id = p)) then raise exception 'Unknown sync pair'; end if;
-
-  perform pg_advisory_xact_lock(hashtext('guest-writes:' || v_gym));
-  if v_line is not null and (
-    not exists (select 1 from public.gym_battle_simulations s where s.gym_id = v_gym and public.rotation_line(s.id, s.reference) = v_line)
-    or exists (select 1 from public.gym_battle_simulations s where s.gym_id = v_gym and public.rotation_line(s.id, s.reference) = v_line
-      and lower(s.guest_name) is distinct from lower(v_guest))) then
-    raise exception 'Guests can only change rotations made under their own name. Save a copy instead.'; end if;
-  if (select count(*) from public.gym_battle_simulations s where s.gym_id = v_gym and s.guest_name is not null) >= 500 then
-    raise exception 'There are already 500 saved guest rotations. Delete some first.'; end if;
-
-  -- A team made or deleted meanwhile isn't worth refusing the rotation for.
-  if not exists (select 1 from public.gym_team_templates t where t.id = v_team and t.gym_id = v_gym) then v_team := null; end if;
-  insert into public.gym_battle_simulations (gym_id, guest_name, challenge_id, leader_slot, circuit, team_template_id, pair_ids, tickets, name,
-    per_enemy, total_max, battleplanner_commit, data_version, reference)
-  values (v_gym, v_guest, (p_rotation->>'challenge_id')::uuid, (p_rotation->>'leader_slot')::integer, (p_rotation->>'circuit')::integer, v_team, v_pairs,
-    (p_rotation->>'tickets')::integer, btrim(coalesce(p_rotation->>'name', '')), coalesce(p_rotation->'per_enemy', '[]'::jsonb),
-    coalesce((p_rotation->>'total_max')::bigint, 0), left(p_rotation->>'battleplanner_commit', 60), 'steps only',
-    jsonb_build_object('schemaVersion', 2, 'app', 'GVGPlanner', 'gvgplanner', v_recipe - 'shared'))
-  returning id into v_id;
-  return v_id;
-end $$;
-revoke all on function public.save_guest_rotation(text, jsonb) from public, anon;
-grant execute on function public.save_guest_rotation(text, jsonb) to authenticated;
-
--- Deletes a rotation made under the same name, with all its versions.
-create function public.delete_guest_rotation(p_guest_name text, p_id uuid)
-returns void
-language plpgsql security definer set search_path = '' as $$
-declare v_line text;
-begin
-  select public.rotation_line(s.id, s.reference) into v_line from public.gym_battle_simulations s
-    where s.id = p_id and s.gym_id = public.guest_gym_id() and lower(s.guest_name) = lower(public.clean_guest_name(p_guest_name));
-  if v_line is null then raise exception 'Guests can only delete rotations made under their own name.'; end if;
-  delete from public.gym_battle_simulations s where s.gym_id = public.guest_gym_id() and public.rotation_line(s.id, s.reference) = v_line;
-end $$;
-revoke all on function public.delete_guest_rotation(text, uuid) from public, anon;
-grant execute on function public.delete_guest_rotation(text, uuid) to authenticated;
 
 notify pgrst, 'reload schema';

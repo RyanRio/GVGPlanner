@@ -30,7 +30,7 @@ export function SettingsButton({ canViewAsGuest = false, guestViewBlocked = fals
           {canViewAsGuest && (
             <label className="settings-row">
               <input type="checkbox" checked={settings.viewAsGuest} disabled={guestViewBlocked} onChange={(e) => { ref.current?.close(); updateSettings({ viewAsGuest: e.target.checked }); }} />
-              <span><strong>View as guest</strong><small>{guestViewBlocked ? "Save or discard your changes first." : "See the site as someone with the guest login does. Teams and rotations you save this way are real and get a guest tag."}</small></span>
+              <span><strong>View as guest</strong><small>{guestViewBlocked ? "Save or discard your changes first." : "See the site as someone with the shared guest login does: read-only, without names. Guests linked in Discord see what members see."}</small></span>
             </label>
           )}
           <small>Saved in this browser only.</small>

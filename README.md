@@ -189,23 +189,21 @@ The Vite development server supports local test accounts.
 
 ## Guest access
 
-A guest signs in with email and password through **Guest sign-in** on the login page, or by opening `/guest`. Guests can make teams and rotations; everything else is read-only. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams, presets and rotations of one Gym Battle get generic names. Boss names, the challenge name and game data are shown as they are.
+There are two kinds of guests.
 
-The database enforces this: guests can't query gym tables and read only `read_guest_snapshot()`, which copies listed fields. A new field the guest view needs has to be added there.
+**Linked guests** sign in with Discord. An officer picks them with the bot: `/gvg link user:<them> guest:True`, or `user_id:<Discord user ID>` for someone who isn't in the server. They get a roster entry of their own (`gym_roster_members.is_guest`), so their roster, builds and gear work as a player's do. They see what gym members see and change only what is theirs: builds, gear, roster, teams and rotations. They can't comment, record runs, or change Records, videos and rotation folders. Their teams and rotations carry their name (`guest_id`, `guest_name`), shown as a "Guest …" tag, also in the bot; the database sets both from the signed-in account. They save a copy of anybody else's rotation; an admin may change theirs, and the tag stays. Plans, tickets, suggestions, exports and member lists leave guests and their teams out until an admin duplicates a team, which makes it the gym's. `/gvg unlink` ends their access and keeps what they made.
 
-The login is shared, so before their first change guests type a name (kept in their browser). It is stored as `guest_name` on the team or rotation, and everyone sees it as a "Guest …" tag, also in the bot. Nobody checks the name. Guests change and delete only what was made under the name they typed, and save a copy of anything else. Their writes go through `save_guest_team`, `delete_guest_team`, `save_guest_rotation` and `delete_guest_rotation`; the tables stay closed to them. Battle Plan's pickers and suggestions leave guest teams out until an admin duplicates one, which makes it the gym's. Rotations are read through `read_guest_rotations()`.
+**The shared guest login** is read-only: email and password through **Guest sign-in** on the login page, or by opening `/guest`. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams, presets and rotations of one Gym Battle get generic names. Boss names, the challenge name and game data are shown as they are. Admins can look at the site this way with **Settings › View as guest**.
 
-Admins can look at the site as a guest with **Settings › View as guest**. What they save that way is real and gets a guest tag.
+The database enforces both. The shared login can't query gym tables and reads only `read_guest_snapshot()` and `read_guest_rotations()`, which copy listed fields; a new field that view needs has to be added there. Apply `20261226160000_guest_edits.sql` before deploying the site or restarting the bot. SQL tests: `scripts/lib/guest-edits.integration.sql` and `scripts/lib/guest-access.integration.sql` (rolled back).
 
-Apply `20261226160000_guest_edits.sql` before deploying the site. The bot shows the tags after a restart. SQL test: `scripts/lib/guest-edits.integration.sql` (rolled back).
-
-To set up the hosted guest account:
+To set up the shared guest login:
 
 1. Apply the migrations (`npx supabase db push`), then deploy the frontend.
 2. In Supabase, keep the Email provider enabled and add a user under Authentication (auto-confirm).
 3. Paste [scripts/provision-guest.sql](scripts/provision-guest.sql) into the SQL editor, change the email there, and run it. Don't save the real email or password into the repository.
 
-Everyone sharing the account can change its password through the Auth API; if that happens, or to revoke access, set a new one in the SQL editor with `update auth.users set encrypted_password = extensions.crypt('NEW PASSWORD', extensions.gen_salt('bf')) where email = 'guest@example.com';`. The email only has to look like one; it needs no mailbox. SQL test: `scripts/lib/guest-access.integration.sql` (rolled back).
+Everyone sharing the account can change its password through the Auth API; if that happens, or to revoke access, set a new one in the SQL editor with `update auth.users set encrypted_password = extensions.crypt('NEW PASSWORD', extensions.gen_salt('bf')) where email = 'guest@example.com';`. The email only has to look like one; it needs no mailbox.
 
 ## Hosted sign-in with Discord
 

@@ -86,9 +86,11 @@ export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | 
 export default function BattlePlanner({
   challenge,
   members,
+  everyone,
   catalog,
   isAdmin,
   isGuest = false,
+  guestId,
   onGuestRefresh,
   onRosterChanged,
   view,
@@ -100,10 +102,14 @@ export default function BattlePlanner({
   viewer: { profileId: string; displayName: string };
   challenge: GymChallenge;
   members: ImportedMember[];
+  /** With linked guests, for the tools that work with one player's roster. */
+  everyone: ImportedMember[];
   catalog: PairCatalog;
   isAdmin: boolean;
   /** Anonymised read-only view: no discussion and no live channel. */
   isGuest?: boolean;
+  /** Signed in as a linked guest: their roster entry. */
+  guestId: string | null;
   onGuestRefresh?: () => Promise<void>;
   onRosterChanged: () => Promise<void>;
   view: BattleView;
@@ -841,6 +847,8 @@ export default function BattlePlanner({
           plan={plan}
           reports={reports}
           members={members}
+          everyone={everyone}
+          guestId={guestId}
           catalog={catalog}
           isAdmin={isAdmin}
           slot={slot}
@@ -1653,7 +1661,7 @@ export default function BattlePlanner({
           }}
           profileId={viewer.profileId}
           isAdmin={isAdmin}
-          onSend={async (body) => {
+          onSend={guestId !== null ? null : async (body) => {
             await addBattleComment(challenge.id, slot, circuit, authorName, body);
             setComments(await fetchBattleComments(challenge.id));
           }}

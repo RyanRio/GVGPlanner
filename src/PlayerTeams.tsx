@@ -1,5 +1,5 @@
 // One player's saved teams, coloured by how far their pairs are built (rules: lib/player-teams.ts).
-import { GuestBadge } from "./GuestName";
+import { GuestBadge } from "./GuestBadge";
 import { useMemo, useState } from "react";
 import { shortLabel } from "./lib/pair-label";
 import { groupByType, INVESTMENT_TIERS, playerTeams, tierLabels, type InvestmentTier, type PairInvestment, type PlayerTeam } from "./lib/player-teams";

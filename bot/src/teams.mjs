@@ -71,7 +71,7 @@ export function findTeam(teams, ref) {
 export function teamFielders(team, rosters) {
   const full = [];
   const partial = [];
-  for (const m of rosters.filter((r) => r.active !== false).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const m of rosters.filter((r) => r.active !== false && !r.guest).sort((a, b) => a.name.localeCompare(b.name))) {
     const f = fieldTeam(team, m);
     if (f.status === "full") full.push(m.name);
     else if (f.status === "partial") partial.push(`${m.name} (no slot ${f.slots.find((s) => !s.ok).slot + 1})`);

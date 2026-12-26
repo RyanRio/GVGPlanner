@@ -74,6 +74,8 @@ export function createBackend(config) {
         p_user_id: userId,
         p_member_slug: memberId,
       }),
+    /** Someone who isn't in the gym. Answers the name they got. */
+    linkGuest: (actor, userId, name) => rpc("link_discord_battle_guest", { ...actor, p_user_id: userId, p_name: name }),
     report: (actor, interactionId, challengeId, id, revision, report) =>
       rpc("record_discord_battle_report", {
         ...actor,
@@ -113,12 +115,11 @@ export function createBackend(config) {
     async teams() {
       const { data, error } = await client
         .from("gym_team_templates")
-        // "*" so this also works on a database without the guest_name column (migration 20261226160000).
-        .select("*")
-        .eq("gym_id", config.gymId)
+        .select("id,name,purpose,slots,notes")
+        .eq("gym_id", config.gymId).is("guest_name", null)
         .abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved teams unavailable.");
-      return data.filter((t) => !t.guest_name).map(({ id, name, purpose, slots, notes }) => ({ id, name, purpose, slots, notes }));
+      return data;
     },
     /**
      * Read-only damage history for comparing a run: screenshot scores of the current challenge (by report id) and
@@ -168,14 +169,14 @@ export function createBackend(config) {
       if (error) throw new Error("Pair catalog unavailable.");
       return data.map((p) => ({ id: p.id, label: p.display_label, image: p.primary_image_path, type: p.type }));
     }),
-    /** Roster players with their current pairs [{ id (slug), name, active, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
+    /** Roster players and linked guests with their current pairs [{ id (slug), name, active, guest, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
     rosters: cached(2 * 60_000, async () => {
       const { data, error } = await client.from("gym_roster_members")
-        .select("member_slug,display_name,is_active,member_current_roster(pair_id,sync_level,is_ex,raw_value:metadata->>raw_value)")
+        .select("member_slug,display_name,is_active,is_guest,member_current_roster(pair_id,sync_level,is_ex,raw_value:metadata->>raw_value)")
         .eq("gym_id", config.gymId).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Rosters unavailable.");
       return data.map((m) => ({
-        id: m.member_slug, name: m.display_name, active: m.is_active,
+        id: m.member_slug, name: m.display_name, active: m.is_active, guest: m.is_guest,
         pairs: (m.member_current_roster ?? []).map((r) => ({ pairId: r.pair_id, syncLevel: r.sync_level, isEx: r.is_ex, rawValue: r.raw_value ?? "" })),
       }));
     }),
@@ -196,16 +197,12 @@ export function createBackend(config) {
     },
     /** Every saved version of the rotations for this Gym Battle (null: none is chosen) and of those for every one, as shared/rotation-versions.mjs reads them. */
     async rotations(challengeId) {
-      const columns = "id,leader_slot,name,pair_ids,tickets,created_at,recipe:reference->gvgplanner";
-      const query = (select) => client.from("gym_battle_simulations")
-        .select(select)
+      const { data, error } = await client.from("gym_battle_simulations")
+        .select("id,leader_slot,name,guest_name,pair_ids,tickets,created_at,recipe:reference->gvgplanner")
         .eq("gym_id", config.gymId).or(challengeId ? `challenge_id.eq.${challengeId},challenge_id.is.null` : "challenge_id.is.null")
         .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
-      let { data, error } = await query(`${columns},guest_name`);
-      // Before migration 20261226160000 nothing is by guests.
-      if (error?.code === "42703") ({ data, error } = await query(columns));
       if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
-      return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name ?? null, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
+      return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
     },
     /** The folders the gym made for them. None before their migration: the folders per type don't need it. */
     async rotationFolders() {

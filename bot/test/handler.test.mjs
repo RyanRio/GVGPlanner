@@ -353,3 +353,40 @@ test("plan and tickets follow availability; an attempt with no suitable day is n
   await handler(none);
   assert.match(none.responses[1].content, /No available day for: Pab \(Brock C1\)/);
 });
+
+const USER = "444444444444444444";
+/** Runs /gvg link or unlink with these options; answers the reply and what reached the database. */
+async function linkWith(sub, options, { officer = true, found = { username: "ann", globalName: "Ann" } } = {}) {
+  const calls = [];
+  const handler = createHandler(config, {
+    context: async () => ({ actor: { memberId: null, officer }, challenge: null, members: [{ id: "ryan", name: "Ryan", active: true }], guests: [], links: [] }),
+    link: async (_actor, userId, memberId) => { calls.push(["link", userId, memberId]); },
+    linkGuest: async (_actor, userId, name) => { calls.push(["guest", userId, name]); return name; },
+  });
+  const i = interaction();
+  i.options = { data: [{ options: Object.entries(options).map(([name, value]) => ({ name, value })) }], getSubcommand: () => sub };
+  i.client = { users: { fetch: async () => { if (!found) throw new Error("Unknown User"); return found; } } };
+  await handler(i);
+  return { reply: i.responses.at(-1).content, calls };
+}
+test("link: a member as before, and a guest from this server or by user ID", async () => {
+  assert.deepEqual((await linkWith("link", { user: USER, member: "ryan" })).calls, [["link", USER, "ryan"]]);
+  assert.deepEqual((await linkWith("link", { user_id: ` ${USER} `, member: "ryan" })).calls, [["link", USER, "ryan"]]);
+  const guest = await linkWith("link", { user_id: USER, guest: true });
+  assert.deepEqual(guest.calls, [["guest", USER, "Ann"]]);
+  assert.match(guest.reply, /Linked \*\*Ann\*\* as a guest/);
+  assert.deepEqual((await linkWith("link", { user: USER, guest: true }, { found: { username: "ann", globalName: null } })).calls, [["guest", USER, "ann"]]);
+  assert.deepEqual((await linkWith("unlink", { user_id: USER })).calls, [["link", USER, null]]);
+});
+test("link: refuses what isn't clear, and anyone but officers", async () => {
+  for (const [options, expected, more] of [
+    [{ guest: true }, /either `user` or `user_id`/], [{ user: USER, user_id: USER, guest: true }, /either `user` or `user_id`/],
+    [{ user_id: "ann", guest: true }, /17 to 20 digits/], [{ user: USER }, /roster `member` they are/],
+    [{ user: USER, member: "ryan", guest: true }, /roster `member` they are/], [{ user_id: USER, guest: true }, /no user with the ID/, { found: null }],
+    [{ user: USER, guest: true }, /bot can't be a guest/, { found: { username: "b", bot: true } }], [{ user: USER, guest: true }, /Only gym officers/, { officer: false }],
+  ]) {
+    const { reply, calls } = await linkWith("link", options, more);
+    assert.match(reply, expected);
+    assert.deepEqual(calls, []);
+  }
+});

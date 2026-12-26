@@ -1,5 +1,5 @@
 // Builds & Damage › Team by player: one leader's attack teams against every player, colored by prepared damage.
-import { GuestBadge } from "./GuestName";
+import { GuestBadge } from "./GuestBadge";
 import { useMemo, useState } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { DEFAULT_SETUP } from "../shared/ideal-damage.mjs";

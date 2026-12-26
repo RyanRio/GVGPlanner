@@ -32,9 +32,7 @@ import type { OwnFolder } from "../shared/rotation-folders.mjs";
 import { fetchRotationFolders } from "./lib/rotation-folders-data";
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
-import { useGuestName } from "./lib/guest-name";
-import { sameGuest } from "../shared/guest-tag.mjs";
-import { GuestBadge, GuestNameBar } from "./GuestName";
+import { GuestBadge } from "./GuestBadge";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
@@ -74,7 +72,7 @@ const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team b
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 export function TeamsWorkbench({
-  page, onPage, challenge, plan, reports, members, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
+  page, onPage, challenge, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
 }: {
   /** The team library, or the build and damage tools that work across it. One component, so a team or build opened on one page is there on the other. */
   page: "teams" | "tools";
@@ -88,6 +86,9 @@ export function TeamsWorkbench({
   plan: BattlePlan;
   reports: BattleReport[];
   members: ImportedMember[];
+  /** With linked guests: who can be looked up in the tools. */
+  everyone: ImportedMember[];
+  guestId: string | null;
   catalog: PairCatalog;
   isAdmin: boolean;
 }) {
@@ -118,12 +119,11 @@ export function TeamsWorkbench({
   const [editing, setEditing] = useState<TeamTemplate | null>(null);
   const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
   const [buildRequest, setBuildRequest] = useState<BuildRequest | null>(null);
-  // Guests can't save builds, so nothing offers them the build window.
+  // The shared guest login can't save builds, so nothing offers them the build window.
   const isGuest = guestSnapshot() !== null;
-  const me = useGuestName();
-  const canMakeTeams = isAdmin || isGuest;
-  /** Guests change what was made under their name. */
-  const canChange = (team: TeamTemplate) => isAdmin || (isGuest && sameGuest(team.guestName, me));
+  const canMakeTeams = isAdmin || guestId !== null;
+  /** Linked guests change their own teams. */
+  const canChange = (team: TeamTemplate) => isAdmin || (guestId !== null && team.guestId === guestId);
   const openBuild: OpenBuild | undefined = isGuest ? undefined : setBuildRequest;
   /** The player looked up in Player's teams; until one is picked, the signed-in member. */
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -286,7 +286,6 @@ export function TeamsWorkbench({
           </div>
         ))}
       </nav>
-      {isGuest && (step === "teams" || step === "rotations" || step === "simulator") && <GuestNameBar />}
       {loadError && <p className="warning">{loadError}</p>}
       {defaultBuilds.text && <p className={defaultBuilds.busy ? "helper" : "warning"} role="status">{defaultBuilds.text}</p>}
       {isAdmin && needBuild > 0 && !defaultBuilds.busy && (step === "teams" || step === "builds") && !editing && (
@@ -383,7 +382,7 @@ export function TeamsWorkbench({
                       builds={buildAccess.builds}
                       onOpenBuild={openBuild}
                       onEdit={() => setEditing(team)}
-                      onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), guestName: undefined, name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
+                      onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), guestId: undefined, guestName: undefined, name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
                       onSaveEstimates={(estimates) => save({ ...team, estimates })}
                       onDamageCheck={() => { setDamageMemberId(null); setDamageTeamId(team.id); setStep("damage"); }}
@@ -405,12 +404,12 @@ export function TeamsWorkbench({
 
       {step === "fielding" && <FieldingMatrix teams={libraryTeams} offTypeToggle={offTypeToggle} members={members} catalog={catalog} builds={buildAccess} onPlayer={(id) => { setPlayerId(id); setStep("player"); }} />}
 
-      {step === "player" && <PlayerTeams templates={templates} members={members} catalog={catalog} challenge={challenge} memberId={playerId ?? buildAccess.mySlug} onMember={setPlayerId} />}
+      {step === "player" && <PlayerTeams templates={templates} members={everyone} catalog={catalog} challenge={challenge} memberId={playerId ?? buildAccess.mySlug} onMember={setPlayerId} />}
 
       {step === "damage" && (
         <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
           <DamageCheck key={`${slot}-${damageTeamId ?? ""}-${damageMemberId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} initialMemberId={damageMemberId}
+            members={everyone} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} initialMemberId={damageMemberId}
             isAdmin={isAdmin} onOpenBuild={openBuild} />
         </Suspense>
       )}
@@ -426,7 +425,7 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
           {simulations === null ? <p className="empty-state">Loading rotations…</p> : (
             <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
-              simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
+              simulations={simulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               onEdit={(battle) => { onSelectBattle(battle.origin.slot, battle.origin.circuit); setDamageTeamId(battle.origin.teamId); setOpenedBattle(battle); setStep("simulator"); }} />
           )}
         </Suspense>
@@ -435,8 +434,8 @@ export function TeamsWorkbench({
       {step === "simulator" && (
         <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
           <Simulator key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
-            members={members} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
-            isAdmin={isAdmin} isGuest={isGuest} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated}
+            members={everyone} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
+            isAdmin={isAdmin} isGuest={isGuest} guestId={guestId} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated}
             opened={openedBattle} onOpened={() => setOpenedBattle(null)} onSaved={reloadSimulations} onRotations={(place) => { setRotationPick(place ?? null); setStep("rotations"); }} />
         </Suspense>
       )}
@@ -445,21 +444,21 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading builds…</p>}>
           {openBuild ? (
             <BuildManager key={leader?.weaknessType} leaderType={leader?.weaknessType ?? ""} leaderTypes={[...new Set(challenge.leaders.map((l) => l.weaknessType))].filter(Boolean)}
-              teams={templates} typeCatalog={typeCatalog} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onOpenBuild={openBuild} />
+              teams={templates} typeCatalog={typeCatalog} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onOpenBuild={openBuild} />
           ) : <p className="empty-state">Guests can't see saved builds.</p>}
         </Suspense>
       )}
 
       {step === "gear" && (
         <Suspense fallback={<p className="helper">Loading gear…</p>}>
-          <GearManager members={members} catalog={catalog} access={buildAccess} store={{ ...supabaseGearStore(buildAccess.memberIds), setTeamDefault: setTeamDefaultGear }} teams={templates} isAdmin={isAdmin}
+          <GearManager members={everyone} catalog={catalog} access={buildAccess} store={{ ...supabaseGearStore(buildAccess.memberIds), setTeamDefault: setTeamDefaultGear }} teams={templates} isAdmin={isAdmin}
             leaderType={leader?.weaknessType ?? null} onChanged={reload} />
         </Suspense>
       )}
 
       {buildRequest && (
         <Suspense fallback={null}>
-          <PairBuildDialog request={buildRequest} members={members} catalog={catalog} access={buildAccess} simulations={simulations ?? []} isAdmin={isAdmin}
+          <PairBuildDialog request={buildRequest} members={everyone} catalog={catalog} access={buildAccess} simulations={simulations ?? []} isAdmin={isAdmin}
             onChanged={reloadBuilds} onClose={() => setBuildRequest(null)} />
         </Suspense>
       )}

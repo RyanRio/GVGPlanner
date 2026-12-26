@@ -1695,7 +1695,7 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .video-team small { color: var(--muted); }
 .video-card .button-row { margin-top: auto; }
 
-/* ---------- Guests (GuestName.tsx) ---------- */
+/* ---------- Guests (GuestBadge.tsx) ---------- */
 .guest-badge { background: var(--warn-soft); color: var(--warn); }
-.guest-name-bar, .guest-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.guest-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .guest-view-bar { margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); }

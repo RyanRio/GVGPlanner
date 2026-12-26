@@ -13,6 +13,7 @@ import {
 import {
   GEAR_FIELDS, applyPomaSnapshot, buildProblems, copyBuild, gearText, newBuild, normalizeGear, parseGearInput, rosterProgress,
 } from "../../shared/member-builds.mjs";
+import { memberName as nameOfMember } from "./domain.mjs";
 import { pomaToolsLinkFor } from "../../shared/sync-grid.mjs";
 import { buildLabel } from "../../shared/team-fielding.mjs";
 import { pairChoices, pairLabel, resolvePairRef } from "./pairs.mjs";
@@ -324,7 +325,7 @@ export function targetMember(context, memberOption) {
 }
 
 const sortBuilds = (list) => [...list].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-const memberName = (context, slug) => (slug ? context.members.find((m) => m.id === slug)?.name ?? slug : "Gym build");
+const memberName = (context, slug) => (slug ? nameOfMember(context, slug) : "Gym build");
 
 export function createBuildFlow({ backend, battle, gear = null, gridActivity = false, render = renderPng }) {
   /** Everything a card shows, reloaded on every render. */

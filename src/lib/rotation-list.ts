@@ -22,6 +22,7 @@ export interface RotationRunSource {
   shared: SharedRotation | null;
   /** The guest who made it; null = the gym's own. */
   guestName: string | null;
+  guestId: string | null;
   /** The newest version. */
   saved: SavedSimulation;
   /** Every saved version, newest first. */
@@ -76,7 +77,7 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
   const chains = new Map<string, RotationEntry>(), own: RotationEntry[] = [];
   for (const [line, versions] of rotationVersions(saved)) {
     const newest = versions[0]!, shared = sharedOf(versions), team = gymTeamOf(newest.pairIds);
-    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: versions.find((v) => v.guestName)?.guestName ?? null, saved: newest, versions };
+    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: newest.guestName, guestId: newest.guestId, saved: newest, versions };
     if (!shared) {
       if (newest.leaderSlot === slot) own.push({ id: line, name: newest.name || "Untitled", slot, anyLeader: false, attackType: null,
         runs: [{ ...run, label: "", team: templates.find((t) => t.id === newest.teamId) ?? team ?? teams.find((t) => teamHasPairs(t, newest.pairIds)) ?? null }] });
