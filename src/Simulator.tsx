@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { chainName, damageOfAttack, fieldIn, leftText, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
+import { buildsRun, withBuilds } from "./lib/attack-builds";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit, type SimulationDetails } from "./lib/battle-engine";
 import { startingSyncBuffs } from "./lib/battle-engine-bridge";
 import { allDown, healthAtEnd, healthOf, faintLuck, isGamble, settleTurn, startHealth, withFaintPick, type EnemyHealth, type FaintCall } from "./lib/enemy-health";
@@ -15,6 +16,7 @@ import { lineOf, type RotationPlace } from "./lib/rotation-list";
 import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
 import { rotationBattle, rotationOf } from "./lib/rotation-compare";
 import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
+import { isChanged, NO_DRAFT, type RotationDraft } from "./lib/rotation-builds";
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import { useDeveloperMode } from "./lib/settings";
@@ -24,10 +26,11 @@ import { ChainCheck } from "./ChainCheck";
 import { DamageFigure } from "./DamageFigure";
 import { HealthBar, HealthFigure, HealthList } from "./HealthList";
 import {
-  fetchSimulation, saveCalculatedEstimate, saveSimulation, type CalculatedEstimate,
+  fetchSimulation, saveCalculatedEstimate, saveSimulation, type CalculatedEstimate, type SavedSimulation,
 } from "./lib/simulations-data";
 import { teamDamage, type EarlierDamage, type TicketCount } from "./lib/team-planning";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
+import { RotationBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
 import { TeamPreview } from "./TeamPreview";
 import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
@@ -63,7 +66,7 @@ const battleRows = (session: BattleSession) => rowSteps(session, rotationSteps(s
 const savedRows = (reference: unknown) => readRecipe((reference as { gvgplanner?: unknown } | null)?.gvgplanner)?.rows ?? null;
 
 export default function Simulator(props: TeamSetupProps & {
-  cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; isAdmin: boolean; isGuest: boolean; guestId: string | null; onEstimatesChanged: () => Promise<void>;
+  cells: CellSummary[]; earlier?: EarlierDamage[]; calculated: CalculatedEstimate[]; simulations: readonly SavedSimulation[]; isAdmin: boolean; isGuest: boolean; guestId: string | null; onEstimatesChanged: () => Promise<void>;
   opened: OpenedRotation | OpenedChain | null; onOpened: () => void; onSaved: () => Promise<void>; /** Goes to the Rotations tab, to one rotation when `place` is given. */ onRotations: (place?: RotationPlace) => void;
 }) {
   const developer = useDeveloperMode();
@@ -78,7 +81,10 @@ export default function Simulator(props: TeamSetupProps & {
   const [chain, setChain] = useState<ChainAttack[]>([]);
   const [at, setAt] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<"moves" | "players">("moves");
+  const [tab, setTab] = useState<"moves" | "builds" | "players">("moves");
+  /** Changes under Builds that the open attack isn't played with yet. */
+  const [draft, setDraft] = useState<RotationDraft>(NO_DRAFT);
+  const mayLeave = () => !isChanged(draft) || window.confirm("Discard the changes to the builds?");
   const [selected, setSelected] = useState<number | null>(null);
   const [rows, setRows] = useState<number[] | null>(null);
   const [error, setError] = useState("");
@@ -121,7 +127,7 @@ export default function Simulator(props: TeamSetupProps & {
   }
   /** Show a battle; `id` = the saved rotation it is. */
   function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; guestId?: string | null; found: boolean; chain?: ChainAttack[] }) {
-    setChain(next.chain ?? []); setAt(0); setAdding(false);
+    setChain(next.chain ?? []); setAt(0); setAdding(false); setDraft(NO_DRAFT);
     setLine(next.line); setShared(next.shared ?? null); setMadeBy(next.guestId ?? null); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
     setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setNotice(""); setTab("moves");
   }
@@ -145,7 +151,7 @@ export default function Simulator(props: TeamSetupProps & {
   function openAttack(list: ChainAttack[], to: number) {
     const { session: s, tickets, teamId, enemySetup, details: d, rows: r, plan, gear } = list[to]!;
     setChain(list.length > 1 ? list : []); setAt(to); setSession(s); setDetails(d); setRows(r); setOrigin((o) => o && { ...o, tickets, teamId, enemySetup, gear });
-    setSelected(null); setEstimatePlan(null); setAdding(false); setTab("moves"); setError("");
+    setSelected(null); setEstimatePlan(null); setAdding(false); setDraft(NO_DRAFT); setTab("moves"); setError("");
     setNotice(plan.length > s.history.length ? `${count(plan.length - s.history.length, "move")} left out: not possible or not needed after what the attacks before do now.` : "");
   }
   /** The chain is another one now, so it isn't the saved one any more. */
@@ -155,7 +161,7 @@ export default function Simulator(props: TeamSetupProps & {
     setName(chainName(name, list.map((a) => a.tickets))); setChanged(true); setSavedId(null); showRotationInUrl(null);
   }
   /** One more attack on what the last one left; `teamId` null = the same team with the same builds. */
-  async function addAttack({ teamId, tickets, cheer }: { teamId: string | null; tickets: TicketCount; cheer: boolean }) {
+  async function addAttack({ teamId, tickets, cheer, builds }: NewAttack) {
     await run(async () => {
       if (!kit || !session || !origin || !exported) return;
       const field = fieldOf(origin), opponentCount = session.context.opponentCount;
@@ -174,7 +180,16 @@ export default function Simulator(props: TeamSetupProps & {
       list.push({ ...started, plan: [], tickets, teamId: next?.id ?? origin.teamId, enemySetup, rows: null, gear: next ? null : origin.gear });
       rechained(list);
       openAttack(list, list.length - 1);
+      if (builds) setTab("builds");
     });
+  }
+  /** Plays the open attack, and those after it, with the changes made under Builds. */
+  async function useBuilds(change: RotationDraft) {
+    if (!kit || !field) return;
+    const list = await withBuilds(kit, attacks, at, change, field, gearContext), without = list.slice(at + 1).filter((a) => a.plan.length > a.session.history.length && !allDown(a.session)).length;
+    openAttack(list, at);
+    if (without) setNotice((own) => [own, `Some moves of ${without === 1 ? "a later attack" : "later attacks"} can't be used any more.`].filter(Boolean).join(" "));
+    setChanged(true); setSavedId(null); showRotationInUrl(null);
   }
   const removeAttack = () => void run(() => {
     if (!kit || !origin) return;
@@ -251,6 +266,8 @@ export default function Simulator(props: TeamSetupProps & {
     return chain.length ? chain.map((a, i) => (i === at ? open : a)) : [open];
   }, [session, origin, chain, at, details, rows]);
   const field = useMemo(() => (exported && origin && !origin.imported ? fieldIn(exported, origin.slot, origin.circuit) : null), [exported, origin]);
+  const gearContext = { teams: props.teams, access: props.access, catalog, leaderType: shared?.attackType ?? leader?.weaknessType ?? "" };
+  const buildRuns = useMemo(() => (tab === "builds" && kit ? attacks.map((a) => buildsRun(kit, a, gearContext)) : []), [tab, kit, attacks, props.teams, props.access, catalog, gearContext.leaderType]);
   const outcome = useMemo(() => stageOutcome(attacks.length ? healthAtEnd(attacks.at(-1)!.session) : [], attacks.flatMap((a) => luckOfAttack(a.session))), [attacks]);
 
   /** A new battle with the steps played in it. Refused when one doesn't work with these builds. */
@@ -379,10 +396,11 @@ export default function Simulator(props: TeamSetupProps & {
         <div className="button-row">
           {!props.isGuest && (savedId
             ? <button className="primary-button" type="button" disabled={busy} onClick={() => void copyLink(savedId)}>{copied ? "Link copied" : "Copy link"}</button>
-            : canReplace && <button className="primary-button" type="button" disabled={busy || unfinished || (line !== null && !changed)} onClick={() => void save(false)}>Save</button>)}
-          {!props.isGuest && line && <button className={canReplace ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished} onClick={() => void save(true)}>Save as copy</button>}
+            : canReplace && <button className="primary-button" type="button" disabled={busy || unfinished || (line !== null && !changed)} onClick={() => { if (mayLeave()) void save(false); }}>Save</button>)}
+          {!props.isGuest && line && <button className={canReplace ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished} onClick={() => { if (mayLeave()) void save(true); }}>Save as copy</button>}
           {developer && attacks.length === 1 && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
           <button className="ghost-button" type="button" onClick={() => {
+            if (!mayLeave()) return;
             if (attacks.some((a) => a.session.history.length) && !savedId && (changed || !line) && !window.confirm("Close this rotation without saving it?")) return;
             if (line) { props.onRotations({ line, slot: origin.slot }); return; }
             setSession(null); setChain([]); setAt(0); setOrigin(null); setDetails(null); setSavedId(null); setError(""); showRotationInUrl(null);
@@ -398,7 +416,7 @@ export default function Simulator(props: TeamSetupProps & {
       {attacks.length > 1 && (
         <ol className="chain" aria-label="Attacks">
           {attacks.map((a, i) => (
-            <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at) openAttack(attacks, i); }}>
+            <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at && mayLeave()) openAttack(attacks, i); }}>
               <TeamPreview team={a.session.builds.map((b) => b.pair.trackerPairId)} catalog={catalog} />
               <span><strong>Attack {i + 1}</strong><small>{count(a.tickets, "ticket")}</small></span>
               <span className="num">{a.session.history.length ? formatDamage(damageOfAttack(a.session)) : "No moves yet"}</span>
@@ -413,7 +431,7 @@ export default function Simulator(props: TeamSetupProps & {
         <section className={`stage-outcome ${outcome.kind}`} aria-label="Does the stage fall?">
           <p role="status"><strong>{outcomeText(outcome, attacks.length)}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>
           <div className="button-row">
-            {last && battle && outcome.kind !== "falls" && !adding && <button className="primary-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => setAdding(true)}>Next attack</button>}
+            {last && battle && outcome.kind !== "falls" && !adding && <button className="primary-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => { if (mayLeave()) { setDraft(NO_DRAFT); setAdding(true); } }}>Next attack</button>}
             {at > 0 && <button className="ghost-button" type="button" disabled={busy} onClick={() => { if (!session.history.length || window.confirm(`Remove attack ${at + 1} and its moves?`)) removeAttack(); }}>Remove attack {at + 1}</button>}
           </div>
           {field && editable && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && <ChainCheck kit={kit} attacks={attacks} field={field} delaySync={false} leaderType={leader?.weaknessType ?? ""} teams={props.teams} members={props.members} access={props.access} catalog={catalog} />}
@@ -423,6 +441,7 @@ export default function Simulator(props: TeamSetupProps & {
 
       <div className="tab-row" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "moves"} className={`tab-button ${tab === "moves" ? "active" : ""}`} onClick={() => setTab("moves")}>Rotation</button>
+        <button type="button" role="tab" aria-selected={tab === "builds"} className={`tab-button ${tab === "builds" ? "active" : ""}`} onClick={() => setTab("builds")}>Builds{isChanged(draft) && " (not used yet)"}</button>
         <button type="button" role="tab" aria-selected={tab === "players"} className={`tab-button ${tab === "players" ? "active" : ""}`} onClick={() => setTab("players")}>Compare players</button>
       </div>
 
@@ -448,7 +467,10 @@ export default function Simulator(props: TeamSetupProps & {
               onRows={(own) => update(session, selected, own)} details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} calls={i === steps.length - 1 && undecided.length ? [] : health[i]?.calls ?? []} onFaint={(id, down) => decide(i, id, down)} />} />
           </section>
         </div>
-      ) : steps.length === 0 ? <p className="empty-state">Add some moves first.</p>
+      ) : tab === "builds" ? (!field || !editable || !buildRuns[at] ? <p className="empty-state">This battle file can't be played with other builds. Start the rotation from a saved team instead.</p>
+        : <RotationBuilds key={at} run={buildRuns[at]} all={buildRuns} attack={at} name={name} draft={draft} onDraft={setDraft} onPlay={async (d) => (await withBuilds(kit, attacks, at, d, field, gearContext)).map((a) => buildsRun(kit, a, gearContext))}
+            onSave={useBuilds} copyOnly={false} inSimulator access={props.access} members={props.members} catalog={catalog} simulations={props.simulations} isAdmin={props.isAdmin} onOpenBuild={props.onOpenBuild} />)
+        : steps.length === 0 ? <p className="empty-state">Add some moves first.</p>
         : origin.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
         : <RotationCompare kit={kit} rotation={rotation} battle={battle} opponentCount={session.context.opponentCount} enemySetup={origin.enemySetup} after={at ? attacks[at - 1]!.session : null} tickets={origin.tickets}
             ticketTable={exported?.tickets ?? []} team={team} leaderType={leader?.weaknessType ?? null} members={props.members} access={props.access} catalog={catalog} developer={developer} />}
@@ -490,9 +512,10 @@ export default function Simulator(props: TeamSetupProps & {
 const rank = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 
+interface NewAttack { /** null = the same team. */ teamId: string | null; tickets: TicketCount; cheer: boolean; /** Goes to its builds first. */ builds: boolean }
 /** Who attacks next, on what this attack leaves. */
 function NextAttackForm({ number, teams, cheer: before, busy, onStart, onCancel }: {
-  number: number; teams: readonly { id: string; name: string }[]; cheer: boolean; busy: boolean; onStart: (attack: { teamId: string | null; tickets: TicketCount; cheer: boolean }) => void; onCancel: () => void;
+  number: number; teams: readonly { id: string; name: string }[]; cheer: boolean; busy: boolean; onStart: (attack: NewAttack) => void; onCancel: () => void;
 }) {
   const [teamId, setTeamId] = useState("");
   const [tickets, setTickets] = useState<TicketCount>(1);
@@ -509,7 +532,8 @@ function NextAttackForm({ number, teams, cheer: before, busy, onStart, onCancel 
       </div>
       <p className="helper">The enemies keep the damage, stat drops, rebuffs and conditions from attack {number - 1}. Flinching, Move Breaks, fields and the team's boosts are over.</p>
       <div className="button-row">
-        <button className="primary-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer })}>{busy ? "Loading…" : `Start attack ${number}`}</button>
+        <button className="primary-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer, builds: false })}>{busy ? "Loading…" : `Start attack ${number}`}</button>
+        <button className="ghost-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer, builds: true })}>Change its builds first</button>
         <button className="ghost-button" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </div>
