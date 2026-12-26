@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import { battleFolderName, folderPath, rotationTree } from "../../src/lib/rotation-tree";
 import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
@@ -63,6 +64,18 @@ test("every rotation is in its type's folder, and in any of the gym's", () => {
   assert.deepEqual(rotationFolders(types, [own("Z", []), own("Cheap", ["shared:Grass conga", "saved:s", "saved:old"], 4, 6)]).map((f) => [f.name, f.circuits, f.rotations.length]),
     [["Cheap", "C4 to C6", 2], ["Z", "", 0], ["Electric", "", 1], ["Grass", "", 2]]);
   assert.equal(folderCircuits(own("", [], 5)), "C5");
+});
+
+test("folders of the Gym Battle hold its types and the gym's own, and those for any leader stand apart", () => {
+  const listedHere = [{ id: "a", anyLeader: false }, { id: "b", anyLeader: false }, { id: "a", anyLeader: false }, { id: "c", anyLeader: true }];
+  const types = new Map([["a", "Flying"], ["b", "Fairy"], ["c", "Grass"], ["gone", "Rock"]]);
+  const own = (id: string, rotations: string[]) => ({ id, name: id, firstCircuit: 9, lastCircuit: 9, rotations });
+  const tree = rotationTree("Pasio Gym Battle No. 6", listedHere, types, [own("Tests", ["a", "old"]), own("Empty", []), own("Earlier", ["old"])]);
+  const text = (f: (typeof tree)[number]): string => `${f.name} ${f.rotations.length}${f.folders.length ? ` (${f.folders.map(text).join(", ")})` : ""}`;
+  assert.deepEqual(tree.map(text), ["Gym Battle 6 2 (Fairy 1, Flying 1, Empty 0, Tests 1)", "Any Gym Battle 1 (Grass 1)", "Earlier 0"]);
+  assert.deepEqual(folderPath(tree, "battle/Flying").map((f) => f.name), ["Gym Battle 6", "Flying"]);
+  assert.deepEqual(folderPath(tree, "Rock"), []);
+  assert.equal(battleFolderName("New Challenge (8/1/2026)"), "New Challenge (8/1/2026)");
 });
 
 test("among all leaders a rotation for neutral damage stands where it is neutral, unless it does nothing there", () => {
