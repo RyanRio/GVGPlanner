@@ -25,3 +25,10 @@ The **Records** page shows, for each battle of a Gym Battle, the fewest tickets 
 - `null` is "not seen". `"?"` is a pair nobody could make out. `cleared: null` means only some runs were seen.
 - `gear.seen` is false for an estimate.
 - Keep record files out of this public repository.
+
+## Players' videos
+**Records > Videos** (`gym_player_videos`) lists battle videos by the type the enemies are weak to. Unlike the clears above, damage challenge runs belong here, marked as such: their damage doesn't compare with a Gym Battle's.
+
+- Pasting a YouTube link fills in title and player. A link is saved in one spelling, so a video is listed once.
+- Tickets are each run on the battle, in order: `1-2-3`. "Biggest run: 1 ticket" finds battles fought with 1-ticket runs alone.
+- Damage and team are the main run's. Say in the note what the title doesn't: circuit, physical or special, whether it cleared.

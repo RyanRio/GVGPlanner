@@ -33,7 +33,7 @@ import type {
   PairCatalog
 } from "./types";
 
-const ClearRecords = lazy(() => import("./ClearRecords"));
+const RecordsPage = lazy(() => import("./RecordsPage"));
 
 type AppView = "roster" | "gauntlet" | "records" | "challenge-admin" | "type-catalog" | BattleView;
 const battleViews: readonly [BattleView, string][] = [
@@ -725,7 +725,7 @@ function App() {
           catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
         ) : activeView === "records" ? (
           catalog && !isGuest ? <Suspense fallback={<section className="panel"><p className="empty-state">Loading records…</p></section>}>
-            <ClearRecords catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} />
+            <RecordsPage catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} />
           </Suspense> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}

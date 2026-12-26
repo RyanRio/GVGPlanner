@@ -60,6 +60,7 @@
     "test:default-builds": "tsx --test scripts/lib/default-builds.test.ts",
     "test:gear-compare": "tsx --test scripts/lib/gear-compare.test.ts",
     "test:clear-records": "tsx --test scripts/lib/clear-records.test.ts",
+    "test:player-videos": "tsx --test scripts/lib/player-videos.test.ts",
     "test:gym-gear": "tsx --test scripts/lib/gym-gear.test.ts",
     "test:activity": "tsx --test scripts/lib/activity-api.test.ts"
   },

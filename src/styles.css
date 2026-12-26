@@ -1675,3 +1675,18 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .record-run-form { min-width: 0; margin: 0 0 12px; padding: 4px 12px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .record-team { display: grid; gap: 8px; }
 .record-dialog .button-row { margin-top: 12px; }
+
+/* ---------- Records: players' videos ---------- */
+.record-views { margin-bottom: 12px; }
+.video-types { margin-top: 12px; }
+.video-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.video-card { display: flex; flex-direction: column; gap: 6px; }
+.video-card > a { color: inherit; text-decoration: none; }
+.video-card > a:hover h3 { text-decoration: underline; }
+.video-card > a > img { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: var(--radius-sm); background: var(--surface-3); }
+.video-card h3 { font-size: 0.95rem; overflow-wrap: anywhere; }
+.video-card p { margin: 0; }
+.video-facts { font-size: 0.88rem; }
+.video-team { display: grid; gap: 4px; }
+.video-team small { color: var(--muted); }
+.video-card .button-row { margin-top: auto; }
