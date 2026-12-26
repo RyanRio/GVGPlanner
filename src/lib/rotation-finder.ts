@@ -51,7 +51,7 @@ export function findSteps(kit: Search, { session, maxActions }: { session: Battl
 /** The search for an order, with the grids and lucky skills for it, on the same terms. */
 export function findWithGrids(kit: Search, setup: SessionSetup, maxActions: number, seed: number, effort: Effort = {}): FoundRotation {
   const found = kit.engine.searchRotationAndGrids({ ...setup, enforceGauge: false },
-    { ...limitsOf(kit, maxActions), seed, beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 1500, rounds: effort.rounds ?? 6, gridTries: effort.gridTries ?? 300, luckySkills: kit.engine.LUCKY_SKILLS.map((s) => s.id), enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
+    { ...limitsOf(kit, maxActions), seed, beamWidth: effort.beamWidth ?? 14, tries: effort.tries ?? 1200, rounds: effort.rounds ?? 4, gridTries: effort.gridTries ?? 200, luckySkills: kit.engine.LUCKY_SKILLS.map((s) => s.id), enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
   return { steps: stepsOf(kit.engine, found), grids: found.builds.map((b) => b.selectedGridCellIds), luckySkills: found.builds.map((b) => b.luckySkillId ?? null), total: found.total };
 }
 
