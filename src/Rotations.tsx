@@ -466,7 +466,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
   return (
     <section className="rotation-missing">
       <h3 className="rot-heading">Teams without a rotation</h3>
-      <p className="helper">The engine can look for a strong order, with the sync grids and lucky skills for it, at full investment, a few minutes per team, and save it for the gym. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
+      <p className="helper">The engine can look for a strong order, with the sync grids and lucky skills for it, at full investment, and save it for the gym. That takes a few minutes per team, longer with more tickets. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
       <div className="button-row">
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
         <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => { const chosen = Number(e.target.value) as TicketCount; setTickets(chosen); setActions(usualActions(chosen)); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
