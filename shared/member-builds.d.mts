@@ -42,5 +42,5 @@ export function rosterProgress(pair: Pick<FieldingPair, "rawValue" | "syncLevel"
 export function buildSummary(b: SharedBuild): string;
 export function buildProblems(b: SharedBuild): string[];
 export function applyPomaSnapshot<B extends SharedBuild>(
-  build: B, snapshots: readonly PomaSnapshot[], pair: { id: string; grid: ReadonlyArray<{ cellId: number; energyCost?: number }> }, label: string,
+  build: B, snapshots: readonly PomaSnapshot[], pair: { id: string; grid: ReadonlyArray<{ cellId: number; energyCost?: number; learnsMoveId?: number }> }, label: string,
 ): { build: B; message: string };

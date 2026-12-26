@@ -176,3 +176,17 @@ test("every move a grid names has its real name", { skip }, () => {
     if (pair.id === "10365000000") assert.ok(pair.grid.some((c) => describeCell(mechanics.get(c.abilityId) as never, moves, new Map()).title === "Glorious Thunder: power +500"));
   }
 });
+
+test("an Academy pair picks at most three cells that teach a move", { skip }, () => {
+  const victor = loadPair(readdirSync(pairsDir).map((f) => f.replace(/\.json$/, "")).find((id) => (loadPair(id) as { trackerPairId?: string }).trackerPairId === "157|0892|2")!);
+  const lessons = victor.grid.filter((c) => c.learnsMoveId !== undefined);
+  assert.equal(lessons.length, 8);
+  let selection: number[] = [];
+  assert.ok(!lessons.some((c) => gridState(victor, [], 5).active.has(c.cellId)), "none is on by itself");
+  for (let n = 0; n < 3; n++) selection = toggleCell(victor, selection, 5, lessons.find((c) => gridState(victor, selection, 5).addable.has(c.cellId))!.cellId).selection;
+  assert.equal(selection.length, 3);
+  assert.equal(gridState(victor, selection, 5).addable.size, 0);
+  const four = [...selection, lessons.find((c) => !selection.includes(c.cellId))!.cellId];
+  assert.equal(validateGrid(victor, four, 5).valid, false);
+  assert.ok(validateGrid(victor, pruneSelection(victor, four, 5).selection, 5).valid);
+});

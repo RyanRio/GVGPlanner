@@ -6,6 +6,7 @@ import type { MaxRun } from "./lib/max-rotation";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { buildFromRotation, sameSetup } from "./lib/rotation-builds";
 import SyncGridEditor from "./SyncGridEditor";
+import { isFreeCell } from "../shared/sync-grid.mjs";
 import { TeamPreview } from "./TeamPreview";
 import type { PairCatalog } from "./types";
 
@@ -17,7 +18,7 @@ export function RotationBuilds({ run, name, access, catalog, isAdmin, onOpenBuil
     // The battle holds the pair as it was loaded; its type only names what a battle needs.
     const pair = b.pair as unknown as EnginePair, pairId = pair.trackerPairId, setup = { gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null };
     // Free cells may be listed or not, and count either way.
-    const paid = (ids: readonly number[]) => ids.filter((id) => pair.grid.some((c) => c.cellId === id && c.energyCost > 0));
+    const paid = (ids: readonly number[]) => ids.filter((id) => pair.grid.some((c) => c.cellId === id && !isFreeCell(c)));
     const gym = defaultBuildFor(access.builds, null, pairId);
     return { pairId, pair, moveLevel: b.moveLevel, setup, isGym: gym !== null && sameSetup({ ...setup, gridCellIds: paid(setup.gridCellIds) }, { ...gym, gridCellIds: paid(gym.gridCellIds) }) };
   }), [run, access.builds]);
