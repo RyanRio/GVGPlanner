@@ -7,7 +7,7 @@ export type GearSlots = Record<GearSlotName, GearPieceData | null>;
 export interface GearSet { id: string; memberSlug: string; name: string; isDefault: boolean; slots: GearSlots; notes: string; updatedAt?: string }
 /** gearSetId null = the builds' manual numbers for that team. */
 export interface TeamGearChoice { memberSlug: string; teamId: string; gearSetId: string | null }
-export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" | "gym" } | { kind: "manual"; via: "team" | "none" };
+export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" | "gym" | "rotation" } | { kind: "manual"; via: "team" | "none" };
 export interface ResolvedGearLike {
   attack: number; specialAttack: number; stats: Record<GearStatKey, number>;
   damageEffects: Array<{ slot: GearSlotName; passiveSkillId: number; name: string; family: "moveDamage" | "syncMoveDamage"; percent: number; condition: Record<string, unknown> }>;

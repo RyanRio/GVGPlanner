@@ -5,6 +5,8 @@ import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import type { GymChallenge, PairCatalog } from "../types";
 import type { MaxContext, MaxRun } from "./max-rotation";
 import type { BuildAccess } from "./member-builds-data";
+import { withDraft, type RotationDraft } from "./rotation-builds";
+import type { RotationRecipe } from "./rotation-replay";
 import { damagePerTicket, isChain, type EnemyFigure, type RotationEntry, type RotationRunSource } from "./rotation-list";
 
 export type MaxResult = MaxRun | { error: string };
@@ -14,12 +16,15 @@ export const maxKey = (entry: Pick<RotationEntry, "slot">, run: Pick<RotationRun
 
 const before = (source: RotationRunSource): RotationRunSource[] => (source.before ? [...before(source.before), source.before] : []);
 
-export function maxJobs(entries: readonly RotationEntry[], { exported, challenge, circuit, access, catalog, cheer }: {
-  exported: ChallengeExport; challenge: GymChallenge; circuit: number; access: BuildAccess; catalog: PairCatalog; cheer: boolean;
-}): MaxJob[] {
+interface MaxOptions { exported: ChallengeExport; challenge: GymChallenge; circuit: number; access: BuildAccess; catalog: PairCatalog; cheer: boolean }
+export const maxContext = (slot: number, { exported, challenge, circuit, access, catalog, cheer }: MaxOptions): MaxContext => (
+  { battles: exported.battles, slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", access, catalog, cheer });
+
+export function maxJobs(entries: readonly RotationEntry[], options: MaxOptions): MaxJob[] {
+  const { circuit, cheer } = options;
   return entries.flatMap((entry) => entry.runs.map((source): MaxJob => ({
     key: maxKey(entry, source), source, cacheKey: [entry.slot, source.key, source.saved.id, circuit, cheer, source.team?.id, source.team?.defaultGear, ...before(source).map((r) => `${r.team?.id}:${r.team?.defaultGear}`)].join("|"),
-    context: { battles: exported.battles, slot: entry.slot, circuit, ticketTable: exported.tickets, leaderType: challenge.leaders.find((l) => l.slotNumber === entry.slot)?.weaknessType ?? "", access, catalog, cheer },
+    context: maxContext(entry.slot, options),
   })));
 }
 
@@ -51,6 +56,16 @@ export const afterSetup = (r: MaxResult | undefined) => Boolean(r && "fresh" in 
 
 /** Whether to look at it with its setup when nobody chose: whichever does more, and without one when that changes nothing. */
 export const setupPays = (run: Pick<MaxRun, "total"> & { fresh: Pick<MaxRun, "total"> | null }) => Boolean(run.fresh && run.total > run.fresh.total * 1.001);
+
+/** Runs of a rotation with unsaved builds or gear in one attack. Unlike the saved ones' they aren't kept. */
+export async function playDraft(sources: readonly RotationRunSource[], attack: number, draft: RotationDraft, context: MaxContext): Promise<{ recipe: RotationRecipe; runs: MaxRun[] }> {
+  const { playAtMax, savedRecipe } = await import("./max-rotation");
+  const recipe = withDraft(await savedRecipe(sources[0]!.saved, context), attack, draft);
+  const changed = (r: RotationRunSource): RotationRunSource => ({ ...r, saved: { ...r.saved, recipe }, before: r.before && changed(r.before) });
+  const runs: MaxRun[] = [];
+  for (const source of sources) runs.push(await playAtMax(changed(source), context));
+  return { recipe, runs };
+}
 
 /** `jobs` must keep its identity while nothing changed. Results appear one by one. */
 export function useMaxRuns(jobs: readonly MaxJob[]): ReadonlyMap<string, MaxResult> {

@@ -2,7 +2,7 @@
 import type { BattleSession } from "@battleplanner/engine";
 import { damageDealt, type BattleKit } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
-import { recipeOf, rewindSession, type RecipeExtra, type SharedRotation } from "./rotation-replay";
+import { recipeOf, rewindSession, type RecipeExtra, type RotationGear, type RotationRecipe, type SharedRotation } from "./rotation-replay";
 import { nextAttackOf, type ChainAttack } from "./attack-chain";
 import type { saveSimulation } from "./simulations-data";
 import type { EnemyDealt } from "./simulation-estimates";
@@ -14,6 +14,8 @@ export interface RotationOrigin {
   memberId: string | null;
   /** The enemy after setup, as it was entered; null for rotations saved before it was stored. */
   enemySetup: EnemySetupState | null;
+  /** Gear saved with the rotation; without it the team's default. */
+  gear?: RotationGear | null;
 }
 
 export function enemiesDealt(session: BattleSession): EnemyDealt[] {
@@ -49,6 +51,20 @@ export function rotationRecord({ challengeId, kit, session, origin, name, found,
   return {
     challengeId: shared ? null : challengeId, leaderSlot: shared ? null : origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId, pairIds: session.builds.map((b) => b.pair.trackerPairId),
     tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((s, e) => s + e.max, 0),
-    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: chainReference(kit, session, origin.enemySetup, { found, rows, line, shared: shared ?? undefined }, later),
+    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: chainReference(kit, session, origin.enemySetup, { found, rows, line, shared: shared ?? undefined, gear: origin.gear }, later),
   };
+}
+
+/** Marks a row that holds the steps and builds, but not the battle: the Rotations tab plays it. */
+const STEPS_ONLY = "steps only";
+/**
+ * A rotation with other builds or gear as a saved one. It keeps every step as it was, also those these builds can't do or this circuit
+ * doesn't need, so nothing is lost by saving. `record` = the battle as it goes with the new builds.
+ */
+export function rebuiltRecord(record: ReturnType<typeof rotationRecord>, recipe: RotationRecipe, { line = null, shared }: { line?: string | null; shared?: SharedRotation | null }): ReturnType<typeof rotationRecord> {
+  const { shared: _shared, line: _line, ...rest } = recipe;
+  const gvgplanner: RotationRecipe = { ...rest, line, ...(shared ? { shared } : {}) };
+  // The simulator needs the battles of a chain; a rotation of one attack is opened from its steps.
+  return recipe.next?.length ? { ...record, reference: { ...(record.reference as object), gvgplanner } }
+    : { ...record, dataVersion: STEPS_ONLY, reference: { schemaVersion: 2, app: "GVGPlanner", gvgplanner } };
 }

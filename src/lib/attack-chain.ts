@@ -7,7 +7,7 @@ import { startPreparedSimulation, type BattleKit, type GearedBuild, type Simulat
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { formatDamage } from "./damage-log";
 import { faintLuck, healthAtEnd, healthOf, isGamble, startHealth, type Carried, type EnemyHealth } from "./enemy-health";
-import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationStep } from "./rotation-replay";
+import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationGear, type RotationStep } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
 export interface ChainAttack {
@@ -22,6 +22,8 @@ export interface ChainAttack {
   details: SimulationDetails | null;
   /** Rows of the timeline set by hand. */
   rows: number[] | null;
+  /** Gear saved with the rotation; without it the team's default. */
+  gear?: RotationGear | null;
 }
 export type ChainField = Pick<SimulationBattle, "center" | "side" | "battle" | "ticketTable">;
 /** The stage as the engine takes it; null without enemy stats. */
@@ -51,9 +53,9 @@ export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: nu
   return { attacks: out, lost };
 }
 
-export const nextAttackOf = ({ session, tickets, teamId, enemySetup, rows }: ChainAttack): NextAttack => {
+export const nextAttackOf = ({ session, tickets, teamId, enemySetup, rows, gear }: ChainAttack): NextAttack => {
   const { steps, builds } = recipeOf(session, {});
-  return { steps, builds, tickets, teamId, enemySetup: enemySetup ?? {}, ...(rows ? { rows } : {}) };
+  return { steps, builds, tickets, teamId, enemySetup: enemySetup ?? {}, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}) };
 };
 
 /** Average damage an attack takes off the enemies, none counted past their HP. */

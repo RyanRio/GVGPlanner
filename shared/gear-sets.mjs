@@ -157,7 +157,7 @@ export function teamGearChoice({ team, leaderTypeId, pairTypeId, ...input }) {
 
 /** "set "Fire" (chosen for this team)" etc. */
 export function gearChoiceText(choice) {
-  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "team" ? "chosen for this team" : choice.via === "gym" ? "the gym's default for this team, not a member's real gear" : "default set"})`;
+  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "rotation" ? "saved with this rotation" : choice.via === "team" ? "chosen for this team" : choice.via === "gym" ? "the gym's default for this team, not a member's real gear" : "default set"})`;
   return choice.via === "team" ? "the builds' manual gear numbers (chosen for this team)" : "the builds' manual gear numbers (no gear set)";
 }
 
@@ -210,8 +210,10 @@ export const gearSetLines = (set, catalog) => GEAR_SLOTS.map((slot) => gearPiece
 export function resolvedGearText(gear, conditionText = () => "") {
   const parts = [`Atk +${gear.attack}`, `Sp. Atk +${gear.specialAttack}`];
   for (const [family, label] of [["moveDamage", "moves"], ["syncMoveDamage", "syncs"]]) {
-    const list = gear.damageEffects.filter((e) => e.family === family);
-    if (list.length) parts.push(`${label} ${list.map((e) => `+${e.percent}%${conditionText(e.condition) && conditionText(e.condition) !== "always" ? ` ${conditionText(e.condition)}` : ""}`).join(", ")}`);
+    // The same condition on several pieces, or twice on one, adds up.
+    const sums = new Map();
+    for (const e of gear.damageEffects.filter((x) => x.family === family)) sums.set(conditionText(e.condition), (sums.get(conditionText(e.condition)) ?? 0) + e.percent);
+    if (sums.size) parts.push(`${label} ${[...sums].map(([when, percent]) => `+${percent}%${when && when !== "always" ? ` ${when}` : ""}`).join(", ")}`);
   }
   return parts.join(" · ");
 }

@@ -47,7 +47,9 @@ try {
   const texts = [];
   let last = null;
   for (const { pairIds, tickets, shared, recipe: stored, weakness, attack } of runs) {
-    const recipe = site.readRecipe(stored);
+    const read = site.readRecipe(stored);
+    // The order doesn't depend on gear either, and the bot reads no gear catalog.
+    const recipe = read && { ...read, gear: undefined, next: read.next?.map((a) => ({ ...a, gear: undefined })) };
     if (!recipe) throw new Error("This rotation was saved without its steps. Open it on the site and save it again.");
     // The attacks of a chain come in order, and each goes on from the one before.
     const source = { pairIds, tickets, shared, team: null, saved: { recipe }, attack: attack ?? 0, before: attack ? last : null };

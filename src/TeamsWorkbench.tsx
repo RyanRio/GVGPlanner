@@ -448,7 +448,7 @@ export function TeamsWorkbench({
         <Suspense fallback={<p className="helper">Loading builds…</p>}>
           {openBuild ? (
             <BuildManager key={leader?.weaknessType} leaderType={leader?.weaknessType ?? ""} leaderTypes={[...new Set(challenge.leaders.map((l) => l.weaknessType))].filter(Boolean)}
-              teams={templates} typeCatalog={typeCatalog} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} onOpenBuild={openBuild} />
+              teams={templates} typeCatalog={typeCatalog} members={everyone} catalog={catalog} access={buildAccess} simulations={simulations ?? []} isAdmin={isAdmin} onOpenBuild={openBuild} />
           ) : <p className="empty-state">Guests can't see saved builds.</p>}
         </Suspense>
       )}

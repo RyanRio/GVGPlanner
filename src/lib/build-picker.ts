@@ -24,7 +24,7 @@ export function buildPairGroups({ catalog, typeCatalog, teams, filter, mine, bui
   filter: BuildFilter;
   /** Pair ids on the signed-in member's roster. */
   mine: ReadonlySet<string>;
-  /** Pair ids with at least one saved build. */
+  /** Pair ids with at least one build, saved or in a rotation. */
   built: ReadonlySet<string>;
 }): PairGroup[] {
   const inScope = (id: string) => filter.scope === "all" || (filter.scope === "mine" ? mine : built).has(id);

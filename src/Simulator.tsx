@@ -143,8 +143,8 @@ export default function Simulator(props: TeamSetupProps & {
   }
   /** Opens one of the attacks. */
   function openAttack(list: ChainAttack[], to: number) {
-    const { session: s, tickets, teamId, enemySetup, details: d, rows: r, plan } = list[to]!;
-    setChain(list.length > 1 ? list : []); setAt(to); setSession(s); setDetails(d); setRows(r); setOrigin((o) => o && { ...o, tickets, teamId, enemySetup });
+    const { session: s, tickets, teamId, enemySetup, details: d, rows: r, plan, gear } = list[to]!;
+    setChain(list.length > 1 ? list : []); setAt(to); setSession(s); setDetails(d); setRows(r); setOrigin((o) => o && { ...o, tickets, teamId, enemySetup, gear });
     setSelected(null); setEstimatePlan(null); setAdding(false); setTab("moves"); setError("");
     setNotice(plan.length > s.history.length ? `${count(plan.length - s.history.length, "move")} left out: not possible or not needed after what the attacks before do now.` : "");
   }
@@ -167,11 +167,11 @@ export default function Simulator(props: TeamSetupProps & {
       let started: Pick<ChainAttack, "session" | "details">;
       if (next) {
         const full = await Promise.all(next.slots.map((s) => maxSlot(kit, s.pairId, label(s.pairId), props.access)));
-        const { session: fresh, setup: _setup, gear: _gear, ...rest } = await startAtMax(kit, full, next, enemySetup, tickets, { battles: exported.battles, slot: origin.slot, circuit: origin.circuit, ticketTable: exported.tickets,
+        const { session: fresh, setup: _setup, gear: _gear, gearChoice: _choice, defaultGear: _default, attackTypeId: _type, ...rest } = await startAtMax(kit, full, next, enemySetup, tickets, { battles: exported.battles, slot: origin.slot, circuit: origin.circuit, ticketTable: exported.tickets,
           leaderType: leader?.weaknessType ?? "", access: props.access, catalog, cheer: false }, opponentCount, session);
         started = { session: fresh, details: rest };
       } else started = startAfter(kit, session.builds, session.builds.map((b) => label(b.pair.trackerPairId)), field, { tickets, setup: enemySetup }, session);
-      list.push({ ...started, plan: [], tickets, teamId: next?.id ?? origin.teamId, enemySetup, rows: null });
+      list.push({ ...started, plan: [], tickets, teamId: next?.id ?? origin.teamId, enemySetup, rows: null, gear: next ? null : origin.gear });
       rechained(list);
       openAttack(list, list.length - 1);
     });
@@ -191,7 +191,7 @@ export default function Simulator(props: TeamSetupProps & {
       if (!center || !battle) throw new Error(`C${circuit} has no enemy stats for this leader yet.`);
       const k = await loadBattleKit();
       const full = await Promise.all(slots.map((s) => maxSlot(k, s.pairId, s.label, { builds: s.build ? [{ ...s.build, memberSlug: null, isDefault: true }] : [] })));
-      const { session: fresh, setup: _setup, gear: _, ...rest } = await startAtMax(k, full, team, enemySetup, tickets, { battles: exported.battles, slot: props.slot, circuit, ticketTable: exported.tickets,
+      const { session: fresh, setup: _setup, gear: _gear, gearChoice: _choice, defaultGear: _default, attackTypeId: _type, ...rest } = await startAtMax(k, full, team, enemySetup, tickets, { battles: exported.battles, slot: props.slot, circuit, ticketTable: exported.tickets,
         leaderType: setup.weaknessType, access: props.access, catalog, cheer: false }, opponents);
       show({ session: fresh, kit: k, details: rest, id: null, rows: null, line: null, found: false, name: `${team.name} · C${circuit}`.slice(0, 80),
         origin: { slot: props.slot, circuit, teamId: team.id, tickets, enemySetup, imported: false, memberId: null } });
@@ -207,10 +207,10 @@ export default function Simulator(props: TeamSetupProps & {
       if (sim.recipe && !(sim.reference as { initial?: unknown }).initial) { props.onRotations({ line: lineOf(sim), slot }); return; }
       const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
       const first = withFaints(k, s), enemySetup = readRotationStart(sim.reference)?.enemySetup ?? null, saved = (sim.reference as { next?: unknown[] }).next ?? [];
-      const later = await Promise.all((sim.recipe?.next ?? []).map(async ({ steps: plan, tickets, teamId, enemySetup: own, rows: r }, i): Promise<ChainAttack> => ({ session: await sessionFromReference(saved[i]), plan, tickets, teamId, enemySetup: own, details: null, rows: r ?? null })));
-      const linked = later.length ? relink(k, [{ session: first, plan: rotationSteps(first), tickets: sim.tickets, teamId: sim.teamId, enemySetup, details: null, rows: savedRows(sim.reference) }, ...later], 0, fieldOf({ slot, circuit: sim.circuit })).attacks : [];
+      const later = await Promise.all((sim.recipe?.next ?? []).map(async ({ steps: plan, tickets, teamId, enemySetup: own, rows: r, gear }, i): Promise<ChainAttack> => ({ session: await sessionFromReference(saved[i]), plan, tickets, teamId, enemySetup: own, details: null, rows: r ?? null, gear })));
+      const linked = later.length ? relink(k, [{ session: first, plan: rotationSteps(first), tickets: sim.tickets, teamId: sim.teamId, enemySetup, details: null, rows: savedRows(sim.reference), gear: sim.recipe?.gear }, ...later], 0, fieldOf({ slot, circuit: sim.circuit })).attacks : [];
       show({ session: first, chain: linked, kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, guestId: sim.guestId, found: sim.recipe?.found ?? false, name: sim.name,
-        origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup } });
+        origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup, gear: sim.recipe?.gear } });
     });
   }
   async function importFile(file: File) {
@@ -219,7 +219,7 @@ export default function Simulator(props: TeamSetupProps & {
       const [s, k] = await Promise.all([sessionFromReference(raw), loadBattleKit()]);
       const stored = readRotationStart(raw);
       show({ session: withFaints(k, s), kit: k, details: null, id: null, rows: savedRows(raw), line: null, found: false, name: file.name.replace(/\.json$/i, "").slice(0, 80),
-        origin: { slot: props.slot, circuit: setup.circuit, teamId: setup.team?.id ?? null, tickets: setup.tickets, memberId: null, enemySetup: stored?.enemySetup ?? null, imported: !stored } });
+        origin: { slot: props.slot, circuit: setup.circuit, teamId: setup.team?.id ?? null, tickets: setup.tickets, memberId: null, enemySetup: stored?.enemySetup ?? null, gear: readRecipe((raw as { gvgplanner?: unknown } | null)?.gvgplanner)?.gear, imported: !stored } });
     });
   }
 
@@ -245,9 +245,9 @@ export default function Simulator(props: TeamSetupProps & {
   /** Every attack as it is now. */
   const attacks = useMemo((): ChainAttack[] => {
     if (!session || !origin) return [];
-    const own = chain[at], { tickets, teamId, enemySetup } = origin;
+    const own = chain[at], { tickets, teamId, enemySetup, gear } = origin;
     // One that was only looked at keeps the moves it is meant to have.
-    const open = { session, plan: own?.session === session ? own.plan : rotationSteps(session), tickets, teamId, enemySetup, details, rows };
+    const open = { session, plan: own?.session === session ? own.plan : rotationSteps(session), tickets, teamId, enemySetup, details, rows, gear };
     return chain.length ? chain.map((a, i) => (i === at ? open : a)) : [open];
   }, [session, origin, chain, at, details, rows]);
   const field = useMemo(() => (exported && origin && !origin.imported ? fieldIn(exported, origin.slot, origin.circuit) : null), [exported, origin]);
@@ -292,7 +292,7 @@ export default function Simulator(props: TeamSetupProps & {
   const event = (change: (s: BattleSession) => BattleSession) => void run(() => { if (session) { const next = change(session); update(next, next.history.length > session.history.length ? next.history.length - 1 : selected); } });
   function download() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(rotationReference(kit!, session!, origin!.enemySetup, { found, rows: rows ?? undefined }), null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rotationReference(kit!, session!, origin!.enemySetup, { found, rows: rows ?? undefined, gear: origin!.gear }), null, 2)], { type: "application/json" }));
     a.download = `${(name || "rotation").replace(/[^\w.-]+/g, "_")}.battle-reference.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -302,8 +302,8 @@ export default function Simulator(props: TeamSetupProps & {
     if (!kit || !session || !origin) throw new Error("There is no rotation to save.");
     const into = copy ? null : line;
     // Two of the same name couldn't be told apart in the list.
-    const [{ session: first, tickets, teamId, enemySetup, rows: firstRows }, ...later] = attacks as [ChainAttack, ...ChainAttack[]];
-    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session: first, origin: { ...origin, tickets, teamId, enemySetup }, later, name: copy && name === openedName ? copyName(name) : name, rows: firstRows ?? undefined, found, line: into, shared: copy ? null : shared }));
+    const [{ session: first, tickets, teamId, enemySetup, rows: firstRows, gear }, ...later] = attacks as [ChainAttack, ...ChainAttack[]];
+    const id = await saveSimulation(rotationRecord({ challengeId: challenge.id, kit, session: first, origin: { ...origin, tickets, teamId, enemySetup, gear }, later, name: copy && name === openedName ? copyName(name) : name, rows: firstRows ?? undefined, found, line: into, shared: copy ? null : shared }));
     return { id, line: into ?? `saved:${id}` };
   }
   /** Saves without leaving the simulator, for an estimate that rests on the rotation. */
