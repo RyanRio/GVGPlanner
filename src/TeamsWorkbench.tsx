@@ -71,6 +71,9 @@ const toolSteps: StepGroup[] = [
 const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", rotations: "Rotations", simulator: "Simulator", builds: "Pair builds", gear: "Gear" };
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
+/** The tool looked at last, which stays open when another Gym Battle is picked. */
+let lastTool: Tool = "damage";
+
 export function TeamsWorkbench({
   page, onPage, challenge, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
 }: {
@@ -93,7 +96,7 @@ export function TeamsWorkbench({
   isAdmin: boolean;
 }) {
   const [teamStep, setTeamStep] = useState<Step>("teams");
-  const [tool, setTool] = useState<Tool>(() => toolFromUrl() ?? "damage");
+  const [tool, setTool] = useState<Tool>(() => toolFromUrl() ?? lastTool);
   const step = page === "teams" ? teamStep : tool;
   const setStep = (next: Step | Tool) => {
     const isTool = (TOOLS as readonly string[]).includes(next);
@@ -103,6 +106,7 @@ export function TeamsWorkbench({
     if (isTool !== (page === "tools")) onPage(isTool ? "tools" : "teams");
   };
   useEffect(() => {
+    lastTool = tool;
     showToolInUrl(page === "tools" ? tool : null);
     return () => showToolInUrl(null);
   }, [page, tool]);
