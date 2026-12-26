@@ -5,7 +5,7 @@
 // Identity rule: GVGPlanner pair ids are SyncPairsTracker canonical ids. BattlePlanner reads the same
 // ids from SyncPairsTracker (`trackerPairId`); pairs it cannot map are `unmapped:<trainerId>` and are
 // never joined. Display names are never used to match.
-import { ruleWith } from "./battle-parameters";
+import { ruleWith } from "./battle-parameters.ts";
 import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 
 export interface EnginePairRef {
