@@ -157,11 +157,18 @@ export function ticketBudget(workspace, memberId, day, schedule = workspaceSched
       pending.reduce((s, { attempt: a }) => s + a.tickets, 0),
   };
 }
+/** A player's name, or a linked guest's. */
+export const memberName = (context, id) => {
+  const guest = context.guests?.find((g) => g.id === id);
+  return guest ? `${guest.name} (guest)` : context.members?.find((m) => m.id === id)?.name ?? id;
+};
 export function mappedMember(context, userId) {
   return context.links.find((link) => link.userId === userId)?.memberId;
 }
 export function resolveMember(context, actorUserId, targetUserId) {
   const id = mappedMember(context, targetUserId || actorUserId);
+  if (!id && context.guests?.some((g) => g.userId === (targetUserId || actorUserId)))
+    throw new Error("Guests aren't gym members, so they have no tickets, runs or schedule.");
   if (!id)
     throw new Error(
       "This Discord user is not linked. Ask an officer to use /gvg link.",

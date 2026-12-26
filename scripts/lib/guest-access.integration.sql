@@ -6,6 +6,7 @@ declare
   v_admin uuid;
   v_challenge uuid;
   v_guest uuid := gen_random_uuid();
+  v_member uuid := gen_random_uuid();
   v_pair text;
   v_table text;
   v_count bigint;
@@ -17,9 +18,9 @@ begin
   select id into strict v_challenge from public.gym_challenges where gym_id = v_gym and is_current;
   select id into strict v_pair from public.sync_pairs order by id limit 1;
 
-  insert into auth.users (id) values (v_guest);
-  insert into public.profiles (id, display_name, app_role) values (v_guest, 'Guest', 'guest');
-  insert into public.gym_members (gym_id, profile_id, role) values (v_gym, v_guest, 'member');
+  insert into auth.users (id) values (v_guest), (v_member);
+  insert into public.profiles (id, display_name, app_role) values (v_guest, 'Guest', 'guest'), (v_member, 'Zz Member', 'member');
+  insert into public.gym_members (gym_id, profile_id, role) values (v_gym, v_guest, 'member'), (v_gym, v_member, 'member');
 
   -- Zq/Zx names can't occur in game data, so any hit below is a leak.
   insert into public.gym_roster_members (gym_id, member_slug, display_name) values
@@ -31,6 +32,9 @@ begin
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, notes)
     values (v_gym, 'Zqalpha ZqSECRET team', 'Fire', array['Fire'], 'attack',
       jsonb_build_array(jsonb_build_object('pairId', v_pair, 'alternates', '[]'::jsonb)), 'ZqSECRET team note');
+  insert into public.gym_member_builds (gym_id, member_id, pair_id, name, notes)
+    select v_gym, m.id, v_pair, 'ZqSECRET build', 'ZqSECRET' from public.gym_roster_members m where m.gym_id = v_gym and m.member_slug = 'zqalpha'
+    union all select v_gym, null, v_pair, 'ZqSECRET gym build', 'ZqSECRET';
   insert into public.gym_battle_plans (challenge_id) values (v_challenge) on conflict do nothing;
   update public.gym_battle_plans set
     presets = jsonb_build_array(jsonb_build_object('id', 'zqalpha-preset', 'name', 'ZqSECRET preset', 'leaderSlot', 1, 'rule', '', 'attempts', '[]'::jsonb)),
@@ -95,6 +99,9 @@ begin
   v_snapshot := public.read_guest_snapshot();
   v_text := v_snapshot::text;
   if v_text ilike '%zqsecret%' then raise exception 'Free text leaked'; end if;
+  if (select count(*) from jsonb_array_elements(v_snapshot->'builds') b where b->>'pair_id' = v_pair and b->>'name' = 'Gym build')
+    <> (select count(*) from jsonb_array_elements(v_snapshot->'builds') b where b->>'pair_id' = v_pair) or jsonb_array_length(v_snapshot->'builds') = 0 then
+    raise exception 'Guests should get the gym''s builds only'; end if;
   select array_agg(m->>'display_name') into v_names from jsonb_array_elements(v_snapshot->'members') m;
   if not v_names @> array['Gym Member Zqa', 'Gym Member Zqb', 'Gym Member Zx', 'Gym Member Z', 'Gym Member Zvl'] then
     raise exception 'Unexpected aliases: %', v_names;
@@ -106,7 +113,7 @@ begin
   end if;
 
   reset role;
-  perform set_config('request.jwt.claim.sub', v_admin::text, true);
+  perform set_config('request.jwt.claim.sub', v_member::text, true);
   set local role authenticated;
   begin
     perform public.read_guest_snapshot();
@@ -114,6 +121,12 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'Guest access required' then raise; end if;
   end;
+
+  -- An admin can look at the site as a guest, with the same names hidden.
+  reset role;
+  perform set_config('request.jwt.claim.sub', v_admin::text, true);
+  set local role authenticated;
+  if public.read_guest_snapshot()::text ~* 'zqsecret|zqalpha|zqbravo|zxsolo|zvlonger' then raise exception 'The guest view of an admin shows names or notes'; end if;
   if not exists (select 1 from public.gym_challenges) then raise exception 'Admin lost gym access'; end if;
 end $$;
 rollback;

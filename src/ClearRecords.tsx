@@ -18,12 +18,13 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Battle = { slot: number; circuit: number };
 
-export default function ClearRecords({ catalog, startWith, profileId, isAdmin }: {
+export default function ClearRecords({ catalog, startWith, profileId, isAdmin, readOnly }: {
   catalog: PairCatalog;
   /** The Gym Battle being planned: shown when no battle has records yet. */
   startWith: string | null;
   profileId: string;
   isAdmin: boolean;
+  readOnly: boolean;
 }) {
   const [challenges, setChallenges] = useState<GymChallenge[] | null>(null);
   /** undefined while loading; null where the database has no records table. */
@@ -88,7 +89,7 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin }:
             <h2>Records</h2>
             <p className="helper">The fewest tickets anyone on record needed to clear each battle. Choose a battle to see the teams.</p>
           </div>
-          <button type="button" className="primary-button" disabled={!challenge} onClick={() => start(selected)}>Add a record</button>
+          {!readOnly && <button type="button" className="primary-button" disabled={!challenge} onClick={() => start(selected)}>Add a record</button>}
         </div>
         <label className="field record-challenge"><span>Gym Battle</span>
           <select value={challengeId} onChange={(e) => { setChallengeId(e.target.value); setSelected(null); setError(""); }}>
@@ -141,7 +142,7 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin }:
                 <RunList runs={r.runs} catalog={catalog} />
                 {r.note && <p className="helper">{r.note}</p>}
                 <div className="button-row">
-                  <button type="button" className="ghost-button" onClick={() => setEditing({ record: r, id: r.id })}>Edit</button>
+                  {!readOnly && <button type="button" className="ghost-button" onClick={() => setEditing({ record: r, id: r.id })}>Edit</button>}
                   {(isAdmin || r.createdBy === profileId) && <button type="button" className="ghost-button" onClick={() => void remove(r)}>Delete</button>}
                 </div>
               </article>

@@ -1,6 +1,7 @@
 // Builds & Damage › Gear: members' gear sets (three pieces shared by a team, BattlePlanner docs/GEAR.md), which set each
 // member uses for each team, and a comparison of two sets (GearCompare). Also the Discord Activity's Gear tab. Everyone reads; Discord-linked members edit their own, admins anyone's. The damage check
 // and simulator use the member's set for the team (else the builds' manual gear numbers).
+import { nameWithGuest } from "../shared/guest-tag.mjs";
 import { useEffect, useMemo, useState } from "react";
 import type { EngineGearCatalog, EngineGearPiece, EngineGearSlot } from "@battleplanner/engine";
 import {
@@ -155,7 +156,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
                   const auto = choice.kind === "set" ? (choice.via === "gym" ? "gym default" : choice.set.name) : "none: manual numbers";
                   return (
                     <tr key={t.id}>
-                      <td>{t.name}</td>
+                      <td>{nameWithGuest(t)}</td>
                       <td>
                         <select aria-label={`Gear for ${t.name}`} value={value} disabled={!canWrite || busy}
                           onChange={(e) => act(() => store.setTeam(memberSlug, t.id, e.target.value))}>
@@ -265,7 +266,7 @@ function GearPreview({ set, kit, gc, teams, catalog, leaderType }: {
       <h4>Preview for a team</h4>
       <div className="build-toolbar">
         <label className="field"><span>Team</span>
-          <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>{teams.map((t) => <option key={t.id} value={t.id}>{nameWithGuest(t)}</option>)}</select></label>
         <label className="field"><span>Team's attack type</span>
           <select value={attackType ?? ""} onChange={(e) => setTypeId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Not set</option>{GEAR_TYPE_NAMES.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}

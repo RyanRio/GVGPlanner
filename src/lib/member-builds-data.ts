@@ -1,4 +1,4 @@
-// gym_member_builds access. Guests can't read builds (their damage checks use roster progress only).
+// gym_member_builds access. Guests only get the gym's own builds, without names or notes, so that rotations come out as they do for the gym.
 import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import type { MemberBuild } from "./battle-builds";
@@ -62,7 +62,8 @@ function mapRow(row: Row): MemberBuild {
 
 export async function fetchBuildAccess(): Promise<BuildAccess> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  if (guestSnapshot()) return { builds: [], memberIds: new Map(), mySlug: null, ...NO_GEAR_ACCESS };
+  const guest = guestSnapshot();
+  if (guest) return { builds: (guest.builds as Row[]).map(mapRow), memberIds: new Map(), mySlug: null, ...NO_GEAR_ACCESS };
   const [builds, members, me, gear] = await Promise.all([
     supabase.from("gym_member_builds").select("*, gym_roster_members(member_slug)").order("updated_at", { ascending: false }),
     supabase.from("gym_roster_members").select("id, member_slug"),

@@ -1,5 +1,5 @@
 // Guest accounts can't query gym tables. The database serves them one anonymised snapshot
-// (read_guest_snapshot); the fetch functions read from it while it is loaded.
+// (read_guest_snapshot); the fetch functions read from it while it is loaded. An admin viewing as a guest gets the same copy.
 import { supabase } from "./supabase";
 
 type Snapshot = {
@@ -7,6 +7,8 @@ type Snapshot = {
   challenge: unknown;
   typePairs: unknown[];
   templates: unknown[];
+  /** The gym's own builds; members' builds aren't included. */
+  builds: unknown[];
   workspace: unknown;
   runScores: unknown[];
 };

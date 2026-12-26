@@ -15,6 +15,8 @@ type Row = {
   notes: string;
   /** Missing for guests and before migration 20261223120000. */
   default_gear?: "moves" | "sync";
+  guest_id?: string | null;
+  guest_name?: string | null;
   updated_at: string;
 };
 
@@ -44,6 +46,7 @@ export function mapTemplate(row: Row): TeamTemplate {
     estimates: mapEstimates(row.estimates),
     notes: row.notes,
     ...(row.default_gear ? { defaultGear: row.default_gear } : {}),
+    ...(row.guest_name ? { guestId: row.guest_id ?? null, guestName: row.guest_name } : {}),
     updatedAt: row.updated_at,
   };
 }

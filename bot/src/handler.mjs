@@ -4,6 +4,7 @@ import {
   dayFor,
   viewDay,
   mapWorkspace,
+  memberName,
   pendingAttempts,
   resolveMember,
   scheduledDay,
@@ -56,8 +57,7 @@ export function actorArguments(interaction) {
     p_permissions: interaction.memberPermissions?.bitfield?.toString() ?? "0",
   };
 }
-const playerName = (context, id) =>
-  context.members.find((m) => m.id === id)?.name ?? id;
+const playerName = memberName;
 /** Short rule for a battle ("Physical only"), or "" when unknown or there is no rule. */
 const battleRuleText = (challenge, circuit, slot) => {
   if (String(challenge?.notes ?? "").startsWith("[Preparation draft]")) return shortRuleLabel(draftKnownRule(challenge?.modifiers ?? [], circuit));
@@ -212,6 +212,28 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       } catch {}
     }
+  }
+
+  /** /gvg link and /gvg unlink: who is meant comes as a user of this server or as an ID, which also reaches people outside it. */
+  async function linkReply(sub, interaction, context, options, actor) {
+    const given = String(options.user_id ?? "").trim();
+    if (Boolean(options.user) === Boolean(given)) throw new Error("Choose either `user` or `user_id`.");
+    if (given && !/^[0-9]{17,20}$/.test(given)) throw new Error("`user_id` is the number Discord copies with Copy User ID (17 to 20 digits).");
+    const userId = options.user ?? given;
+    if (sub === "unlink") {
+      await backend.link(actor, userId, null);
+      return `Unlinked Discord user ${userId}.`;
+    }
+    if (Boolean(options.member) === Boolean(options.guest)) throw new Error("Choose the roster `member` they are, or `guest:True` for someone who isn't in the gym.");
+    if (options.member) {
+      await backend.link(actor, userId, options.member);
+      return `Linked Discord user ${userId} to **${playerName(context, options.member)}**.`;
+    }
+    const user = await interaction.client.users.fetch(userId).catch(() => null);
+    if (!user) throw new Error(`Discord has no user with the ID ${userId}.`);
+    if (user.bot) throw new Error("A bot can't be a guest.");
+    const name = await backend.linkGuest(actor, userId, user.globalName ?? user.username);
+    return `Linked **${name}** as a guest. They can now use **Sign in with Discord** on the planner to see it and to make their own builds, gear, teams and rotations.`;
   }
 
   function ticketsText(context, workspace, schedule, memberId, day) {
@@ -527,6 +549,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
                 m.active && `${m.name} ${m.id}`.toLowerCase().includes(query),
             )
             .map((m) => ({ name: m.name, value: m.id }));
+        if (focus.name === "user_id" && context.actor.officer)
+          values = (context.guests ?? [])
+            .filter((g) => g.userId && `${g.name} ${g.userId}`.toLowerCase().includes(query))
+            .map((g) => ({ name: `${g.name} (guest)`, value: g.userId }));
         if (focus.name === "leader") {
           const memberId = resolveMember(context, interaction.user.id, options.player);
           values = leaderChoices(context, mapWorkspace(context.workspace), memberId, query);
@@ -656,15 +682,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           throw new Error(
             "Only gym officers may link or unlink roster identities.",
           );
-        await backend.link(
-          actor,
-          options.user,
-          sub === "unlink" ? null : options.member,
-        );
-        reply =
-          sub === "link"
-            ? `Linked Discord user ${options.user} to **${playerName(context, options.member)}**.`
-            : `Unlinked Discord user ${options.user}.`;
+        reply = await linkReply(sub, interaction, context, options, actor);
       } else if (AVAILABILITY_COMMANDS.includes(sub)) {
         reply = await availabilityReply(sub, interaction, context, options, actor);
       } else {

@@ -27,10 +27,12 @@ function Chip({ effect, kind }: { effect: Effect & { ended?: boolean }; kind: st
   );
 }
 
-export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: {
+export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, onSave }: {
   run: MaxRun; catalog: PairCatalog; developer: boolean;
   /** Why the rows can't be saved right now. */
   saveHint: string | null;
+  /** Whoever looks at it may not change it, only save a copy. */
+  copyOnly: boolean;
   /** Saves the rotation with these rows, or a copy of it with them; null when this visitor can't save. */
   onSave: ((rows: number[], copy: boolean) => Promise<void>) | null;
 }) {
@@ -76,7 +78,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, onSave }: 
         <div className="button-row">
           {!editing ? <button type="button" className="ghost-button" onClick={() => { setDraft([...timeline.starts]); setOpen(null); }}>Edit rows</button> : (
             <>
-              {onSave && <button type="button" className="primary-button" disabled={!changed || saving || saveHint !== null} onClick={() => void save(false)}>{saving ? "Saving…" : "Save"}</button>}
+              {onSave && !copyOnly && <button type="button" className="primary-button" disabled={!changed || saving || saveHint !== null} onClick={() => void save(false)}>{saving ? "Saving…" : "Save"}</button>}
               {onSave && <button type="button" className="ghost-button" disabled={saving || saveHint !== null} onClick={() => void save(true)}>Save as copy</button>}
               <button type="button" className="ghost-button" onClick={() => setDraft([...timeline.usual])}>Use the rule</button>
               <button type="button" className="ghost-button" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>

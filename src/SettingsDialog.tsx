@@ -3,7 +3,9 @@ import { useRef } from "react";
 import { updateSettings, useSettings } from "./lib/settings";
 import { ThemeChoice } from "./ThemeToggle";
 
-export function SettingsButton() {
+export function SettingsButton({ canViewAsGuest = false, guestViewBlocked = false }: {
+  /** Admins can look at the site as a guest. */ canViewAsGuest?: boolean; /** Something isn't saved, which switching would lose. */ guestViewBlocked?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const settings = useSettings();
   return (
@@ -25,6 +27,12 @@ export function SettingsButton() {
             <input type="checkbox" checked={settings.developerMode} onChange={(e) => updateSettings({ developerMode: e.target.checked })} />
             <span><strong>Developer mode</strong><small>Show how damage was calculated: assumptions, calculation steps, data versions and file import and export.</small></span>
           </label>
+          {canViewAsGuest && (
+            <label className="settings-row">
+              <input type="checkbox" checked={settings.viewAsGuest} disabled={guestViewBlocked} onChange={(e) => { ref.current?.close(); updateSettings({ viewAsGuest: e.target.checked }); }} />
+              <span><strong>View as guest</strong><small>{guestViewBlocked ? "Save or discard your changes first." : "See the site as someone with the shared guest login does: read-only, without names. Guests linked in Discord see what members see."}</small></span>
+            </label>
+          )}
           <small>Saved in this browser only.</small>
         </div>
       </dialog>

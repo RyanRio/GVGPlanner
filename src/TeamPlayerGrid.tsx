@@ -1,4 +1,5 @@
 // Builds & Damage › Team by player: one leader's attack teams against every player, colored by prepared damage.
+import { GuestBadge } from "./GuestBadge";
 import { useMemo, useState } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { DEFAULT_SETUP } from "../shared/ideal-damage.mjs";
@@ -52,7 +53,7 @@ export default function TeamPlayerGrid({ challenge, slot, circuit, onCircuit, ci
           <tbody>
             {rows.map((t) => (
               <tr key={t.id}>
-                <th scope="row">{t.name}<TeamPreview team={t.slots.map((s) => s.pairId)} catalog={catalog} /></th>
+                <th scope="row">{t.name}<GuestBadge name={t.guestName} /><TeamPreview team={t.slots.map((s) => s.pairId)} catalog={catalog} /></th>
                 {columns.map((m) => {
                   const cell = byKey.get(`${t.id}|${m.id}`);
                   if (!cell) return <td key={m.id} />;
