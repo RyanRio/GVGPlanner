@@ -64,6 +64,9 @@ test("slash options edit one slot: type gear, skill gear by names, clearing", { 
   const skill = applySlotOptions(set, { slot: "Pin", themes: "Fire, Kanto", stats: "HP 70, Atk 20", effects: "30010103" }, tools.catalog).slots.Pin;
   assert.deepEqual(skill.themeIds, [20010002, 20020001]);
   assert.deepEqual(skill.effectIds, [30010103]);
+  // The same effect can roll twice on a piece.
+  assert.deepEqual(applySlotOptions(set, { slot: "Bracelet", effects: "30010103, 30010103" }, tools.catalog).slots.Bracelet.effectIds, [30010103, 30010103]);
+  assert.ok(effectChoices(tools.catalog, "30010103, physical moves").some((c) => c.value === "30010103, 30010103"));
   assert.deepEqual(applySlotOptions(set, { slot: "Bracelet", effects: "-" }, tools.catalog).slots.Bracelet.effectIds, []);
   assert.equal(applySlotOptions(set, { slot: "Bracelet", kind: "empty" }, tools.catalog).slots.Bracelet, null);
   assert.throws(() => applySlotOptions(set, { themes: "Fire" }, tools.catalog), /slot:/);

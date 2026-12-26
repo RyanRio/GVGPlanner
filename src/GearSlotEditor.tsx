@@ -35,7 +35,8 @@ export function GearSlotEditor({ slot, piece, kit, gc, onChange }: {
   const themeMatches = themes.map((id) => gc.skillGear.themes[id]!).filter((t) => t && !skill?.themeIds.includes(t.themeId)
     && t.name.toLowerCase().includes(themeQuery.trim().toLowerCase()));
   const tokens = effectQuery.toLowerCase().split(/\s+/).filter(Boolean);
-  const effectMatches = effects.map((id) => gc.skillGear.effects[id]!).filter((e) => e && !skill?.effectIds.includes(e.passiveSkillId)
+  // A piece can roll the same effect more than once, so one that is picked can be picked again.
+  const effectMatches = effects.map((id) => gc.skillGear.effects[id]!).filter((e) => e
     && (!family || e.family === family) && tokens.every((q) => `${e.name} ${e.description}`.toLowerCase().includes(q)));
 
   return (
@@ -106,10 +107,10 @@ export function GearSlotEditor({ slot, piece, kit, gc, onChange }: {
             )}
           </div>
           <div className="gear-picker">
-            <span className="gear-picker-label">Effects ({skill.effectIds.length}/3)</span>
-            <div className="chip-row">{skill.effectIds.map((id) => (
-              <button key={id} type="button" className="chip" title={gc.skillGear.effects[id]?.description}
-                onClick={() => update({ effectIds: skill.effectIds.filter((x) => x !== id) })}>{gc.skillGear.effects[id]?.name ?? id} ×</button>
+            <span className="gear-picker-label">Effects ({skill.effectIds.length}/3, the same one can count twice)</span>
+            <div className="chip-row">{skill.effectIds.map((id, i) => (
+              <button key={i} type="button" className="chip" title={gc.skillGear.effects[id]?.description}
+                onClick={() => update({ effectIds: skill.effectIds.filter((_, j) => j !== i) })}>{gc.skillGear.effects[id]?.name ?? id} ×</button>
             ))}</div>
             {skill.effectIds.length < 3 && (
               <>
