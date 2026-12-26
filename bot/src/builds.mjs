@@ -117,6 +117,15 @@ function progressParts(build, roster) {
     `SA ${part(build.superawakening, p?.superawakening, String)}`,
   ];
 }
+const COOKIES = { "gym-battle": "Gym Battle cookie", own: "Own cookie", tower: "Tower cookie" };
+/** The dropdown's lucky skills. Discord takes 25 options, so the last ones (the website has them all) make way; the saved one always stays. */
+export function luckyOptions(skills, id) {
+  const option = (s) => ({ label: `${s.cookie ? `${COOKIES[s.cookie]}: ` : ""}${s.name}`.slice(0, 100), description: s.description ? s.description.slice(0, 100) : undefined, value: String(s.id), default: s.id === id });
+  const saved = id ? skills.find((s) => s.id === id) ?? { id, name: `Lucky skill ${id}` } : null;
+  const listed = skills.slice(0, 24);
+  if (saved && !listed.some((s) => s.id === id)) listed.splice(Math.min(listed.length, 23), 1, saved);
+  return [{ label: "No lucky skill", value: "none", default: !id }, ...listed.map(option)];
+}
 export const luckyName = (skills, id) => (id ? skills.find((s) => s.id === id)?.name ?? `Lucky skill ${id}` : "none");
 const isUrl = (s) => /^https?:\/\/\S+$/i.test(String(s ?? ""));
 
@@ -197,12 +206,10 @@ export function buildCard(view, notice = "") {
   }
   if (b && view.canEdit) {
     const skills = view.luckySkills;
-    const options = [{ label: "No lucky skill", value: "none", default: !b.luckySkillId },
-      ...skills.map((s) => ({ label: s.name.slice(0, 100), value: String(s.id), default: s.id === b.luckySkillId }))];
-    if (b.luckySkillId && !skills.some((s) => s.id === b.luckySkillId)) options.push({ label: luckyName(skills, b.luckySkillId), value: String(b.luckySkillId), default: true });
+    const options = luckyOptions(skills, b.luckySkillId);
     if (options.length > 1)
       rows.push(new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder().setCustomId(buildCustomId("lucky", b.id)).setPlaceholder("Lucky skill").addOptions(options.slice(0, 25)),
+        new StringSelectMenuBuilder().setCustomId(buildCustomId("lucky", b.id)).setPlaceholder("Lucky skill").addOptions(options),
       ));
     rows.push(new ActionRowBuilder().addComponents(
       button("prog", b.id, "Progress"),
@@ -333,7 +340,7 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     let build = buildId ? await backend.build(buildId) : null;
     if (buildId && !build) return null;
     if (build) ({ memberSlug, pairId } = build);
-    const [catalog, rosters, all, luckySkills] = await Promise.all([backend.pairCatalog(), backend.rosters(), backend.buildsForPair(pairId), battle.luckySkills()]);
+    const [catalog, rosters, all, luckySkills] = await Promise.all([backend.pairCatalog(), backend.rosters(), backend.buildsForPair(pairId), battle.luckySkills(pairId)]);
     const builds = sortBuilds(all.filter((b) => b.memberSlug === memberSlug));
     build = (build && builds.find((b) => b.id === build.id)) ?? build ?? builds[0] ?? null;
     const roster = rosters.find((m) => m.id === memberSlug)?.pairs.find((p) => p.pairId === pairId) ?? null;

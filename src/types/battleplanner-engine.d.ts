@@ -42,7 +42,9 @@ declare module "@battleplanner/engine" {
     trainerId: string; level: number; moveLevel: number; bonusLevel: number; superawakeningLevel: number; potential: number;
     exRoleEnabled: boolean; gear: { attack: number; specialAttack: number }; selectedGridIndices: number[];
   }>;
-  export const LUCKY_SKILLS: ReadonlyArray<{ id: number; name: string }>;
+  export interface LuckyCookieSkill { id: number; name: string; cookie: "gym-battle" | "own" | "tower" }
+  /** Lucky skills the pair can have: its own cookies' first (with `cookie`), then the ones every pair can get. */
+  export function luckySkillsFor(pair: { luckyCookies?: LuckyCookieSkill[] }): Array<{ id: number; name: string; cookie?: LuckyCookieSkill["cookie"] }>;
   export function targetProtectionBypasses(mechanics: readonly unknown[]): Set<"damage-reduction-passives" | "damage-reduction-fields" | "critical-protection" | "enduring" | "miss">;
 
   /* ---------- gear (domain/gear.ts, engine/gear.ts; see BattlePlanner docs/GEAR.md) ---------- */
@@ -146,7 +148,7 @@ declare module "@battleplanner/engine" {
   export function gaugeGains(lookup: EngineMechanicsLookup, passives: ReadonlyArray<{ id: number; childIds?: readonly number[] }>): GaugeGainOf;
   export function searchRotation(start: BattleSession, options: RotationSearchOptions): RotationResult;
   /** searchRotation that also changes the sync grids of the three pairs, and their lucky skills if it is given some, starting from the ones in `setup`. */
-  export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number; luckySkills?: readonly number[] }): RotationResult & { builds: SessionBuild[] };
+  export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number; luckySkills?: readonly number[] | ((pair: { luckyCookies?: LuckyCookieSkill[] }) => readonly number[]) }): RotationResult & { builds: SessionBuild[] };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
   export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;

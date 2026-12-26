@@ -1,7 +1,7 @@
 // Lazy loader for the BattlePlanner engine and its generated data (public/battle-data, see
 // scripts/build-battle-data.mjs), plus the Teams tab damage check. Nothing here loads until a damage check
 // or build editor opens, so the engine and its data stay out of the main bundle.
-import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, GaugeGainOf, SessionEnemy, SessionSetup } from "@battleplanner/engine";
+import type { BattleReference, BattleSession, EngineAttackEvaluation, EngineBattleState, EngineGearCatalog, EngineMechanicsLookup, EngineResolvedGear, GaugeGainOf, LuckyCookieSkill, SessionEnemy, SessionSetup } from "@battleplanner/engine";
 import { gearChoiceText, gearTypeName, type GearChoice } from "../../shared/gear-sets.mjs";
 import { DEFAULT_SETUP, teamIdealDamage, type IdealAttack } from "../../shared/ideal-damage.mjs";
 import { pruneSelection } from "../../shared/sync-grid.mjs";
@@ -35,6 +35,8 @@ export interface EnginePair extends EngineIndexPair {
   moves: EngineMove[];
   syncMove: EngineMove | null;
   teamSkills: Array<{ theme: string; themeId: number }>;
+  /** Lucky skills only this pair can get. */
+  luckyCookies?: LuckyCookieSkill[];
 }
 type MechanicsJson = {
   passives: Array<{ id: number; name: string; description: string; childIds: number[]; mechanics: unknown[] }>;
