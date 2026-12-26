@@ -13,6 +13,7 @@ import { buildFromRotation, cellsApart, isChanged, NO_DRAFT, rotationBuildsFor, 
 import type { RotationGear } from "./lib/rotation-replay";
 import type { SavedSimulation } from "./lib/simulations-data";
 import { GearSlotEditor } from "./GearSlotEditor";
+import { LuckySkillField } from "./LuckySkillField";
 import SyncGridEditor, { type GridMoveLevel } from "./SyncGridEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
@@ -72,7 +73,7 @@ export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay,
     onDraft({ ...draft, builds: same ? builds : { ...builds, [p.pairId]: next } });
     if (restart) setTurn((n) => n + 1);
   }
-  const lucky = (id: number | null) => (id === null ? "No lucky skill" : engine.LUCKY_SKILLS.find((s) => s.id === id)?.name ?? `Lucky skill ${id}`);
+  const lucky = (id: number | null) => (id === null ? "No lucky skill" : kit.passiveNames.get(id) ?? `Lucky skill ${id}`);
   const labelOf = (pairId: string) => catalog.byId.get(pairId)?.label ?? pairId;
 
   /* ---------- the draft ---------- */
@@ -160,12 +161,7 @@ export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay,
             <div className="rotation-kit">
               {onSave ? (
                 <>
-                  <label className="field"><span>Lucky skill</span>
-                    <select value={setup.luckySkillId ?? ""} onChange={(e) => setPair(p, { ...setup, luckySkillId: Number(e.target.value) })}>
-                      {setup.luckySkillId === null && <option value="">None</option>}
-                      {engine.LUCKY_SKILLS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      {setup.luckySkillId !== null && !engine.LUCKY_SKILLS.some((s) => s.id === setup.luckySkillId) && <option value={setup.luckySkillId}>{lucky(setup.luckySkillId)}</option>}
-                    </select></label>
+                  <LuckySkillField kit={kit} pair={pair} value={setup.luckySkillId} onChange={(luckySkillId) => setPair(p, { ...setup, luckySkillId })} noneAllowed={false} />
                   {choices.length > 0 && (
                     <label className="field"><span>Take over a build</span>
                       <select value="" onChange={(e) => {

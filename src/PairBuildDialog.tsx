@@ -8,6 +8,7 @@ import type { MoveLevel, Superawakening } from "./lib/battle-engine-bridge";
 import { deleteMemberBuild, saveMemberBuild, setDefaultMemberBuild, type BuildAccess } from "./lib/member-builds-data";
 import { cellsApart, rotationBuildsFor, sameSetup, withoutFree } from "./lib/rotation-builds";
 import type { SavedSimulation } from "./lib/simulations-data";
+import { LuckySkillField } from "./LuckySkillField";
 import SyncGridEditor from "./SyncGridEditor";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
@@ -63,7 +64,7 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
     }).catch(() => { /* listed without the lucky skill's name and the grid */ });
     return () => { stale = true; };
   }, [pairId]);
-  const luckyName = (id: number) => battle?.kit.engine.LUCKY_SKILLS.find((s) => s.id === id)?.name ?? "lucky skill";
+  const luckyName = (id: number) => battle?.kit.passiveNames.get(id) ?? "lucky skill";
   const gridButton = (b: MemberBuild) => battle && b.gridCellIds.length > 0 && <button className="ghost-button" type="button" aria-expanded={shownGrid === b.id} onClick={() => setShownGrid(shownGrid === b.id ? null : b.id)}>{shownGrid === b.id ? "Hide grid" : "Show grid"}</button>;
   const gridOf = (b: MemberBuild) => battle && shownGrid === b.id && <SyncGridEditor kit={battle.kit} pair={battle.pair} initialSelection={b.gridCellIds} moveLevel={b.moveLevel ?? 5} readOnly onChange={() => {}} />;
 
@@ -253,12 +254,7 @@ function BuildEditor({
           ? <label className="field"><span>Potential</span><input value="20/20 with EX" disabled /></label>
           : <label className="field"><span>{b.isEx === null && !progress ? "Potential without EX" : "Potential"} (0–20)</span><input type="number" min={0} max={20} value={b.potential} onChange={(e) => set("potential", Number(e.target.value))} /></label>}
         <label className="field"><span>Level</span><input type="number" min={1} max={200} value={b.level} onChange={(e) => set("level", Number(e.target.value))} /></label>
-        <label className="field"><span>Lucky skill</span>
-          <select value={b.luckySkillId ?? ""} onChange={(e) => set("luckySkillId", e.target.value ? Number(e.target.value) : null)}>
-            <option value="">None</option>
-            {(kit?.engine.LUCKY_SKILLS ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            {b.luckySkillId && !kit?.engine.LUCKY_SKILLS.some((s) => s.id === b.luckySkillId) && <option value={b.luckySkillId}>Lucky skill {b.luckySkillId}</option>}
-          </select></label>
+        <LuckySkillField kit={kit} pair={pair} value={b.luckySkillId} onChange={(id) => set("luckySkillId", id)} />
       </div>
       {b.memberSlug === null && <p className="helper">“Each member's own” follows whoever runs the pair.
         {" "}<button className="ghost-button" type="button" disabled={!pair} onClick={() => setB((prev) => ({ ...prev, moveLevel: 5, superawakening: 0, isEx: pair!.exAvailable, exRoleUnlocked: pair!.exAvailable && hasExRole }))}>Set to 5/5{pair?.exAvailable === false ? "" : hasExRole ? ", EX and EX role" : " and EX"}</button></p>}

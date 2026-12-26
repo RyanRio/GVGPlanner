@@ -9,7 +9,7 @@ export { TERRAIN_TYPE_IDS } from "@battleplanner-src/engine/terrain.ts";
 export { resolvePassiveMechanics } from "@battleplanner-src/engine/resolve-passives.ts";
 export { gridEnergyLimit, validateGridSelection } from "@battleplanner-src/engine/grid.ts";
 export { decodePomaToolsSnapshot } from "@battleplanner-src/importers/pomatools-link.ts";
-export { LUCKY_SKILLS } from "@battleplanner-src/domain/lucky-skills.ts";
+export { luckySkillsFor } from "@battleplanner-src/domain/lucky-skills.ts";
 // What shared/ideal-damage.mjs and shared/team-forecast.mjs need (the bot loads the same modules in bot/src/ideal-kit.mjs).
 export { evaluateAttack } from "@battleplanner-src/engine/scenario.ts";
 export { circleMultiplier } from "@battleplanner-src/engine/action-damage.ts";

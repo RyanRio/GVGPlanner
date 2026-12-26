@@ -926,7 +926,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .build-card header small { color: var(--muted); }
 .build-card p { margin: 0; color: var(--ink-2); font-size: 0.86rem; }
 .build-card .copy-to select { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
-.build-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 12px; margin-bottom: 10px; }
+.build-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-items: start; gap: 10px 12px; margin-bottom: 10px; }
 .build-editor h3 { margin: 4px 0 0; }
 .build-editor > p { margin: 0; }
 .build-editor .build-form { margin: 0; }

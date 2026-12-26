@@ -32,13 +32,13 @@ export async function playedGrid(battle, ready, roster) {
 /** Everything the tiles show, by pair id. A pair whose grid can't be read keeps its build without a drawing. */
 export async function loadTiles({ backend, battle }, memberSlug, pairIds) {
   const ids = [...new Set(pairIds)];
-  const [catalog, rosters, builds, luckySkills] = await Promise.all([backend.pairCatalog(), backend.rosters(), backend.buildsFor(memberSlug, ids), battle.luckySkills()]);
+  const [catalog, rosters, builds] = await Promise.all([backend.pairCatalog(), backend.rosters(), backend.buildsFor(memberSlug, ids)]);
   const pairs = rosters.find((m) => m.id === memberSlug)?.pairs ?? [];
   return new Map(await Promise.all(ids.map(async (pairId) => {
     const roster = pairs.find((p) => p.pairId === pairId) ?? null;
     const ready = readyBuild(builds.filter((b) => b.pairId === pairId), memberSlug);
     const grid = await playedGrid(battle, ready, roster).catch(() => null);
-    const lucky = ready?.build.luckySkillId ? luckySkills.find((s) => s.id === ready.build.luckySkillId)?.name ?? "" : "";
+    const lucky = ready?.build.luckySkillId ? (await battle.luckySkills(pairId)).find((s) => s.id === ready.build.luckySkillId)?.name ?? "" : "";
     return [pairId, { pairId, name: tidy(pairLabel(catalog, pairId)), image: catalog.find((p) => p.id === pairId)?.image, roster, ready, grid, lucky }];
   })));
 }

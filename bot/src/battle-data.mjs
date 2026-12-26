@@ -29,7 +29,7 @@ export function createBattleData({ battleDataDir = "", root = repoRoot, importer
           importer(join(bp, "src", "domain", "lucky-skills.ts")),
           importer(join(root, "src", "lib", "battle-engine-bridge.ts")),
         ]);
-        engine = { decode: link.decodePomaToolsSnapshot, validate: grid.validateGridSelection, energyLimit: grid.gridEnergyLimit, luckySkills: [...lucky.LUCKY_SKILLS], crosswalk: bridge.buildPairCrosswalk };
+        engine = { decode: link.decodePomaToolsSnapshot, validate: grid.validateGridSelection, energyLimit: grid.gridEnergyLimit, luckySkillsFor: lucky.luckySkillsFor, crosswalk: bridge.buildPairCrosswalk };
       } catch (error) {
         throw new Error(`This Node (${process.version}) can't load BattlePlanner's TypeScript; run the bot on Node 23.6 or newer. (${error?.code ?? error?.message ?? "import failed"})`);
       }
@@ -121,10 +121,11 @@ export function createBattleData({ battleDataDir = "", root = repoRoot, importer
         },
       };
     },
-    /** Lucky skills ([{id, name}]); [] when BattlePlanner isn't loadable. */
-    async luckySkills() {
+    /** Lucky skills the pair can have, its own cookies' first: [{ id, name, cookie?, description }]; [] when BattlePlanner isn't loadable. */
+    async luckySkills(pairId) {
       try {
-        return (await load()).luckySkills;
+        const [k, pair, { passives }] = await Promise.all([load(), enginePair(pairId), loadGridTexts()]);
+        return k.luckySkillsFor(pair).map((s) => ({ ...s, description: passives.get(s.id)?.description ?? "" }));
       } catch {
         return [];
       }

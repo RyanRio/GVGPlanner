@@ -3,8 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  applyGridLink, applyProgressInput, buildCard, buildCustomId, copyCard, createBuildFlow, parseBuildCustomId, shareCard, slotRef, targetMember,
-} from "../src/builds.mjs";
+  applyGridLink, applyProgressInput, buildCard, buildCustomId, copyCard, createBuildFlow, parseBuildCustomId, shareCard, slotRef, targetMember, luckyOptions } from "../src/builds.mjs";
 import { createBattleData } from "../src/battle-data.mjs";
 import { createHandler } from "../src/handler.mjs";
 import { pairChoices, pairListChoices, resolvePairList, resolvePairRef } from "../src/pairs.mjs";
@@ -262,5 +261,24 @@ test("battle data: a PoMaTools link decodes with BattlePlanner's own decoder and
   assert.deepEqual(done.build.gridCellIds, [pair.grid[free].cellId]);
   const check = await data.checkGrid(entry.trackerPairId, done.build.gridCellIds, 5);
   assert.equal(check.valid, true, JSON.stringify(check));
-  assert.ok((await data.luckySkills()).length > 0);
+});
+
+test("battle data: a pair's lucky skills start with its own cookies", { skip: !existsSync(indexFile) && "no public/battle-data" }, async () => {
+  const data = createBattleData();
+  const skills = await data.luckySkills("065|0018|2");
+  assert.deepEqual([skills[0].name, skills[0].cookie], ["Blue’s Sense of Seniority", "gym-battle"]);
+  assert.match(skills[0].description, /sync buff/);
+  assert.deepEqual(await data.luckySkills("no such pair"), []);
+});
+
+test("the lucky skill dropdown fits Discord's 25 options and keeps the saved one", () => {
+  const skills = [{ id: 1, name: "Blue’s Sense of Seniority", cookie: "gym-battle", description: "x".repeat(300) }, ...Array.from({ length: 34 }, (_, i) => ({ id: i + 2, name: `Skill ${i + 2}` }))];
+  const options = luckyOptions(skills, 35);
+  assert.equal(options.length, 25);
+  assert.equal(options[1].label, "Gym Battle cookie: Blue’s Sense of Seniority");
+  assert.equal(options[1].description.length, 100);
+  assert.deepEqual(options.filter((o) => o.default).map((o) => o.value), ["35"]);
+  assert.equal(new Set(options.map((o) => o.value)).size, 25);
+  assert.equal(luckyOptions([], 7).at(-1).label, "Lucky skill 7");
+  assert.deepEqual(luckyOptions(skills, null).filter((o) => o.default).map((o) => o.value), ["none"]);
 });
