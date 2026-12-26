@@ -13,7 +13,7 @@ import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
 import { replayRotation, rotationSteps } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair, PairCatalog } from "../../src/types";
-import { gymGearSet } from "../../shared/gear-sets.mjs";
+import { gearSetProblems, gymGearSet } from "../../shared/gear-sets.mjs";
 import { skip, testKit } from "./engine-test-kit";
 
 const kit = skip ? null : await testKit();
@@ -42,7 +42,7 @@ test("the gym's 30% gives exactly what the chain counts with, and more gear more
   const query = await queryFor(big!), left = (s: GearSplit) => stageWith(kit!, query, s).left.map((e) => Math.round(e.mean));
   assert.deepEqual(gearInUse(big!.attacks), { move: 30, sync: 0 });
   assert.deepEqual(left({ move: 30, sync: 0 }), healthAtEnd(big!.attacks[1]!.session).map((e) => Math.round(e.left!.mean)));
-  const damage = [0, 10, 30, 36].map((move) => dealt(stageWith(kit!, query, { move, sync: 0 }).left));
+  const damage = [0, 10, 30, 36, 45].map((move) => dealt(stageWith(kit!, query, { move, sync: 0 }).left));
   assert.ok(damage.every((d, i) => !i || d > damage[i - 1]!), damage.join());
   assert.ok(dealt(stageWith(kit!, query, { move: 0, sync: 30 }).left) > damage[0]!);
 });
@@ -71,6 +71,18 @@ test("a stage that no gear clears says what is left at best", { skip }, async ()
   assert.deepEqual([sure, half], [{ move: null, sync: null, both: null }, { move: null, sync: null, both: null }]);
   assert.equal(most!.move + most!.sync, MOST_GEAR);
   assert.deepEqual([most!.chance, most!.left.length], [0, 3]);
+});
+
+test("the most gear is a real set: three 5% effects on every piece", { skip }, async () => {
+  const catalog = (await kit!.gearCatalog())!, best = Math.max(...Object.values(catalog.skillGear.effects).filter((e) => e.family !== "damageReduction").map((e) => e.percent));
+  assert.equal(best * 9, MOST_GEAR);
+  const paralyzed = Object.values(catalog.skillGear.effects).find((e) => e.name === "Opp Paralyzed: Moves ↑ 5%")!;
+  const set = gymGearSet(GROUND)!;
+  const slots = Object.fromEntries(Object.entries(set.slots).map(([slot, piece]) => [slot, { ...piece, effectIds: Array(3).fill(paralyzed.passiveSkillId) }])) as typeof set.slots;
+  assert.deepEqual(gearSetProblems({ ...set, slots }), []);
+  assert.deepEqual(kit!.engine.teamGearSetProblems(catalog, slots), []);
+  const { damageEffects } = kit!.engine.resolvePairGear(catalog, slots, big!.attacks[0]!.session.builds[0]!.pair as never, { attackTypeId: GROUND });
+  assert.equal(damageEffects.reduce((sum, e) => sum + e.percent, 0), MOST_GEAR);
 });
 
 test("a split in words", () => {
@@ -106,9 +118,10 @@ test("a player's own levels, builds and gear go through the whole chain", { skip
 
 test("the answer in sentences", () => {
   const none = { move: null, sync: null, both: null };
+  const FIVES = "More than 36% takes 5% effects, which only work on a condition such as a paralyzed or trapped enemy or full HP. This counts as if it is met.";
   assert.deepEqual(gearLines({ sure: { move: 25, sync: null, both: { move: 12, sync: 9 } }, half: { move: 14, sync: 33, both: null }, most: null }),
     ["To surely clear it: 25% moves, or 12% moves and 9% sync moves.", "For an even chance: 14% moves, or 33% sync moves.", "Sync moves gear alone can't surely do it.", "More than 30% takes pieces that rolled the same effect twice."]);
-  assert.deepEqual(gearLines({ sure: none, half: none, most: { move: 36, sync: 0, chance: 0, left: [{ label: "Center", mean: 4_400_000 }] } }), ["No gear is enough: even 36% moves, the most there is, leaves Center 4.4M."]);
-  assert.deepEqual(gearLines({ sure: none, half: { move: 30, sync: null, both: null }, most: { move: 36, sync: 0, chance: 0.89, left: [] } }), ["For an even chance: 30% moves.", "No gear surely clears it: even 36% moves, the most there is, clears it in 89% of cases."]);
+  assert.deepEqual(gearLines({ sure: none, half: none, most: { move: 45, sync: 0, chance: 0, left: [{ label: "Center", mean: 4_400_000 }] } }), ["No gear is enough: even 45% moves, the most there is, leaves Center 4.4M.", FIVES]);
+  assert.deepEqual(gearLines({ sure: none, half: { move: 30, sync: null, both: null }, most: { move: 45, sync: 0, chance: 0.89, left: [] } }), ["For an even chance: 30% moves.", "No gear surely clears it: even 45% moves, the most there is, clears it in 89% of cases.", FIVES]);
   assert.deepEqual(gearLines({ sure: { move: 0, sync: 0, both: null }, half: { move: 0, sync: 0, both: null }, most: null }), ["The stage falls without any gear %."]);
 });

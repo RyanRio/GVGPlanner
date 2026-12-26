@@ -3,7 +3,8 @@
 // (chain-gear-worker.ts).
 //
 // The % works like the gym's default gear (shared/gear-sets.mjs gymGearSet): the same conditions, such as the type's zone, in the same
-// proportions, on the pairs whose theme fits. Every attack has the same gear %, and the Atk and Sp. Atk of the gear it counts with now.
+// proportions, on the pairs whose theme fits. Past 36% real gear needs the 5% effects, whose conditions are others (a paralyzed enemy,
+// full HP); their % still counts here with the default set's conditions, and the answer says so. Every attack has the same gear %, and the Atk and Sp. Atk of the gear it counts with now.
 import type { BattleSession, EngineResolvedGear } from "@battleplanner/engine";
 import { gymGearSet, gymGearTypeId } from "../../shared/gear-sets.mjs";
 import { percent, startAfter, type ChainAttack, type ChainField } from "./attack-chain";
@@ -15,8 +16,10 @@ import type { TicketCount } from "./team-planning";
 
 /** What the gym's default sets have. */
 export const USUAL_GEAR = 30;
-/** Nine effects of at most 4%: more doesn't fit on three pieces with these conditions. */
-export const MOST_GEAR = 36;
+/** Nine effects of 4%, the most a weather, terrain or zone gives. */
+const MOST_FIELD_GEAR = 36;
+/** Nine effects of 5%, the highest in the game: 15% per piece, for moves and sync moves together, because each effect helps only one of them. */
+export const MOST_GEAR = 45;
 /** Steps in which moves ↑ and sync moves ↑ share the gear. */
 const SHARE = 3;
 const SURE = 0.99, HALF = 0.5;
@@ -143,7 +146,9 @@ export function gearLines({ sure, half, most }: ChainGear): string[] {
     const best = `even ${splitText(most)}, the most there is, ${most.chance > 0 ? `clears it in ${percent(most.chance)} of cases` : `leaves ${most.left.map((e) => `${e.label} ${formatDamage(e.mean)}`).join(", ")}`}`;
     lines.push(often || most.chance > 0 ? `No gear surely clears it: ${best}.` : `No gear is enough: ${best}.`);
   }
-  if ([sure.move, sure.sync, half.move, half.sync].some((n) => n !== null && n > USUAL_GEAR)) lines.push(`More than ${USUAL_GEAR}% takes pieces that rolled the same effect twice.`);
+  const highest = Math.max(...[sure, half].flatMap(({ move, sync, both }) => [move ?? 0, sync ?? 0, both ? both.move + both.sync : 0]), most ? most.move + most.sync : 0);
+  if (highest > MOST_FIELD_GEAR) lines.push(`More than ${MOST_FIELD_GEAR}% takes 5% effects, which only work on a condition such as a paralyzed or trapped enemy or full HP. This counts as if it is met.`);
+  else if (highest > USUAL_GEAR) lines.push(`More than ${USUAL_GEAR}% takes pieces that rolled the same effect twice.`);
   return lines;
 }
 
