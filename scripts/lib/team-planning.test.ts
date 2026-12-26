@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import {
-  buildLabel, cheerPairIds, damageProfile, damageValueText, damageValueTitle, fieldTeam, linearEstimates, reportMatchesTeam,
+  buildLabel, cheerPairIds, damageProfile, damageValueText, damageValueTitle, fieldTeam, isOffType, linearEstimates, reportMatchesTeam,
   ruleTags, teamDamage, teamFitsBattle, teamsForLeader, type TeamTemplate,
 } from "../../src/lib/team-planning";
 import { summarizeChallenge } from "../../src/lib/damage-log";
@@ -37,6 +37,12 @@ const member = (id: string, pairs: ReturnType<typeof pair>[]): ImportedMember =>
 const team = (patch: Partial<TeamTemplate>): TeamTemplate => ({
   id: crypto.randomUUID(), name: "T", types: ["Fighting"], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: [{ pairId: "phys", alternates: [] }, { pairId: "sup", alternates: [] }], estimates: {}, notes: "", ...patch,
+});
+
+test("only attack teams without a type are off-type; setup and cheer teams for every type aren't", () => {
+  assert.ok(isOffType(team({ types: [] })));
+  assert.ok(!isOffType(team({ types: ["Fighting"] })));
+  assert.ok(!isOffType(team({ types: [], purpose: "setup" })) && !isOffType(team({ types: [], purpose: "cheer" })));
 });
 
 test("fit is derived from the pairs: damage kind, and super-effective-only needs the leader's weakness type", () => {

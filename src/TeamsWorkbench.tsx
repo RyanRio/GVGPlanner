@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRuleKey } from "./lib/battle-plan";
 import { formatDamage, summarizeChallenge, type RunScore } from "./lib/damage-log";
@@ -12,6 +12,7 @@ import {
   fieldTeam,
   fitReason,
   forAllTypes,
+  isOffType,
   linearEstimates,
   teamDamage,
   teamFitsBattle,
@@ -105,6 +106,11 @@ export function TeamsWorkbench({
   const [templates, setTemplates] = useState<TeamTemplate[]>([]);
   const [typeCatalog, setTypeCatalog] = useState<TypePairEntry[]>([]);
   const [loadError, setLoadError] = useState("");
+  /** Off-type teams fit every leader, so the library leaves them out until asked. */
+  const [showOffType, setShowOffType] = useState(false);
+  /** The circuit of the damage on the team cards: the last one until another is picked, as that shows what a team can reach. */
+  const [pickedCardCircuit, setCardCircuit] = useState<number | null>(null);
+  const cardCircuit = Math.min(pickedCardCircuit ?? plan.circuitCount, plan.circuitCount);
   const [editing, setEditing] = useState<TeamTemplate | null>(null);
   const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
   const [buildRequest, setBuildRequest] = useState<BuildRequest | null>(null);
@@ -214,6 +220,11 @@ export function TeamsWorkbench({
     },
     [templates, challenge, slot],
   );
+  const offTypeCount = leaderTeams.filter(isOffType).length;
+  const libraryTeams = useMemo(() => (showOffType ? leaderTeams : leaderTeams.filter((t) => !isOffType(t))), [leaderTeams, showOffType]);
+  const offTypeToggle = offTypeCount > 0 && (
+    <label className="inline-check off-type-toggle"><input type="checkbox" checked={showOffType} onChange={(e) => setShowOffType(e.target.checked)} />Show off-type teams ({offTypeCount})</label>
+  );
   const leaderRules = useMemo(() => {
     const seen = new Map<string, number[]>();
     for (let c = 1; c <= plan.circuitCount; c++) {
@@ -226,9 +237,9 @@ export function TeamsWorkbench({
   const exported = useMemo(() => {
     try { return buildChallengeExport({ challenge, circuitCount: plan.circuitCount, exportedAt: "", source: "local" }); } catch { return null; }
   }, [challenge, plan.circuitCount]);
-  // The leader's rotations on the team cards, with everyone at full investment on the selected circuit.
+  // The leader's rotations on the team cards, with everyone at full investment on the cards' own circuit.
   const cardRotations = useMemo(() => (step === "teams" && simulations && buildAccess !== NO_BUILDS ? rotationsForLeader(challenge, slot, templates, simulations) : []), [step, challenge, slot, templates, simulations, buildAccess]);
-  const cardDamage = useMaxRuns(useMemo(() => (exported ? maxJobs(cardRotations, { exported, challenge, circuit, access: buildAccess, catalog, cheer: false }) : []), [cardRotations, exported, challenge, circuit, buildAccess, catalog]));
+  const cardDamage = useMaxRuns(useMemo(() => (exported ? maxJobs(cardRotations, { exported, challenge, circuit: cardCircuit, access: buildAccess, catalog, cheer: false }) : []), [cardRotations, exported, challenge, cardCircuit, buildAccess, catalog]));
 
   // Nothing is offered until the builds are known.
   const needBuild = useMemo(() => (buildAccess.memberIds.size ? pairsNeedingBuild(templates, buildAccess.builds).length : 0), [templates, buildAccess]);
@@ -324,7 +335,7 @@ export function TeamsWorkbench({
               canBuild={isAdmin}
               onOpenBuild={openBuild}
               onCancel={() => setEditing(null)}
-              onSave={async (team) => { await save(team); setEditing(null); void addDefaultBuilds([team]); }}
+              onSave={async (team) => { await save(team); if (isOffType(team)) setShowOffType(true); setEditing(null); void addDefaultBuilds([team]); }}
             />
           ) : (
             <>
@@ -335,9 +346,18 @@ export function TeamsWorkbench({
                   <button className="ghost-button" type="button" onClick={() => setEditing(newTeam([leader.weaknessType], "setup"))}>New {leader.weaknessType} setup team</button>
                 </div>
               )}
-              {leaderTeams.length ? (
+              {(offTypeToggle || cardRotations.length > 0) && (
+                <div className="library-options">
+                  {cardRotations.length > 0 && <label className="field"><span>Rotation damage on</span>
+                    <select value={cardCircuit} onChange={(e) => setCardCircuit(Number(e.target.value))}>
+                      {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}</option>)}
+                    </select></label>}
+                  {offTypeToggle}
+                </div>
+              )}
+              {libraryTeams.length ? (
                 <div className="team-grid">
-                  {leaderTeams.map((team) => (
+                  {libraryTeams.map((team) => (
                     <TeamCard
                       key={team.id}
                       team={team}
@@ -358,21 +378,21 @@ export function TeamsWorkbench({
                       onDamageCheck={() => { setDamageMemberId(null); setDamageTeamId(team.id); setStep("damage"); }}
                       onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
                       calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
-                      circuit={circuit}
+                      circuit={cardCircuit}
                       rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.runs[0]!.key, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))), withSetup: e.runs.some((r) => { const run = cardDamage.get(maxKey(e, r)); return Boolean(run && "session" in run && rankedRun(run, r.tickets).setup === "counted"); }) }))}
-                      onRotation={(line) => { setRotationPick({ line, slot }); setStep("rotations"); }}
+                      onRotation={(line) => { onSelectBattle(slot, cardCircuit); setRotationPick({ line, slot }); setStep("rotations"); }}
                     />
                   ))}
                 </div>
               ) : (
-                <p className="empty-state">No teams for {leader.leaderName} yet. Teams for {leader.weaknessType} or all types are reused across GVGs.</p>
+                <p className="empty-state">{offTypeCount > 0 ? `Only off-type teams for ${leader.leaderName} so far.` : `No teams for ${leader.leaderName} yet.`} Teams for {leader.weaknessType} or all types are reused across GVGs.</p>
               )}
             </>
           )}
         </div>
       )}
 
-      {step === "fielding" && <FieldingMatrix teams={leaderTeams} members={members} catalog={catalog} builds={buildAccess} onPlayer={(id) => { setPlayerId(id); setStep("player"); }} />}
+      {step === "fielding" && <FieldingMatrix teams={libraryTeams} offTypeToggle={offTypeToggle} members={members} catalog={catalog} builds={buildAccess} onPlayer={(id) => { setPlayerId(id); setStep("player"); }} />}
 
       {step === "player" && <PlayerTeams templates={templates} members={members} catalog={catalog} challenge={challenge} memberId={playerId ?? buildAccess.mySlug} onMember={setPlayerId} />}
 
@@ -475,7 +495,7 @@ function TeamCard({
   return (
     <article className="team-card">
       <header>
-        {forAllTypes(team) ? <span className="badge muted-badge">{team.purpose === "attack" ? "Off-type" : "All types"}</span>
+        {forAllTypes(team) ? <span className="badge muted-badge">{isOffType(team) ? "Off-type" : "All types"}</span>
           : team.types.length > 1 && <span className="badge muted-badge">{typesLabel(team)}</span>}
         {team.purpose !== "attack" && <span className="purpose-chip setup">{team.purpose}</span>}
         <strong>{team.name}</strong>
@@ -545,16 +565,17 @@ function TeamCard({
   );
 }
 
-function FieldingMatrix({ teams, members, catalog, builds, onPlayer }: {
-  teams: TeamTemplate[]; members: ImportedMember[]; catalog: PairCatalog; builds: BuildAccess; onPlayer: (id: string) => void;
+function FieldingMatrix({ teams, offTypeToggle, members, catalog, builds, onPlayer }: {
+  teams: TeamTemplate[]; offTypeToggle: ReactNode; members: ImportedMember[]; catalog: PairCatalog; builds: BuildAccess; onPlayer: (id: string) => void;
 }) {
   const hasBuild = (memberSlug: string, pairId: string | null) => Boolean(pairId) && builds.builds.some((b) => b.pairId === pairId && b.memberSlug === memberSlug);
   const [showAll, setShowAll] = useState(false);
-  if (!teams.length) return <p className="empty-state">Create teams first; this grid shows who owns each one.</p>;
+  if (!teams.length) return <div className="step-body">{offTypeToggle}<p className="empty-state">{offTypeToggle ? "This leader only has off-type teams so far." : "Create teams first; this grid shows who owns each one."}</p></div>;
   const grid = members.map((m) => ({ m, fits: teams.map((t) => fieldTeam(t, m)) }));
   const rows = showAll ? grid : grid.filter((r) => r.fits.some((f) => f.status !== "none"));
   return (
     <div className="step-body">
+      {offTypeToggle}
       <label className="inline-check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Show members who own none of these teams</label>
       <div className="catalog-table-wrap">
         <table className="catalog-table data-table fielding-table">
