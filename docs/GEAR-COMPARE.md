@@ -32,7 +32,7 @@ The terrain list is the engine's own (`TERRAIN_TYPE_IDS`), so it only offers ter
 
 `gymGearSet` in `shared/gear-sets.mjs` makes two sets for each of the 18 types: 30% moves and 30% sync moves. They are example gear for planning, not anyone's real gear, and are not stored.
 
-- Each piece rolls the type's weather, terrain or zone (4%), "WTZ Change" (3%) and the type's own moves (3%). Three pieces make 30%, the most those effects allow. The type's weather, terrain or zone has to be up: without it only the 9% for the type's own moves is left.
+- Each piece rolls the type's weather, terrain or zone (4%), "WTZ Change" (3%) and the type's own moves (3%). Three pieces make 30%, the most those effects allow when each is on a piece once. The most any gear gives is 45% (15% per piece, nine 5% effects such as "Opp Paralyzed: Moves ↑ 5%"), shared by moves and sync moves. The type's weather, terrain or zone has to be up: without it only the 9% for the type's own moves is left.
 - Fire uses sun, Water rain, Electric, Grass and Psychic their terrain, and every other type its zone (Ice uses Ice Zone, not hail; Rock uses Rock Zone, not a sandstorm).
 - Stats total +100 Atk, Sp. Atk and HP, as in `docs/IDEAL-DAMAGE.md`.
 - The only theme is the type's, so pairs of other types on the team get nothing.
