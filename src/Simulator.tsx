@@ -16,6 +16,7 @@ import { lineOf, type RotationPlace } from "./lib/rotation-list";
 import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
 import { rotationBattle, rotationOf } from "./lib/rotation-compare";
 import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
+import { parameterChoices } from "./lib/battle-parameters";
 import { isChanged, NO_DRAFT, type RotationDraft } from "./lib/rotation-builds";
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
@@ -33,7 +34,7 @@ import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { RotationBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
 import { TeamPreview } from "./TeamPreview";
-import { ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
+import { ParameterOptions, ProtectionList, TeamSetupControls, useTeamSetup, type TeamSetupProps } from "./TeamSetup";
 import { useStepDrag } from "./useStepDrag";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -191,6 +192,18 @@ export default function Simulator(props: TeamSetupProps & {
     if (without) setNotice((own) => [own, `Some moves of ${without === 1 ? "a later attack" : "later attacks"} can't be used any more.`].filter(Boolean).join(" "));
     setChanged(true); setSavedId(null); showRotationInUrl(null);
   }
+  /** Plays every attack again on another circuit's enemies, or with another parameter ("" = the battle's own). */
+  const replayOn = (circuit: number, parameter: string) => void run(async () => {
+    if (!kit || !origin || !exported) return;
+    const list = attacks.map((a) => ({ ...a }));
+    // Rotations from before the setup was saved: worked out from their start on the circuit they were made for.
+    if (!list[0]!.enemySetup) { const { session: s, tickets } = list[0]!; list[0]!.enemySetup = rotationBattle(kit, rotationOf(s, label), { ...fieldOf(origin), opponentCount: s.context.opponentCount, tickets }, null).battle.setup; }
+    for (const a of list) { const { parameter: _, ...rest } = a.enemySetup ?? {}; a.enemySetup = { ...rest, ...(parameter ? { parameter } : {}) }; }
+    const next = await withBuilds(kit, list, 0, NO_DRAFT, fieldOf({ slot: origin.slot, circuit }), gearContext);
+    openAttack(next, at);
+    setOrigin((o) => o && { ...o, circuit }); setName((n) => n.replace(` · C${origin.circuit}`, ` · C${circuit}`));
+    setChanged(true); setSavedId(null); showRotationInUrl(null);
+  });
   const removeAttack = () => void run(() => {
     if (!kit || !origin) return;
     const list = relink(kit, attacks.filter((_, i) => i !== at), at - 1, fieldOf(origin)).attacks;
@@ -266,6 +279,11 @@ export default function Simulator(props: TeamSetupProps & {
     return chain.length ? chain.map((a, i) => (i === at ? open : a)) : [open];
   }, [session, origin, chain, at, details, rows]);
   const field = useMemo(() => (exported && origin && !origin.imported ? fieldIn(exported, origin.slot, origin.circuit) : null), [exported, origin]);
+  const circuits = useMemo(() => (exported && origin ? exported.battles.filter((b) => b.slot === origin.slot && fieldIn(exported, b.slot, b.circuit)).map((b) => b.circuit) : []), [exported, origin?.slot]);
+  const parameters = useMemo(() => parameterChoices(exported?.battles ?? []), [exported]);
+  const centerHp = (circuit: number) => (exported && origin ? fieldIn(exported, origin.slot, circuit)?.center.hp ?? 0 : 0);
+  /** The first circuit whose enemies have more HP. */
+  const tougher = origin && circuits.find((c) => c > origin.circuit && centerHp(c) > centerHp(origin.circuit));
   const gearContext = { teams: props.teams, access: props.access, catalog, leaderType: shared?.attackType ?? leader?.weaknessType ?? "" };
   const buildRuns = useMemo(() => (tab === "builds" && kit ? attacks.map((a) => buildsRun(kit, a, gearContext)) : []), [tab, kit, attacks, props.teams, props.access, catalog, gearContext.leaderType]);
   const outcome = useMemo(() => stageOutcome(attacks.length ? healthAtEnd(attacks.at(-1)!.session) : [], attacks.flatMap((a) => luckOfAttack(a.session))), [attacks]);
@@ -386,11 +404,13 @@ export default function Simulator(props: TeamSetupProps & {
         <div className="rot-title">
           <input aria-label="Rotation name" value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setChanged(true); if (savedId) { setSavedId(null); showRotationInUrl(null); } }} />
           <span>
-            {leader?.leaderName} C{origin.circuit} ·{" "}
+            {leader?.leaderName}{" "}
+            {field && editable ? <select aria-label="Circuit" value={origin.circuit} disabled={busy} onChange={(e) => { if (mayLeave()) replayOn(Number(e.target.value), origin.enemySetup?.parameter ?? ""); }}>{circuits.map((c) => <option key={c} value={c}>C{c}</option>)}</select> : `C${origin.circuit}`} ·{" "}
             <select aria-label="Tickets" value={origin.tickets} onChange={(e) => {
               const tickets = Number(e.target.value) as TicketCount;
               void run(() => { const next = withFaints(kit, kit.engine.changeStartingSyncBuffs(session, startingSyncBuffs(exported?.tickets ?? [], tickets))); update(next, selected); setOrigin({ ...origin, tickets }); if (chain.length) setName(chainName(name, attacks.map((a, i) => (i === at ? tickets : a.tickets)))); });
             }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{count(t, "ticket")}</option>)}</select>
+            {field && editable && <>{" "}· <select aria-label="Parameter" title="The rule this battle has" value={origin.enemySetup?.parameter ?? ""} disabled={busy} onChange={(e) => { if (mayLeave()) replayOn(origin.circuit, e.target.value); }}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></>}
           </span>
         </div>
         <div className="button-row">
@@ -449,7 +469,8 @@ export default function Simulator(props: TeamSetupProps & {
         <div className="rot-editor">
           <div className="rot-next">
             {undecided.map((c) => <FaintChoice key={c.enemyId} call={c} onPick={(down) => decide(steps.length - 1, c.enemyId, down)} />)}
-            {allDown(session) && !undecided.length && <p className="helper">Every enemy is down, so the rotation ends here.</p>}
+            {allDown(session) && !undecided.length && <div className="faint-choice"><p>Every enemy of C{origin.circuit} is down, so no more moves or syncs can be added.</p>
+              {tougher && field && editable && <button type="button" className="ghost-button" disabled={busy} onClick={() => { if (mayLeave()) replayOn(tougher, origin.enemySetup?.parameter ?? ""); }}>Go on at C{tougher}, where they have more HP</button>}</div>}
             {left.some((e) => e.gone > 0) && <p className="helper">Every enemy left may be down already. Add moves until they surely are, or stop here.</p>}
             <MovePicker session={session} kit={kit} label={label} catalog={catalog} busy={busy || undecided.length > 0} onAct={act} onEvent={event} />
           </div>
@@ -655,7 +676,8 @@ function MovePicker({ session, kit, label, catalog, busy, onAct, onEvent }: {
               {session.actions.filter((a) => a.actorPairId === pair.id && kit.engine.hasMove(session.battle, a)).map((a) => {
                 const n = next.get(a)!;
                 const left = a.maximumUses ? state?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses : null;
-                const facts = [a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");
+                const wait = a.kind === "sync" ? session.battle.syncCountdown : 0;
+                const facts = [wait ? `countdown ${wait}` : "", a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");
                 return (
                   <button key={a.id} type="button" className={`rot-move ${a.kind === "sync" ? "sync" : ""}`} disabled={busy || Boolean(n.why)} title={n.why || (n.waited ? `Waits for ${n.waited} more gauge` : "")} onClick={() => onAct(a)}>
                     <span>{a.label}{facts && <small>{facts}</small>}</span>

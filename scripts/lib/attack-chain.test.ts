@@ -16,7 +16,8 @@ import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf } from "../../src/lib/max-runs";
 import { isChain, rotationsForLeader } from "../../src/lib/rotation-list";
 import { rotationRecord } from "../../src/lib/rotation-record";
-import { readRecipe, replayRotation, rewindSession, rotationSteps } from "../../src/lib/rotation-replay";
+import { NO_PARAMETER, parameterChoices, ruleWith } from "../../src/lib/battle-parameters";
+import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { GymChallenge, ImportedPair, PairCatalog } from "../../src/types";
 import { skip, testKit } from "./engine-test-kit";
@@ -135,6 +136,20 @@ test("one attack gets other builds and gear, and the others keep theirs", { skip
   assert.ok(total(geared[0]!) > total(list[0]!));
   assert.deepEqual([geared[0]!.gear?.name, geared[1]!.gear ?? null], ["G", null]);
   assert.deepEqual(startHealth(geared[1]!.session), healthAtEnd(geared[0]!.session));
+});
+
+test("a chosen parameter replaces the battle's own and is kept", { skip }, async () => {
+  const lasting = "Zero damage when not super effective", rule = `Zero special damage; ${lasting}`;
+  assert.deepEqual([ruleWith(rule, undefined), ruleWith(rule, "Zero physical damage"), ruleWith(rule, NO_PARAMETER), ruleWith(null, "Zero physical damage"), ruleWith("No rules", NO_PARAMETER)],
+    [rule, `Zero physical damage; ${lasting}`, lasting, "Zero physical damage", null]);
+  assert.deepEqual([parameterChoices([{ rule: lasting }]).length, parameterChoices([{ rule }])], [3, ["Zero special damage"]]);
+  const context = { teams: [], access: { builds: [], gearSets: [], teamGear: [] } as never, catalog: { byId: new Map() } as unknown as PairCatalog, leaderType: "Ground" };
+  const one = opening!, setup = { parameter: "Zero physical damage" }, list = [attack(one), attack(play(next(one, 1)))].map((a) => ({ ...a, enemySetup: setup }));
+  // The team hits with physical moves.
+  const without = await withBuilds(kit!, list, 0, NO_DRAFT, BIG, context);
+  for (const [i, a] of without.entries()) assert.ok(damageOfAttack(a.session) < damageOfAttack(list[i]!.session) / 2);
+  assert.deepEqual(readRotationStart({ gvgplanner: { enemySetup: setup } })!.enemySetup.parameter, "Zero physical damage");
+  assert.equal(readRotationStart({ gvgplanner: { enemySetup: { parameter: "Something else" } } })!.enemySetup.parameter, undefined);
 });
 
 test("a later attack that can't be read leaves the ones before it", () => {

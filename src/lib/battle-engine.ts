@@ -348,7 +348,7 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
-export const onlyLasting = ({ affected, cheer }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}) });
+export const onlyLasting = ({ affected, cheer, parameter }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}) });
 const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs and conditions the attack before left. Flinching and Move Breaks are over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({

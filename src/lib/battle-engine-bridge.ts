@@ -5,6 +5,7 @@
 // Identity rule: GVGPlanner pair ids are SyncPairsTracker canonical ids. BattlePlanner reads the same
 // ids from SyncPairsTracker (`trackerPairId`); pairs it cannot map are `unmapped:<trainerId>` and are
 // never joined. Display names are never used to match.
+import { ruleWith } from "./battle-parameters";
 import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 
 export interface EnginePairRef {
@@ -165,6 +166,8 @@ export interface EnemySetupState {
   conditions?: readonly string[];
   /** The attack has the cheer of a player who went before: +50% power, added to the other boosts. */
   cheer?: boolean;
+  /** The parameter it is played with instead of the battle's own (battle-parameters.ts). */
+  parameter?: string;
 }
 
 /** What an enemy can still have from an earlier run, as BattlePlanner names it. It keeps only one status condition at a time. */
@@ -360,7 +363,7 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
     setupNotes.push(`${left.join(" and ")} from the start, as entered.`);
   }
   for (const c of conditions) if (!left.includes(c)) setupNotes.push(`${c} was entered but this enemy cannot have it: left out.`);
-  const rule = battle?.rule?.trim();
+  const rule = ruleWith(battle?.rule, setup.parameter)?.trim();
   for (const clause of rule && !/^no rules?$/i.test(rule) ? rule.split(";").map((c) => c.trim()).filter(Boolean) : []) {
     const mapped = mapBattleRule(clause);
     if (!mapped) { unmodelled.push(`rule: ${clause}`); continue; }
