@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SessionBuild, SessionSetup } from "@battleplanner/engine";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
-import { rotationFolders, rotationTypes, type OwnFolder } from "../shared/rotation-folders.mjs";
+import { rotationTypes, type OwnFolder } from "../shared/rotation-folders.mjs";
 import { battleRuleKey } from "./lib/battle-plan";
 import { loadBattleKit, startFrom } from "./lib/battle-engine";
 import { formatDamage } from "./lib/damage-log";
@@ -26,13 +26,14 @@ import { useDeveloperMode } from "./lib/settings";
 import { deleteSimulation, saveSimulation, type SavedSimulation } from "./lib/simulations-data";
 import { damageProfile, gymTeams, teamFitsBattle, teamsForLeader, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import { suggestSetupTeams } from "./lib/setup-effects";
+import { battleFolderName, folderPath, rotationTree, type TreeFolder } from "./lib/rotation-tree";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { GuestBadge } from "./GuestBadge";
 import { parameterName } from "./lib/battle-parameters";
 import { RotationBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
-import { FolderForm, RotationFolderPicker } from "./RotationFolders";
+import { FolderBrowser, FolderForm, RotationFolderPicker } from "./RotationFolders";
 import { RotationReports } from "./RotationReports";
 import { RotationTimeline } from "./RotationTimeline";
 import type { OpenedChain, OpenedRotation } from "./Simulator";
@@ -50,6 +51,10 @@ const skippedSteps = (run: MaxRun) => run.steps.filter((s) => s.status === "skip
 const unneeded = (run: MaxRun) => run.steps.filter((s) => s.over).length;
 const usedActions = (run: MaxRun) => run.played.filter((s, i) => s.kind === "action" && run.steps[i]!.status === "done").length;
 
+/** What was looked at last, which stays when another tab is opened in between. */
+interface View { challengeId: string; leader: number | "all"; tickets: TicketCount | "any"; folderKey: string }
+let lastView: View | null = null;
+
 export default function Rotations({ challenge, exported, circuit, circuitCount, onSelectBattle, slot, templates, typeCatalog, simulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, onEdit, onOpenBuild }: {
   challenge: GymChallenge; exported: ChallengeExport | null; circuit: number; circuitCount: number; slot: number;
   onSelectBattle: (slot: number, circuit: number) => void;
@@ -64,13 +69,15 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
   onEdit: (battle: OpenedRotation | OpenedChain) => void;
   onOpenBuild?: OpenBuild;
 }) {
-  const [leader, setLeader] = useState<number | "all">(pick?.slot ?? "all");
-  const [tickets, setTickets] = useState<TicketCount | "any">("any");
+  const [view] = useState(() => (lastView?.challengeId === challenge.id ? lastView : null));
+  const [leader, setLeader] = useState<number | "all">(view?.leader ?? "all");
+  const [tickets, setTickets] = useState<TicketCount | "any">(view?.tickets ?? "any");
   const [cheer, setCheer] = useState(false);
   /** Every rotation is looked at without the setup run it is made for. */
   const [noSetup, setNoSetup] = useState(false);
   /** "" = all; else a folder's key. */
-  const [folderKey, setFolderKey] = useState("");
+  const [folderKey, setFolderKey] = useState(view?.folderKey ?? "");
+  useEffect(() => { lastView = { challengeId: challenge.id, leader, tickets, folderKey }; }, [challenge.id, leader, tickets, folderKey]);
   const [folderForm, setFolderForm] = useState<"new" | "edit" | null>(null);
   const [open, setOpen] = useState<RotationPlace | null>(pick);
   const [error, setError] = useState("");
@@ -99,9 +106,8 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
 
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
   const types = useMemo(() => rotationTypes(simulations, { weaknessOf: (s) => challenge.leaders.find((l) => l.slotNumber === s)?.weaknessType, typeOf: (id) => catalog.byId.get(id)?.type }), [simulations, challenge, catalog]);
-  const folders = useMemo(() => rotationFolders(types, ownFolders ?? []), [types, ownFolders]);
-  const folder = folders.find((f) => f.key === folderKey) ?? null;
-  const ownFolder = ownFolders?.find((f) => f.id === folderKey) ?? null;
+  const tree = useMemo(() => rotationTree(challenge.name, [...byLeader.values()].flat(), types, ownFolders ?? []), [challenge.name, byLeader, types, ownFolders]);
+  const path = folderPath(tree, folderKey), folder = path.at(-1) ?? null, ownFolder = folder?.own ?? null;
   const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? [])
     .filter((e) => (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, tickets, folder]);
   const openEntry = open ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
@@ -119,23 +125,19 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
   /** A folder for some circuits shows its damage in one of them. */
   const inFolder = (c: number, f: OwnFolder | null = ownFolder) => !f?.firstCircuit || (c >= f.firstCircuit && c <= f.lastCircuit!);
   const allCircuits = Array.from({ length: circuitCount }, (_, i) => i + 1);
-  function openFolder(key: string, f = ownFolders?.find((x) => x.id === key) ?? null) {
-    setFolderKey(key); setFolderForm(null);
+  function openFolder(to: TreeFolder | null) {
+    const f = to?.own ?? null;
+    setFolderKey(to?.key ?? ""); setFolderForm(null);
+    // Not an empty folder because of the leader looked at before.
+    if (to && leader !== "all" && !byLeader.get(leader)?.some((e) => to.rotations.includes(e.id))) setLeader("all");
     const first = allCircuits.find((c) => inFolder(c, f));
     if (!inFolder(circuit, f) && first) onSelectBattle(slot, first);
   }
   /** Folders are the gym's to change. */
   const canFile = ownFolders !== null && !readOnly && guestId === null;
-  const folderNames = folders.map((f) => f.name);
-  const folderOptions = (own: boolean) => folders.filter((f) => f.own === own).map((f) => <option key={f.key} value={f.key}>{f.name}{f.circuits && ` · ${f.circuits}`} ({f.rotations.length})</option>);
+  const folderNames = [battleFolderName(challenge.name), "Any Gym Battle", ...types.values(), ...(ownFolders ?? []).map((f) => f.name)];
   const controls = (
     <div className="damage-controls">
-      {!openEntry && <label className="field"><span>Folder</span>
-        <select value={folder?.key ?? ""} onChange={(e) => openFolder(e.target.value)}>
-          <option value="">All rotations</option>
-          {ownFolders !== null && ownFolders.length > 0 && <optgroup label="The gym's folders">{folderOptions(true)}</optgroup>}
-          <optgroup label="By type">{folderOptions(false)}</optgroup>
-        </select></label>}
       {!openEntry && <label className="field"><span>Leader</span>
         <select value={leader} onChange={(e) => { const next = e.target.value === "all" ? "all" : Number(e.target.value); setLeader(next); if (next !== "all") onSelectBattle(next, circuit); }}>
           <option value="all">All leaders</option>
@@ -154,20 +156,33 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
     </div>
   );
 
+  async function deleteVersions(versions: readonly SavedSimulation[]) {
+    // Oldest first: were it to stop halfway, the newest version is still the one shown.
+    try { for (const sim of [...versions].reverse()) await deleteSimulation(sim.id); } finally { await onChanged(); }
+  }
+  const [deleting, setDeleting] = useState<string | null>(null);
+  /** From the list the whole rotation goes, with all its runs. */
+  async function deleteEntry(entry: RotationEntry) {
+    // The attacks of a chain are one saved rotation.
+    const lines = [...new Map(entry.runs.map((r) => [r.saved.id, r])).values()], versions = lines.flatMap((r) => r.versions);
+    const parts = [...(lines.length > 1 ? [`its ${lines.length} runs`] : []), ...(versions.length > lines.length ? ["older versions"] : [])];
+    if (!window.confirm(`Delete "${entry.name}"${parts.length ? ` with ${parts.join(" and ")}` : ""}${entry.runs[0]!.shared ? " for every Gym Battle" : ""}? This can't be undone.`)) return;
+    setDeleting(entry.id); setError("");
+    try { await deleteVersions(versions); } catch (e) { setError(`"${entry.name}" was not fully deleted: ${message(e)}`); } finally { setDeleting(null); }
+  }
+  const canDelete = (entry: RotationEntry) => !readOnly && (isAdmin || (guestId !== null && entry.runs.every((r) => r.guestId === guestId)));
+
   if (openEntry) {
     const target = leaderOf(openEntry.slot);
     return (
       <div className="step-body rotations">
         {error && <p className="warning" role="alert">{error}</p>}
         <RotationDetail key={openEntry.id} entry={openEntry} startRun={open!.line} result={(r) => madeFor(openEntry, r)} noSetup={noSetup} teams={templates} setupTeams={target ? teamsForLeader(gymTeams(templates), challenge, target.slotNumber) : []} typeCatalog={typeCatalog} leaderName={target?.leaderName ?? ""} leaderType={target?.weaknessType ?? ""} circuit={circuit} controls={controls}
-          folders={canFile && <RotationFolderPicker rotation={openEntry.id} type={types.get(openEntry.id) ?? ""} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
+          folders={canFile && <RotationFolderPicker rotation={openEntry.id} type={`${openEntry.anyLeader ? "Any Gym Battle" : battleFolderName(challenge.name)} › ${types.get(openEntry.id) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
           reports={<RotationReports reports={reports.filter((r) => openEntry.runs.some((run) => run.versions.some((v) => v.id === r.simulationId)))} onDelete={deleteReport} />}
           exported={exported!} challenge={challenge} simulations={simulations} members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} cheer={cheer} onError={setError} onClose={() => { setOpen(null); setError(""); }} onEdit={onEdit} onOpenBuild={onOpenBuild}
           onSaved={async (line) => { await onChanged(); setOpen({ line, slot: openEntry.slot }); }}
-          onDelete={async (versions, whole) => {
-            // Oldest first: were it to stop halfway, the newest version is still the one shown.
-            try { for (const sim of [...versions].reverse()) await deleteSimulation(sim.id); } finally { if (whole) setOpen(null); await onChanged(); }
-          }} />
+          backTo={folder?.name ?? "All rotations"} onDelete={async (versions, whole) => { try { await deleteVersions(versions); } finally { if (whole) setOpen(null); } }} />
       </div>
     );
   }
@@ -177,6 +192,7 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
   return (
     <div className="step-body rotations">
       {error && <p className="warning" role="alert">{error}</p>}
+      <FolderBrowser path={path} folders={folder ? folder.folders : tree} onOpen={openFolder} />
       {controls}
       {canFile && (folderForm ? (
         <FolderForm key={folderForm + folderKey} folder={folderForm === "edit" ? ownFolder : null} taken={folderNames} circuitCount={circuitCount} onClose={() => setFolderForm(null)}
@@ -198,11 +214,12 @@ export default function Rotations({ challenge, exported, circuit, circuitCount, 
       {rows.length ? (
         <ol className="rotation-list">
           {rows.map(({ entry, damage }) => (
-            <li key={`${entry.slot}${entry.id}`}>
+            <li key={`${entry.slot}${entry.id}`} className={canDelete(entry) ? "deletable" : ""}>
               <button type="button" className="rotation-row" onClick={() => setOpen({ line: entry.runs[0]!.key, slot: entry.slot })}>
                 <RotationRow entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} leader={leader === "all" ? `${leaderOf(entry.slot)?.leaderName} · ${leaderOf(entry.slot)?.weaknessType} weak` : ""}
-                  leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={folders.filter((f) => f.own && f !== folder && f.rotations.includes(entry.id)).map((f) => f.name)} />
+                  leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(entry.id)).map((f) => f.name)} />
               </button>
+              {canDelete(entry) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${entry.name}`} onClick={() => void deleteEntry(entry)}>{deleting === entry.id ? "Deleting…" : "Delete"}</button>}
             </li>
           ))}
         </ol>
@@ -314,7 +331,8 @@ function RotationRow({ entry, damage, result, most, leader, leaderType, catalog,
   );
 }
 
-function RotationDetail({ entry, startRun, result, noSetup, teams, setupTeams, typeCatalog, leaderName, leaderType, circuit, controls, folders, reports, exported, challenge, simulations, members, catalog, access, isAdmin, readOnly, guestId, cheer, onError, onClose, onEdit, onOpenBuild, onDelete, onSaved }: {
+function RotationDetail({ entry, startRun, result, noSetup, teams, setupTeams, typeCatalog, leaderName, leaderType, circuit, controls, folders, reports, exported, challenge, simulations, members, catalog, access, isAdmin, readOnly, guestId, cheer, onError, onClose, onEdit, onOpenBuild, onDelete, onSaved, backTo }: {
+  /** The folder it is closed to. */ backTo: string;
   entry: RotationEntry; /** The run to show first. */ startRun: string; result: (run: RotationRunSource) => MaxResult | undefined; /** Starts without the setup. */ noSetup: boolean; teams: TeamTemplate[]; /** The leader's teams. */ setupTeams: TeamTemplate[]; typeCatalog: TypePairEntry[]; leaderName: string; leaderType: string; circuit: number; controls: React.ReactNode; folders: React.ReactNode; reports: React.ReactNode;
   exported: ChallengeExport; challenge: GymChallenge; simulations: SavedSimulation[]; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean; readOnly: boolean; guestId: string | null;
   onError: (text: string) => void; onClose: () => void; onEdit: (battle: OpenedRotation | OpenedChain) => void; onOpenBuild?: OpenBuild; /** Deletes these versions; `whole` = nothing of the rotation is left. */ onDelete: (versions: readonly SavedSimulation[], whole: boolean) => Promise<void>;
@@ -402,7 +420,7 @@ function RotationDetail({ entry, startRun, result, noSetup, teams, setupTeams, t
             if (window.confirm(`Delete the newest version of "${name}"? The one before it comes back.`)) onDelete([saved], false).catch((e) => onError(message(e)));
           }}>Undo last edit</button>}
           {(isAdmin || mine) && <button className="ghost-button danger" type="button" onClick={() => { if (window.confirm(`Delete "${name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared ? " for every leader and Gym Battle" : ""}?`)) onDelete(source.versions, true).catch((e) => onError(message(e))); }}>Delete</button>}
-          <button className="ghost-button" type="button" onClick={() => { if (mayLeave()) onClose(); }}>All rotations</button>
+          <button className="ghost-button" type="button" onClick={() => { if (mayLeave()) onClose(); }}>{backTo === "All rotations" ? backTo : `Back to ${backTo}`}</button>
         </div>
       </header>
       {folders}

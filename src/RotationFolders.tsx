@@ -1,9 +1,25 @@
-// The Rotations tab's folders: the form that makes or changes one, and the folders of an opened rotation.
+// The Rotations tab's folders: the way through them, the form that makes or changes one, and the folders of an opened rotation.
 import { useState } from "react";
 import { folderCircuits, type OwnFolder } from "../shared/rotation-folders.mjs";
+import type { TreeFolder } from "./lib/rotation-tree";
 import { deleteRotationFolder, fileRotation, saveRotationFolder } from "./lib/rotation-folders-data";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
+
+/** Where one is, and the folders to open from there. */
+export function FolderBrowser({ path, folders, onOpen }: { /** From the top; empty = every rotation. */ path: readonly TreeFolder[]; folders: readonly TreeFolder[]; onOpen: (folder: TreeFolder | null) => void }) {
+  const steps: { name: string; folder: TreeFolder | null }[] = [{ name: "All rotations", folder: null }, ...path.map((f) => ({ name: f.name, folder: f }))];
+  return (
+    <div className="folder-browser">
+      <nav aria-label="Folder"><ol>
+        {steps.map(({ name, folder }, i) => <li key={folder?.key ?? ""}>{i === steps.length - 1 ? <strong aria-current="page">{name}</strong> : <button type="button" className="link-button" onClick={() => onOpen(folder)}>{name}</button>}</li>)}
+      </ol></nav>
+      {folders.length > 0 && <ul aria-label="Folders">
+        {folders.map((f) => <li key={f.key}><button type="button" onClick={() => onOpen(f)}><strong>{f.name}</strong><small>{f.circuits && `${f.circuits} · `}{f.rotations.length} rotation{f.rotations.length === 1 ? "" : "s"}</small></button></li>)}
+      </ul>}
+    </div>
+  );
+}
 
 /** A new folder, or a change to `folder`. */
 export function FolderForm({ folder = null, taken, circuitCount, onSaved, onDeleted, onClose }: {
@@ -59,7 +75,7 @@ export function RotationFolderPicker({ rotation, type, folders, taken, circuitCo
     <div className="rotation-folders">
       <div className="chip-row" role="group" aria-label="Folders">
         <span className="chip-label">Folders</span>
-        <span className="badge" title="Every rotation is in the folder of its type">{type}</span>
+        <span className="badge" title="Every rotation is in its type's folder by itself">{type}</span>
         {[...folders].sort((a, b) => a.name.localeCompare(b.name)).map((f) => {
           const on = f.rotations.includes(rotation), circuits = folderCircuits(f);
           return <button key={f.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} disabled={busy !== null} onClick={() => void toggle(f)}>{on ? "✓ " : "+ "}{f.name}{circuits && ` · ${circuits}`}</button>;
