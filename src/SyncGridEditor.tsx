@@ -7,7 +7,7 @@
 // selection (initialSelection is read on mount; give it a `key` to reset it) and reports every change.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  CELL_KIND_LABELS, describeCell, gridState, gridTextMoves, hexLayout, hexPolygon, importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell,
+  CELL_KIND_LABELS, describeCell, gridState, gridTextMoves, hexLayout, hexPolygon, isFreeCell, importPomaToolsForPair, pomaToolsLinkFor, pruneSelection, toggleCell,
   type CellKind, type PomaSlot,
 } from "../shared/sync-grid.mjs";
 import { gridCellLabel, type BattleKit, type EnginePair } from "./lib/battle-engine";
@@ -71,7 +71,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
     try { return pomaToolsLinkFor(pair, selection, { ...linkBuild, moveLevel }); } catch { return ""; }
   }, [pair, selection, linkBuild, moveLevel]);
   const chosen = new Set(selection);
-  const freeOn = pair.grid.filter((c) => c.energyCost === 0 && state.active.has(c.cellId) && !chosen.has(c.cellId)).length;
+  const freeOn = pair.grid.filter((c) => isFreeCell(c) && state.active.has(c.cellId) && !chosen.has(c.cellId)).length;
   const kinds = useMemo(() => [...new Set([...texts.values()].map((t) => t.kind))], [texts]);
 
   function commit(next: number[], message = "") {
@@ -195,8 +195,8 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
   function cellStatus(cellId: number): string {
     const cell = pair.grid.find((c) => c.cellId === cellId)!;
     if (state.problems.has(cellId)) return `Selected, but: ${state.problems.get(cellId)}`;
-    if (chosen.has(cellId)) return cell.energyCost === 0 ? "On (free)" : "Selected";
-    if (cell.energyCost === 0) return state.active.has(cellId) ? "On (free)" : state.whyNot(cellId)!;
+    if (chosen.has(cellId)) return isFreeCell(cell) ? "On (free)" : "Selected";
+    if (isFreeCell(cell)) return state.active.has(cellId) ? "On (free)" : state.whyNot(cellId)!;
     return state.whyNot(cellId) ?? "Can be selected";
   }
   const pct = Math.min(100, (state.energy / state.limit) * 100);
@@ -276,7 +276,7 @@ export default function SyncGridEditor({ kit, pair, initialSelection, moveLevel,
               <p className="sg-meta">{focusCell.energyCost === 0 ? "Free" : `${focusCell.energyCost} energy`} · move level {focusCell.requiredMoveLevel}{orbs(focusCell) ? ` · ${orbs(focusCell)} orbs` : ""}</p>
               <p>{focusText.detail}</p>
               <p className={state.problems.has(focusCell.cellId) ? "warning" : "helper"}>{focusStatus}</p>
-              {!readOnly && focusCell.energyCost > 0 && (
+              {!readOnly && !isFreeCell(focusCell) && (
                 chosen.has(focusCell.cellId)
                   ? <button type="button" className="ghost-button" onClick={() => { const r = toggleCell(pair, selection, moveLevel, focusCell.cellId); if (r.changed) commit(r.selection, r.removed.length > 1 ? `Also removed ${r.removed.length - 1} dependent cell(s).` : ""); }}>Remove</button>
                   : <button type="button" className="primary-button" disabled={!state.addable.has(focusCell.cellId)} onClick={() => { const r = toggleCell(pair, selection, moveLevel, focusCell.cellId); if (r.changed) commit(r.selection); else setNotice(r.reason ?? ""); }}>Select</button>

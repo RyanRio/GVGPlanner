@@ -1,4 +1,4 @@
-export interface GridCell { cellId: number; abilityId: string; energyCost: number; requiredMoveLevel: number; x: number; y: number; z: number; orbCost?: number }
+export interface GridCell { cellId: number; abilityId: string; energyCost: number; requiredMoveLevel: number; x: number; y: number; z: number; orbCost?: number; learnsMoveId?: number }
 export interface GridPair { id: string; displayName?: string; rarity?: number; grid: GridCell[] }
 export interface GridMechanic { kind: string; stat?: string; value?: number; moveId?: number; passiveSkillId?: number }
 export interface GridMove { id: number; name: string }
@@ -7,7 +7,8 @@ export type CellKind = "stat" | "power" | "accuracy" | "passive" | "effect" | "l
 export function gridEnergyLimit(moveLevel: number): number;
 export function hexDistance(a: GridCell, b: GridCell): number;
 export function adjacent(a: GridCell, b: GridCell): boolean;
-export function isFreeCell(cell: GridCell): boolean;
+export function isFreeCell(cell: Pick<GridCell, "energyCost" | "learnsMoveId">): boolean;
+export const LEARNED_MOVES: number;
 export function connectedCells(pair: GridPair, selectedCellIds: Iterable<number>, moveLevel: number): Set<number>;
 export function validateGrid(pair: GridPair, selectedCellIds: readonly number[], moveLevel: number, energyLimit?: number): { valid: boolean; energy: number; errors: string[] };
 export interface GridState {

@@ -16,7 +16,11 @@ export function gridEnergyLimit(moveLevel) {
 
 export const hexDistance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
 export const adjacent = (a, b) => hexDistance(a, b) === 1;
-export const isFreeCell = (cell) => cell.energyCost === 0;
+/** Turns on by itself. A cell that teaches a move costs nothing either, but is a choice: an Academy pair learns only LEARNED_MOVES of them. */
+export const isFreeCell = (cell) => cell.energyCost === 0 && cell.learnsMoveId === undefined;
+/** Most moves a sync grid can teach (BattlePlanner LEARNED_MOVES). */
+export const LEARNED_MOVES = 3;
+const learned = (cells) => cells.filter((cell) => cell.learnsMoveId !== undefined).length;
 /** Why a free cell can't be tapped on or off: it turns on by itself once it is unlocked and connected. */
 const freeCellReason = (cell, moveLevel, on) => (cell.requiredMoveLevel > moveLevel ? `Free, but unlocks at move level ${cell.requiredMoveLevel} (this grid is at ${moveLevel})`
   : on ? "Free cell: on while it is connected" : "Free, but not connected yet: it turns on when you select a cell next to it");
@@ -52,6 +56,7 @@ export function validateGrid(pair, selectedCellIds, moveLevel, energyLimit = gri
   for (const cell of selected) if (cell.requiredMoveLevel > moveLevel) errors.push(`Grid cell ${cell.cellId} requires move level ${cell.requiredMoveLevel}.`);
   const energy = selected.reduce((sum, c) => sum + c.energyCost, 0);
   if (energy > energyLimit) errors.push(`Grid uses ${energy} energy; limit is ${energyLimit}.`);
+  if (learned(selected) > LEARNED_MOVES) errors.push(`Grid teaches ${learned(selected)} moves; limit is ${LEARNED_MOVES}.`);
   const reachable = connectedCells(pair, unique, moveLevel);
   for (const cell of selected) if (cell.requiredMoveLevel <= moveLevel && !reachable.has(cell.cellId)) errors.push(`Grid cell ${cell.cellId} is disconnected from the center.`);
   return { valid: errors.length === 0, energy, errors };
@@ -74,10 +79,12 @@ export function gridState(pair, selectedCellIds, moveLevel) {
     else if (!reachable.has(cell.cellId)) problems.set(cell.cellId, "Not connected to the center");
   }
   const remaining = limit - validation.energy;
+  const learnedNow = learned(pair.grid.filter((c) => selected.has(c.cellId)));
   const addable = new Set(pair.grid.filter((c) => !selected.has(c.cellId) && !isFreeCell(c) && selectReason(c) === null).map((c) => c.cellId));
   function selectReason(cell) {
     if (cell.requiredMoveLevel > moveLevel) return `Unlocks at move level ${cell.requiredMoveLevel}`;
     if (cell.energyCost > remaining) return `Needs ${cell.energyCost} energy; ${Math.max(0, remaining)} left`;
+    if (cell.learnsMoveId !== undefined && learnedNow >= LEARNED_MOVES) return `Only ${LEARNED_MOVES} moves can be learned`;
     if (!on.some((o) => adjacent(cell, o))) return "Not next to an active cell";
     return null;
   }
@@ -122,7 +129,7 @@ export function toggleCell(pair, selectedCellIds, moveLevel, cellId) {
 
 /**
  * Make a selection valid for a move level: drop unknown/duplicate cells, cells above the move level, then the
- * newest cells while over the energy limit, then disconnected cells. Returns { selection, removed }.
+ * newest cells while over the energy limit or the learned moves, then disconnected cells. Returns { selection, removed }.
  */
 export function pruneSelection(pair, selectedCellIds, moveLevel) {
   const byId = new Map(pair.grid.map((c) => [c.cellId, c]));
@@ -130,7 +137,7 @@ export function pruneSelection(pair, selectedCellIds, moveLevel) {
   ids = dropDisconnected(pair, ids, moveLevel);
   const limit = gridEnergyLimit(moveLevel);
   const energy = (list) => list.reduce((s, id) => s + byId.get(id).energyCost, 0);
-  while (energy(ids) > limit) ids = dropDisconnected(pair, ids.slice(0, -1), moveLevel);
+  while (energy(ids) > limit || learned(ids.map((id) => byId.get(id))) > LEARNED_MOVES) ids = dropDisconnected(pair, ids.slice(0, -1), moveLevel);
   return { selection: ids, removed: selectedCellIds.filter((id) => !ids.includes(id)) };
 }
 

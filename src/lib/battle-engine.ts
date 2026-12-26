@@ -30,7 +30,7 @@ export interface EngineIndexPair {
 }
 export interface EngineMove { id: number; name: string; typeId: number; category: string; basePower: number }
 export interface EnginePair extends EngineIndexPair {
-  grid: Array<EngineGridCell & { abilityId: string; energyCost: number; x: number; y: number; z: number }>;
+  grid: Array<EngineGridCell & { abilityId: string; energyCost: number; learnsMoveId?: number; x: number; y: number; z: number }>;
   moves: EngineMove[];
   syncMove: EngineMove | null;
   teamSkills: Array<{ theme: string; themeId: number }>;
