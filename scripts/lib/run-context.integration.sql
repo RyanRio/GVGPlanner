@@ -63,23 +63,31 @@ begin
   if v_row.setup_before is distinct from false or v_row.cheer_pair_id is not null or v_row.rotation_simulation_id is not null or v_row.rotation_text is not null
     or v_row.cheer_member_slug <> v_cheerer then raise exception 'Clearing run context failed: %', to_jsonb(v_row); end if;
 
+  -- The uncertain mark: off by default, kept by a correction without the key.
+  if v_row.uncertain then raise exception 'Report marked uncertain by itself'; end if;
+  if public.record_battle_report(v_challenge, v_report, 4, payload || '{"uncertain":true}') <> 5 then raise exception 'Marking failed'; end if;
+  if public.record_battle_report(v_challenge, v_report, 5, payload || '{"notes":"kept"}') <> 6 then raise exception 'Correction of a marked report failed'; end if;
+  if not (select uncertain from public.gym_battle_reports where id = v_report) then raise exception 'Correction dropped the uncertain mark'; end if;
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || '{"uncertain":"yes"}'); raise exception 'String uncertain accepted';
+  exception when raise_exception then if sqlerrm not like 'Uncertain must%' then raise; end if; end;
+
   -- Validation: nothing is saved when a field is invalid.
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || '{"setupBefore":"yes"}'); raise exception 'String setupBefore accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || '{"setupBefore":"yes"}'); raise exception 'String setupBefore accepted';
   exception when raise_exception then if sqlerrm not like 'Setup before%' then raise; end if; end;
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || '{"cheerMemberId":"zz-nobody"}'); raise exception 'Unknown cheer player accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || '{"cheerMemberId":"zz-nobody"}'); raise exception 'Unknown cheer player accepted';
   exception when raise_exception then if sqlerrm not like 'Cheer player%' then raise; end if; end;
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || '{"cheerPairId":"zz-no-pair"}'); raise exception 'Unknown cheer pair accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || '{"cheerPairId":"zz-no-pair"}'); raise exception 'Unknown cheer pair accepted';
   exception when raise_exception then if sqlerrm <> 'Unknown cheer pair' then raise; end if; end;
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || jsonb_build_object('rotationSimulationId', v_other_sim)); raise exception 'Other leader simulation accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || jsonb_build_object('rotationSimulationId', v_other_sim)); raise exception 'Other leader simulation accepted';
   exception when raise_exception then if sqlerrm not like 'Rotation simulation must%' then raise; end if; end;
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || '{"rotationSimulationId":"not-a-uuid"}'); raise exception 'Bad simulation id accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || '{"rotationSimulationId":"not-a-uuid"}'); raise exception 'Bad simulation id accepted';
   exception when raise_exception then if sqlerrm <> 'Invalid rotation simulation' then raise; end if; end;
-  begin perform public.record_battle_report(v_challenge, v_report, 4, payload || jsonb_build_object('rotationText', repeat('x', 501))); raise exception 'Long rotation accepted';
+  begin perform public.record_battle_report(v_challenge, v_report, 6, payload || jsonb_build_object('rotationText', repeat('x', 501))); raise exception 'Long rotation accepted';
   exception when raise_exception then if sqlerrm not like 'Rotation must%' then raise; end if; end;
-  if (select revision from public.gym_battle_reports where id = v_report) <> 4 then raise exception 'Invalid payload changed the report'; end if;
+  if (select revision from public.gym_battle_reports where id = v_report) <> 6 then raise exception 'Invalid payload changed the report'; end if;
 
   -- A rotation for every Gym Battle fits any challenge and leader.
-  if public.record_battle_report(v_challenge, v_report, 4, payload || jsonb_build_object('rotationSimulationId', v_shared_sim, 'notes', 'shared')) <> 5 then raise exception 'Rotation for every Gym Battle refused'; end if;
+  if public.record_battle_report(v_challenge, v_report, 6, payload || jsonb_build_object('rotationSimulationId', v_shared_sim, 'notes', 'shared')) <> 7 then raise exception 'Rotation for every Gym Battle refused'; end if;
 
   -- Writes stay function-only; the renamed core isn't callable directly.
   begin update public.gym_battle_reports set setup_before = true where id = v_report; raise exception 'Direct update allowed';

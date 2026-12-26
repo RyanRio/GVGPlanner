@@ -16,9 +16,11 @@ export interface ChainReport {
   cleared: boolean;
   hp: Hp;
   updatedAt?: string | null;
+  /** Marked by a person as possibly wrong: shown, but left out of team damage. */
+  uncertain?: boolean;
 }
 export interface Tentative {
-  reason: "unplanned" | "mismatch";
+  reason: "uncertain" | "unplanned" | "mismatch";
   text: string;
 }
 export interface ChainEntry<R extends ChainReport = ChainReport> {
@@ -52,7 +54,7 @@ export const TENTATIVE_TOLERANCE: number;
 export function orderCellReports<R extends ChainReport>(attemptIds: string[], reports: R[], slot: number, circuit: number): R[];
 export function chainDamage<R extends ChainReport>(startHp: Hp, ordered: R[]): ChainEntry<R>[];
 export function scoreDamage(score: { score: number; baseScore: number | null } | null | undefined, fullTotal: number | null, points?: number | null): number | null;
-export function tentativeReason(input: { planned?: boolean; chainTotal?: number | null; scoreTotal?: number | null; fullTotal?: number | null }): Tentative | null;
+export function tentativeReason(input: { uncertain?: boolean; planned?: boolean; chainTotal?: number | null; scoreTotal?: number | null; fullTotal?: number | null }): Tentative | null;
 export function isPlannedReport(report: Pick<ChainReport, "attemptId" | "leaderSlot" | "circuit" | "memberId">, plannedIds: Set<string> | null, opening?: OpeningStep[]): boolean;
 export function markTentative<E extends ChainEntry>(entries: E[], options?: { plannedIds?: Set<string> | null; opening?: OpeningStep[]; scores?: RunScores | null; fullHp?: Hp | null; points?: number | null }): E[];
 export function challengeEntries(data: ChallengeRuns, leaderSlot?: number | null): ChainEntry[];

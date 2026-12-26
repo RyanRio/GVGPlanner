@@ -51,6 +51,7 @@ export function mapBattleWorkspace(data: RawBattleWorkspace, datamineStart: stri
             cheerPairId: r.cheer_pair_id ?? null,
             rotationSimulationId: r.rotation_simulation_id ?? null,
             rotationText: r.rotation_text ?? null,
+            uncertain: r.uncertain ?? false,
           }
         : {}),
     })),
@@ -93,5 +94,6 @@ export interface RawBattleWorkspace {
     cheer_pair_id?: string | null;
     rotation_simulation_id?: string | null;
     rotation_text?: string | null;
+    uncertain?: boolean;
   }[];
 }

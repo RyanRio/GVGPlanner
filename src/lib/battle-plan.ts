@@ -107,6 +107,8 @@ export interface BattleReport {
   /** Rotation used: a saved simulator battle for this leader and/or a short note. */
   rotationSimulationId?: string | null;
   rotationText?: string | null;
+  /** The report may be wrong (wrong team, damage that doesn't fit): it stays, but doesn't count for team damage. */
+  uncertain?: boolean;
 }
 export const emptyBattlePlan = (): BattlePlan => ({
   version: 0,

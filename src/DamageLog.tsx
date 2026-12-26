@@ -167,7 +167,7 @@ export function DamageLog({
                     </td>
                     <td className="num">
                       {t.attempts}
-                      {t.tentative > 0 && <small title="Unplanned, or score and HP disagree: left out of the rates">{t.tentative} tentative</small>}
+                      {t.tentative > 0 && <small title="Unplanned, marked uncertain, or score and HP disagree: left out of the rates">{t.tentative} tentative</small>}
                     </td>
                     <td className="num">{t.tickets}</td>
                     <td className="num">{formatDamage(t.damage)}</td>
@@ -327,7 +327,7 @@ export function DamageLog({
                       </small>
                       {entry.tentative && (
                         <span className="run-tentative" title={`Tentative: ${entry.tentative.text}. Shown, but left out of team damage.`}>
-                          tentative · {entry.tentative.reason === "unplanned" ? "unplanned" : "score ≠ HP"}
+                          tentative · {entry.tentative.reason === "mismatch" ? "score ≠ HP" : entry.tentative.reason}
                         </span>
                       )}
                     </td>

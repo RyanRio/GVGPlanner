@@ -142,7 +142,7 @@ export function createBackend(config) {
       const earlier = [];
       for (const c of past.data) {
         const [reports, cells, scores] = await Promise.all([
-          client.from("gym_battle_reports").select("id,attempt_id,leader_slot,circuit,member_slug,purpose,tickets,team,status,cleared,hp,updated_at")
+          client.from("gym_battle_reports").select("id,attempt_id,leader_slot,circuit,member_slug,purpose,tickets,team,status,cleared,hp,updated_at,uncertain")
             .eq("challenge_id", c.id).in("status", ["completed", "in_progress"]).abortSignal(signal()),
           client.from("gym_battle_plan_cells").select("leader_slot,circuit,attempts").eq("challenge_id", c.id).abortSignal(signal()),
           scoresOf(c.id),
