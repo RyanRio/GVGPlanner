@@ -85,7 +85,7 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
   if (sim.recipe) return Promise.resolve(sim.recipe);
   if (!loaded.has(sim.id)) {
     const load = (async () => {
-      const full = await fetchSimulation(sim.id);
+      const full = await fetchSimulation(sim.id, sim.challengeId);
       if (!full) throw new Error("This rotation was deleted.");
       const [kit, session] = await Promise.all([loadBattleKit(), sessionFromReference(full.reference)]);
       const setup = readRotationStart(full.reference)?.enemySetup

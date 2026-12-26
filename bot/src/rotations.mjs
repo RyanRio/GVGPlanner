@@ -1,5 +1,6 @@
 // /rotation: a menu of the gym's folders of saved rotations, then of the rotations in the one picked. Picking one shows it as text, only to whoever picked it, and a button posts it in the
 // channel. "Takes too long" records how long a move or the whole rotation really takes, for a time model later. The text is the site's own ("Copy as text", src/lib/rotation-text.ts), written in a worker thread (rotation-worker.mjs).
+import { nameWithGuest } from "../../shared/guest-tag.mjs";
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, SlashCommandBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import { rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
@@ -43,7 +44,7 @@ export function rotationEntries(saved, leaders = []) {
     const shared = sharedOf(versions), newest = versions[0], leader = leaders.find((l) => l.slot === newest.leaderSlot);
     const id = rotationId(line, shared);
     const entry = entries.get(id) ?? {
-      id, name: shared?.chain ?? (newest.name || "Untitled"), slot: shared ? 0 : newest.leaderSlot ?? 0, runs: [], ids: new Set(),
+      id, name: nameWithGuest({ name: shared?.chain ?? (newest.name || "Untitled"), guestName: versions.find((v) => v.guestName)?.guestName }), slot: shared ? 0 : newest.leaderSlot ?? 0, runs: [], ids: new Set(),
       target: !shared ? leader?.name ?? `Leader ${newest.leaderSlot}` : shared.leaderType === "any" ? "Any leader" : `${shared.leaderType}-weak leaders`,
     };
     versions.forEach((v) => entry.ids.add(v.id));

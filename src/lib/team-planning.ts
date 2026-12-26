@@ -42,6 +42,8 @@ export interface TeamTemplate {
   notes: string;
   /** The gym's default gear for the team (shared/gear-sets.mjs teamGymGear). Unset = moves, or a database without the column. */
   defaultGear?: "moves" | "sync";
+  /** The name a guest typed who made it; unset = the gym's own. */
+  guestName?: string;
   updatedAt?: string;
 }
 
@@ -150,6 +152,9 @@ export function fitReason(team: Pick<TeamTemplate, "types" | "purpose">, profile
 }
 
 /** Teams usable against one leader: teams for its weakness type or all types, and teams pinned to it. */
+/** Without what guests made: automatic suggestions only count on the gym's own teams. */
+export const gymTeams = (teams: readonly TeamTemplate[]) => teams.filter((t) => !t.guestName);
+
 export function teamsForLeader(templates: TeamTemplate[], challenge: GymChallenge, slot: number) {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   if (!leader) return [];

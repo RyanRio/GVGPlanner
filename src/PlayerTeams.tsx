@@ -1,4 +1,5 @@
 // One player's saved teams, coloured by how far their pairs are built (rules: lib/player-teams.ts).
+import { GuestBadge } from "./GuestName";
 import { useMemo, useState } from "react";
 import { shortLabel } from "./lib/pair-label";
 import { groupByType, INVESTMENT_TIERS, playerTeams, tierLabels, type InvestmentTier, type PairInvestment, type PlayerTeam } from "./lib/player-teams";
@@ -84,7 +85,7 @@ function TeamRow({ entry, catalog }: { entry: PlayerTeam; catalog: PairCatalog }
   return (
     <li className={`player-team tier-${key}`}>
       <header>
-        <strong>{team.name}</strong>
+        <strong>{team.name}</strong><GuestBadge name={team.guestName} />
         {team.purpose !== "attack" && <span className="purpose-chip setup">{team.purpose}</span>}
         <span className={`tier-badge tier-${key}`} title={meanings[key]}>{labels[key]}</span>
       </header>

@@ -1,6 +1,6 @@
 // The simulator: build a rotation move by move on BattlePlanner's pure session module, save it for the gym, and see what each
 // player's investment, builds and gear make of it (RotationCompare). Every step can be changed afterwards: the whole rotation is
-// then played again (lib/rotation-replay.ts). Saving is for gym members, turning one into a team's calculated estimate is
+// then played again (lib/rotation-replay.ts). Guests save under the name they typed, turning one into a team's calculated estimate is
 // admin-only and preview-first. How the numbers were worked out shows in developer mode only.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
@@ -17,6 +17,8 @@ import { luckText, readRecipe, readRotationStart, replayRotation, rewindSession,
 import { followRows, moveStep, nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import { useDeveloperMode } from "./lib/settings";
+import { sameGuest } from "../shared/guest-tag.mjs";
+import { useGuestName } from "./lib/guest-name";
 import { copyName, enemiesDealt, rotationRecord, rotationReference, type RotationOrigin } from "./lib/rotation-record";
 import { estimateChange, simulationUnitDamage } from "./lib/simulation-estimates";
 import { DamageFigure } from "./DamageFigure";
@@ -48,6 +50,8 @@ export interface OpenedRotation { session: BattleSession; kit: BattleKit; origin
   line: string | null;
   /** Set when it is the gym's for every Gym Battle, which saving keeps. */
   shared: SharedRotation | null;
+  /** The guest who made it. */
+  guestName: string | null;
   /** Nobody has tried it in game. */
   found: boolean }
 
@@ -77,6 +81,10 @@ export default function Simulator(props: TeamSetupProps & {
   /** The rotation this one was opened from, which saving updates. */
   const [line, setLine] = useState<string | null>(null);
   const [shared, setShared] = useState<SharedRotation | null>(null);
+  const [madeBy, setMadeBy] = useState<string | null>(null);
+  const me = useGuestName();
+  /** Guests only save over what they made themselves. */
+  const canReplace = !props.isGuest || line === null || sameGuest(madeBy, me);
   const [openedName, setOpenedName] = useState("");
   const [found, setFound] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -106,8 +114,8 @@ export default function Simulator(props: TeamSetupProps & {
     return again.steps.some((s) => s.status === "skipped" && !s.over) ? saved : again.session;
   }
   /** Show a battle; `id` = the saved rotation it is. */
-  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; found: boolean }) {
-    setLine(next.line); setShared(next.shared ?? null); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
+  function show(next: { session: BattleSession; kit: BattleKit; origin: Origin; details: Details | null; name: string; id: string | null; rows: number[] | null; line: string | null; shared?: SharedRotation | null; guestName?: string | null; found: boolean }) {
+    setLine(next.line); setShared(next.shared ?? null); setMadeBy(next.guestName ?? null); setOpenedName(next.name); setFound(next.found); setChanged(false); setRows(next.rows); setKit(next.kit); setSession(next.session); setOrigin(next.origin); setDetails(next.details); setName(next.name);
     setSavedId(next.id); showRotationInUrl(next.id); setSelected(null); setEstimatePlan(null); setNotice(""); setTab("moves");
   }
   /** `own` = the rows it has now; left out: they stay, and a new last step goes where the rule puts it. */
@@ -132,14 +140,14 @@ export default function Simulator(props: TeamSetupProps & {
   }
   async function openSaved(id: string) {
     await run(async () => {
-      const sim = await fetchSimulation(id);
-      if (!sim) throw new Error("This rotation was deleted, or your account can't open saved rotations.");
+      const sim = await fetchSimulation(id, challenge.id);
+      if (!sim) throw new Error("This rotation was deleted, or belongs to another Gym Battle.");
       if (sim.challengeId !== null && sim.challengeId !== challenge.id) throw new Error("This rotation belongs to another Gym Battle.");
       const slot = sim.leaderSlot ?? props.slot;
-      // One that was entered without a battle only has its steps, which the Rotations tab plays.
-      if (sim.recipe?.shared && !(sim.reference as { initial?: unknown }).initial) { props.onRotations({ line: lineOf(sim), slot }); return; }
+      // One without its battle (a guest's, or entered by hand) only has its steps, which the Rotations tab plays.
+      if (sim.recipe && !(sim.reference as { initial?: unknown }).initial) { props.onRotations({ line: lineOf(sim), slot }); return; }
       const [s, k] = await Promise.all([sessionFromReference(sim.reference), loadBattleKit()]);
-      show({ session: withFaints(k, s), kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, found: sim.recipe?.found ?? false, name: sim.name,
+      show({ session: withFaints(k, s), kit: k, details: null, id: sim.id, rows: savedRows(sim.reference), line: lineOf(sim), shared: sim.recipe?.shared, guestName: sim.guestName, found: sim.recipe?.found ?? false, name: sim.name,
         origin: { slot, circuit: sim.circuit, teamId: sim.teamId, tickets: sim.tickets, memberId: sim.memberId, imported: false, enemySetup: readRotationStart(sim.reference)?.enemySetup ?? null } });
     });
   }
@@ -293,10 +301,10 @@ export default function Simulator(props: TeamSetupProps & {
           </span>
         </div>
         <div className="button-row">
-          {!props.isGuest && (savedId
+          {savedId
             ? <button className="primary-button" type="button" disabled={busy} onClick={() => void copyLink(savedId)}>{copied ? "Link copied" : "Copy link"}</button>
-            : <button className="primary-button" type="button" disabled={busy || !session.history.length || (line !== null && !changed)} onClick={() => void save(false)}>Save</button>)}
-          {!props.isGuest && line && <button className="ghost-button" type="button" disabled={busy || !session.history.length} onClick={() => void save(true)}>Save as copy</button>}
+            : canReplace && <button className="primary-button" type="button" disabled={busy || !session.history.length || (line !== null && !changed)} onClick={() => void save(false)}>Save</button>}
+          {line && <button className={canReplace ? "ghost-button" : "primary-button"} type="button" disabled={busy || !session.history.length} onClick={() => void save(true)}>Save as copy</button>}
           {developer && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
           <button className="ghost-button" type="button" onClick={() => {
             if (session.history.length && !savedId && (changed || !line) && !window.confirm("Close this rotation without saving it?")) return;
@@ -305,7 +313,8 @@ export default function Simulator(props: TeamSetupProps & {
           }}>Close</button>
         </div>
       </header>
-      {!props.isGuest && line && changed && <p className="helper">Save updates "{openedName}" for the whole gym{shared ? ", under every leader" : ""}. Save as copy leaves it as it is.</p>}
+      {line && changed && !canReplace && <p className="helper">Guests can't change "{openedName}", so save your changes as a copy.</p>}
+      {line && changed && canReplace && <p className="helper">Save updates "{openedName}" for the whole gym{shared ? ", under every leader" : ""}. Save as copy leaves it as it is.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
 
       {notice && <p className="helper" role="status">{notice}</p>}

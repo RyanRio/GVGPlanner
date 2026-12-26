@@ -23,7 +23,7 @@ const challenge = { id: "c", leaders: [{ slotNumber: 1, leaderName: "A", weaknes
 const team = (id: string, pairs: string[], extra: Partial<TeamTemplate> = {}): TeamTemplate => ({ id, name: id, types: ["Grass"], challengeId: null, leaderSlot: null, purpose: "attack",
   slots: pairs.map((pairId) => ({ pairId, alternates: [] })) as TeamTemplate["slots"], estimates: {}, notes: "", ...extra });
 const saved = (extra: Partial<SavedSimulation>): SavedSimulation => ({ id: "s", challengeId: "c", leaderSlot: 1, circuit: 4, teamId: null, memberId: null, pairIds: [BALL_GUY, KIERAN, RED], tickets: 1,
-  name: "Mine", perEnemy: [], totalMax: 1, battlePlannerCommit: null, dataVersion: "", createdBy: "", createdAt: "", recipe: null, ...extra });
+  name: "Mine", perEnemy: [], totalMax: 1, battlePlannerCommit: null, dataVersion: "", guestName: null, createdBy: "", createdAt: "", recipe: null, ...extra });
 const starters = starterRotations();
 const listed = (slot: number, own: SavedSimulation[] = [], teams: TeamTemplate[] = []) => rotationsForLeader(challenge, slot, teams, [...starters, ...own]);
 const enemy = (mean: number, maxHp: number | null, extra: Partial<EnemyFigure> = {}): EnemyFigure => ({ label: "", mean, full: mean, min: mean, p25: mean, maxHp, ...extra });
@@ -232,4 +232,13 @@ test("a 5/5 rotation keeps its own grid; a lower one takes the gym's", { skip },
   // Without a grid it only sets the lucky skill.
   const lucky = (await build(access, { ...own, gridCellIds: [], luckySkillId: 9 }))!;
   assert.deepEqual([lucky.gridCellIds, lucky.luckySkillId], [[1, 2], 9]);
+});
+
+test("a guest's rotation keeps its tag, and a guest's team leaves the gym's rotations alone", () => {
+  const recipe = { enemySetup: {}, steps: [], builds: [], found: false, line: "saved:g" };
+  const own = listed(1, [saved({ id: "g", guestName: "Bob", createdAt: "2026-01-01" }), saved({ id: "h", createdAt: "2026-01-02", recipe })]).at(-1)!;
+  assert.deepEqual([own.runs[0]!.saved.id, own.runs[0]!.guestName], ["h", "Bob"]);
+  const pairs = [KIERAN, BALL_GUY, RED], conga = (teams: TeamTemplate[]) => listed(1, [], teams).find((e) => e.name === "Grass conga")!.runs[0]!;
+  assert.equal(conga([team("guest", pairs, { guestName: "Bob" })]).team, null);
+  assert.equal(conga([team("guest", pairs, { guestName: "Bob" }), team("gym", pairs)]).team?.id, "gym");
 });

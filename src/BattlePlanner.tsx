@@ -48,7 +48,7 @@ import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
 import { Outlook } from "./Outlook";
 import { TeamsWorkbench } from "./TeamsWorkbench";
-import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, type EarlierDamage, type TeamTemplate } from "./lib/team-planning";
+import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, gymTeams, type EarlierDamage, type TeamTemplate } from "./lib/team-planning";
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { fetchEarlierDamage } from "./lib/damage-history-data";
 import { clearChecker, clearLabel } from "./lib/clear-check";
@@ -178,7 +178,8 @@ export default function BattlePlanner({
     // planner is shown again, since teams may have been added in another tab (e.g. Setup & cheer teams).
     if (!visible) return;
     Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()])
-      .then(([teams, typeCatalog]) => setTeamLibrary({ teams, typeCatalog }))
+      // A plan is made with the gym's own teams. A guest's team counts once an admin duplicates it.
+      .then(([teams, typeCatalog]) => setTeamLibrary({ teams: gymTeams(teams), typeCatalog }))
       .catch(() => {})
       .finally(() => setTeamsReady(true));
     // Simulated damage is only mentioned next to teams with no other figure; optional.
@@ -196,7 +197,7 @@ export default function BattlePlanner({
     if (isGuest) {
       await onGuestRefresh?.();
       const [teams, typeCatalog] = await Promise.all([fetchTeamTemplates(), fetchTypePairCatalog()]);
-      setTeamLibrary({ teams, typeCatalog });
+      setTeamLibrary({ teams: gymTeams(teams), typeCatalog });
     }
     await load();
   }

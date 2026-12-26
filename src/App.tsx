@@ -3,6 +3,8 @@ import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { toolFromUrl } from "./lib/tool-link";
 import { TypePairCatalog } from "./TypePairCatalog";
+import { GuestNameDialog } from "./GuestName";
+import { updateSettings, useSettings } from "./lib/settings";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
@@ -10,7 +12,7 @@ import { GauntletPlanner } from "./GauntletPlanner";
 import { NO_ROSTER_EDITS, RosterEditor, type RosterEdits } from "./RosterEditor";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
-import { FormEvent, lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
@@ -157,6 +159,11 @@ function buildWorkbookManualAssignments(members: ImportedMember[], manualAssignm
 function App() {
   const [typeEntries, setTypeEntries] = useState<TypePairEntry[]>([]);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
+  /** The signed-in account is an admin's, also while it views as a guest. */
+  const [isAdminLogin, setIsAdminLogin] = useState(false);
+  const { viewAsGuest } = useSettings();
+  /** Why the guest view didn't load, shown once the admin view is back. */
+  const guestViewError = useRef("");
   const [catalog, setCatalog] = useState<PairCatalog | null>(null);
   const [members, setMembers] = useState<ImportedMember[]>([]);
   const [rosterEdits, setRosterEdits] = useState<RosterEdits>(NO_ROSTER_EDITS);
@@ -247,15 +254,28 @@ function App() {
     setError("");
 
     try {
-      const currentProfile = await fetchCurrentProfile();
-      if (!currentProfile) {
+      const ownProfile = await fetchCurrentProfile();
+      if (!ownProfile) {
         await signOut();
         setError("Ask a gym officer to link your Discord account to your roster entry, then sign in again.");
         return;
       }
 
+      setIsAdminLogin(ownProfile.appRole === "admin");
+      const asGuest = ownProfile.appRole === "admin" && viewAsGuest;
+      const currentProfile: typeof ownProfile = asGuest ? { ...ownProfile, appRole: "guest" } : ownProfile;
+
       // Guests can't query the gym tables; load their anonymised copy before anything reads it.
-      if (currentProfile.appRole === "guest") await loadGuestSnapshot();
+      if (currentProfile.appRole === "guest") {
+        try { await loadGuestSnapshot(); } catch (guestError) {
+          // An admin must not be locked out by a guest view that doesn't load; the effect below then loads the admin view.
+          if (asGuest) {
+            guestViewError.current = `The guest view didn't load: ${guestError instanceof Error ? guestError.message : String(guestError)}`;
+            updateSettings({ viewAsGuest: false });
+          }
+          throw guestError;
+        }
+      }
       else clearGuestSnapshot();
 
       const catalogRequest = fetchCatalog();
@@ -301,12 +321,22 @@ function App() {
       const rosterStatus = currentMembers.length ? `Loaded ${currentMembers.length} saved rosters` : "No saved rosters yet";
       const challengeStatus = nextCurrentChallenge ? `Current challenge: ${nextCurrentChallenge.name}` : "No current challenge selected";
       setStatus(`${rosterStatus} | ${challengeStatus}`);
+      if (guestViewError.current) setError(guestViewError.current);
+      guestViewError.current = "";
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load app data.");
     } finally {
       setIsBooting(false);
     }
   }
+
+  // Switching the view replaces everything that was loaded.
+  const loadedAsGuest = useRef(viewAsGuest);
+  useEffect(() => {
+    if (loadedAsGuest.current === viewAsGuest) return;
+    loadedAsGuest.current = viewAsGuest;
+    if (isAdminLogin) void loadAppData({ showBootScreen: true });
+  }, [viewAsGuest, isAdminLogin]);
 
   async function reloadMembers() {
     if (!catalog) return;
@@ -608,6 +638,7 @@ function App() {
 
   return (
     <div className="shell">
+      {isGuest && <GuestNameDialog />}
       <main className="layout">
         <section className="panel compact-panel">
           <div className="panel-header compact-header">
@@ -617,7 +648,7 @@ function App() {
             </div>
             <div className="header-actions">
               <span className={`status-pill ${error ? "error" : "ready"}`}>{error || status}</span>
-              <SettingsButton />
+              <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
             </div>
           </div>
 
@@ -625,6 +656,10 @@ function App() {
             if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
+          {isGuest && isAdminLogin && (
+            <p className="guest-view-bar" role="status">You're viewing the site as a guest.
+              <button type="button" className="ghost-button" disabled={planningDirty} onClick={() => updateSettings({ viewAsGuest: false })}>Back to admin view</button></p>
+          )}
           <div className="tab-row planning-navigation">
             {battleViews.map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
@@ -665,7 +700,7 @@ function App() {
 
           {activeView === "roster" ? (
             <div className="import-card">
-              {isGuest && <p className="helper">Guest view: read-only, with member names and discussion hidden.</p>}
+              {isGuest && <p className="helper">Guest view: member names and discussion are hidden. You can make teams and rotations under your own name; everything else is read-only.</p>}
               <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
                 Sign out
               </button>

@@ -5,8 +5,10 @@ import { useSyncExternalStore } from "react";
 export interface Settings {
   /** Show how numbers were worked out: assumptions, calculation steps, data versions, imports and exports. */
   developerMode: boolean;
+  /** Admins only: the site as someone with the guest login sees it. */
+  viewAsGuest: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { developerMode: false };
+export const DEFAULT_SETTINGS: Settings = { developerMode: false, viewAsGuest: false };
 const KEY = "gvg-settings";
 
 /** Stored text as settings; anything missing or of the wrong type takes its default. */

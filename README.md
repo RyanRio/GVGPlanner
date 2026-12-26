@@ -189,9 +189,15 @@ The Vite development server supports local test accounts.
 
 ## Guest access
 
-A guest signs in with email and password through **Guest sign-in** on the login page, or by opening `/guest`. Guests are read-only. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams and presets get generic names. Boss names, the challenge name and game data are shown as they are.
+A guest signs in with email and password through **Guest sign-in** on the login page, or by opening `/guest`. Guests can make teams and rotations; everything else is read-only. Members appear as "Gym Member J" (as many letters as it takes to tell them apart, never the whole name), discussion and live presence are hidden, notes are blank, and teams, presets and rotations of one Gym Battle get generic names. Boss names, the challenge name and game data are shown as they are.
 
 The database enforces this: guests can't query gym tables and read only `read_guest_snapshot()`, which copies listed fields. A new field the guest view needs has to be added there.
+
+The login is shared, so before their first change guests type a name (kept in their browser). It is stored as `guest_name` on the team or rotation, and everyone sees it as a "Guest …" tag, also in the bot. Nobody checks the name. Guests change and delete only what was made under the name they typed, and save a copy of anything else. Their writes go through `save_guest_team`, `delete_guest_team`, `save_guest_rotation` and `delete_guest_rotation`; the tables stay closed to them. Battle Plan's pickers and suggestions leave guest teams out until an admin duplicates one, which makes it the gym's. Rotations are read through `read_guest_rotations()`.
+
+Admins can look at the site as a guest with **Settings › View as guest**. What they save that way is real and gets a guest tag.
+
+Apply `20261226160000_guest_edits.sql` before deploying the site. The bot shows the tags after a restart. SQL test: `scripts/lib/guest-edits.integration.sql` (rolled back).
 
 To set up the hosted guest account:
 

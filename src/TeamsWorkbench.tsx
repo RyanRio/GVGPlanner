@@ -12,6 +12,7 @@ import {
   fieldTeam,
   fitReason,
   forAllTypes,
+  gymTeams,
   linearEstimates,
   teamDamage,
   teamFitsBattle,
@@ -30,6 +31,9 @@ import type { OwnFolder } from "../shared/rotation-folders.mjs";
 import { fetchRotationFolders } from "./lib/rotation-folders-data";
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
+import { useGuestName } from "./lib/guest-name";
+import { sameGuest } from "../shared/guest-tag.mjs";
+import { GuestBadge, GuestNameBar } from "./GuestName";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import { extraRoleLabels, extraRolesOf, isGeneralistSection, type TypePairEntry } from "./lib/type-pair-catalog";
 import { damageLabels } from "./lib/important-pairs";
@@ -108,8 +112,12 @@ export function TeamsWorkbench({
   const [editing, setEditing] = useState<TeamTemplate | null>(null);
   const [buildAccess, setBuildAccess] = useState<BuildAccess>(NO_BUILDS);
   const [buildRequest, setBuildRequest] = useState<BuildRequest | null>(null);
-  // Guests can't read builds, so nothing offers them the build window.
+  // Guests can't save builds, so nothing offers them the build window.
   const isGuest = guestSnapshot() !== null;
+  const me = useGuestName();
+  const canMakeTeams = isAdmin || isGuest;
+  /** Guests change what was made under their name. */
+  const canChange = (team: TeamTemplate) => isAdmin || (isGuest && sameGuest(team.guestName, me));
   const openBuild: OpenBuild | undefined = isGuest ? undefined : setBuildRequest;
   /** The player looked up in Player's teams; until one is picked, the signed-in member. */
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -231,7 +239,7 @@ export function TeamsWorkbench({
   const cardDamage = useMaxRuns(useMemo(() => (exported ? maxJobs(cardRotations, { exported, challenge, circuit, access: buildAccess, catalog, cheer: false }) : []), [cardRotations, exported, challenge, circuit, buildAccess, catalog]));
 
   // Nothing is offered until the builds are known.
-  const needBuild = useMemo(() => (buildAccess.memberIds.size ? pairsNeedingBuild(templates, buildAccess.builds).length : 0), [templates, buildAccess]);
+  const needBuild = useMemo(() => (buildAccess.memberIds.size ? pairsNeedingBuild(gymTeams(templates), buildAccess.builds).length : 0), [templates, buildAccess]);
 
   const setupProps = {
     circuit, onCircuit: (next: number) => onSelectBattle(slot, next), circuitCount: plan.circuitCount, typeCatalog, onBuildsChanged: reloadBuilds, onRosterChanged,
@@ -267,12 +275,13 @@ export function TeamsWorkbench({
           </div>
         ))}
       </nav>
+      {isGuest && (step === "teams" || step === "rotations" || step === "simulator") && <GuestNameBar />}
       {loadError && <p className="warning">{loadError}</p>}
       {defaultBuilds.text && <p className={defaultBuilds.busy ? "helper" : "warning"} role="status">{defaultBuilds.text}</p>}
       {isAdmin && needBuild > 0 && !defaultBuilds.busy && (step === "teams" || step === "builds") && !editing && (
         <p className="helper default-builds-offer">
           {needBuild} {needBuild === 1 ? "pair" : "pairs"} in saved teams {needBuild === 1 ? "has" : "have"} no gym build with a sync grid.
-          {" "}<button type="button" className="ghost-button" onClick={() => void addDefaultBuilds(templates)}>Add default builds</button>
+          {" "}<button type="button" className="ghost-button" onClick={() => void addDefaultBuilds(gymTeams(templates))}>Add default builds</button>
         </p>
       )}
 
@@ -328,7 +337,7 @@ export function TeamsWorkbench({
             />
           ) : (
             <>
-              {isAdmin && (
+              {canMakeTeams && (
                 <div className="button-row">
                   <button className="primary-button" type="button" onClick={() => setEditing(newTeam([leader.weaknessType]))}>New {leader.weaknessType} team</button>
                   <button className="ghost-button" type="button" onClick={() => setEditing(newTeam([]))}>New off-type team</button>
@@ -349,10 +358,12 @@ export function TeamsWorkbench({
                       members={members}
                       values={teamDamage(team, cells, earlier)}
                       isAdmin={isAdmin}
+                      canChange={canChange(team)}
+                      canCopy={canMakeTeams}
                       builds={buildAccess.builds}
                       onOpenBuild={openBuild}
                       onEdit={() => setEditing(team)}
-                      onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
+                      onDuplicate={() => setEditing({ ...team, id: crypto.randomUUID(), guestName: undefined, name: `${team.name} (copy)`.slice(0, 80), slots: team.slots.map((s) => ({ ...s })) })}
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
                       onSaveEstimates={(estimates) => save({ ...team, estimates })}
                       onDamageCheck={() => { setDamageMemberId(null); setDamageTeamId(team.id); setStep("damage"); }}
@@ -393,7 +404,7 @@ export function TeamsWorkbench({
 
       {step === "rotations" && (
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
-          {isGuest || simulations === null ? <p className="empty-state">{isGuest ? "Guests can't see rotations." : "Loading rotations…"}</p> : (
+          {simulations === null ? <p className="empty-state">Loading rotations…</p> : (
             <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
               simulations={simulations} members={members} catalog={catalog} access={buildAccess} isAdmin={isAdmin} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               onEdit={(battle) => { onSelectBattle(battle.origin.slot, battle.origin.circuit); setDamageTeamId(battle.origin.teamId); setOpenedBattle(battle); setStep("simulator"); }} />
@@ -437,7 +448,7 @@ export function TeamsWorkbench({
 }
 
 function TeamCard({
-  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, builds, onOpenBuild, onEdit, onDuplicate, onDelete, onSaveEstimates, onDamageCheck, onSimulate, calculated, circuit, rotations, onRotation,
+  team, challenge, slot, leaderRules, catalog, typeCatalog, members, values, isAdmin, canChange, canCopy, builds, onOpenBuild, onEdit, onDuplicate, onDelete, onSaveEstimates, onDamageCheck, onSimulate, calculated, circuit, rotations, onRotation,
 }: {
   team: TeamTemplate;
   challenge: GymChallenge;
@@ -448,6 +459,9 @@ function TeamCard({
   members: ImportedMember[];
   values: ReturnType<typeof teamDamage>;
   isAdmin: boolean;
+  /** Edit and delete it. */
+  canChange: boolean;
+  canCopy: boolean;
   builds: BuildAccess["builds"];
   onOpenBuild?: OpenBuild;
   onEdit: () => void;
@@ -479,6 +493,7 @@ function TeamCard({
           : team.types.length > 1 && <span className="badge muted-badge">{typesLabel(team)}</span>}
         {team.purpose !== "attack" && <span className="purpose-chip setup">{team.purpose}</span>}
         <strong>{team.name}</strong>
+        <GuestBadge name={team.guestName} />
       </header>
       <div className="team-slots-row">
         {team.slots.map((s, i) => {
@@ -534,12 +549,10 @@ function TeamCard({
       <div className="button-row">
         {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onDamageCheck}>Damage check</button>}
         {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onSimulate}>Simulate</button>}
-        {isAdmin && <>
-          <button className="ghost-button" type="button" onClick={onEdit}>Edit</button>
-          <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>
-          <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Damage</button>
-          <button className="ghost-button danger" type="button" onClick={onDelete}>Delete</button>
-        </>}
+        {canChange && <button className="ghost-button" type="button" onClick={onEdit}>Edit</button>}
+        {canCopy && <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>}
+        {isAdmin && <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Damage</button>}
+        {canChange && <button className="ghost-button danger" type="button" onClick={onDelete}>Delete</button>}
       </div>
     </article>
   );

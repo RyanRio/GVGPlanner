@@ -7,7 +7,7 @@ import type { GymChallenge } from "../types";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import type { SharedRotation } from "./rotation-replay";
 import type { SavedSimulation } from "./simulations-data";
-import { teamsForLeader, type TeamTemplate, type TicketCount } from "./team-planning";
+import { gymTeams, teamsForLeader, type TeamTemplate, type TicketCount } from "./team-planning";
 
 /** One run: a team's steps in one attack. */
 export interface RotationRunSource {
@@ -20,6 +20,8 @@ export interface RotationRunSource {
   team: TeamTemplate | null;
   /** Set for the gym's rotations for every Gym Battle. */
   shared: SharedRotation | null;
+  /** The guest who made it; null = the gym's own. */
+  guestName: string | null;
   /** The newest version. */
   saved: SavedSimulation;
   /** Every saved version, newest first. */
@@ -69,14 +71,15 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   if (!leader) return [];
   const teams = teamsForLeader(templates, challenge, slot);
-  const teamOf = (pairIds: readonly string[]) => teams.find((t) => teamHasPairs(t, pairIds)) ?? null;
+  // The gym's own team first: a guest's team of the same pairs mustn't change the gear a rotation is played with.
+  const gymTeamOf = (pairIds: readonly string[]) => gymTeams(teams).find((t) => teamHasPairs(t, pairIds)) ?? null;
   const chains = new Map<string, RotationEntry>(), own: RotationEntry[] = [];
   for (const [line, versions] of rotationVersions(saved)) {
-    const newest = versions[0]!, shared = sharedOf(versions), team = teamOf(newest.pairIds);
-    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, saved: newest, versions };
+    const newest = versions[0]!, shared = sharedOf(versions), team = gymTeamOf(newest.pairIds);
+    const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: versions.find((v) => v.guestName)?.guestName ?? null, saved: newest, versions };
     if (!shared) {
       if (newest.leaderSlot === slot) own.push({ id: line, name: newest.name || "Untitled", slot, anyLeader: false, attackType: null,
-        runs: [{ ...run, label: "", team: templates.find((t) => t.id === newest.teamId) ?? team }] });
+        runs: [{ ...run, label: "", team: templates.find((t) => t.id === newest.teamId) ?? team ?? teams.find((t) => teamHasPairs(t, newest.pairIds)) ?? null }] });
       continue;
     }
     if (shared.leaderType !== "any" && shared.leaderType !== leader.weaknessType && !team) continue;

@@ -1,4 +1,5 @@
-import { guestSnapshot } from "./guest";
+import { guestSnapshot, loadGuestSnapshot } from "./guest";
+import { requireGuestName } from "./guest-name";
 import { supabase } from "./supabase";
 import { legacyType, OFF_TYPE, type TeamTemplate, type TicketCount, type UnitDamage } from "./team-planning";
 
@@ -13,8 +14,10 @@ type Row = {
   slots: { pairId: string; alternates?: string[] }[];
   estimates: Record<string, unknown>;
   notes: string;
-  /** Missing for guests and before migration 20261223120000. */
+  /** Missing before migration 20261223120000. */
   default_gear?: "moves" | "sync";
+  /** Missing before migration 20261226160000. */
+  guest_name?: string | null;
   updated_at: string;
 };
 
@@ -44,6 +47,7 @@ export function mapTemplate(row: Row): TeamTemplate {
     estimates: mapEstimates(row.estimates),
     notes: row.notes,
     ...(row.default_gear ? { defaultGear: row.default_gear } : {}),
+    ...(row.guest_name ? { guestName: row.guest_name } : {}),
     updatedAt: row.updated_at,
   };
 }
@@ -64,6 +68,11 @@ export async function fetchTeamTemplates(): Promise<TeamTemplate[]> {
 export async function saveTeamTemplate(team: TeamTemplate) {
   if (!supabase) throw new Error("Supabase is not configured.");
   const slots = team.slots.filter((s) => s.pairId);
+  if (guestSnapshot()) {
+    await guestWrite("save_guest_team", { p_team: { id: team.id, name: team.name.trim(), types: team.types, challenge_id: team.challengeId, leader_slot: team.leaderSlot,
+      purpose: team.purpose, slots: slots.map((s) => ({ pairId: s.pairId, alternates: s.alternates })), notes: team.notes, default_gear: team.defaultGear ?? "moves" } });
+    return;
+  }
   const row = {
     id: team.id,
     name: team.name.trim(),
@@ -87,6 +96,13 @@ export async function saveTeamTemplate(team: TeamTemplate) {
   if (error) throw new Error(defaultGearError(error.message));
 }
 
+/** Guests write through functions that tag what they make, and see it after a new copy of the gym. */
+async function guestWrite(fn: "save_guest_team" | "delete_guest_team", args: Record<string, unknown>) {
+  const { error } = await supabase!.rpc(fn, { p_guest_name: await requireGuestName(), ...args });
+  if (error) throw new Error(error.message);
+  await loadGuestSnapshot();
+}
+
 const defaultGearError = (message: string) => (message.includes("default_gear")
   ? "Choosing a team's default gear needs the team gear migration (npx supabase migration up --local)." : message);
 
@@ -100,6 +116,7 @@ export async function setTeamDefaultGear(id: string, kind: "moves" | "sync") {
 
 export async function deleteTeamTemplate(id: string) {
   if (!supabase) throw new Error("Supabase is not configured.");
+  if (guestSnapshot()) return guestWrite("delete_guest_team", { p_id: id });
   const { error } = await supabase.from("gym_team_templates").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }

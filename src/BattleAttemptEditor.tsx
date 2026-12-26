@@ -1,3 +1,4 @@
+import { nameWithGuest } from "../shared/guest-tag.mjs";
 import { useMemo, useState } from "react";
 import { describeUnfit, type BattleAttempt, type BattleReport, type Schedule } from "./lib/battle-plan";
 import {
@@ -777,7 +778,7 @@ function RunContextFields({
             {!knownSim && report.rotationSimulationId && <option value={report.rotationSimulationId}>Saved simulation</option>}
             {offered.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name || "Simulation"}{s.challengeId && ` · C${s.circuit}`} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
+                {nameWithGuest({ name: s.name || "Simulation", guestName: s.guestName })}{s.challengeId && ` · C${s.circuit}`} · {s.tickets}t · {new Date(s.createdAt).toLocaleDateString()}
               </option>
             ))}
           </select>
