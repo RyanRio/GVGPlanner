@@ -29,6 +29,7 @@ import { suggestSetupTeams } from "./lib/setup-effects";
 import { linkedRotation, rotationLink, showRotationInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { GuestBadge } from "./GuestBadge";
+import { parameterName } from "./lib/battle-parameters";
 import { RotationBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
 import { FolderForm, RotationFolderPicker } from "./RotationFolders";
@@ -241,6 +242,7 @@ const editedText = (saved: SavedSimulation) => `Edited ${new Date(saved.createdA
 /** What the run needs beforehand, and what keeps its figure from being certain. */
 function runNotes(source: RotationRunSource, run: MaxRun, leaderType: string): { needs: string[]; luck: string; untried: boolean; skipped: number } {
   const needs = runNeeds(run.enemySetup, leaderType, { afterFirstRun: source.shared?.run === "next", freshShare: run.fresh && run.total ? run.fresh.total / run.total : 0 });
+  if (run.enemySetup.parameter) needs.push(`Played with the parameter "${parameterName(run.enemySetup.parameter)}", whatever this battle has`);
   const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
   return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs, untried: run.found, skipped: skippedSteps(run) };
 }

@@ -10,6 +10,7 @@ import { LOWEST_STAT_RANK, MOST_REBUFF_RANKS, setupEffects, type SetupEffect } f
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { shortLabel } from "./lib/pair-label";
 import { AddToRoster } from "./AddToRoster";
+import { NO_PARAMETER, parameterChoices, parameterName, parameterOf, ruleWith } from "./lib/battle-parameters";
 import { needsAffectedTarget } from "./lib/battle-engine-bridge";
 import { gearChoiceText, gearMisfits, gearTypeId, gearTypeName, teamGearChoice, type GearSet } from "../shared/gear-sets.mjs";
 import { fieldTeam, type TeamTemplate, type TicketCount } from "./lib/team-planning";
@@ -57,6 +58,8 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
   const [rebuff, setRebuff] = useState(0);
   const [affected, setAffected] = useState(false);
   const [cheer, setCheer] = useState(false);
+  /** "" = the battle's own. */
+  const [parameter, setParameter] = useState("");
   const setupTeams = useMemo(() => teams.filter((t) => t.purpose === "setup" && t.slots.length > 0), [teams]);
   const [setupTeamId, setSetupTeamId] = useState("");
   const [pairChoice, setPairChoice] = useState<string[]>([]);
@@ -106,7 +109,9 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
       build: buildChoice[i] ? buildById.get(buildChoice[i]!) ?? null : null, owner: member?.displayName,
     }));
   }, [team, pairChoice, buildChoice, member, buildById, catalog]);
-  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected, ...(cheer ? { cheer } : {}) }), [defRank, spDefRank, rebuff, affected, cheer]);
+  const enemySetup = useMemo(() => ({ defenseRank: defRank, specialDefenseRank: spDefRank, rebuffRanks: rebuff, affected, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}) }), [defRank, spDefRank, rebuff, affected, cheer, parameter]);
+  const parameters = useMemo(() => parameterChoices(doc?.battles ?? []), [doc]);
+  const rule = ruleWith(battle?.rule, parameter || undefined);
   // The member's gear for this team (Builds & Damage › Gear); "team's type" type gear takes the leader's weakness type.
   const weaknessType = challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "";
   const setupTeam = setupTeams.find((t) => t.id === setupTeamId) ?? null;
@@ -129,12 +134,19 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
 
   return {
     challenge, slot, circuitCount, members, access, fullInvestment, attackTeams, team, teamId, setTeamId, fielders, member, memberSlug, setMemberSlug,
-    circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected, cheer, setCheer,
+    circuit, setCircuit: onCircuit, unitPosition, setUnitPosition, tickets, setTickets, defRank, setDefRank, spDefRank, setSpDefRank, rebuff, setRebuff, affected, setAffected, cheer, setCheer, parameter, setParameter, parameters, rule,
     pairChoice, setPairChoice, buildChoice, setBuildChoice, battle, unit, center, side, ticketTable, label, buildById, slots, enemySetup, gear, isAdmin, onOpenBuild, onBuildsChanged, onRosterChanged, catalog, weaknessType,
     setupTeams, setupTeam, effects, chooseSetupTeam,
   };
 }
 export type TeamSetup = ReturnType<typeof useTeamSetup>;
+
+/** The battle's own parameter first, then those to choose from. */
+export function ParameterOptions({ rule, choices }: { rule: string | null; choices: readonly string[] }) {
+  const own = parameterOf(rule);
+  return <><option value="">{own ? `As in the battle: ${parameterName(own)}` : "As in the battle: none known"}</option>
+    {choices.map((p) => <option key={p} value={p}>{parameterName(p)}</option>)}{own && <option value={NO_PARAMETER}>{parameterName(NO_PARAMETER)}</option>}</>;
+}
 
 const rankOptions = [-6, -5, -4, -3, -2, -1, 0].map((r) => <option key={r} value={r}>{r === 0 ? "0" : `−${-r}`}</option>);
 
@@ -180,6 +192,8 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
         )}
         {!prepared && (
           <>
+            <label className="field"><span>Parameter</span>
+              <select value={s.parameter} onChange={(e) => s.setParameter(e.target.value)}><ParameterOptions rule={s.battle?.rule ?? null} choices={s.parameters} /></select></label>
             <label className="field"><span>Def rank</span>
               <select value={s.defRank} onChange={(e) => s.setDefRank(Number(e.target.value))}>{rankOptions}</select></label>
             <label className="field"><span>Sp. Def rank</span>
@@ -190,7 +204,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
               <select value={s.cheer ? "1" : "0"} onChange={(e) => s.setCheer(e.target.value === "1")}><option value="0">none</option><option value="1">+50% power</option></select></label>
           </>
         )}
-        {!prepared && needsAffectedTarget(s.battle?.rule) && (
+        {!prepared && needsAffectedTarget(s.rule) && (
           <label className="field"><span>Status / interference</span>
             <select value={s.affected ? "1" : "0"} onChange={(e) => s.setAffected(e.target.value === "1")}>
               <option value="0">None</option><option value="1">Affected</option>
@@ -198,7 +212,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
         )}
         {extra}
       </div>
-      {s.battle?.rule && <p className="helper">Battle rule: {s.battle.rule}.</p>}
+      {s.rule && <p className="helper">Battle rule: {s.rule}.</p>}
       {!prepared && (s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>)}
       {!prepared && <PlayerSetup setup={s} />}
     </>
@@ -218,14 +232,14 @@ export function PlayerSetup({ setup: s }: { setup: TeamSetup }) {
 }
 
 /** What the chosen setup team filled in, and what that rests on. */
-function SetupNote({ setup: { setupTeam, effects, catalog, weaknessType, battle } }: { setup: TeamSetup }) {
+function SetupNote({ setup: { setupTeam, effects, catalog, weaknessType, rule } }: { setup: TeamSetup }) {
   const developer = useDeveloperMode();
   if (!setupTeam || !effects) return null;
   const names = (e: SetupEffect) => e.pairIds.map((id) => shortLabel(catalog.byId.get(id), id)).join(", ");
   const part = (what: string, e: SetupEffect, stat = false) => (e.pairIds.length ? [`${what} (${names(e)}${stat && !e.allOpponents ? ", one opponent at a time" : ""})`] : []);
   const parts = [
     ...part(`Def ${LOWEST_STAT_RANK}`.replace("-", "−"), effects.defense, true), ...part(`Sp. Def ${LOWEST_STAT_RANK}`.replace("-", "−"), effects.specialDefense, true),
-    ...part(`${weaknessType} rebuff −${MOST_REBUFF_RANKS}`, effects.rebuff), ...(needsAffectedTarget(battle?.rule) ? part("status or interference", effects.affected) : []),
+    ...part(`${weaknessType} rebuff −${MOST_REBUFF_RANKS}`, effects.rebuff), ...(needsAffectedTarget(rule) ? part("status or interference", effects.affected) : []),
   ];
   return (
     <p className="helper">
