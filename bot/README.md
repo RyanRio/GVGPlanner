@@ -32,7 +32,7 @@ Implemented commands:
   - Without the battle data (`npm.cmd run battle:data`) the builds show without grids; without the picture library the answer comes as text.
 - `/gvg tickets [player] [day]`: released/actual/pending tickets and event budget warnings.
 - `/gvg correct report:<UUID> revision:<reviewed revision> ...`: correct or void an existing result. Revision checking prevents stale overwrites.
-- `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. Display names are never treated as verified roster identities.
+- `/gvg link user:<Discord member> member:<roster>` and `/gvg unlink user:<Discord member>`: officer-only identity mapping. `guest:True` instead of `member` links someone who isn't in the gym: they can sign in on the planner and make their own builds, gear, teams and rotations (README, *Guest access*). `user_id:<Discord user ID>` instead of `user` reaches people outside the server. Display names are never treated as verified roster identities.
 - `/gvg status`: connectivity, current challenge and your roster link.
 - **Apps → Report GVG run** (right-click a message with a results screenshot): same as `/gvg run` with that image, reported for the message's author (officers may do this for others).
 

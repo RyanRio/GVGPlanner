@@ -108,30 +108,41 @@ export const command = new SlashCommandBuilder()
   .addSubcommand((s) =>
     s
       .setName("link")
-      .setDescription("Officer: link a Discord user to an imported roster")
+      .setDescription("Officer: link a Discord user to a roster player, or as a guest")
       .addUserOption((o) =>
-        o
-          .setName("user")
-          .setDescription("Discord gym member")
-          .setRequired(true),
+        o.setName("user").setDescription("Who, if they are in this server"),
       )
       .addStringOption((o) =>
         o
           .setName("member")
-          .setDescription("Roster player")
-          .setRequired(true)
+          .setDescription("The roster player they are")
           .setAutocomplete(true),
+      )
+      .addBooleanOption((o) =>
+        o
+          .setName("guest")
+          .setDescription("Not in the gym: can sign in and make their own builds, teams and rotations"),
+      )
+      .addStringOption((o) =>
+        o
+          .setName("user_id")
+          .setDescription("Instead of user: the Discord user ID of someone who isn't in this server")
+          .setMaxLength(24),
       ),
   )
   .addSubcommand((s) =>
     s
       .setName("unlink")
-      .setDescription("Officer: remove a Discord-to-roster link")
+      .setDescription("Officer: remove a Discord link; a guest can't sign in any more")
       .addUserOption((o) =>
+        o.setName("user").setDescription("Who, if they are in this server"),
+      )
+      .addStringOption((o) =>
         o
-          .setName("user")
-          .setDescription("Discord gym member")
-          .setRequired(true),
+          .setName("user_id")
+          .setDescription("Instead of user: their Discord user ID, or pick a guest")
+          .setMaxLength(24)
+          .setAutocomplete(true),
       ),
   )
   .addSubcommand((s) =>

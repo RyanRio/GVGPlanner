@@ -5,6 +5,7 @@
 // Custom ids are `gvgt1:<action>:<team id>[:<slot>][:<version>]`; the version is the team's updated_at the card was
 // drawn from, so a stale card can't overwrite a newer edit. Slash-command edits (slot/pair/alternates options)
 // show a preview first; its Save button holds the change in memory for 15 minutes.
+import { nameWithGuest } from "../../shared/guest-tag.mjs";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
 } from "discord.js";
@@ -53,9 +54,9 @@ const purposeLabel = (p) => ({ attack: "Attack", setup: "Setup", cheer: "Cheer" 
 export function teamChoices(teams, query) {
   const tokens = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   return teams
-    .filter((t) => tokens.every((q) => `${t.name} ${typesLabel(t)} ${t.purpose}`.toLowerCase().includes(q)))
+    .filter((t) => tokens.every((q) => `${nameWithGuest(t)} ${typesLabel(t)} ${t.purpose}`.toLowerCase().includes(q)))
     .slice(0, 25)
-    .map((t) => ({ name: `${t.name} · ${purposeLabel(t.purpose)} · ${typesLabel(t)}`.slice(0, 100), value: t.id }));
+    .map((t) => ({ name: `${nameWithGuest(t)} · ${purposeLabel(t.purpose)} · ${typesLabel(t)}`.slice(0, 100), value: t.id }));
 }
 export function findTeam(teams, ref) {
   const text = String(ref ?? "").trim();
@@ -70,7 +71,7 @@ export function findTeam(teams, ref) {
 export function teamFielders(team, rosters) {
   const full = [];
   const partial = [];
-  for (const m of rosters.filter((r) => r.active !== false).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const m of rosters.filter((r) => r.active !== false && !r.guest).sort((a, b) => a.name.localeCompare(b.name))) {
     const f = fieldTeam(team, m);
     if (f.status === "full") full.push(m.name);
     else if (f.status === "partial") partial.push(`${m.name} (no slot ${f.slots.find((s) => !s.ok).slot + 1})`);
@@ -95,7 +96,7 @@ export function teamDescription(team, { catalog, fielders, leaderName, gearLines
 
 export function teamCard(team, view, notice = "") {
   const v = versionOf(team.updatedAt);
-  const embed = new EmbedBuilder().setColor(COLOR).setTitle(team.name.slice(0, 256)).setDescription(teamDescription(team, view));
+  const embed = new EmbedBuilder().setColor(COLOR).setTitle(nameWithGuest(team).slice(0, 256)).setDescription(teamDescription(team, view));
   if (view.picture) embed.setImage("attachment://team.png");
   const rows = view.select ? [view.select] : [];
   if (view.canEdit) {
@@ -121,7 +122,7 @@ export function teamListCard(teams, page = 0) {
   if (shown.length)
     rows.push(new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder().setCustomId(teamCustomId("open", String(p))).setPlaceholder("Open a team")
-        .addOptions(shown.map((t) => ({ label: t.name.slice(0, 100), description: `${purposeLabel(t.purpose)} · ${typesLabel(t)}`.slice(0, 100), value: t.id }))),
+        .addOptions(shown.map((t) => ({ label: nameWithGuest(t).slice(0, 100), description: `${purposeLabel(t.purpose)} · ${typesLabel(t)}`.slice(0, 100), value: t.id }))),
     ));
   if (pages > 1)
     rows.push(new ActionRowBuilder().addComponents(
@@ -195,7 +196,7 @@ function noteModal(team, version) {
 /** The team as `name` would play it. */
 export function teamSvg(team, name, tiles, icons, alternates) {
   return svgPage(1080, 116 + TILE_HEIGHT + 16, [
-    text(40, 56, 28, INK, clampText(team.name, 28, 1000)[0], bold),
+    text(40, 56, 28, INK, clampText(nameWithGuest(team), 28, 1000)[0], bold),
     text(40, 86, 18, MUTED, clampText(`${purposeLabel(team.purpose)} · ${typesLabel(team)} · with ${name}'s pairs and builds`, 18, 1000)[0]),
     drawTiles(tiles, 40, 112, 1000, icons, alternates),
   ]);

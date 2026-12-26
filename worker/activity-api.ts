@@ -10,6 +10,7 @@
 // guilds.members.read) — never from the client. The database functions then apply the bot's exact rules.
 // No secret, token or Discord id is ever logged or returned in errors.
 
+import { nameWithGuest } from "../shared/guest-tag.mjs";
 export interface ActivityEnv {
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
@@ -157,7 +158,7 @@ async function readGear(guildId: string, env: ActivityEnv, deps: ActivityDeps) {
     rows<Slug & { id: string; name: string; is_default: boolean; slots: unknown; notes: string; updated_at: string }>(
       `gym_member_gear_sets?${gym}&select=id,name,is_default,slots,notes,updated_at,gym_roster_members(member_slug)&order=name`, env, deps),
     rows<Slug & { team_id: string; gear_set_id: string | null }>(`gym_member_team_gear?${gym}&select=team_id,gear_set_id,gym_roster_members(member_slug)`, env, deps),
-    rows<{ id: string; name: string; types: string[] | null; default_gear?: string; slots: Array<{ pairId: string; alternates?: string[] }> | null }>(
+    rows<{ id: string; name: string; types: string[] | null; default_gear?: string; guest_name?: string | null; slots: Array<{ pairId: string; alternates?: string[] }> | null }>(
       // select=* so this also works on a database without the default_gear column (migration 20261223120000).
       `gym_team_templates?${gym}&select=*&order=name`, env, deps),
   ]);
@@ -165,7 +166,7 @@ async function readGear(guildId: string, env: ActivityEnv, deps: ActivityDeps) {
     gearSets: sets.filter((s) => s.gym_roster_members).map((s) => ({ id: s.id, memberSlug: s.gym_roster_members!.member_slug, name: s.name, isDefault: s.is_default,
       slots: s.slots, notes: s.notes, updatedAt: s.updated_at })),
     teamGear: choices.filter((c) => c.gym_roster_members).map((c) => ({ memberSlug: c.gym_roster_members!.member_slug, teamId: c.team_id, gearSetId: c.gear_set_id })),
-    teams: teams.map((t) => ({ id: t.id, name: t.name, types: t.types ?? [], ...(t.default_gear ? { defaultGear: t.default_gear } : {}), slots: (t.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })) })),
+    teams: teams.map((t) => ({ id: t.id, name: nameWithGuest({ name: t.name, guestName: t.guest_name }), types: t.types ?? [], ...(t.default_gear ? { defaultGear: t.default_gear } : {}), slots: (t.slots ?? []).map((s) => ({ pairId: s.pairId, alternates: s.alternates ?? [] })) })),
   };
 }
 

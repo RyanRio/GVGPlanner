@@ -15,7 +15,7 @@ import type { PairCatalog } from "./types";
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function VideoLibrary({ catalog, profileId, isAdmin }: { catalog: PairCatalog; profileId: string; isAdmin: boolean }) {
+export function VideoLibrary({ catalog, profileId, isAdmin, readOnly }: { catalog: PairCatalog; profileId: string; isAdmin: boolean; readOnly: boolean }) {
   /** undefined while loading; null where the database has no videos table. */
   const [videos, setVideos] = useState<PlayerVideo[] | null | undefined>(undefined);
   const [filter, setFilter] = useState<VideoFilter>(ANY_VIDEO);
@@ -47,7 +47,7 @@ export function VideoLibrary({ catalog, profileId, isAdmin }: { catalog: PairCat
           <h2>Videos</h2>
           <p className="helper">Battle videos by the type the enemies are weak to.</p>
         </div>
-        <button type="button" className="primary-button" onClick={() => setEditing({ video: newVideo(filter.type), id: null })}>Add a video</button>
+        {!readOnly && <button type="button" className="primary-button" onClick={() => setEditing({ video: newVideo(filter.type), id: null })}>Add a video</button>}
       </div>
       <div className="chip-row video-types" role="group" aria-label="Type">
         <button type="button" className={`chip ${filter.type ? "" : "on"}`} aria-pressed={!filter.type} onClick={() => set({ type: "" })}>All {others.length}</button>
@@ -74,7 +74,7 @@ export function VideoLibrary({ catalog, profileId, isAdmin }: { catalog: PairCat
       {error && <p className="warning">{error}</p>}
       {shown.length ? (
         <div className="video-list">
-          {shown.map((v) => <VideoCard key={v.id} video={v} catalog={catalog} onEdit={() => setEditing({ video: v, id: v.id })}
+          {shown.map((v) => <VideoCard key={v.id} video={v} catalog={catalog} onEdit={readOnly ? undefined : () => setEditing({ video: v, id: v.id })}
             onDelete={isAdmin || v.createdBy === profileId ? () => void remove(v) : undefined} />)}
         </div>
       ) : <p className="empty-state">{videos.length ? "No videos match." : "No videos yet."}</p>}
@@ -84,7 +84,7 @@ export function VideoLibrary({ catalog, profileId, isAdmin }: { catalog: PairCat
   );
 }
 
-function VideoCard({ video: v, catalog, onEdit, onDelete }: { video: PlayerVideo; catalog: PairCatalog; onEdit: () => void; onDelete?: () => void }) {
+function VideoCard({ video: v, catalog, onEdit, onDelete }: { video: PlayerVideo; catalog: PairCatalog; onEdit?: () => void; onDelete?: () => void }) {
   const id = youtubeId(v.url);
   return (
     <article className="record-card video-card">
@@ -98,7 +98,7 @@ function VideoCard({ video: v, catalog, onEdit, onDelete }: { video: PlayerVideo
         <small>{v.team.map((p) => (p === UNKNOWN_PAIR ? "unknown pair" : shortLabel(catalog.byId.get(p), p))).join(" + ")}</small></div>}
       {v.note && <p className="helper">{v.note}</p>}
       <div className="button-row">
-        <button type="button" className="ghost-button" aria-label={`Edit ${v.title}`} onClick={onEdit}>Edit</button>
+        {onEdit && <button type="button" className="ghost-button" aria-label={`Edit ${v.title}`} onClick={onEdit}>Edit</button>}
         {onDelete && <button type="button" className="ghost-button" aria-label={`Delete ${v.title}`} onClick={onDelete}>Delete</button>}
       </div>
     </article>

@@ -1,6 +1,7 @@
 // The builds rotations are played with, as builds a member or the gym can save. They come from saved
 // rotations; nothing is stored here, so the build window can list them before anybody saves one.
 import { newBuild, type MemberBuild } from "./battle-builds";
+import { nameWithGuest } from "../../shared/guest-tag.mjs";
 import { latestVersions } from "./rotation-list";
 import type { SavedSimulation } from "./simulations-data";
 
@@ -19,8 +20,8 @@ export const buildFromRotation = (pairId: string, rotation: string, setup: Setup
 /** Every build rotations use for a pair, each once, in their newest versions. Rotations that use the player's own grid are left out. */
 export function rotationBuildsFor(pairId: string, saved: readonly SavedSimulation[]): RotationBuild[] {
   const out: RotationBuild[] = [];
-  for (const { name, recipe } of latestVersions(saved).sort((a, b) => a.name.localeCompare(b.name))) {
-    const rotation = name || "Untitled";
+  for (const { name, guestName, recipe } of latestVersions(saved).sort((a, b) => a.name.localeCompare(b.name))) {
+    const rotation = nameWithGuest({ name: name || "Untitled", guestName });
     // The attacks of a chain can have the pair with different builds.
     for (const setup of [recipe, ...(recipe?.next ?? [])].flatMap((r) => r?.builds.filter((b) => b.pairId === pairId) ?? [])) {
       if (!setup.gridCellIds.length) continue;

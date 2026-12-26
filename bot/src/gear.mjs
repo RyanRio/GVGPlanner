@@ -14,6 +14,7 @@ import {
 } from "../../shared/gear-sets.mjs";
 import { gearText, hasGear } from "../../shared/member-builds.mjs";
 import { targetMember } from "./builds.mjs";
+import { memberName } from "./domain.mjs";
 import { pairLabel } from "./pairs.mjs";
 
 export const GEAR_PREFIX = "gvgg1:";
@@ -315,7 +316,6 @@ export function statsFromModal(set, values) {
 /* ---------------- Flow ---------------- */
 
 export function createGearFlow({ backend, battle }) {
-  const memberName = (context, slug) => context.members?.find((m) => m.id === slug)?.name ?? slug;
   const tools = async () => { try { return await battle.gear(); } catch (error) { return error instanceof Error ? error : new Error(String(error)); } };
 
   async function loadView(context, memberSlug, setId = null) {

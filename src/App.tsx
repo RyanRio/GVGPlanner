@@ -3,6 +3,7 @@ import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { toolFromUrl } from "./lib/tool-link";
 import { TypePairCatalog } from "./TypePairCatalog";
+import { updateSettings, useSettings } from "./lib/settings";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
 import { fetchTypePairCatalog, saveTypePairCatalog, deleteTypePairCatalog } from "./lib/type-pair-data";
 import { CheerTeams } from "./CheerTeams";
@@ -10,7 +11,7 @@ import { GauntletPlanner } from "./GauntletPlanner";
 import { NO_ROSTER_EDITS, RosterEditor, type RosterEdits } from "./RosterEditor";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
-import { FormEvent, lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
@@ -157,8 +158,15 @@ function buildWorkbookManualAssignments(members: ImportedMember[], manualAssignm
 function App() {
   const [typeEntries, setTypeEntries] = useState<TypePairEntry[]>([]);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
+  /** The signed-in account is an admin's, also while it views as a guest. */
+  const [isAdminLogin, setIsAdminLogin] = useState(false);
+  const { viewAsGuest } = useSettings();
+  /** Why the guest view didn't load, shown once the admin view is back. */
+  const guestViewError = useRef("");
   const [catalog, setCatalog] = useState<PairCatalog | null>(null);
   const [members, setMembers] = useState<ImportedMember[]>([]);
+  /** The gym's own: linked guests have a roster too, but aren't planned with. */
+  const players = useMemo(() => members.filter((m) => m.guestName === undefined), [members]);
   const [rosterEdits, setRosterEdits] = useState<RosterEdits>(NO_ROSTER_EDITS);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -247,15 +255,28 @@ function App() {
     setError("");
 
     try {
-      const currentProfile = await fetchCurrentProfile();
-      if (!currentProfile) {
+      const ownProfile = await fetchCurrentProfile();
+      if (!ownProfile) {
         await signOut();
         setError("Ask a gym officer to link your Discord account to your roster entry, then sign in again.");
         return;
       }
 
+      setIsAdminLogin(ownProfile.appRole === "admin");
+      const asGuest = ownProfile.appRole === "admin" && viewAsGuest;
+      const currentProfile: typeof ownProfile = asGuest ? { ...ownProfile, appRole: "guest" } : ownProfile;
+
       // Guests can't query the gym tables; load their anonymised copy before anything reads it.
-      if (currentProfile.appRole === "guest") await loadGuestSnapshot();
+      if (currentProfile.appRole === "guest") {
+        try { await loadGuestSnapshot(); } catch (guestError) {
+          // An admin must not be locked out by a guest view that doesn't load; the effect below then loads the admin view.
+          if (asGuest) {
+            guestViewError.current = `The guest view didn't load: ${guestError instanceof Error ? guestError.message : String(guestError)}`;
+            updateSettings({ viewAsGuest: false });
+          }
+          throw guestError;
+        }
+      }
       else clearGuestSnapshot();
 
       const catalogRequest = fetchCatalog();
@@ -301,12 +322,22 @@ function App() {
       const rosterStatus = currentMembers.length ? `Loaded ${currentMembers.length} saved rosters` : "No saved rosters yet";
       const challengeStatus = nextCurrentChallenge ? `Current challenge: ${nextCurrentChallenge.name}` : "No current challenge selected";
       setStatus(`${rosterStatus} | ${challengeStatus}`);
+      if (guestViewError.current) setError(guestViewError.current);
+      guestViewError.current = "";
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load app data.");
     } finally {
       setIsBooting(false);
     }
   }
+
+  // Switching the view replaces everything that was loaded.
+  const loadedAsGuest = useRef(viewAsGuest);
+  useEffect(() => {
+    if (loadedAsGuest.current === viewAsGuest) return;
+    loadedAsGuest.current = viewAsGuest;
+    if (isAdminLogin) void loadAppData({ showBootScreen: true });
+  }, [viewAsGuest, isAdminLogin]);
 
   async function reloadMembers() {
     if (!catalog) return;
@@ -505,16 +536,16 @@ function App() {
   }
 
   const leaderRecommendations = useMemo(
-    () => buildLeaderRecommendations(currentChallenge, members),
-    [currentChallenge, members]
+    () => buildLeaderRecommendations(currentChallenge, players),
+    [currentChallenge, players]
   );
   const assignmentPlan = useMemo(
     () =>
-      buildGreedyLeaderAssignments(currentChallenge, leaderRecommendations, members, {
+      buildGreedyLeaderAssignments(currentChallenge, leaderRecommendations, players, {
         setupDutyMemberIds: currentChallenge?.setupDutyMemberIds ?? setupDutyMemberIds,
         manualAssignments
       }),
-    [currentChallenge, leaderRecommendations, members, setupDutyMemberIds, manualAssignments]
+    [currentChallenge, leaderRecommendations, players, setupDutyMemberIds, manualAssignments]
   );
 
   async function handleExportWorkbook() {
@@ -522,11 +553,11 @@ function App() {
 
     exportGymChallengeWorkbook({
       challenge: currentChallenge,
-      members,
+      members: players,
       selectedRound,
       recommendations: leaderRecommendations,
       assignmentPlan,
-      manualAssignments: buildWorkbookManualAssignments(members, manualAssignments)
+      manualAssignments: buildWorkbookManualAssignments(players, manualAssignments)
     });
   }
 
@@ -604,6 +635,8 @@ function App() {
 
   const isAdmin = profile.appRole === "admin";
   const isGuest = profile.appRole === "guest";
+  /** Signed in with Discord and linked as a guest: sees what members see, and only changes what is theirs. */
+  const linkedGuest = profile.guestId !== null;
   const planningChallenge = (isAdmin ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
   return (
@@ -617,7 +650,7 @@ function App() {
             </div>
             <div className="header-actions">
               <span className={`status-pill ${error ? "error" : "ready"}`}>{error || status}</span>
-              <SettingsButton />
+              <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
             </div>
           </div>
 
@@ -625,6 +658,10 @@ function App() {
             if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
             setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
           }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
+          {isGuest && isAdminLogin && (
+            <p className="guest-view-bar" role="status">You're viewing the site as a guest.
+              <button type="button" className="ghost-button" disabled={planningDirty} onClick={() => updateSettings({ viewAsGuest: false })}>Back to admin view</button></p>
+          )}
           <div className="tab-row planning-navigation">
             {battleViews.map(([view, label]) => (
               <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
@@ -719,13 +756,13 @@ function App() {
                 )}
               </div>
             </section>
-            {catalog && members.length > 0 && <CheerTeams members={members} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
+            {catalog && players.length > 0 && <CheerTeams members={players} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
         ) : activeView === "gauntlet" ? (
-          catalog ? <GauntletPlanner members={members} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
+          catalog ? <GauntletPlanner members={linkedGuest ? members : players} catalog={catalog} isAdmin={isAdmin} onRosterChanged={reloadMembers} /> : null
         ) : activeView === "records" ? (
           catalog && !isGuest ? <Suspense fallback={<section className="panel"><p className="empty-state">Loading records…</p></section>}>
-            <RecordsPage catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} />
+            <RecordsPage catalog={catalog} startWith={planningChallenge?.id ?? null} profileId={profile.id} isAdmin={isAdmin} readOnly={linkedGuest} />
           </Suspense> : null
         ) : activeView === "type-catalog" && isAdmin ? (
           <TypePairCatalog catalog={catalog} entries={typeEntries} challenges={challengeList}
@@ -931,7 +968,7 @@ function App() {
             </section>
           </div>
         )}
-        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={players} everyone={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} guestId={profile.guestId} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
           view={isBattleView(activeView) ? activeView : "battle-plan"}
           visible={isBattleView(activeView)} onView={setActiveView} />}
       </main>

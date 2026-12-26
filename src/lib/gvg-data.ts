@@ -126,6 +126,7 @@ type MemberRow = {
   id: string;
   member_slug: string;
   display_name: string;
+  is_guest?: boolean;
   member_current_roster: Array<{
     pair_id: string;
     sync_level: number;
@@ -150,6 +151,7 @@ export async function fetchImportedMembers(catalogRequest: PairCatalog | Promise
           id,
           member_slug,
           display_name,
+          is_guest,
           member_current_roster (
             pair_id,
             sync_level,
@@ -209,7 +211,8 @@ export async function fetchImportedMembers(catalogRequest: PairCatalog | Promise
 
     const importedMember: ImportedMember = {
       id: member.member_slug,
-      displayName: member.display_name,
+      displayName: member.is_guest ? `${member.display_name} (guest)` : member.display_name,
+      ...(member.is_guest ? { guestName: member.display_name } : {}),
       pairs,
       unmatchedKeys: latestImports.get(member.id) ?? [],
       premiumCounts: buildPremiumCounts(pairs)
@@ -221,7 +224,7 @@ export async function fetchImportedMembers(catalogRequest: PairCatalog | Promise
 
 /** Replaces a member's whole roster (adding the member if new) and records the import. */
 export async function importMemberRoster(
-  member: Pick<ImportedMember, "id" | "displayName">,
+  member: Pick<ImportedMember, "id" | "displayName" | "guestName">,
   rows: RosterRow[],
   rawPayload: Record<string, string>,
   unmatchedKeys: string[]
@@ -230,7 +233,7 @@ export async function importMemberRoster(
 
   const { error } = await supabase.rpc("import_member_roster", {
     p_member_slug: member.id,
-    p_display_name: member.displayName,
+    p_display_name: member.guestName ?? member.displayName,
     p_raw_payload: rawPayload,
     p_imported_pairs: rows,
     p_unmatched_keys: unmatchedKeys

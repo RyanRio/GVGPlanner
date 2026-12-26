@@ -51,6 +51,13 @@ export async function signOut() {
   if (error) throw error;
 }
 
+/** The roster entry of a guest linked with the Discord bot; null for gym members. */
+async function fetchGuestId(): Promise<string | null> {
+  const { data, error } = await supabase!.rpc("current_guest_id");
+  if (error) throw error;
+  return data as string | null;
+}
+
 export async function fetchCurrentProfile() {
   if (!supabase) return null;
 
@@ -65,7 +72,8 @@ export async function fetchCurrentProfile() {
   const profile: AuthProfile = {
     id: data.id,
     displayName: data.display_name,
-    appRole: data.app_role
+    appRole: data.app_role,
+    guestId: data.app_role === "guest" ? null : await fetchGuestId()
   };
 
   return profile;

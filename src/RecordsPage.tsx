@@ -4,7 +4,7 @@ import ClearRecords from "./ClearRecords";
 import type { PairCatalog } from "./types";
 import { VideoLibrary } from "./VideoLibrary";
 
-export default function RecordsPage(props: { catalog: PairCatalog; startWith: string | null; profileId: string; isAdmin: boolean }) {
+export default function RecordsPage(props: { catalog: PairCatalog; startWith: string | null; profileId: string; isAdmin: boolean; /** Linked guests look, and change nothing. */ readOnly: boolean }) {
   const [view, setView] = useState<"clears" | "videos">("clears");
   return (
     <>

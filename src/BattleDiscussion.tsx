@@ -17,7 +17,8 @@ export function BattleDiscussion({
   onAuthorNameChange: (name: string) => void;
   profileId: string;
   isAdmin: boolean;
-  onSend: (body: string) => Promise<void>;
+  /** null for guests, who only read. */
+  onSend: ((body: string) => Promise<void>) | null;
   onDelete: (id: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState("");
@@ -25,7 +26,7 @@ export function BattleDiscussion({
   const [error, setError] = useState("");
   async function send() {
     const body = draft.trim();
-    if (!body || !authorName.trim() || sending) return;
+    if (!onSend || !body || !authorName.trim() || sending) return;
     setSending(true);
     setError("");
     try {
@@ -69,9 +70,9 @@ export function BattleDiscussion({
           ))}
         </ol>
       ) : (
-        <p className="helper">No messages yet. Use this thread for strategy, handoffs and HP updates.</p>
+        <p className="helper">No messages yet.{onSend && " Use this thread for strategy, handoffs and HP updates."}</p>
       )}
-      <div className="comment-composer">
+      {onSend && <div className="comment-composer">
         <label className="field comment-name">
           <span>Posting as</span>
           <input
@@ -104,7 +105,7 @@ export function BattleDiscussion({
         >
           Send
         </button>
-      </div>
+      </div>}
       {error && <p className="warning">{error}</p>}
     </section>
   );

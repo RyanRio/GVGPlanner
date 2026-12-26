@@ -1,5 +1,6 @@
 // Shared setup for the engine views (Damage check, Simulator): team, member roster, per-slot pair and saved build,
 // circuit, tickets and the enemy state after setup.
+import { nameWithGuest } from "../shared/guest-tag.mjs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { buildSummary, defaultBuildFor, hasGear, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
@@ -148,7 +149,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
       <div className={`damage-controls ${prepared ? "prepared" : ""}`}>
         <label className="field"><span>Team</span>
           <select value={s.teamId} onChange={(e) => s.setTeamId(e.target.value)}>
-            {s.attackTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.purpose !== "attack" ? ` (${t.purpose})` : ""}</option>)}
+            {s.attackTeams.map((t) => <option key={t.id} value={t.id}>{nameWithGuest(t)}{t.purpose !== "attack" ? ` (${t.purpose})` : ""}</option>)}
           </select></label>
         {!prepared && !s.fullInvestment && (
           <label className="field"><span>Member's roster</span>
@@ -174,7 +175,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
           <label className="field"><span>After setup team</span>
             <select value={s.setupTeam?.id ?? ""} onChange={(e) => s.chooseSetupTeam(e.target.value)}>
               <option value="">None</option>
-              {s.setupTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {s.setupTeams.map((t) => <option key={t.id} value={t.id}>{nameWithGuest(t)}</option>)}
             </select></label>
         )}
         {!prepared && (
@@ -319,7 +320,7 @@ function SlotPickers({ setup: s }: { setup: TeamSetup }) {
             {chosen && !s.fullInvestment && <small>{buildSummary(chosen)}</small>}
             {s.fullInvestment && !s.isAdmin ? null : s.onOpenBuild ? <SlotBuildButtons setup={s} pairId={pairId} chosen={chosen} builds={options} onSaved={(b) => {
               s.setBuildChoice((prev) => prev.map((id, j) => (j === i ? b.id : id)));
-            }} /> : <small className="muted-text">Guests can't see saved builds</small>}
+            }} /> : <small className="muted-text">Guests only see the gym's builds</small>}
           </div>
         );
       })}

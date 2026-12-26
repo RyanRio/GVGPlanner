@@ -52,6 +52,8 @@ export interface ImportedPair {
 export interface ImportedMember {
   id: string;
   displayName: string;
+  /** A linked guest's own name (displayName says that they are one); unset = a gym member. */
+  guestName?: string;
   pairs: ImportedPair[];
   unmatchedKeys: string[];
   premiumCounts: Record<PremiumCategory | "all", number>;
@@ -73,6 +75,8 @@ export interface AuthProfile {
   id: string;
   displayName: string;
   appRole: AppRole;
+  /** The roster entry of a guest linked with the Discord bot; null for everyone else. */
+  guestId: string | null;
 }
 
 export type DamageCategory = "physical" | "special" | "both" | "sub_dps" | "rebuff" | "unclassified";
