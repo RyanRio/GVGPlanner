@@ -1286,6 +1286,7 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .clear-line h4 { margin: 0; font-size: 1.05rem; }
 .clear-line > header small, .clear-way small { color: var(--muted); }
 .clear-line > .ghost-button { justify-self: start; }
+.clear-real { margin: 0; font-size: 0.88rem; }
 .clear-members { display: grid; gap: 6px; margin: 0; }
 .clear-members > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: baseline; gap: 2px 14px; }
 .clear-members dt { font-weight: 600; white-space: nowrap; }

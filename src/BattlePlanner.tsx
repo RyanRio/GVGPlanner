@@ -93,7 +93,7 @@ import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { ReportBadge, verdictText } from "./ReportedRotations";
-import { markOf, reportedAttacks } from "./lib/reported-rotations";
+import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotations";
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
 
@@ -497,7 +497,8 @@ export default function BattlePlanner({
   const tentativeShown = goalCircuit(plan) < plan.circuitCount;
   const unsavedReports = cellReports(reports, slot, circuit);
   // Whether a saved rotation explains the attacks reported in this battle.
-  const reportedHere = useMemo(() => (sources && view === "battle-plan" ? reportedAttacks([summarizeCell(challenge, plan, reports, slot, circuit, runScores)], plan, (s) => sources.get(s)?.options ?? []) : []), [sources, view, challenge, plan, reports, slot, circuit, runScores]);
+  const hereSummary = useMemo(() => summarizeCell(challenge, plan, reports, slot, circuit, runScores), [challenge, plan, reports, slot, circuit, runScores]);
+  const reportedHere = useMemo(() => (sources && view === "battle-plan" ? reportedAttacks([hereSummary], plan, (s) => sources.get(s)?.options ?? []) : []), [sources, view, hereSummary, plan]);
   const sourcesOf = useMemo(() => (sources ? (s: number) => sources.get(s) ?? null : null), [sources]);
   const { verdicts } = useReportVerdicts(reportedHere, plan, sourcesOf);
   const { reviewed } = useReportReviews(challenge.id);
@@ -1540,6 +1541,10 @@ export default function BattlePlanner({
               setChainPick({ name: `${leader.leaderName} C${circuit}`, slot, circuit, attempts: left ? [{ ...newAttempt(), tickets: 1, notes: "Already played", play: { ends: left } }, ...selected.attempts.filter((a) => !done.has(a.id))] : selected.attempts });
               onView("tools");
             }}>{selected.attempts.length ? "Try changes without the plan" : "Try attacks without the plan"}</button>
+            {hereSummary.cleared && !isGuest && <button className="ghost-button" type="button" onClick={() => {
+              setChainPick({ name: `${leader.leaderName} C${circuit}, as cleared`, slot, circuit, attempts: playedRotation(hereSummary, selected.attempts, chain.sources!.options) });
+              onView("tools");
+            }}>Save as rotation</button>}
           </ChainResult>
         )}
         {chain.sources && exported && builds && (

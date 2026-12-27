@@ -2,10 +2,12 @@
 import { useEffect, useState } from "react";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { fieldIn, type ChainField } from "./attack-chain";
-import { withRotation } from "./attempt-play";
+import { emptyAttack, withRotation } from "./attempt-play";
 import { newAttempt } from "./battle-plan";
-import { playerHas, sameBattles, type ClearPlayer, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
+import type { ReportedDamage } from "./reported-rotations";
+import { battleKey, playerHas, sameBattles, type ClearPlayer, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
 import type { ClearTableAsk, ClearTableReply } from "./clear-table-worker";
+import type { TicketCount } from "./team-planning";
 import { attackOf, type ChainSources } from "./play-chain";
 
 const MOST_WORKERS = 6;
@@ -13,7 +15,7 @@ const MOST_WORKERS = 6;
 export const LOW_LEVEL = 3;
 
 /** Every saved attack against a leader that has moves; the same moves and builds only once. */
-export async function clearPool(sources: ChainSources, slot: number, settings: ClearSettings): Promise<ClearPool> {
+export async function clearPool(sources: ChainSources, slot: number, settings: ClearSettings, reported: readonly ReportedDamage[] = []): Promise<ClearPool> {
   const leaderType = sources.challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", seen = new Set<string>(), attacks: ClearPool["attacks"] = [];
   for (const option of sources.options) {
     const found = await attackOf(withRotation(newAttempt(), option), sources, { slot, circuit: option.run.saved.circuit, players: false }).catch(() => "");
@@ -23,6 +25,10 @@ export async function clearPool(sources: ChainSources, slot: number, settings: C
     seen.add(key);
     attacks.push({ key: option.key, name: option.name, tickets: option.tickets, pairIds: [...option.pairIds], recipe, team, attackType: shared?.attackType || leaderType });
   }
+  for (const { memberId, pairIds, tickets, circuit, first, damage } of reported) {
+    const battle = sources.exported.battles.find((b) => b.slot === slot && b.circuit === circuit);
+    if (battle) attacks.push({ key: `reported:${attacks.length}`, name: "Reported damage", tickets: tickets as TicketCount, pairIds: [...pairIds], recipe: emptyAttack(pairIds, tickets, null), team: null, attackType: leaderType, reported: { memberId, battle: battleKey(battle), first, damage } });
+  }
   const ids = new Set(attacks.flatMap((a) => a.pairIds));
   return { attacks, settings, leaderType, ticketTable: sources.exported.tickets,
     // Everyone is at the same investment, so only the gym's builds count.
@@ -30,10 +36,10 @@ export async function clearPool(sources: ChainSources, slot: number, settings: C
     pairs: [...ids].flatMap((id) => { const pair = sources.catalog.byId.get(id); return pair ? [[id, pair] as [string, typeof pair]] : []; }) };
 }
 
-/** The members who have every pair of at least one attack, with what counts of them. */
+/** The members who have every pair of at least one attack or reported one, with what counts of them. */
 export function clearPlayers({ members, access }: Pick<ChainSources, "members" | "access">, pool: ClearPool): ClearPlayer[] {
   const ids = new Set(pool.pairs.map(([id]) => id));
-  return members.filter((m) => pool.attacks.some((a) => playerHas(m, a.pairIds)))
+  return members.filter((m) => pool.attacks.some((a) => (a.reported ? a.reported.memberId === m.id : playerHas(m, a.pairIds))))
     .map(({ id, pairs }) => ({ id, pairs: pairs.filter((p) => ids.has(p.pairId)), builds: access.builds.filter((b) => b.memberSlug === id && ids.has(b.pairId)) }));
 }
 
@@ -45,8 +51,8 @@ export interface ClearLine { circuits: number[]; row: ClearRow | { error: string
 const NOBODY: ClearRow = { tickets: null, tried: 0, ways: [] };
 const known = new Map<string, ClearRow>();
 
-/** `sources`, `settings` and `who` must keep their identity while nothing changed; null = nothing to work out. */
-export function useClearTable(sources: ChainSources | null, slot: number, settings: ClearSettings, who: ClearWho): { pool: ClearPool | null; lines: ClearLine[]; /** Battles still to be worked out. */ left: number; error: string } {
+/** `sources`, `settings`, `who` and `reported` must keep their identity while nothing changed; null = nothing to work out. */
+export function useClearTable(sources: ChainSources | null, slot: number, settings: ClearSettings, who: ClearWho, reported: readonly ReportedDamage[]): { pool: ClearPool | null; lines: ClearLine[]; /** Battles still to be worked out. */ left: number; error: string } {
   const [state, setState] = useState<{ pool: ClearPool | null; lines: ClearLine[]; left: number; error: string }>({ pool: null, lines: [], left: 0, error: "" });
   useEffect(() => {
     if (!sources) { setState({ pool: null, lines: [], left: 0, error: "" }); return; }
@@ -57,7 +63,7 @@ export function useClearTable(sources: ChainSources | null, slot: number, settin
     show(null, lines.length);
     void (async () => {
       try {
-        const pool = await clearPool(sources, slot, settings);
+        const pool = await clearPool(sources, slot, settings, who === "all" ? [] : reported.filter((r) => who === "each" || r.memberId === who.member));
         if (stale) return;
         const everyone = who === "all" ? [] : clearPlayers(sources, pool), players = typeof who === "object" ? everyone.filter((p) => p.id === who.member) : everyone;
         if (!pool.attacks.length || (typeof who === "object" && !players.length)) { lines.length = 0; show(pool, 0); return; }
@@ -85,8 +91,8 @@ export function useClearTable(sources: ChainSources | null, slot: number, settin
           let at: Job | undefined;
           const next = () => {
             at = waiting.shift();
-            // What full investment can't clear, no member does.
-            while (at?.brief && at.player && at.line.row && "tickets" in at.line.row && at.line.row.tickets === null) { put(at, NOBODY); left--; at = waiting.shift(); }
+            // What full investment can't clear, no member does with the same rotations.
+            while (at?.brief && at.player && !pool.attacks.some((a) => a.reported?.memberId === at!.player) && at.line.row && "tickets" in at.line.row && at.line.row.tickets === null) { put(at, NOBODY); left--; at = waiting.shift(); }
             show(pool, left);
             if (at) worker.postMessage({ id: w, field: at.field, brief: at.brief, level: at.level, player: at.player } satisfies ClearTableAsk); else worker.terminate();
           };
@@ -103,6 +109,6 @@ export function useClearTable(sources: ChainSources | null, slot: number, settin
       } catch (e) { failed = e instanceof Error ? e.message : String(e); show(null, 0); }
     })();
     return () => { stale = true; workers.forEach((w) => w.terminate()); };
-  }, [sources, slot, settings, who]);
+  }, [sources, slot, settings, who, reported]);
   return state;
 }

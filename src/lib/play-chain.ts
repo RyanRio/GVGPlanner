@@ -73,7 +73,7 @@ export async function readyChain(attempts: readonly BattleAttempt[], sources: Ch
       const known = reality?.known[id];
       return known ? { kind: "ends", id, ends: { damage: { center: known.center, side: known.side } }, by: known.by } : { kind: "open", id, why: "It has no rotation and its team has no recorded damage" };
     }
-    if (kind === "ends") return { kind: "ends", id, ends: play!.ends! };
+    if (kind === "ends") return { kind: "ends", id, ends: play!.ends!, ...(play!.reported ? { by: "As reported" } : {}) };
     const attack = await attackOf(attempt, sources, how);
     if (typeof attack === "string") return { kind: "open", id, why: attack };
     const member = players ? members.find((m) => m.id === attempt.memberId) ?? null : null;

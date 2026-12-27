@@ -2,12 +2,14 @@
 // Battle, and what each of them needs (lib/clear-table.ts).
 import { useMemo, useState } from "react";
 import { percent } from "./lib/attack-chain";
-import { newAttempt, type BattleAttempt } from "./lib/battle-plan";
+import { newAttempt, type BattleAttempt, type BattlePlan } from "./lib/battle-plan";
 import { withRotation } from "./lib/attempt-play";
 import { parameterChoices, parameterName } from "./lib/battle-parameters";
 import { MOST_GEAR } from "./lib/chain-gear";
-import { circuitsText, CLEARS, MOST_TICKETS, overall, type Cheers, type ClearPool, type ClearSettings, type ClearWay } from "./lib/clear-table";
+import { battleKey, circuitsText, CLEARS, MOST_TICKETS, overall, type Cheers, type ClearPool, type ClearSettings, type ClearWay } from "./lib/clear-table";
 import { LOW_LEVEL, useClearTable, type ClearLine, type ClearWho } from "./lib/clear-table-runs";
+import { formatDamage, type CellSummary } from "./lib/damage-log";
+import { realClears, reportedAttacks, reportedDamage, type RealClear } from "./lib/reported-rotations";
 import type { ChainSources } from "./lib/play-chain";
 import { DevNote } from "./DevNote";
 import { count } from "./RotationNotes";
@@ -20,7 +22,8 @@ const GEAR = [0, 15, 30, 36, MOST_GEAR];
 const FIRST = 2;
 let last: ClearSettings = { gear: 30, cheers: "none", level: 5 }, lastWho = "all";
 
-export function ClearTable({ sources, challenge, slot, onSlot, catalog, onOpen }: {
+export function ClearTable({ sources, cells, plan, challenge, slot, onSlot, catalog, onOpen }: {
+  /** What was reported in this Gym Battle; empty for another one than the picked. Both keep their identity while nothing changed. */ cells: readonly CellSummary[]; plan: Pick<BattlePlan, "cells">;
   /** Of the leader; null until everything is loaded. Keeps its identity while nothing changed. */ sources: ChainSources | null;
   challenge: GymChallenge; slot: number; onSlot: (slot: number) => void; catalog: PairCatalog;
   onOpen: (attempts: BattleAttempt[], circuit: number) => void;
@@ -30,11 +33,17 @@ export function ClearTable({ sources, challenge, slot, onSlot, catalog, onOpen }
   /** "all", "each" or a member's id. */
   const [picked, setPicked] = useState(lastWho), members = sources?.members, member = members?.find((m) => m.id === picked) ?? null, whose = member ? picked : picked === "each" ? "each" : "all";
   const who = useMemo((): ClearWho => (whose === "all" || whose === "each" ? whose : { member: whose }), [whose]);
-  const { pool, lines, left, error } = useClearTable(sources, slot, settings, who);
+  /** What members did without a rotation that has the moves. */
+  const reported = useMemo(() => (sources ? reportedDamage(reportedAttacks(cells.filter((c) => c.leaderSlot === slot), plan, () => sources.options),
+    (s, c) => { const battle = sources.exported.battles.find((b) => b.slot === s && b.circuit === c); return battle ? battleKey(battle) : `${c}`; }) : []), [sources, cells, plan, slot]);
+  const clears = useMemo(() => realClears(cells).filter((c) => c.slot === slot), [cells, slot]);
+  const { pool, lines, left, error } = useClearTable(sources, slot, settings, who, reported);
   const play = (value: string) => { const level = Number(value) as ClearSettings["level"]; setPicked((lastWho = level ? "all" : value)); change({ level: level || 5 }); };
   const parameters = useMemo(() => parameterChoices(sources?.exported.battles ?? []), [sources]);
-  const open = (way: ClearWay, circuit: number, memberId = member?.id ?? "") => onOpen(way.attacks.flatMap((i, n) => {
+  const open = (way: ClearWay, circuit: number, memberId = member?.id ?? "") => onOpen(way.attacks.flatMap((i, n): BattleAttempt[] => {
     const option = sources?.options.find((o) => o.key === pool?.attacks[i]?.key), cheer = settings.cheers === "all" || (settings.cheers === "last" && n === way.attacks.length - 1);
+    const of = pool?.attacks[i];
+    if (of?.reported) return [{ ...newAttempt(), memberId, tickets: of.tickets, team: [...of.pairIds], play: { ends: { defenseRank: 0, specialDefenseRank: 0, rebuffRanks: 0, damage: of.reported.damage }, reported: true } }];
     if (!option) return [];
     const attempt = withRotation(newAttempt(), option);
     return [{ ...attempt, memberId, play: { ...attempt.play, cheer } }];
@@ -61,13 +70,13 @@ export function ClearTable({ sources, challenge, slot, onSlot, catalog, onOpen }
       {error && <p className="warning" role="alert">{error}</p>}
       <p className="helper" role="status">{left > 0 ? `Working it out… ${left} left` : pool && !pool.attacks.length ? "No rotations with moves for this leader yet." : pool && member && !lines.length ? `${member.displayName} doesn't have every pair of any rotation for this leader.` : ""}</p>
       <ol className="clear-lines">
-        {lines.map((line) => <Line key={line.circuits.join()} line={line} pool={pool} settings={settings} catalog={catalog} member={member} members={members ?? []} onOpen={(way, id) => open(way, line.circuits[0]!, id)} />)}
+        {lines.map((line) => <Line key={line.circuits.join()} line={line} pool={pool} settings={settings} catalog={catalog} member={member} members={members ?? []} clears={clears.filter((c) => line.circuits.includes(c.circuit))} onOpen={(way, id) => open(way, line.circuits[0]!, id)} />)}
       </ol>
     </div>
   );
 }
 
-function Line({ line: { circuits, row, low, members: each }, pool, settings, catalog, member, members, onOpen }: { line: ClearLine; pool: ClearPool | null; settings: ClearSettings; catalog: PairCatalog; member: ImportedMember | null; members: readonly ImportedMember[]; onOpen: (way: ClearWay, memberId?: string) => void }) {
+function Line({ line: { circuits, row, low, members: each }, pool, settings, catalog, member, members, clears, onOpen }: { /** By members, in game. */ clears: readonly RealClear[]; line: ClearLine; pool: ClearPool | null; settings: ClearSettings; catalog: PairCatalog; member: ImportedMember | null; members: readonly ImportedMember[]; onOpen: (way: ClearWay, memberId?: string) => void }) {
   const [all, setAll] = useState(false), done = row && "ways" in row ? row : null;
   // The best one that clears as set comes first, then what one ticket fewer would take.
   const best = done?.ways.find((w) => overall(w) >= CLEARS), ways = done ? [...(best ? [best] : []), ...done.ways.filter((w) => w !== best)] : [], shown = all ? ways : ways.slice(0, FIRST);
@@ -79,12 +88,20 @@ function Line({ line: { circuits, row, low, members: each }, pool, settings, cat
         {each.length > 0 && done?.tickets && <small>at 5/5</small>}
         {done && settings.level !== LOW_LEVEL && low !== undefined && <small>{low === null ? `Not at ${LOW_LEVEL}/5` : low === done.tickets ? `Same at ${LOW_LEVEL}/5` : `${low} at ${LOW_LEVEL}/5`}</small>}
       </header>
+      <InGame clears={clears} members={members} />
       {row && "error" in row && <p className="rot-row-error">{row.error}</p>}
       {pool && each.length > 0 && <Members each={each} members={members} pool={pool} onOpen={onOpen} />}
       {pool && ways.length > 0 && <ul>{shown.map((way) => <li key={way.attacks.join()}><Way way={way} pool={pool} gear={settings.gear} catalog={catalog} member={member} onOpen={() => onOpen(way)} /></li>)}</ul>}
       {ways.length > FIRST && <button type="button" className="ghost-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${ways.length - FIRST} more`}</button>}
     </li>
   );
+}
+
+/** The fewest tickets it was really cleared with, whatever is calculated. */
+function InGame({ clears, members }: { clears: readonly RealClear[]; members: readonly ImportedMember[] }) {
+  if (!clears.length) return null;
+  const least = Math.min(...clears.map((c) => c.tickets)), best = clears.filter((c) => c.tickets === least), others = clears.length - best.length, name = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
+  return <p className="clear-real"><span className="clear-badge likely">Cleared in game</span> {best.map((c) => `with ${c.pattern} on C${c.circuit} by ${c.memberIds.map(name).join(", ")}`).join("; ")}{others > 0 && <small> {count(others, "clear")} with more tickets</small>}</p>;
 }
 
 /** Who clears it alone with how many tickets, the fewest first. */
@@ -115,11 +132,11 @@ function Way({ way, pool, gear, catalog, member, onOpen }: { way: ClearWay; pool
       <span className="clear-teams">{attacks.map((a, i) => <TeamPreview key={i} team={a.pairIds} catalog={catalog} />)}</span>
       <span className="clear-needs">
         <span className={`clear-badge verdict-${enough ? "clears" : "maybe"}`}>{!enough && way.gear !== null ? `With ${way.gear}% gear` : chance > 0.995 ? "Clears" : `Clears ${percent(chance)}`}</span>
-        {enough && way.gear !== null && <small>{way.gear === 0 ? "No gear needed" : `Needs ${way.gear}% gear`}</small>}
+        {enough && way.gear !== null && attacks.some((a) => !a.reported) && <small>{way.gear === 0 ? "No gear needed" : `Needs ${way.gear}% gear`}</small>}
         {!enough && way.gear !== null && <small>{percent(chance)} with {gear}%</small>}
         {way.luck.length > 0 && <small title={way.luck.join("\n")}>Counts on {way.luck.length === 1 ? "a lucky effect" : `${way.luck.length} lucky effects`}{way.odds === null ? "" : `, ${percent(way.odds)} likely`}{way.withoutLuck === null ? "" : `. ${percent(way.withoutLuck)} without`}</small>}
       </span>
-      <span className="clear-names">{attacks.map((a, i) => <small key={i}>{a.name}{member && ` (${a.pairIds.map((id) => { const own = member.pairs.find((p) => p.pairId === id); return own ? buildLabel(own) : "–"; }).join(", ")})`}</small>)}</span>
+      <span className="clear-names">{attacks.map((a, i) => <small key={i}>{a.name}{a.reported && `, ${formatDamage(a.reported.damage.center)} center, ${formatDamage(a.reported.damage.side)} each side`}{member && ` (${a.pairIds.map((id) => { const own = member.pairs.find((p) => p.pairId === id); return own ? buildLabel(own) : "–"; }).join(", ")})`}</small>)}</span>
     </button>
   );
 }

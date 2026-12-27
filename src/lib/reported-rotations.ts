@@ -129,6 +129,50 @@ export function verdictOf(run: ReportedAttack, answers: ReadonlyMap<string, Chai
   return { real, atLeast, closest, busy, over: !busy && expected.length > 0 && expected.every((e) => real > e.best * OVER_BEST) };
 }
 
+/** A clear that was reported: the tickets of its attacks in order, and who played them. */
+export interface RealClear { slot: number; circuit: number; tickets: number; pattern: string; memberIds: string[] }
+/** Battles that members cleared; ones with a report that may be wrong are left out. */
+export const realClears = (cells: readonly CellSummary[]): RealClear[] => cells.flatMap(({ cleared, entries, leaderSlot: slot, circuit }) => {
+  const last = entries.findIndex((e) => e.report.cleared), runs = entries.slice(0, last + 1).map((e) => e.report);
+  return !cleared || last < 0 || runs.some((r) => r.uncertain) ? [] : [{ slot, circuit, tickets: runs.reduce((s, r) => s + r.tickets, 0), pattern: runs.map((r) => r.tickets).join("-"), memberIds: [...new Set(runs.map((r) => r.memberId))] }];
+});
+
+/** Average damage of runs to the center and to each side. An enemy that fell counts with what it had left, one that was down before not at all. */
+export function averageDamage(entries: readonly DamageEntry[]): { center: number; side: number } {
+  const of = (list: readonly (typeof positions)[number][]) => { const values = entries.flatMap((e) => list.flatMap((p) => (e.damage[p] !== null && (e.exact[p] || e.killed[p]) ? [e.damage[p]!] : []))); return values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : 0; };
+  return { center: of(["center"]), side: of(["left", "right"]) };
+}
+
+/** What a member did with a team that has no moves saved, on one battle. */
+export interface ReportedDamage { memberId: string; pairIds: readonly string[]; tickets: number; circuit: number; /** Nobody attacked before it. */ first: boolean; damage: { center: number; side: number }; runs: number }
+/** `battleOf`: the same for battles with the same enemies and rule. Runs whose score says otherwise don't count. */
+export function reportedDamage(attacks: readonly ReportedAttack[], battleOf: (slot: number, circuit: number) => string): ReportedDamage[] {
+  const groups = new Map<string, ReportedAttack[]>();
+  for (const run of attacks) {
+    const { report, tentative } = run.entry;
+    if (!isTeam(report.team) || run.options.length || tentative?.reason === "mismatch") continue;
+    const key = JSON.stringify([report.memberId, pairsKey(report.team), report.tickets, run.earlier.length === 0, battleOf(report.leaderSlot, report.circuit)]);
+    groups.set(key, [...(groups.get(key) ?? []), run]);
+  }
+  return [...groups.values()].flatMap((runs): ReportedDamage[] => {
+    const { report } = runs[0]!.entry, damage = averageDamage(runs.map((r) => r.entry));
+    return damage.center || damage.side ? [{ memberId: report.memberId, pairIds: report.team, tickets: report.tickets, circuit: report.circuit, first: runs[0]!.earlier.length === 0, damage, runs: runs.length }] : [];
+  });
+}
+
+/** A battle as it was played, to save as one rotation: with the moves where they are known, else the reported damage until they are. */
+export function playedRotation(cell: CellSummary, planned: readonly BattleAttempt[], options: readonly RotationOption[]): BattleAttempt[] {
+  const entries = cell.entries.filter((e) => e.report.status === "completed"), attempts = playedAttempts(entries.map((e) => e.report), planned, options);
+  return attempts.map((a, i): BattleAttempt => {
+    const { report } = entries[i]!, own = { ...a, id: crypto.randomUUID(), memberId: "", tickets: report.tickets, team: [...report.team], day: null };
+    const { ends } = a.play ?? {};
+    // What it was planned to leave stays, with the damage it really did.
+    if (ends && !ends.hp && !ends.damage) return { ...own, notes: "", play: { ends: { ...ends, damage: averageDamage([entries[i]!]) } } };
+    if (a.play) return { ...own, notes: "" };
+    return { ...own, notes: report.rotationText ?? "", play: { ends: { defenseRank: 0, specialDefenseRank: 0, rebuffRanks: 0, damage: averageDamage([entries[i]!]) }, reported: true } };
+  });
+}
+
 /** Reports an admin looked at, with the revision that was seen: a report that is changed later counts again. null: not known here. */
 export type ReviewedReports = ReadonlyMap<string, number> | null;
 export function markOf(run: ReportedAttack, verdict: RunVerdict | null, reviewed: ReviewedReports): ReportMark | null {

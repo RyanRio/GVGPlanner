@@ -9,7 +9,7 @@ import { rotationId, rotationVersions, sharedOf } from "../shared/rotation-versi
 import { rotationTypes, type OwnFolder } from "../shared/rotation-folders.mjs";
 import { battleRuleKey, emptyBattlePlan, newAttempt, type BattleAttempt, type BattlePlan, type BattleReport } from "./lib/battle-plan";
 import { loadBattleKit, startFrom } from "./lib/battle-engine";
-import { formatDamage, type RunScore } from "./lib/damage-log";
+import { formatDamage, type CellSummary, type RunScore } from "./lib/damage-log";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
 import { afterSetup, damageOf, maxJobs, maxKey, rankedRun, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { OpenBuild } from "./lib/battle-builds";
@@ -27,7 +27,7 @@ import { battleFolderName, battlesOfRotations, folderPath, rotationTree, type Tr
 import { linkedChain, linkedRotation } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { chainDrafts, chainKey, deleteAttackChain, dropChainDraft, fetchAttackChains, readChainDraft, type AttackChain, type ChainPick, type OpenChain } from "./lib/attack-chains-data";
-import { attemptPattern, rotationOptions } from "./lib/attempt-play";
+import { attemptPattern, rotationOptions, withSavedMoves } from "./lib/attempt-play";
 import type { ClearChecker } from "./lib/clear-check";
 import { chainsWith, partLines, partsOnlyIn } from "./lib/rotation-parts";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
@@ -47,6 +47,7 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.enemies.length - 1) : 0);
 
+const NO_CELLS: readonly CellSummary[] = [];
 /** What was looked at last, which stays when another tab is opened in between. */
 interface View { pickedId: string; leader: number | "all"; tickets: TicketCount | "any"; folderKey: string }
 let lastView: View | null = null;
@@ -89,7 +90,13 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   /** Those with several attacks that point to other rotations; undefined until they are loaded, null when the database can't keep them yet. */
   const [allChains, setChains] = useState<AttackChain[] | null | undefined>(undefined);
   useEffect(() => { fetchAttackChains(null).then(setChains, (e) => { setChains([]); setError(message(e)); }); }, []);
-  const chains = useMemo(() => (allChains ?? []).filter((c) => challenges.some((b) => b.id === c.challengeId)), [allChains, challenges]);
+  const chains = useMemo(() => (allChains ?? []).flatMap((c) => {
+    const battle = challenges.find((b) => b.id === c.challengeId);
+    if (!battle) return [];
+    // Attacks saved with only their reported damage get the moves once their team has a rotation.
+    if (!c.attempts.some((a) => a.play?.reported)) return [c];
+    return [{ ...c, attempts: withSavedMoves(c.attempts, rotationOptions(rotationsForLeader(battle, c.slot, templates, allSimulations.filter((s) => s.challengeId === null || s.challengeId === battle.id)))) }];
+  }), [allChains, challenges, templates, allSimulations]);
   /** Only listed under those they are an attack of. */
   const parts = useMemo(() => partLines(chains), [chains]);
   const savedHomes = useMemo(() => battlesOfRotations(allSimulations, challenges), [allSimulations, challenges]);
@@ -326,7 +333,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         <button className="primary-button" type="button" disabled={!exported} onClick={() => setOpen({ line: null, slot: leader === "all" ? slot : leader, teamId: null })}>New rotation</button>
         <button className="ghost-button" type="button" aria-pressed={table} disabled={!exported} onClick={() => setTable(!table)}>{table ? "Back to the list" : "Clear table"}</button>
       </div>
-      {table ? <ClearTable sources={tableSources} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
+      {table ? <ClearTable sources={tableSources} cells={isPicked ? windowSetup.cells : NO_CELLS} plan={plan} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
         onOpen={(attempts, c) => {
           const [only] = attempts;
           if (attempts.length > 1 || only?.memberId) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
