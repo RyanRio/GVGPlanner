@@ -9,9 +9,10 @@ import type { ChainJob, ChainAnswer } from "./chain-results";
 import { chainOf } from "./chain-results";
 import type { ChainSources } from "./play-chain";
 
-/** `team`: nobody said which team it was. `rotation`: none is saved for it. `review`: it did more than any saved one can. */
-export type ReportMark = "team" | "rotation" | "review";
-export const MARK_TEXT: Record<ReportMark, string> = { team: "Needs team", rotation: "Needs rotation", review: "Needs rotation review" };
+/** `team`: nobody said which team it was. `rotation`: none is saved for it. `review`: it did more than any saved one can, also at 5/5.
+ * `levels`: only more than with the levels and builds known here, so those may be older than what the player used. */
+export type ReportMark = "team" | "rotation" | "review" | "levels";
+export const MARK_TEXT: Record<ReportMark, string> = { team: "Needs team", rotation: "Needs rotation", review: "Needs rotation review", levels: "Check levels" };
 /** Damage above a rotation's best rolls by more than this isn't explained by a few HP or a rounded figure. */
 export const OVER_BEST = 1.1;
 
@@ -77,15 +78,15 @@ export function playedAttempts(reports: readonly BattleReport[], planned: readon
   });
 }
 
-/** A reported attack as each rotation it can have been, by the player who did it, on what the attacks before it left. */
-export function expectedJobs(runs: readonly ReportedAttack[], attemptsOf: AttemptsOf, sourcesOf: SourcesOf): ChainJob[] {
+/** A reported attack as each rotation it can have been, on what the attacks before it left: by the player who did it, or with `players` false at full investment. */
+export function expectedJobs(runs: readonly ReportedAttack[], attemptsOf: AttemptsOf, sourcesOf: SourcesOf, players = true): ChainJob[] {
   return runs.flatMap((run) => {
     const { report } = run.entry, sources = run.options.length && comparable(run) ? sourcesOf(report.leaderSlot) : null;
     if (!sources) return [];
     const before = playedAttempts(run.earlier, attemptsOf(report), sources.options);
     return run.options.map((option): ChainJob => {
       const attempt = attemptOf(report, option), own = run.planned?.play?.rotation === option.key ? run.planned.play : null, play = { ...(own ?? attempt.play), cheer: cheered(report) || Boolean(own?.cheer) };
-      return { key: jobKey(run, option), attempts: [...before, { ...attempt, play }], sources, slot: report.leaderSlot, circuit: report.circuit, players: true, brief: true, reality: { known: {}, reported: reportedRuns(before, run.earlier) } };
+      return { key: jobKey(run, option), attempts: [...before, { ...attempt, play }], sources, slot: report.leaderSlot, circuit: report.circuit, players, brief: true, reality: { known: {}, reported: reportedRuns(before, run.earlier) } };
     });
   });
 }
@@ -120,14 +121,24 @@ export function expectedOf(run: ReportedAttack, option: RotationOption, answer: 
   return { option, mean, best };
 }
 
-export interface RunVerdict { /** Damage to the enemies whose HP is known. */ real: number; /** One of them fell, so it is a minimum. */ atLeast: boolean; /** The rotation that comes closest. */ closest: Expected | null; over: boolean; /** Not every rotation is worked out yet. */ busy: boolean }
-export function verdictOf(run: ReportedAttack, answers: ReadonlyMap<string, ChainAnswer>): RunVerdict {
+export interface RunVerdict { /** Damage to the enemies whose HP is known. */ real: number; /** One of them fell, so it is a minimum. */ atLeast: boolean; /** The rotation that comes closest. */ closest: Expected | null; /** More than every rotation can, also at full investment. */ over: boolean;
+  /** More than with what is known of the player, but not at full investment: the rotation that comes closest there. */ levels: Expected | null; /** Not every rotation is worked out yet. */ busy: boolean }
+const nearest = (expected: readonly Expected[], real: number): Expected | null => (expected.length ? expected.reduce((a, b) => (Math.abs(b.mean - real) < Math.abs(a.mean - real) ? b : a)) : null);
+const beats = (expected: readonly Expected[], real: number) => expected.length > 0 && expected.every((e) => real > e.best * OVER_BEST);
+/** `full`: the same rotations at full investment, only needed for a run that did more than the player's own. */
+export function verdictOf(run: ReportedAttack, answers: ReadonlyMap<string, ChainAnswer>, full: ReadonlyMap<string, ChainAnswer>): RunVerdict {
   const real = positions.reduce((sum, p) => sum + (run.entry.damage[p] ?? 0), 0), atLeast = positions.some((p) => run.entry.killed[p]);
-  if (!comparable(run)) return { real, atLeast, closest: null, over: false, busy: false };
-  const all = run.options.map((o) => ({ o, answer: answers.get(jobKey(run, o)) })), expected = all.flatMap(({ o, answer }) => expectedOf(run, o, answer) ?? []);
-  const busy = all.some(({ answer }) => !answer), closest = expected.length ? expected.reduce((a, b) => (Math.abs(b.mean - real) < Math.abs(a.mean - real) ? b : a)) : null;
-  return { real, atLeast, closest, busy, over: !busy && expected.length > 0 && expected.every((e) => real > e.best * OVER_BEST) };
+  if (!comparable(run)) return { real, atLeast, closest: null, over: false, levels: null, busy: false };
+  const expectedIn = (from: ReadonlyMap<string, ChainAnswer>) => run.options.flatMap((o) => expectedOf(run, o, from.get(jobKey(run, o))) ?? []);
+  const open = (from: ReadonlyMap<string, ChainAnswer>) => run.options.some((o) => !from.has(jobKey(run, o)));
+  const expected = expectedIn(answers), closest = nearest(expected, real);
+  if (open(answers) || !beats(expected, real)) return { real, atLeast, closest, over: false, levels: null, busy: open(answers) };
+  if (open(full)) return { real, atLeast, closest, over: false, levels: null, busy: true };
+  const best = expectedIn(full), over = !best.length || beats(best, real);
+  return { real, atLeast, closest, over, levels: over ? null : nearest(best, real), busy: false };
 }
+/** Runs that did more than the player's own rotations can, for which full investment has to be worked out. */
+export const overOwn = (runs: readonly ReportedAttack[], answers: ReadonlyMap<string, ChainAnswer>): ReportedAttack[] => runs.filter((run) => verdictOf(run, answers, new Map()).busy && run.options.every((o) => answers.has(jobKey(run, o))));
 
 /** A clear that was reported: the tickets of its attacks in order, and who played them. */
 export interface RealClear { slot: number; circuit: number; tickets: number; pattern: string; memberIds: string[] }
@@ -179,7 +190,8 @@ export function markOf(run: ReportedAttack, verdict: RunVerdict | null, reviewed
   const { report } = run.entry;
   if (!isTeam(report.team)) return "team";
   if (!run.options.length) return "rotation";
-  return verdict?.over && reviewed && reviewed.get(report.id) !== report.revision ? "review" : null;
+  if (!reviewed || reviewed.get(report.id) === report.revision) return null;
+  return verdict?.over ? "review" : verdict?.levels ? "levels" : null;
 }
 
 /** What else can explain more damage than a rotation does, checked before its order is doubted. */
@@ -190,6 +202,6 @@ export function otherCauses({ entry, planned, earlier }: ReportedAttack, hasScor
   if (planned?.team.length && pairsKey(planned.team) !== pairsKey(report.team)) causes.push("Another team was planned, so check that this one is right");
   if (!cheered(report)) causes.push("No cheer was reported, which adds up to 50%");
   if (report.setupBefore && !earlier.some((r) => r.purpose === "setup")) causes.push("It followed a setup run that has no report");
-  causes.push("The player's gear or levels here may be older than what they played with");
+  causes.push("Levels don't explain it, but the player's gear may be better than what is counted here");
   return causes;
 }
