@@ -135,7 +135,8 @@ export function gearSuitsType(set, typeId) {
  * numbers), else their default set, else the gym's default for the team (`gymSet`, with its `gymTypeId`), else the
  * builds' manual numbers. A member's default set made only for other types gives way to the gym's default, and manual
  * numbers typed into the builds (`manualNumbers`) come before it.
- * → { kind: "set", set, via: "team" | "default" | "gym" } | { kind: "manual", via: "team" | "none" }
+ * `reportedTypeId` on a set: only known from a report (src/lib/reported-gear.ts), so it counts for that type when they have no set that suits.
+ * → { kind: "set", set, via: "team" | "default" | "report" | "gym" } | { kind: "manual", via: "team" | "none" }
  */
 export function gearChoiceFor({ sets, choices, memberSlug, teamId, gymSet = null, gymTypeId = null, manualNumbers = false }) {
   const own = sets.filter((s) => s.memberSlug === memberSlug);
@@ -147,17 +148,19 @@ export function gearChoiceFor({ sets, choices, memberSlug, teamId, gymSet = null
   }
   const fallback = own.find((s) => s.isDefault);
   if (fallback && !(gymSet && gymTypeId && !gearSuitsType(fallback, gymTypeId))) return { kind: "set", set: fallback, via: "default" };
+  const reported = gymTypeId && own.find((s) => s.reportedTypeId === gymTypeId);
+  if (reported) return { kind: "set", set: reported, via: "report" };
   return gymSet && !manualNumbers ? { kind: "set", set: gymSet, via: "gym" } : { kind: "manual", via: "none" };
 }
-/** gearChoiceFor for a team template, with the gym's default worked out from the team. */
+/** gearChoiceFor for a team template, with the gym's default worked out from the team; a team whose type is unclear attacks with `leaderTypeId`. */
 export function teamGearChoice({ team, leaderTypeId, pairTypeId, ...input }) {
-  const gymTypeId = gymGearTypeId(team, { leaderTypeId, pairTypeId });
-  return gearChoiceFor({ ...input, teamId: team.id, gymTypeId, gymSet: teamGymGear(team, { leaderTypeId, pairTypeId }) });
+  const gymTypeId = gymGearTypeId(team, { leaderTypeId, pairTypeId }) ?? leaderTypeId ?? null;
+  return gearChoiceFor({ ...input, teamId: team.id, gymTypeId, gymSet: gymGearSet(gymTypeId, team?.defaultGear === "sync" ? "sync" : "moves") });
 }
 
 /** "set "Fire" (chosen for this team)" etc. */
 export function gearChoiceText(choice) {
-  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "rotation" ? "saved with this rotation" : choice.via === "team" ? "chosen for this team" : choice.via === "gym" ? "the gym's default for this team, not a member's real gear" : "default set"})`;
+  if (choice.kind === "set") return `gear set "${choice.set.name}" (${choice.via === "rotation" ? "saved with this rotation" : choice.via === "team" ? "chosen for this team" : choice.via === "report" ? "from their reported rotation" : choice.via === "gym" ? "the gym's default for this team, not a member's real gear" : "default set"})`;
   return choice.via === "team" ? "the builds' manual gear numbers (chosen for this team)" : "the builds' manual gear numbers (no gear set)";
 }
 

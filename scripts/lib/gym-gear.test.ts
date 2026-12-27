@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { GEAR_TYPE_NAMES, gearSuitsType, gymGearSet, gymGearTypeId, newGearSet, teamGearChoice, type GearSet } from "../../shared/gear-sets.mjs";
+import { reportedGear } from "../../src/lib/reported-gear";
 import { findBattlePlannerRoot } from "./battleplanner-root.mjs";
 
 const root = findBattlePlannerRoot();
@@ -65,5 +66,26 @@ test("the gym default fills in only where the member has no gear of their own fo
   assert.equal(choose(fireTeam, { sets: [rock], choices: [{ memberSlug: "ann", teamId: "f", gearSetId: rock.id }] }), "team: Rock Gear");
   assert.equal(choose(rockTeam, { choices: [{ memberSlug: "ann", teamId: "r", gearSetId: null }] }), "manual: team");
   assert.equal(choose(rockTeam, { manualNumbers: true }), "manual: none");
+  // Three different types: what the rotation attacks with decides.
+  assert.equal(choose({ id: "x", slots: slots("elec", "fly1", "rock1") }, { leaderTypeId: 13 }), "gym: gym-13-moves");
+  assert.equal(choose({ id: "x", slots: slots("elec", "fly1", "rock1") }), "manual: none");
+  // Gear that is only known from a report counts for that type, unless they saved a set that suits.
+  const seen: GearSet = { ...newGearSet("ann", "Seen"), id: "seen", reportedTypeId: 13 };
+  assert.equal(choose(rockTeam, { sets: [seen] }), "report: seen");
+  assert.equal(choose(rockTeam, { sets: [seen, rock] }), "default: Rock Gear");
+  assert.equal(choose(fireTeam, { sets: [seen] }), "gym: gym-2-moves");
+  assert.equal(choose(rockTeam, { sets: [{ ...seen, memberSlug: "bob" }] }), "gym: gym-13-moves");
   assert.ok(gearSuitsType({ slots: { Bandana: { kind: "type", typeId: null }, Bracelet: null, Pin: null } }, 2));
+});
+
+test("a report's rotation says what gear its player has, unless several members played that rotation", () => {
+  const gear = { name: "45%", slots: gymGearSet(13)!.slots }, builds = ["a", "b", "c"].map((pairId) => ({ pairId, moveLevel: 5, gridCellIds: [], luckySkillId: null }));
+  const rotation = (id: string, over = {}) => ({ id, recipe: { steps: [], builds, enemySetup: {}, found: false, gear, ...over } }) as never, challenge = { leaders: [{ slotNumber: 1, weaknessType: "Rock" }] } as never;
+  const report = (memberId: string, rotationSimulationId: string | null, over = {}) => ({ memberId, leaderSlot: 1, status: "completed" as const, uncertain: false, rotationSimulationId, team: ["a", "b", "c"], day: 1, ...over });
+  const found = (reports: ReturnType<typeof report>[], rotations = [rotation("r")]) => reportedGear(reports, rotations, challenge).map((s) => [s.memberSlug, s.name, s.reportedTypeId]);
+  assert.deepEqual(found([report("ann", "r"), report("bob", null)]), [["ann", "45%", 13]]);
+  assert.deepEqual(found([report("ann", "r"), report("bob", "r")]), []);
+  assert.deepEqual(found([report("ann", "r", { uncertain: true })]), []);
+  assert.deepEqual(found([report("ann", "r")], [rotation("r", { gear: undefined })]), []);
+  assert.deepEqual(found([report("ann", "s", { day: 2 }), report("ann", "r")], [rotation("r"), rotation("s", { gear: { ...gear, name: "Newer" }, shared: { attackType: "Fire" } })]), [["ann", "45%", 13], ["ann", "Newer", 2]]);
 });

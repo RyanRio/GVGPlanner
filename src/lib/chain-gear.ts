@@ -53,7 +53,7 @@ export async function gearAttacks(kit: BattleKit, attacks: readonly ChainAttack[
   const out: GearAttack[] = [];
   for (const attack of attacks) {
     const { session, plan, tickets, enemySetup } = attack;
-    const typeId = gymGearTypeId(teamOf(attack) ?? { slots: session.builds.map((b) => ({ pairId: b.pair.trackerPairId })) }, { leaderTypeId, pairTypeId });
+    const typeId = gymGearTypeId(teamOf(attack) ?? { slots: session.builds.map((b) => ({ pairId: b.pair.trackerPairId })) }, { leaderTypeId, pairTypeId }) ?? leaderTypeId;
     const [moves, syncs] = (["moves", "sync"] as const).map((kind) => typeId === null ? null : gymGearSet(typeId, kind));
     if (!moves || !syncs) return null;
     const resolved = (slots: Parameters<typeof kit.engine.resolvePairGear>[1]) => session.builds.map((b) => kit.engine.resolvePairGear(catalog, slots, b.pair as unknown as EnginePair, { attackTypeId: typeId }));

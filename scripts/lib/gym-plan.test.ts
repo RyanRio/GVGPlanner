@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, newAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import { gymPlan, type Oracle, type PlanAttack, type PlanBattle, type PlanPick, type PlanPlayer } from "../../src/lib/gym-plan";
-import { toFill } from "../../src/lib/gym-plan-runs";
+import { toFill, withGymPlan } from "../../src/lib/gym-plan-runs";
 
 /** `power` per ticket; attacks of 1 and 2 tickets, for everyone in `players`. */
 function gym(power: Record<string, number>, { tickets = 30, attacks = 100, sizes = [1, 2] }: { tickets?: number | Record<string, number>; attacks?: number; sizes?: number[] } = {}) {
@@ -89,9 +89,31 @@ test("only empty battles are filled, and what is planned or reported counts agai
   const unit = { position: "center", hp: 100 }, sources = new Map([[1, { exported: { battles: [1, 2, 3, 4].map((circuit) => ({ circuit, slot: 1, units: [unit] })), tickets: [] } }]]) as never;
   const attempt = (tickets: number) => ({ ...newAttempt(), memberId: "a", tickets });
   const plan: BattlePlan = { ...emptyBattlePlan(), circuitCount: 4, cells: [{ leaderSlot: 1, circuit: 1, overridden: false, notes: "", attempts: [attempt(3)] }, { leaderSlot: 1, circuit: 2, overridden: true, notes: "", attempts: [attempt(2)] }, { leaderSlot: 1, circuit: 3, overridden: false, notes: "", attempts: [] }] };
-  const report = { id: "r", attemptId: "x", leaderSlot: 1, circuit: 3, memberId: "a", tickets: 1, day: 1, status: "completed", cleared: false } as unknown as BattleReport;
+  const report = { id: "r", attemptId: "x", leaderSlot: 1, circuit: 3, memberId: "a", tickets: 1, day: 1, status: "completed", cleared: false, hp: { center: 50, left: null, right: null } } as unknown as BattleReport;
   const fill = (replace: boolean, reports: BattleReport[] = []) => { const f = toFill({ sources, plan, reports, fromDay: 1 }, { through: 4, replace }); return [f.battles.map((b) => b.circuit), f.left("a").tickets]; };
   assert.deepEqual(fill(false), [[3, 4], 25]);
   assert.deepEqual(fill(true), [[1, 3, 4], 28]);
-  assert.deepEqual(fill(true, [report]), [[1, 4], 27]);
+  assert.deepEqual(fill(true, [report]), [[1, 3, 4], 27]);
+});
+
+test("a battle with reports goes on from them, and the attacks that were made stay", () => {
+  const unit = { position: "center", hp: 100 }, sources = new Map([[1, { exported: { battles: [1, 2, 3, 4].map((circuit) => ({ circuit, slot: 1, units: [unit] })), tickets: [] } }]]) as never;
+  const attempt = (id: string, tickets: number) => ({ ...newAttempt(), id, memberId: "a", tickets }), cell = (circuit: number, attempts: ReturnType<typeof attempt>[], overridden = false) => ({ leaderSlot: 1, circuit, overridden, notes: "", attempts });
+  const plan: BattlePlan = { ...emptyBattlePlan(), circuitCount: 4, cells: [cell(1, [attempt("1a", 1)]), cell(2, [attempt("2a", 1), attempt("2b", 3)]), cell(3, [attempt("3a", 1), attempt("3b", 3)], true), cell(4, [attempt("4a", 1), attempt("4b", 2)])] };
+  const report = (attemptId: string, over = {}) => ({ id: attemptId, attemptId, leaderSlot: 1, circuit: Number(attemptId[0]), memberId: "a", tickets: 1, day: 1, status: "completed", cleared: false, hp: { center: 50, left: 0, right: 0 }, ...over }) as unknown as BattleReport;
+  const reports = [report("1a", { cleared: true }), report("2a"), report("3a"), report("4a", { status: "in_progress" })];
+  const fill = (replace: boolean, p = plan) => toFill({ sources, plan: p, reports, fromDay: 1 }, { through: 4, replace });
+  // C1 is cleared, C3 was planned by hand, somebody is attacking C4.
+  assert.deepEqual(fill(true).battles.map((b) => b.circuit), [2]);
+  assert.deepEqual([...fill(true).started], ["1:2"]);
+  assert.equal(fill(true).left("a").tickets, 30 - 4 - 3 - 2);
+  assert.deepEqual(fill(false).battles, []);
+  // Nothing is planned any more for C3, so nothing by hand is lost.
+  assert.deepEqual(fill(false, { ...plan, cells: plan.cells.map((c) => ({ ...c, attempts: c.attempts.filter((a) => a.id !== "3b") })) }).battles.map((b) => b.circuit), [3]);
+  const picks = [{ attack: 0, player: "a" }], pools = new Map([[1, { attacks: [{ tickets: 2, pairIds: ["x"], reported: { memberId: "a", damage: { center: 1, side: 1 } } }] }]]);
+  const next = withGymPlan(plan, { plan: { battles: [{ slot: 1, circuit: 2, picks, tickets: 2, chance: 1 }] }, attacked: new Set(reports.map((r) => r.attemptId)), pools } as never, { sources, settings: { gear: 30, cheers: "none", level: 5 } });
+  const after = next.cells.find((c) => c.circuit === 2)!.attempts;
+  assert.deepEqual(after.map((a) => a.tickets), [1, 2]);
+  assert.equal(after[0]!.id, "2a");
+  assert.deepEqual(next.cells.filter((c) => c.circuit !== 2), plan.cells.filter((c) => c.circuit !== 2));
 });

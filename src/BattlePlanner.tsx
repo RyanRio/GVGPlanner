@@ -94,6 +94,7 @@ import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { ReportBadge, verdictText } from "./ReportedRotations";
+import { withReportedGear } from "./lib/reported-gear";
 import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotations";
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
@@ -451,9 +452,10 @@ export default function BattlePlanner({
   const loadRotations = async () => { const [sims, access] = await Promise.all([fetchSimulations(challenge.id), fetchBuildAccess()]); setRotations(sims); setBuilds(access); };
   useEffect(() => { if (visible && (view === "battle-plan" || (view === "player-tickets" && isAdmin))) loadRotations().catch((e) => setError(`Saved rotations: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`)); }, [challenge.id, view, visible, isAdmin]);
   const exported = useMemo(() => { try { return buildChallengeExport({ challenge, circuitCount: plan.circuitCount, exportedAt: "", source: "local" }); } catch { return null; } }, [challenge, plan.circuitCount]);
-  const sources = useMemo(() => (rotations && builds && exported && teamsReady
-    ? new Map(challenge.leaders.map((l) => [l.slotNumber, chainSources(l.slotNumber, { exported, challenge, templates: teamLibrary.all, access: builds, catalog, members, simulations: rotations })])) : null),
-    [rotations, builds, exported, teamsReady, challenge, teamLibrary, catalog, members]);
+  const ownGear = useMemo(() => rotations && builds && withReportedGear(builds, reports, rotations, challenge), [rotations, builds, reports, challenge]);
+  const sources = useMemo(() => (rotations && ownGear && exported && teamsReady
+    ? new Map(challenge.leaders.map((l) => [l.slotNumber, chainSources(l.slotNumber, { exported, challenge, templates: teamLibrary.all, access: ownGear, catalog, members, simulations: rotations })])) : null),
+    [rotations, ownGear, exported, teamsReady, challenge, teamLibrary, catalog, members]);
   /** Reports count instead of what was planned, and a team without a rotation with what it did before. */
   const realityOf = (leaderSlot: number, c: number, attempts: readonly BattleAttempt[]): ChainReality => ({
     known: checker ? knownDamage(checker.project(leaderSlot, c, [...attempts]).runs) : {}, reported: reportedRuns(attempts, orderedCellReports(plan, reports, leaderSlot, c)),
@@ -1566,7 +1568,7 @@ export default function BattlePlanner({
         )}
         {chain.sources && exported && builds && (
           <AttemptMoves view={chainView} chain={chain} challenge={challenge} exported={exported} templates={teamLibrary.all} typeCatalog={teamLibrary.typeCatalog} simulations={rotations ?? []} circuitCount={plan.circuitCount}
-            members={members} catalog={catalog} access={builds} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} onSaved={loadRotations}
+            members={members} catalog={catalog} access={ownGear ?? builds} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} onSaved={loadRotations}
             setup={{ cells: [], earlier: [], calculated: [], onEstimatesChanged: async () => {}, onBuildsChanged: loadRotations, onRosterChanged }} />
         )}
         {isAdmin && (

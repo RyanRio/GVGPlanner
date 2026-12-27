@@ -34,6 +34,7 @@ import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { fieldIn } from "./lib/attack-chain";
 import { chainSources } from "./ChainResult";
 import { ClearTable } from "./ClearTable";
+import { withReportedGear } from "./lib/reported-gear";
 import { ChainWindow, type PlanChain } from "./ChainWindow";
 import { chainDamage, ChainRow, chainWidest } from "./ChainRow";
 import { GuestBadge } from "./GuestBadge";
@@ -55,7 +56,7 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport }: {
   /** Of the picked Gym Battle, for what was reported there. */ plan: BattlePlan; scores: ReadonlyMap<string, RunScore>;
   /** Opens a battle report to correct it; null: not theirs to change. */ onReport: ((report: BattleReport) => void) | null;
   /** Whoever looks at it. */ profileId: string;
@@ -120,6 +121,8 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const [openIn, setOpenIn] = useState<string | null>(pick ? picked.challenge.id : null);
   const battleId = openIn ?? battleIn(folder), challenge = challenges.find((c) => c.id === battleId) ?? picked.challenge, isPicked = challenge.id === picked.challenge.id;
   const simulations = useMemo(() => allSimulations.filter((s) => s.challengeId === null || s.challengeId === challenge.id), [allSimulations, challenge.id]);
+  // Gear that members reported in the picked Gym Battle counts as theirs.
+  const access = useMemo(() => withReportedGear(savedAccess, windowSetup.cells.flatMap((c) => c.entries.map((e) => e.report)), allSimulations, picked.challenge), [savedAccess, windowSetup.cells, allSimulations, picked.challenge]);
   /** What is looked at in another Gym Battle than the picked one. */
   const [other, setOther] = useState<{ battle: string; slot: number; circuit: number } | null>(null);
   const circuitCount = isPicked ? picked.circuitCount : Math.max(emptyBattlePlan().circuitCount, ...simulations.filter((s) => s.challengeId !== null).map((s) => s.circuit));

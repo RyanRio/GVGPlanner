@@ -55,7 +55,7 @@ try {
     const source = { pairIds, tickets, shared, team: null, saved: { recipe }, attack: attack ?? 0, before: attack ? last : null };
     last = source;
     const run = await site.playAtMax(source, {
-      battles: [anyBattle(weakness)], slot: 1, circuit: 1, ticketTable: DEFAULT_TICKETS, leaderType: weakness, cheer: false,
+      battles: [anyBattle(weakness)], slot: 1, circuit: 1, ticketTable: DEFAULT_TICKETS, leaderType: weakness, cheer: false, noGear: true,
       access: { builds, gearSets: [], teamGear: [] }, catalog: { byId: new Map(pairIds.map((id) => [id, { label: names[id] ?? id }])) },
     }, kit);
     texts.push(site.rotationText(run, (id) => names[id] ?? id));

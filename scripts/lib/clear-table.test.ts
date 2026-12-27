@@ -2,11 +2,13 @@
 //   npm.cmd run test:rotations
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, ExportUnit } from "../../shared/challenge-export.mjs";
 import type { ChainField } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { clearPlayers } from "../../src/lib/clear-table-runs";
-import { planEngine, type PlanQuestion } from "../../src/lib/gym-plan-engine";
+import { gearTypeId, gymGearSet, newGearSet } from "../../shared/gear-sets.mjs";
+import { lineupOf, planEngine, type PlanQuestion } from "../../src/lib/gym-plan-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
 import type { MemberBuild } from "../../src/lib/battle-builds";
@@ -130,4 +132,29 @@ test("the planner's questions: more investment does more, and an order stays wit
     assert.ok(size(way, both) >= row.tickets!);
     assert.ok(size(way.filter((i) => both[i]!.player === "strong"), both) < row.tickets!);
   }
+});
+
+test("a member's real gear counts instead of the setting, in the table and the planner", { skip }, async () => {
+  const pairs = IDS.map((id) => atLevel(null, id, 10) as ImportedPair), set = { ...newGearSet("m", "Own"), isDefault: true }, none = { id: "m", builds: [], pairs };
+  const chance = async (player: typeof none, settings: Partial<ClearSettings> = {}) => planEngine(kit!, new Map([[1, poolWith(settings)]]), [player])({ kind: "power", slot: 1, field: fieldWith(2.4e7), attack: 1, player: "m" }) as Promise<number>;
+  const [bare, usual, most] = [await chance(none, { gear: 0 }), await chance(none), await chance(none, { gear: 45 })];
+  assert.ok(bare < usual && usual < most);
+  const real = { ...none, gearSets: [{ ...set, slots: gymGearSet(gearTypeId("Ground"))!.slots }] };
+  // The gym's own set as theirs: 30%, whatever the setting says.
+  assert.ok(Math.abs((await chance(real, { gear: 0 })) - usual) < 1e-9);
+  assert.equal(await chance(real, { gear: 45 }), await chance(real));
+  assert.notEqual(lineupOf(attacks[0]!, real), lineupOf(attacks[0]!, none));
+});
+
+test("a battle that was started goes on from what is left, with the drops the attack before left", { skip }, async () => {
+  const player = { id: "m", builds: [], pairs: IDS.map((id) => atLevel(null, id, 10) as ImportedPair) }, ask = planEngine(kit!, new Map([[1, poolWith()]]), [player]), field = fieldWith(1.2e7);
+  const start = (hp: (number | null)[]) => ask({ kind: "start", ready: { steps: [{ kind: "reported", id: "r", hp, planned: null }], field, slot: 1, circuit: 1, ticketTable, leaderType: "Ground", access: { builds: [] }, pairs: [], brief: false } as never }) as Promise<BattleSession>;
+  const from = [0, 1].map((attack) => ({ attack, player: "m" })), tickets = async (hp: number[] | null) => {
+    const begin = hp && structuredClone(await start(hp)), ways = await ask({ kind: "ways", slot: 1, field, start: begin, from }) as number[][];
+    for (const way of ways) assert.ok((await ask({ kind: "chance", slot: 1, field, start: begin, picks: way.map((i) => from[i]!) }) as number) >= CLEARS);
+    return ways.length ? ways[0]!.reduce((s, i) => s + attacks[i]!.tickets, 0) : 99;
+  };
+  const [whole, half, little] = [await tickets(null), await tickets([1.2e6, 6e5, 6e5]), await tickets([1000, 0, 1000])];
+  assert.equal(little, 1);
+  assert.ok(little <= half && half < whole, `${little} ${half} ${whole}`);
 });
