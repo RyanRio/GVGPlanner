@@ -7,9 +7,9 @@ import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { rotationId, rotationVersions, sharedOf } from "../shared/rotation-versions.mjs";
 import { rotationTypes, type OwnFolder } from "../shared/rotation-folders.mjs";
-import { battleRuleKey, emptyBattlePlan, newAttempt, type BattleAttempt } from "./lib/battle-plan";
+import { battleRuleKey, emptyBattlePlan, newAttempt, type BattleAttempt, type BattlePlan, type BattleReport } from "./lib/battle-plan";
 import { loadBattleKit, startFrom } from "./lib/battle-engine";
-import { formatDamage } from "./lib/damage-log";
+import { formatDamage, type RunScore } from "./lib/damage-log";
 import { maxSlot, startAtMax, type MaxRun } from "./lib/max-rotation";
 import { afterSetup, damageOf, maxJobs, maxKey, rankedRun, useMaxRuns, type MaxResult } from "./lib/max-runs";
 import type { OpenBuild } from "./lib/battle-builds";
@@ -17,7 +17,7 @@ import type { BuildAccess } from "./lib/member-builds-data";
 import type { EnemySetupState } from "./lib/battle-engine-bridge";
 import { FINDER_ACTIONS, startGridFinder, usualActions } from "./lib/rotation-finder";
 import { isChain, lineOf, onePerRotation, rotationsForLeader, teamHasPairs, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
-import { draftLines, dropDraft, readDraft } from "./lib/rotation-drafts";
+import { draftLines, dropDraft, keepDraft, readDraft, type StoredDraft } from "./lib/rotation-drafts";
 import { rotationRecord } from "./lib/rotation-record";
 import { replayRotation } from "./lib/rotation-replay";
 import { deleteRotationReport, fetchRotationReports, type RotationTimeReport } from "./lib/rotation-reports-data";
@@ -27,7 +27,7 @@ import { battleFolderName, battlesOfRotations, folderPath, rotationTree, type Tr
 import { linkedChain, linkedRotation } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { chainDrafts, chainKey, deleteAttackChain, dropChainDraft, fetchAttackChains, readChainDraft, type AttackChain, type ChainPick, type OpenChain } from "./lib/attack-chains-data";
-import { attemptPattern } from "./lib/attempt-play";
+import { attemptPattern, rotationOptions } from "./lib/attempt-play";
 import type { ClearChecker } from "./lib/clear-check";
 import { chainsWith, partLines, partsOnlyIn } from "./lib/rotation-parts";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
@@ -39,6 +39,7 @@ import { chainDamage, ChainRow, chainWidest } from "./ChainRow";
 import { GuestBadge } from "./GuestBadge";
 import { FolderBrowser, FolderForm, RotationFolderPicker } from "./RotationFolders";
 import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, usedActions, Verdict } from "./RotationNotes";
+import { ReportedRotations } from "./ReportedRotations";
 import { RotationReports } from "./RotationReports";
 import { RotationWindow, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
 import { TeamPreview } from "./TeamPreview";
@@ -53,7 +54,9 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport }: {
+  /** Of the picked Gym Battle, for what was reported there. */ plan: BattlePlan; scores: ReadonlyMap<string, RunScore>;
+  /** Opens a battle report to correct it; null: not theirs to change. */ onReport: ((report: BattleReport) => void) | null;
   /** Whoever looks at it. */ profileId: string;
   /** Attempts of the battle plan, to try changes to them. */ chainPick: ChainPick | null; onChainPicked: () => void;
   /** Puts attacks in the plan of the picked Gym Battle; null: not theirs to change. */ onPlanChain: PlanChain | null; /** What teams without a rotation are expected to do there; null until it is loaded. */ checker: ClearChecker | null;
@@ -180,6 +183,20 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     .filter((e) => !parts.has(e.id) && (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (homes.get(e.id) ?? challenge.id) === challenge.id && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, tickets, folder, homes, parts, challenge.id]);
   /** The clear table instead of the list. */
   const [table, setTable] = useState(false);
+  /** Rotations and what is needed to play them, by leader, for the reported attacks. */
+  const reportedOptions = useMemo(() => { const known = new Map([...byLeader].map(([s, list]) => [s, rotationOptions(list)])); return (s: number) => known.get(s) ?? []; }, [byLeader]);
+  const reportedSources = useMemo(() => {
+    const known = new Map<number, ReturnType<typeof chainSources>>();
+    return (s: number) => {
+      if (exported && !known.has(s)) known.set(s, chainSources(s, { exported, challenge, templates, access, catalog, members, simulations }));
+      return known.get(s) ?? null;
+    };
+  }, [exported, challenge, templates, access, catalog, members, simulations]);
+  function openFilledIn(draft: StoredDraft, note: string) {
+    if (readDraft(challenge.id, null) && !window.confirm("You have a new rotation that isn't saved yet. Start another one and lose it?")) return;
+    if (!keepDraft(challenge.id, null, draft)) { setError("This browser doesn't keep unsaved rotations, so press New rotation and pick the team there."); return; }
+    setOpenIn(challenge.id); select(challenge.id, draft.slot, draft.circuit); setChainOpen(null); setOpen({ line: null, slot: draft.slot, teamId: draft.teamId, resume: true, note });
+  }
   const openEntry = open?.line ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
   const shown = useMemo(() => (openEntry ? [openEntry] : table ? [] : entries), [openEntry, entries, table]);
   const jobs = useMemo(() => (exported ? maxJobs(shown, { exported, challenge, circuit, access, catalog, cheer: cheer && !openEntry }) : []), [shown, exported, challenge, circuit, access, catalog, cheer, openEntry]);
@@ -348,6 +365,8 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         <p className="helper">Average damage per ticket at full investment, with the gym's builds and gear.</p>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
       </div>
+      {isPicked && !open && !chainOpen && <ReportedRotations key={challenge.id} challenge={challenge} cells={windowSetup.cells} plan={plan} slot={leader} options={reportedOptions} sourcesOf={reportedSources} templates={templates} members={members} catalog={catalog} scores={scores} isAdmin={isAdmin}
+        canMake={!readOnly && exported !== null} onMake={openFilledIn} onOpen={(o, s, c) => { onSelectBattle(s, c); setOpen({ line: o.key, slot: s }); }} onReport={onReport} />}
       <RotationReports reports={reports} onDelete={deleteReport} onOpen={(r) => {
         const sim = allSimulations.find((x) => x.id === r.simulationId);
         return sim ? () => openSaved(sim) : null;

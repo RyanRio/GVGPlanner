@@ -92,6 +92,9 @@ import {
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
 import { exportBattlePlan } from "./lib/battle-plan-workbook";
+import { ReportBadge, verdictText } from "./ReportedRotations";
+import { markOf, reportedAttacks } from "./lib/reported-rotations";
+import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
 
 export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
@@ -493,6 +496,12 @@ export default function BattlePlanner({
   // Circuits after the goal are tentative: their tickets are shown separately.
   const tentativeShown = goalCircuit(plan) < plan.circuitCount;
   const unsavedReports = cellReports(reports, slot, circuit);
+  // Whether a saved rotation explains the attacks reported in this battle.
+  const reportedHere = useMemo(() => (sources && view === "battle-plan" ? reportedAttacks([summarizeCell(challenge, plan, reports, slot, circuit, runScores)], plan, (s) => sources.get(s)?.options ?? []) : []), [sources, view, challenge, plan, reports, slot, circuit, runScores]);
+  const sourcesOf = useMemo(() => (sources ? (s: number) => sources.get(s) ?? null : null), [sources]);
+  const { verdicts } = useReportVerdicts(reportedHere, plan, sourcesOf);
+  const { reviewed } = useReportReviews(challenge.id);
+  const reportMark = (id: string) => { const run = reportedHere.find((r) => r.entry.report.id === id), verdict = verdicts.get(id) ?? null, mark = run && markOf(run, verdict, reviewed); return run ? <>{mark && <> <ReportBadge mark={mark} /></>}{verdict?.closest && <small>{verdictText(verdict)}</small>}</> : null; };
   const leaderTeams = teamsForLeader(teamLibrary.teams, challenge, slot);
   const battleTeams = {
     attack: leaderTeams.filter(
@@ -910,6 +919,10 @@ export default function BattlePlanner({
           chainPick={chainPick}
           checker={checker}
           onChainPicked={() => setChainPick(null)}
+          onReport={!isAdmin || busy ? null : (r) => {
+            if (dirty) { setError("Save the plan before correcting a report."); return; }
+            selectBattle(r.leaderSlot, r.circuit); setReport(r); onView("battle-plan");
+          }}
           onPlanChain={!isAdmin || busy ? null : (toSlot, toCircuit, attempts) => {
             const cell = getCell(plan, toSlot, toCircuit), own = new Set(cell.attempts.map((a) => a.id));
             if (report) return "Save or close the open battle report first.";
@@ -1709,6 +1722,7 @@ export default function BattlePlanner({
                 <strong>{memberName(r.memberId)}</strong> · {r.purpose} · day{" "}
                 {r.day} · {r.tickets} {r.tickets === 1 ? "ticket" : "tickets"} · {r.status.replaceAll("_", " ")}
                 {r.cleared ? " · CLEARED" : ""}
+                {reportMark(r.id)}
                 <small>{r.notes}</small>
               </span>
               {isAdmin && (

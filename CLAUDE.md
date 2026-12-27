@@ -19,6 +19,6 @@
 - Save rotations and 1-2s only with `rotation-save` (`docs/SAVE-ROTATIONS.md`), never with hand-written rows. In a cloud session use its `--battles` and `--sql`.
 
 ## Verification
-- `npm.cmd run test:battle-plan`, `test:type-catalog`, `test:challenge-form`, `test:gvg-datamine`, `test:agent`, `test:teams`, `test:clear-check`, `test:suggestions`, `test:roles`, `test:player-teams`, `test:leftover`, `test:schedule`, `test:discord-post`, `test:availability`, `test:gym-gear`, `test:clear-records`, `test:player-videos`, `test:ideal-damage`, `test:rotations`; `npm --prefix bot test`.
+- `npm.cmd run test:battle-plan`, `test:type-catalog`, `test:challenge-form`, `test:gvg-datamine`, `test:agent`, `test:teams`, `test:clear-check`, `test:suggestions`, `test:roles`, `test:player-teams`, `test:leftover`, `test:schedule`, `test:discord-post`, `test:availability`, `test:gym-gear`, `test:clear-records`, `test:player-videos`, `test:ideal-damage`, `test:rotations`, `test:reported-rotations`; `npm --prefix bot test`.
 - UI changes: build (`npm.cmd run build`) and check desktop + mobile widths.
 - Debug scripts/screens go in `exports/` (gitignored); don't add new ones to the repo root.
