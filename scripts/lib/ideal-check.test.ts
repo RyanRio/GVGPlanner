@@ -21,7 +21,7 @@ const skip = root && existsSync(join(dataDir, "manifest.json")) ? false : "needs
 const json = (file: string) => JSON.parse(readFileSync(join(dataDir, file), "utf8"));
 
 async function testKit(): Promise<BattleKit> {
-  const files = ["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "proc-chance", "scenario", "optimize-grid", "forms", "multistrike"];
+  const files = ["action-damage", "battle-state", "pair-mechanics", "resolve-passives", "grid", "gear", "proc-chance", "scenario", "optimize-grid", "forms", "multistrike", "pair-moves", "move-uses"];
   const parts = await Promise.all(files.map((f) => import(pathToFileURL(join(root!, "src", "engine", `${f}.ts`)).href)));
   const engine = Object.assign({ available: true }, ...parts.map((p) => ({ ...p })));
   const index = json("index.json") as EngineIndexPair[];
@@ -208,9 +208,8 @@ test("a move's uses: its MP plus what the pair certainly gets back around its ow
   assert.equal((await uses("109|0612", 1))["Dark Black Outrage"], 2, "restored after the team's sync moves");
   assert.equal((await uses("066|0244", 1))["Entrapping Blaze Flare Blitz"], 2, "restored as one of several effects");
   assert.equal((await uses("084|0025|2", 5))["Glorious Thunder"], 1);
-  const red = await kit!.loadPair(kit!.crosswalk(["084|0025|2"]).byGvgId.get("084|0025|2")!) as any;
-  const named = (name: string) => red.grid.filter((c: any) => kit!.passiveTexts.get(kit!.mechanics.gridAbilities.get(c.abilityId)?.passiveSkillId)?.name === name).map((c: any) => c.cellId);
-  assert.equal((await uses("084|0025|2", 5, named("1st Move: Restore MP 1")))["Glorious Thunder"], 1, "that cell is for I Better Go!");
+  // The way to the cell "I Better Go!: 1st Move: Restore MP 1", which gives Glorious Thunder nothing.
+  assert.equal((await uses("084|0025|2", 5, [4, 6, 35, 38, 41, 45, 44, 47, 52, 55, 54, 60].map((cell) => 1036500000 + cell)))["Glorious Thunder"], 1);
 });
 test("a one-use move counts once in the ranking and the next best move fills in: Arc Suit Brock at 3/5", { skip }, async () => {
   const ids = ["002|0095|2", "198|0272", "093|0205"], input = teamAgainst(ids, "Rock");

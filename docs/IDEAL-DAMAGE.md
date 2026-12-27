@@ -106,9 +106,8 @@ The same rule picks the two moves for every pair, here, in the role suggestions 
 nothing is set for a pair or move by name:
 
 - A move counts at most as often as its MP allows. The rest goes to the pair's next best move. A move without MP can count twice.
-- MP the pair certainly gets back is added, read from its passives, superawakening and the build's grid: by using the move ("1st Move: Restore MP 1") or by its
-  own sync move ("Team S-Move: Restore B-Move MP 9"), the latter only for a move it already has before that sync move. Arc Suit Brock has one Almighty Stone Edge
-  up to 3/5 and two from 4/5, where a free grid cell restores it.
+- MP the pair certainly gets back is added: BattlePlanner's engine plays the move and one sync move of the pair's own (`usesAroundSync`), by the same rules as
+  the simulator. Arc Suit Brock has one Almighty Stone Edge up to 3/5 and two from 4/5, where a free grid cell restores it.
 - Not added: chances (MP Refresh) and MP restored by some other action, such as a trainer move or a terrain.
 - A move that takes another one's place after its use (`replaces` with no form in the pair data) counts only after that one, which counts once. Today only The
   Original Thunder and Glorious Thunder are like that.

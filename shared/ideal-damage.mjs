@@ -79,14 +79,12 @@ export function effectsInText(text) {
   return { now, later };
 }
 
-/** A build's passives as [id, the one move it is for]; null = for every move. A grid cell can hold a passive for one move ("I Better Go!: 1st Move: Restore MP 1"). */
-const passivesOf = (build, kit) => {
+const passiveIds = (build, kit) => {
   const cells = new Map(build.pair.grid.map((c) => [c.cellId, c.abilityId]));
   const grid = [...connectedCells(build.pair, build.selectedGridCellIds, build.moveLevel), ...build.selectedGridCellIds];
-  return [...[...build.pair.passiveSkillIds, ...(build.superawakeningLevel === 5 ? build.pair.superawakening?.passiveSkillIds ?? [] : [])].map((id) => [id, null]),
-    ...[...new Set(grid)].map((id) => kit.mechanics.gridAbilities.get(cells.get(id))).filter((m) => m?.passiveSkillId).map((m) => [m.passiveSkillId, m.moveId ?? null])];
+  return [...build.pair.passiveSkillIds, ...(build.superawakeningLevel === 5 ? build.pair.superawakening?.passiveSkillIds ?? [] : []),
+    ...new Set(grid).values().map((id) => kit.mechanics.gridAbilities.get(cells.get(id))?.passiveSkillId).filter(Boolean)];
 };
-const passiveIds = (build, kit) => passivesOf(build, kit).map(([id]) => id);
 
 /** Everything a build can set up, with the text it comes from. Partners have synced already (that is where the sync buffs come from). */
 function buildEffects(build, kit, { focal, afterFirstSync }) {
@@ -180,9 +178,7 @@ export function battleForms(kit, pair) {
     return effects.reduce((now, e) => {
       if (e.kind === "change-form") return { ...now, name: e.form };
       if (e.kind !== "sync-terastallize") return now;
-      const teras = pair.forms.filter((f) => f.kind === "tera");
-      const own = teras.find((f) => f.name.includes(`Tera Type: ${e.type}`) || f.name.endsWith(` ${e.type} Form`)) ?? (teras.length === 1 ? teras[0] : null);
-      return { name: own?.name ?? now.name, tera: teraTypeId(e.type) };
+      return { name: kit.engine.teraFormOf(pair.forms, e.type)?.name ?? now.name, tera: teraTypeId(e.type) };
     }, form);
   };
   const picked = pair.moves.flatMap((m) => /Change into (.+?) until the end of battle/.exec(String(m.description).replace(/\s+/g, " "))?.[1] ?? []).flatMap((to) => find((f) => f.name.endsWith(to)) ?? []);
@@ -204,8 +200,8 @@ function formsWith(kit, pair, move, forms) {
     return [{ name: !name || name === pair.baseForm ? null : name, tera: null }];
   }
   if (inBattle) return inBattle.forms === null ? forms : forms.filter((f) => has(inBattle.forms, f));
-  const replaced = (pair.inBattleMoves ?? []).filter((x) => x.replaces === move.id && x.forms);
-  return forms.filter((f) => !replaced.some((x) => has(x.forms, f)));
+  const without = kit.engine.formsWithout(pair, move.id);
+  return forms.filter((f) => !has(without, f));
 }
 
 /**
@@ -215,10 +211,8 @@ function formsWith(kit, pair, move, forms) {
  */
 export function battleAttacks(kit, pair, attack) {
   const forms = battleForms(kit, pair), isMove = attack === "move";
-  const gained = (pair.inBattleMoves ?? []).filter((x) => (x.move.group === "Sync") !== isMove && (x.forms === null || pair.forms))
-    // The engine counts Terapagos's Stellar moves as its own type too.
-    .map((x) => ({ move: x.move.typeId === STELLAR ? { ...x.move, typeId: pair.typeId } : x.move, follows: x.forms === null ? pair.moves.find((m) => m.id === x.replaces) ?? null : null }));
-  return [...(isMove ? pair.moves : pair.syncMove ? [pair.syncMove] : []).map((move) => ({ move, follows: null })), ...gained]
+  return kit.engine.pairMoves(pair).filter((x) => kit.engine.isSyncMove(pair, x.move) !== isMove)
+    .map(({ move, inBattle }) => ({ move, follows: inBattle && kit.engine.makesWayOnceUsed(pair, inBattle.replaces) ? kit.engine.findPairMove(pair, inBattle.replaces) : null }))
     .filter(({ move }) => isDamaging(move) && (!isMove || (!/max/i.test(move.group) && moveTiming(move).usable)))
     .map((x) => {
       const timing = isMove ? moveTiming(x.move) : { before: true, after: true };
@@ -227,32 +221,11 @@ export function battleAttacks(kit, pair, attack) {
 }
 /** When an attack is best prepared: a sync move is the first one if it can be, a move comes after the pair's own sync if it still works then. */
 export const preparedState = (attack, entry) => ({ afterFirstSync: attack === "move" ? entry.after.length > 0 : !entry.before.length });
-/** What an MP-restoring passive says about attacks, once its text is on one line. Chances and restores that hang on other actions are left out. */
-const RESTORED = "Restores (one|two|three) MP (?:of|for) (?:the user's )?(buddy move|moves?|the user(?:'s Pokémon)?|[A-Z][^.]*?)";
-const SYNC_USED = "(?:after your team's sync pair uses their|after using (?:its|the user's)|the first time (?:its|the user's)) sync move";
-const RESTORED_BY_SYNC = new RegExp(`${RESTORED} ${SYNC_USED}`, "g");
-const RESTORED_BY_USE = new RegExp(`${RESTORED} the first time (?:that move is successful|it uses that move|the remaining MP for that move is zero) each battle`, "g");
-const RESTORED_IN_LIST = new RegExp(`all of the following effects ${SYNC_USED}: .*?${RESTORED}\\.`, "g");
-const AMOUNTS = { one: 1, two: 2, three: 3 };
-
 /**
- * How often a build can use a move ({ move, before } of battleAttacks) around one sync move of its own: its MP plus what the build's passives, grid
- * included, certainly restore by using the move or that sync move. Infinity for a move without MP.
+ * How often a build can use a move ({ move } of battleAttacks) around one sync move of its own: BattlePlanner's engine plays it, so MP, what certainly
+ * gives it back, forms and moves that make way for another follow the same rules as the simulator and the rotation search. Infinity for a move without MP.
  */
-export function usesOf(kit, build, { move, before }) {
-  if (!move.uses) return Infinity;
-  const restored = (text, pattern) => [...text.matchAll(pattern)].filter(([, , what]) => (what === "buddy move" ? move.group === "Buddy" : /^(moves?|the user)/.test(what) || what === move.name))
-    .reduce((sum, [, amount]) => sum + AMOUNTS[amount], 0);
-  let uses = move.uses;
-  for (const id of new Set(passivesOf(build, kit).filter(([, moveId]) => moveId === null || moveId === move.id).map(([id]) => id))) {
-    const text = String(kit.passiveTexts.get(id)?.description ?? "").replace(/\s+/g, " ").replace(/’/g, "'");
-    if (!text.includes("MP")) continue;
-    uses += restored(text, RESTORED_BY_USE);
-    // The sync move gives nothing back to a move the pair only gets with it.
-    if (before.length) uses += restored(text, RESTORED_BY_SYNC) + restored(text, RESTORED_IN_LIST);
-  }
-  return uses;
-}
+export const usesOf = (kit, build, { move }) => kit.engine.usesAroundSync(build, kit.mechanics, move.id);
 
 /**
  * The best way to use attacks `count` times, among `attacks` ({ move, follows, limit, … }). Each one is used at most `limit` times (no limit when left
