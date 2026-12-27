@@ -79,7 +79,7 @@ export function rotationsForLeader(challenge: GymChallenge, slot: number, templa
     const newest = versions[0]!, shared = sharedOf(versions), team = gymTeamOf(newest.pairIds);
     const run = { key: line, pairIds: newest.pairIds, tickets: newest.tickets, shared, guestName: newest.guestName, guestId: newest.guestId, saved: newest, versions, attack: 0, before: null };
     if (!shared) {
-      if (newest.leaderSlot !== slot) continue;
+      if (newest.leaderSlot !== slot || newest.challengeId !== challenge.id) continue;
       const teamFor = (id: string | null, pairIds: readonly string[]) => templates.find((t) => t.id === id) ?? gymTeamOf(pairIds) ?? teams.find((t) => teamHasPairs(t, pairIds)) ?? null, next = newest.recipe?.next ?? [];
       const runs: RotationRunSource[] = [{ ...run, label: next.length ? attackLabel(0) : "", team: teamFor(newest.teamId, newest.pairIds) }];
       next.forEach((a, i) => {

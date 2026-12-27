@@ -30,7 +30,7 @@ import { fetchBuildAccess, saveMemberBuild, type BuildAccess } from "./lib/membe
 import { supabaseGearStore } from "./lib/gear-sets-data";
 import type { OwnFolder } from "../shared/rotation-folders.mjs";
 import { fetchRotationFolders } from "./lib/rotation-folders-data";
-import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
+import { fetchAllSimulations, fetchCalculatedEstimates, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { guestSnapshot } from "./lib/guest";
 import { GuestBadge } from "./GuestBadge";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
@@ -74,7 +74,7 @@ const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null,
 let lastTool: Tool = "damage";
 
 export function TeamsWorkbench({
-  page, onPage, challenge, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
+  page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged,
 }: {
   /** The team library, or the build and damage tools that work across it. One component, so a team or build opened on one page is there on the other. */
   page: "teams" | "tools";
@@ -85,6 +85,8 @@ export function TeamsWorkbench({
   onSelectBattle: (slot: number, circuit: number) => void;
   onRosterChanged: () => Promise<void>;
   challenge: GymChallenge;
+  /** Every Gym Battle; empty for the shared guest login. */
+  challenges: GymChallenge[];
   plan: BattlePlan;
   reports: BattleReport[];
   members: ImportedMember[];
@@ -133,7 +135,9 @@ export function TeamsWorkbench({
   const [damageTeamId, setDamageTeamId] = useState<string | null>(null);
   const [damageMemberId, setDamageMemberId] = useState<string | null>(null);
   const [calculated, setCalculated] = useState<CalculatedEstimate[]>([]);
-  const [simulations, setSimulations] = useState<SavedSimulation[] | null>(null);
+  /** Of every Gym Battle: the Rotations tab lists them all. */
+  const [allSimulations, setSimulations] = useState<SavedSimulation[] | null>(null);
+  const simulations = useMemo(() => allSimulations?.filter((s) => s.challengeId === null || s.challengeId === challenge.id) ?? null, [allSimulations, challenge.id]);
   /** null until read, and where the database has none. */
   const [rotationFolders, setRotationFolders] = useState<OwnFolder[] | null>(null);
   /** The rotation to open in the Rotations tab, or the team to start a new one with. */
@@ -178,7 +182,7 @@ export function TeamsWorkbench({
     void reload();
   }, []);
   async function reloadSimulations() {
-    try { setSimulations(await fetchSimulations(challenge.id)); } catch (e) {
+    try { setSimulations(await fetchAllSimulations(challenge.id)); } catch (e) {
       setSimulations((before) => before ?? []);
       setLoadError(`Saved rotations: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`);
     }
@@ -425,9 +429,9 @@ export function TeamsWorkbench({
 
       {step === "rotations" && (
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
-          {simulations === null ? <p className="empty-state">Loading rotations…</p> : (
-            <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
-              simulations={simulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
+          {allSimulations === null ? <p className="empty-state">Loading rotations…</p> : (
+            <Rotations picked={{ challenge, exported, slot, circuit, circuitCount: plan.circuitCount, onSelectBattle }} challenges={challenges} templates={templates} typeCatalog={typeCatalog}
+              simulations={allSimulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               windowSetup={{ cells, earlier, calculated, onEstimatesChanged: reloadCalculated, onBuildsChanged: reloadBuilds, onRosterChanged }} />
           )}
         </Suspense>

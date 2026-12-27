@@ -53,9 +53,24 @@ async function guestRotations(challengeId: string | null): Promise<SimRow[]> {
 export async function fetchSimulations(challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> {
   if (guestSnapshot()) return (await guestRotations(challengeId)).filter((r) => leaderSlot === undefined || r.leader_slot === null || r.leader_slot === leaderSlot).map(mapSim);
   const own = leaderSlot === undefined ? `challenge_id.eq.${challengeId}` : `and(challenge_id.eq.${challengeId},leader_slot.eq.${leaderSlot})`;
-  const { data, error } = await need().from("gym_battle_simulations").select(SIM_COLUMNS).or(`${own},challenge_id.is.null`).order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data as SimRow[]).map(mapSim);
+  return everyPage(() => need().from("gym_battle_simulations").select(SIM_COLUMNS).or(`${own},challenge_id.is.null`));
+}
+
+/** The saved rotations of all Gym Battles, newest first. The shared guest login only gets those of the one given. */
+export async function fetchAllSimulations(challengeId: string): Promise<SavedSimulation[]> {
+  return guestSnapshot() ? fetchSimulations(challengeId) : everyPage(() => need().from("gym_battle_simulations").select(SIM_COLUMNS));
+}
+
+/** The API returns at most 1000 rows at a time, and every saved change is a row. */
+const PAGE = 1000;
+async function everyPage(query: () => { order: (column: string, how: { ascending: boolean }) => any }): Promise<SavedSimulation[]> {
+  const rows = new Map<string, SimRow>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, from + PAGE - 1);
+    if (error) throw error;
+    for (const r of data as SimRow[]) rows.set(r.id, r);
+    if (data.length < PAGE) return [...rows.values()].map(mapSim);
+  }
 }
 
 /** One saved rotation with its battle, for opening it from the list or a shared link; null when it was deleted. The shared guest login gets its steps without the battle. */
