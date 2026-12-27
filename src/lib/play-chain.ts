@@ -1,5 +1,5 @@
 // Attempts of the battle plan in a row on the same enemies, to see whether they clear a stage: each one is its rotation (attempt-play.ts),
-// or only what somebody said it leaves. It starts from the HP, stat changes, rebuffs and conditions the one before left, on that circuit's
+// or only what somebody said it leaves. It starts from the HP, stat changes, rebuffs, conditions and Move Breaks the one before left, on that circuit's
 // HP and rules. What members reported counts instead of what was expected (chain-reality.ts), and an attempt with only a team and tickets
 // counts with what that team did before. `readyChain` gathers what is needed, small enough to hand to a worker (play-chain-worker.ts); `playChain` plays it.
 import type { BattleSession } from "@battleplanner/engine";

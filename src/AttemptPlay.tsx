@@ -5,7 +5,7 @@ import { hasMoves, playKind, readPlay, withRotation, type AttemptPlay, type Rota
 import type { ChainEnds } from "./lib/chain-ends";
 import { endsText } from "./lib/chain-ends";
 import type { BattleAttempt } from "./lib/battle-plan";
-import { ENEMY_CONDITIONS } from "./lib/battle-engine-bridge";
+import { breakName, ENEMY_CONDITIONS, MOVE_BREAKS } from "./lib/battle-engine-bridge";
 import type { ChainAnswer } from "./lib/chain-results";
 import { chainOf } from "./lib/chain-results";
 import { formatDamage } from "./lib/damage-log";
@@ -81,14 +81,14 @@ export function PlayPicker({ attempt, index, owner, locked, chain, catalog, onCh
       {hasMoves({ play }) && (play!.before || chainOf(chain.answer)?.played.steps.some((s) => s.blind)) && (play!.before
         ? <><EndsEditor title="Before it, every enemy already has" ends={play!.before} leaderType={leaderType} disabled={locked} onChange={(before) => put({ ...play, before })} />
           {!locked && <button type="button" className="link-button" onClick={() => { const { before: _, ...rest } = play!; put(rest); }}>Leave that out</button>}</>
-        : !locked && <p className="helper">Reports only say the HP. What the planned attempts left still counts. <button type="button" className="link-button" onClick={() => put({ ...play, before: {} })}>Add stat drops and rebuffs from an unplanned attack</button></p>)}
+        : !locked && <p className="helper">Reports only say the HP. What the planned attempts left still counts. <button type="button" className="link-button" onClick={() => put({ ...play, before: {} })}>Add what an unplanned attack left</button></p>)}
       {kind === "ends" && <EndsEditor ends={play!.ends!} leaderType={leaderType} disabled={locked} onChange={(ends) => put({ ends })} />}
     </div>
   );
 }
 
 function EndsEditor({ title, ends, leaderType, disabled, onChange }: { /** Instead of after it; without damage. */ title?: string; ends: ChainEnds; leaderType: string; disabled: boolean; onChange: (ends: ChainEnds) => void }) {
-  const conditions = ends.conditions ?? [], status = conditions.find((c) => STATUSES.includes(c)) ?? "";
+  const conditions = ends.conditions ?? [], breaks = ends.breaks ?? [], status = conditions.find((c) => STATUSES.includes(c)) ?? "";
   const rank = (text: string, value: number | undefined, key: "defenseRank" | "specialDefenseRank") => (
     <label className="field"><span>{text}</span><select disabled={disabled} value={value ?? 0} onChange={(e) => onChange({ ...ends, [key]: Number(e.target.value) })}>{RANKS.map((r) => <option key={r} value={r}>{r ? `−${-r}` : "as it was"}</option>)}</select></label>);
   const damage = (text: string, key: "center" | "side") => (
@@ -105,7 +105,8 @@ function EndsEditor({ title, ends, leaderType, disabled, onChange }: { /** Inste
         {damage("Center damage (M)", "center")}
         {damage("Each side (M)", "side")}
       </>)}
-      <div className="attempt-ends-more">{INTERFERENCES.map((c) => <label key={c} className="inline-check"><input type="checkbox" disabled={disabled} checked={conditions.includes(c)} onChange={(e) => onChange({ ...ends, conditions: e.target.checked ? [...conditions, c] : conditions.filter((x) => x !== c) })} />{c}</label>)}</div>
+      <div className="attempt-ends-more">{INTERFERENCES.map((c) => <label key={c} className="inline-check"><input type="checkbox" disabled={disabled} checked={conditions.includes(c)} onChange={(e) => onChange({ ...ends, conditions: e.target.checked ? [...conditions, c] : conditions.filter((x) => x !== c) })} />{c}</label>)}
+        {MOVE_BREAKS.map((b) => <label key={b} className="inline-check"><input type="checkbox" disabled={disabled} checked={breaks.includes(b)} onChange={(e) => onChange({ ...ends, breaks: MOVE_BREAKS.filter((x) => (x === b ? e.target.checked : breaks.includes(x))) })} />{breakName(b)}</label>)}</div>
     </fieldset>
   );
 }

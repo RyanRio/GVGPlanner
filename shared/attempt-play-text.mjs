@@ -6,10 +6,11 @@ const rank = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
 
 /** What an attempt leaves on the enemies: "Def −6, Fairy rebuff −3, confused, 2.0M damage to the center"; "" for nothing. */
 export function leavesText(ends, leaderType) {
-  const { defenseRank, specialDefenseRank, rebuffRanks, conditions = [], damage, hp } = ends ?? {};
+  const { defenseRank, specialDefenseRank, rebuffRanks, conditions = [], breaks = [], damage, hp } = ends ?? {};
   return [
     ...(defenseRank ? [`Def ${rank(defenseRank)}`] : []), ...(specialDefenseRank ? [`Sp. Def ${rank(specialDefenseRank)}`] : []),
     ...(rebuffRanks ? [`${leaderType} rebuff −${rebuffRanks}`] : []), ...conditions.map((c) => c.toLowerCase()),
+    ...breaks.map((b) => (b === "special" ? "Special Break" : "Physical Break")),
     ...(damage?.center ? [`${damageText(damage.center)} damage to the center`] : []), ...(damage?.side ? [`${damageText(damage.side)} damage to each side`] : []),
     ...(hp ? [`HP ${[hp.center, hp.left, hp.right].map(damageText).join(" · ")}`] : []),
   ].join(", ");

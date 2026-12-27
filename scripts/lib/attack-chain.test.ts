@@ -65,6 +65,28 @@ test("prepared enemies take more than fresh ones from the same moves", { skip },
   assert.ok(damageOfAttack(again) > damageOfAttack(opening!) * 1.3, `${damageOfAttack(again)} vs ${damageOfAttack(opening!)}`);
 });
 
+test("a Move Break stays for the next attack, unless the attack says that it has run out", { skip }, () => {
+  const special = { special: { multiplier: 1.5, remainingMoves: 2 } }, physical = { physical: { multiplier: 1.5, remainingMoves: 1 } };
+  const broken = { ...opening!, battle: { ...opening!.battle, opponentBreaks: { enemy: { ...special, ...physical }, "enemy-2": physical } } };
+  const two = next(broken, 2), over = next({ ...broken, breakOver: true } as BattleSession, 2), steps = rotationSteps(opening!);
+  assert.deepEqual([two.battle.opponentBreaks, two.initialBattle.opponentBreaks], [broken.battle.opponentBreaks, broken.battle.opponentBreaks]);
+  assert.deepEqual(over.initialBattle, next({ ...opening!, battle: { ...opening!.battle, opponentBreaks: {} } }, 2).initialBattle);
+  // Playing it again keeps what was there at its start.
+  const played = replayRotation(kit!.engine, two, steps).session, plain = replayRotation(kit!.engine, over, steps).session;
+  assert.ok(damageOfAttack(played) > damageOfAttack(plain), `${damageOfAttack(played)} vs ${damageOfAttack(plain)}`);
+  assert.equal(damageOfAttack(replayRotation(kit!.engine, rewindSession(played), steps).session), damageOfAttack(played));
+  // Relinked, the switch of the middle attack only takes it from the one after: 1-2-2.
+  const chain = (middle: object) => {
+    const list = [attack(broken), { ...attack(played, 2), enemySetup: middle }, attack(played, 2)];
+    return relink(kit!, list, 0, BIG).attacks.map((a) => a.session);
+  };
+  const [stays, ends] = [chain({}), chain({ breakOver: true })];
+  assert.ok(ends[1]!.initialBattle.opponentBreaks?.enemy?.special && !Object.values(ends[2]!.initialBattle.opponentBreaks ?? {}).some((b) => b.special || b.physical));
+  assert.ok(stays[2]!.initialBattle.opponentBreaks?.enemy?.special);
+  assert.equal(damageOfAttack(ends[1]!), damageOfAttack(stays[1]!));
+  assert.ok(damageOfAttack(ends[2]!) < damageOfAttack(stays[2]!));
+});
+
 test("an enemy that fell is gone in the next attack, and damage stops at what the others have left", { skip }, () => {
   const down = { ...opening!, enemies: opening!.enemies.map((e, i) => (i ? e : { ...e, fainted: true })) };
   const two = next(down, 1);
