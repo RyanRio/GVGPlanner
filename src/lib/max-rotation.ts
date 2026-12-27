@@ -16,6 +16,7 @@ import type { SavedSimulation } from "./simulations-data";
 import type { TeamTemplate, TicketCount } from "./team-planning";
 
 export interface MaxContext {
+  /** For whoever only wants the order of moves and has no gear catalog, such as the bot. */ noGear?: boolean;
   battles: readonly ExportBattle[];
   slot: number;
   circuit: number;
@@ -117,7 +118,7 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
 /** The battle before the first step, for a team at full investment. */
 export async function startAtMax(kit: BattleKit, slots: DamageCheckSlot[], team: TeamTemplate | null, setup: EnemySetupState, tickets: TicketCount, ctx: MaxContext, opponentCount?: 1 | 2 | 3, after: BattleSession | null = null, own: RotationGear | null = null) {
   const attackTypeId = gearTypeId(ctx.leaderType);
-  const defaultGear = teamGearChoice({
+  const defaultGear: GearChoice = ctx.noGear ? { kind: "manual", via: "none" } : teamGearChoice({
     team: team ?? { id: "", slots: slots.map(({ pairId }) => ({ pairId })) }, sets: ctx.access.gearSets ?? [], choices: ctx.access.teamGear ?? [], memberSlug: null,
     manualNumbers: slots.some((s) => s.build && hasGear(s.build.gear)), leaderTypeId: attackTypeId, pairTypeId: (id) => gearTypeId(ctx.catalog.byId.get(id)?.type),
   });

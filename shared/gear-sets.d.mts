@@ -4,10 +4,10 @@ export interface TypeGearPieceData { kind: "type"; typeId: number | null }
 export interface SkillGearPieceData { kind: "skill"; featherId: string | null; themeIds: number[]; stats: Array<{ stat: GearStatKey; value: number }>; effectIds: number[] }
 export type GearPieceData = TypeGearPieceData | SkillGearPieceData;
 export type GearSlots = Record<GearSlotName, GearPieceData | null>;
-export interface GearSet { id: string; memberSlug: string; name: string; isDefault: boolean; slots: GearSlots; notes: string; updatedAt?: string }
+export interface GearSet { id: string; memberSlug: string; name: string; isDefault: boolean; slots: GearSlots; notes: string; updatedAt?: string; /** Read from a report of an attack with this type, not saved as a set. */ reportedTypeId?: number }
 /** gearSetId null = the builds' manual numbers for that team. */
 export interface TeamGearChoice { memberSlug: string; teamId: string; gearSetId: string | null }
-export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" | "gym" | "rotation" } | { kind: "manual"; via: "team" | "none" };
+export type GearChoice = { kind: "set"; set: GearSet; via: "team" | "default" | "report" | "gym" | "rotation" } | { kind: "manual"; via: "team" | "none" };
 export interface ResolvedGearLike {
   attack: number; specialAttack: number; stats: Record<GearStatKey, number>;
   damageEffects: Array<{ slot: GearSlotName; passiveSkillId: number; name: string; family: "moveDamage" | "syncMoveDamage"; percent: number; condition: Record<string, unknown> }>;

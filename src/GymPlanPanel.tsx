@@ -23,9 +23,11 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
   challenge: GymChallenge; catalog: PairCatalog; memberName: (id: string) => string; disabled: boolean;
   onSelect: (slot: number, circuit: number) => void; onApply: (plan: BattlePlan, message: string) => void;
 }) {
-  const [open, setOpen] = useState(false), [gear, setGear] = useState(30), [cheers, setCheers] = useState<Cheers>("none"), [replace, setReplace] = useState(false), [picked, setThrough] = useState<number | null>(null);
+  const [open, setOpen] = useState(false), [gear, setGear] = useState(30), [cheers, setCheers] = useState<Cheers>("none"), [replaces, setReplace] = useState<boolean | null>(null), [picked, setThrough] = useState<number | null>(null);
   const [progress, setProgress] = useState(""), [error, setError] = useState(""), [made, setMade] = useState<{ result: GymPlanResult; choice: GymPlanChoice; of: BattlePlan; reports: BattleReport[] } | null>(null);
   const running = useRef<AbortController | null>(null), through = Math.min(picked ?? goalCircuit(plan), plan.circuitCount);
+  // Once the event runs, what was planned before is out of date.
+  const replace = replaces ?? reports.some((r) => r.status === "completed");
   useEffect(() => () => running.current?.abort(), []);
   const waiting = useMemo(() => (open && sources ? toFill({ sources, plan, reports, availableDays, fromDay }, { through, replace }).battles.length : 0), [open, sources, plan, reports, availableDays, fromDay, through, replace]);
   const leader = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
@@ -46,7 +48,7 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
     if (!made || !sources) return null;
     const next = withGymPlan(made.of, made.result, { sources, settings: made.choice.settings });
     const { days } = planSchedule(next, made.reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
-    const ids = made.result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.map((a) => days.get(a.id)?.day ?? null));
+    const ids = made.result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !made.result.attacked.has(a.id)).map((a) => days.get(a.id)?.day ?? null));
     return { next, noDay: ids.filter((d) => d === null).length, lastDay: Math.max(0, ...ids.map((d) => d ?? 0)) };
   }, [made, sources, challenge.leaders, fromDay, availableDays]);
   const old = made !== null && (made.of !== plan || made.reports !== reports), done = made?.result.plan;
@@ -56,23 +58,23 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
       <summary>Plan battles by tickets</summary>
       <p className="helper">Fills battles with the fewest tickets. With the same tickets, players who can do less later go first.</p>
       <DevNote>
-        Circuit by circuit, with the saved rotations of each leader, everyone's own levels and builds (else the gym's, else the rotation's) and the moves gear set here. A battle counts as cleared from {percent(CLEARS)} on.
+        Circuit by circuit, with the saved rotations of each leader, everyone's own levels and builds (else the gym's, else the rotation's), and the gear they recorded or reported a rotation with, else the moves gear set here. A battle counts as cleared from {percent(CLEARS)} on.
         A player needs the exact pairs of a rotation. Attacks are spread over the circuits by each player's days and daily limit. When tickets run out, it starts over with the tickets of the players who were missing counted as worth more, and keeps the plan that gets further.
-        It can miss a cheaper way. Survival isn't checked. The battle plan counts with everyone's own gear, so it can say otherwise there. Battles with reports and those of the opening lineup are left alone.
+        It can miss a cheaper way. Survival isn't checked. Attacks that were reported stay, and a battle that isn't cleared goes on from the HP left. One that somebody is attacking now and those of the opening lineup are left alone.
       </DevNote>
       <div className="damage-controls">
         <label className="field"><span>Through circuit</span>
           <select value={through} onChange={(e) => setThrough(Number(e.target.value))}>{Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>
-        <label className="field"><span>Moves gear</span>
+        <label className="field"><span>Moves gear, if not recorded</span>
           <select value={gear} onChange={(e) => setGear(Number(e.target.value))}>{GEAR.map((g) => <option key={g} value={g}>{g}%</option>)}</select></label>
         <label className="field"><span>Cheer</span>
           <select value={cheers} onChange={(e) => setCheers(e.target.value as Cheers)}><option value="none">None</option><option value="last">On the last attack</option><option value="all">On every attack</option></select></label>
       </div>
-      <label className="inline-check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Also replace planned battles that weren't edited by hand</label>
+      <label className="inline-check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Also replace planned attacks nobody made yet, except battles edited by hand</label>
       <div className="button-row">
         {progress ? <button type="button" className="ghost-button" onClick={() => running.current?.abort()}>Stop</button>
           : <button type="button" className="primary-button" disabled={!sources || !waiting} onClick={() => void work()}>Plan {count(waiting, "battle")}</button>}
-        <span className="helper" role="status">{progress || (!sources ? "Loading…" : !waiting ? "No empty battles up to this circuit." : "")}</span>
+        <span className="helper" role="status">{progress || (!sources ? "Loading…" : !waiting ? "Nothing to plan up to this circuit." : "")}</span>
       </div>
       {error && <p className="warning" role="alert">{error}</p>}
       {done && outcome && <>
@@ -109,7 +111,7 @@ function Battle({ battle: { slot, circuit, picks, chance }, result, catalog, nam
   const attacks = picks.map((p) => ({ ...p, of: result.pools.get(slot)!.attacks[p.attack]! }));
   return (
     <button type="button" className="clear-way gym-plan-battle" title={attacks.map((a) => a.of.name).join(" → ")} onClick={onSelect} aria-label={`${name} C${circuit}`}>
-      <span><strong>{name}</strong> <span className="badge">{attacks.map((a) => a.of.tickets).join("-")}</span></span>
+      <span><strong>{name}</strong>{result.started.has(`${slot}:${circuit}`) && <small> after what was played</small>} <span className="badge">{attacks.map((a) => a.of.tickets).join("-")}</span></span>
       <span className="clear-teams">{attacks.map((a, i) => <span key={i} className="gym-plan-attack"><TeamPreview team={a.of.pairIds} catalog={catalog} /><small>{memberName(a.player)}</small></span>)}</span>
       <span className="clear-needs"><span className="clear-badge verdict-clears">{chance > 0.995 ? "Clears" : `Clears ${percent(chance)}`}</span></span>
     </button>

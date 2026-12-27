@@ -5,7 +5,7 @@ import { fieldIn, type ChainField } from "./attack-chain";
 import { emptyAttack, withRotation } from "./attempt-play";
 import { newAttempt } from "./battle-plan";
 import type { ReportedDamage } from "./reported-rotations";
-import { battleKey, playerHas, sameBattles, type ClearPlayer, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
+import { battleKey, clearPlayer, playerHas, sameBattles, type ClearPlayer, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
 import type { ClearTableAsk, ClearTableReply } from "./clear-table-worker";
 import type { TicketCount } from "./team-planning";
 import { attackOf, type ChainSources } from "./play-chain";
@@ -40,7 +40,7 @@ export async function clearPool(sources: ChainSources, slot: number, settings: C
 export function clearPlayers({ members, access }: Pick<ChainSources, "members" | "access">, pool: ClearPool): ClearPlayer[] {
   const ids = new Set(pool.pairs.map(([id]) => id));
   return members.filter((m) => pool.attacks.some((a) => (a.reported ? a.reported.memberId === m.id : playerHas(m, a.pairIds))))
-    .map(({ id, pairs }) => ({ id, pairs: pairs.filter((p) => ids.has(p.pairId)), builds: access.builds.filter((b) => b.memberSlug === id && ids.has(b.pairId)) }));
+    .map((m) => clearPlayer(m, ids, access));
 }
 
 /** Whose levels count: everyone at the move level of the settings, that and each member next to it, or one member. */
@@ -91,8 +91,8 @@ export function useClearTable(sources: ChainSources | null, slot: number, settin
           let at: Job | undefined;
           const next = () => {
             at = waiting.shift();
-            // What full investment can't clear, no member does with the same rotations.
-            while (at?.brief && at.player && !pool.attacks.some((a) => a.reported?.memberId === at!.player) && at.line.row && "tickets" in at.line.row && at.line.row.tickets === null) { put(at, NOBODY); left--; at = waiting.shift(); }
+            // What full investment can't clear, no member does with the same rotations and no better gear.
+            while (at?.brief && at.player && !players.some((p) => p.id === at!.player && p.gearSets?.length) && !pool.attacks.some((a) => a.reported?.memberId === at!.player) && at.line.row && "tickets" in at.line.row && at.line.row.tickets === null) { put(at, NOBODY); left--; at = waiting.shift(); }
             show(pool, left);
             if (at) worker.postMessage({ id: w, field: at.field, brief: at.brief, level: at.level, player: at.player } satisfies ClearTableAsk); else worker.terminate();
           };

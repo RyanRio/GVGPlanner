@@ -1,9 +1,10 @@
+import type { BattleSession } from "@battleplanner/engine";
 import { loadBattleKit } from "./battle-engine";
 import type { ClearPlayer, ClearPool } from "./clear-table";
-import { planEngine, type PlanQuestion } from "./gym-plan-engine";
+import { planEngine, type PlanAnswer, type PlanQuestion } from "./gym-plan-engine";
 
 export type GymPlanAsk = { pools: [number, ClearPool][]; players: ClearPlayer[] } | { id: number; question: PlanQuestion };
-export type GymPlanReply = { id: number } & ({ answer: number | number[][] } | { error: string });
+export type GymPlanReply = { id: number } & ({ answer: PlanAnswer | number[][] | BattleSession | null } | { error: string });
 let engine: Promise<ReturnType<typeof planEngine>> | null = null;
 self.onmessage = async ({ data }: MessageEvent<GymPlanAsk>) => {
   if ("pools" in data) { engine = loadBattleKit().then((kit) => planEngine(kit, new Map(data.pools), data.players)); engine.catch(() => {}); return; }
