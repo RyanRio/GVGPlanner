@@ -14,6 +14,7 @@ declare
   c_officer constant text := '990000000000000003';
   c_ann constant text := '990000000000000004';
   c_player constant text := '990000000000000005';
+  c_bob constant text := '990000000000000007';
   c_stranger constant text := '990000000000000006';
   c_all constant text := 'zr-ann zr-conga-first zr-conga-next zr-loose zr-old zr-old zr-planned zr-second zr-shared';
   v_gym uuid := public.current_gym_id();
@@ -21,7 +22,9 @@ declare
   v_ann uuid := gen_random_uuid();
   v_player uuid := gen_random_uuid();
   v_shared uuid := gen_random_uuid();
+  v_bob uuid := gen_random_uuid();
   v_ann_id uuid;
+  v_ann_folder uuid;
   v_challenge uuid;
   v_pairs text[];
   v_ids jsonb := '{}';
@@ -39,15 +42,16 @@ begin
   delete from public.gym_discord_integrations where gym_id = v_gym;
   insert into public.gym_discord_integrations (guild_id, gym_id, reporting_profile_id, channel_ids, officer_user_ids, enabled)
     values (c_guild, v_gym, v_admin, array[c_channel], array[c_officer], true);
-  insert into auth.users (id) values (v_ann), (v_player), (v_shared);
+  insert into auth.users (id) values (v_ann), (v_bob), (v_player), (v_shared);
   insert into auth.identities (provider, provider_id, user_id, identity_data) values
-    ('discord', c_ann, v_ann, jsonb_build_object('sub', c_ann)), ('discord', c_player, v_player, jsonb_build_object('sub', c_player));
+    ('discord', c_ann, v_ann, jsonb_build_object('sub', c_ann)), ('discord', c_bob, v_bob, jsonb_build_object('sub', c_bob)), ('discord', c_player, v_player, jsonb_build_object('sub', c_player));
   insert into public.profiles (id, display_name, app_role) values (v_shared, 'Guest', 'guest');
   insert into public.gym_members (gym_id, profile_id, role) values (v_gym, v_shared, 'member');
   perform public.link_discord_battle_guest(c_guild, c_channel, c_officer, '{}', 0, c_ann, 'Ann');
+  perform public.link_discord_battle_guest(c_guild, c_channel, c_officer, '{}', 0, c_bob, 'Bob');
   perform public.link_discord_battle_member(c_guild, c_channel, c_officer, '{}', 0, c_player, 'zq-member');
   select id into strict v_ann_id from public.gym_roster_members where gym_id = v_gym and is_guest and display_name = 'Ann';
-  foreach v_id in array array[v_ann, v_player] loop
+  foreach v_id in array array[v_ann, v_bob, v_player] loop
     perform pg_temp.sign_in(v_id); set local role authenticated; perform public.open_planner_session(); reset role;
   end loop;
 
@@ -94,6 +98,9 @@ begin
   insert into public.gym_battle_simulations (challenge_id, leader_slot, circuit, pair_ids, tickets, name, reference, data_version)
     values (v_challenge, 1, 1, v_pairs, 1, 'zr-ann', jsonb_build_object('schemaVersion', 2, 'gvgplanner', c_recipe), 'test') returning id into v_id;
   v_ids := v_ids || jsonb_build_object('zr-ann', v_id);
+  -- It is in a folder of her own, made for it.
+  select f.id into v_ann_folder from public.gym_rotation_folders f where f.name = 'Ann''s Rotations' and f.guest_id = v_ann_id;
+  perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_folder_entries where folder_id = v_ann_folder) = array['saved:' || v_id], 'a guest''s rotation is in their folder');
   perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-loose zr-old zr-old zr-shared', 'a guest sees tentative rotations before the event, not planned ones: ' || pg_temp.seen());
   foreach v_table in array array['gym_battle_plans', 'gym_battle_plan_cells', 'gym_battle_reports', 'gym_battle_run_evidence', 'gym_battle_comments', 'gym_report_reviews', 'gym_team_calculated_estimates', 'gym_challenge_setup_duty_members', 'gym_challenge_manual_assignments'] loop
     execute format('select count(*) from public.%I where challenge_id = %L', v_table, v_challenge) into v_count;
@@ -174,11 +181,51 @@ begin
     values (v_challenge, 1, 1, v_pairs, 1, 'zr-ann', jsonb_build_object('schemaVersion', 2, 'gvgplanner', c_recipe || jsonb_build_object('line', 'saved:' || (v_ids->>'zr-ann'))), 'test') returning id into v_id;
   perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-ann zr-old', 'a guest''s new version is there');
   delete from public.gym_battle_simulations where id = v_id;
+  perform pg_temp.expect((select count(*) from public.gym_rotation_folder_entries where folder_id = v_ann_folder) = 1, 'a new version isn''t filed again');
   reset role;
+
+  -- Other guests see hers. Theirs go in a folder too, also when its name is taken.
+  insert into public.gym_rotation_folders (gym_id, name, created_by) values (v_gym, 'bob''s rotations', v_admin);
+  perform pg_temp.sign_in(v_bob);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-old', 'a guest sees another guest''s rotation during the event: ' || pg_temp.seen());
+  insert into public.gym_attack_chains (challenge_id, leader_slot, circuit, name, attempts) values
+    (v_challenge, 1, 1, 'zr-bob', jsonb_build_array(jsonb_build_object('play', jsonb_build_object('rotation', 'saved:' || (v_ids->>'zr-ann')))));
+  perform pg_temp.expect(exists (select 1 from public.gym_rotation_folders f join public.gym_rotation_folder_entries e on e.folder_id = f.id join public.gym_attack_chains c on e.rotation = 'chain:' || c.id
+    where f.name = 'Bob''s Rotations 2' and c.name = 'zr-bob'), 'a guest''s rotation with several attacks is in their folder');
+  reset role;
+  perform pg_temp.sign_in(v_ann);
+  set local role authenticated;
+  perform pg_temp.expect(exists (select 1 from public.gym_attack_chains where name = 'zr-bob'), 'a guest sees another guest''s rotation with several attacks');
+  reset role;
+
+  -- What the gym puts in a guest's folder: for all guests, but only for that guest when the plan uses it.
+  insert into public.gym_rotation_folder_entries (folder_id, rotation)
+    select v_ann_folder, 'chain:' || id from public.gym_attack_chains where name = 'zr-free' union select v_ann_folder, 'saved:' || (v_ids->>'zr-planned');
+  perform pg_temp.sign_in(v_ann);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-loose zr-old zr-planned' and exists (select 1 from public.gym_attack_chains where name = 'zr-free'), 'a guest sees all of their folder: ' || pg_temp.seen());
+  reset role;
+  perform pg_temp.sign_in(v_bob);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-loose zr-old' and exists (select 1 from public.gym_attack_chains where name = 'zr-free'), 'a guest sees another guest''s folder without what the plan uses: ' || pg_temp.seen());
+  reset role;
+  -- One of the guest's own in the plan: only for that guest and the gym.
+  update public.gym_battle_plan_cells set attempts = attempts || jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'play', jsonb_build_object('rotation', 'saved:' || (v_ids->>'zr-ann')))) where challenge_id = v_challenge;
+  perform pg_temp.sign_in(v_bob);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-loose zr-old', 'a guest''s rotation in the plan is hidden from other guests: ' || pg_temp.seen());
+  reset role;
+  perform pg_temp.sign_in(v_ann);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-loose zr-old zr-planned', 'a guest keeps their own that is in the plan: ' || pg_temp.seen());
+  reset role;
+  update public.gym_battle_plan_cells set attempts = attempts - 3 where challenge_id = v_challenge;
+  delete from public.gym_rotation_folder_entries where folder_id = v_ann_folder and rotation <> 'saved:' || (v_ids->>'zr-ann');
   perform pg_temp.sign_in(v_shared);
   set local role authenticated;
   v_seen := public.read_guest_rotations(v_challenge);
-  perform pg_temp.expect(not v_seen @> jsonb_build_array(jsonb_build_object('challenge_id', v_challenge)) and v_seen::text like '%Zr old%' and not v_seen::text like '%Zr new%', 'the shared login keeps the earlier version only');
+  perform pg_temp.expect(v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-ann')) and not v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-loose')) and v_seen::text like '%Zr old%' and not v_seen::text like '%Zr new%', 'the shared login keeps the earlier version only');
   reset role;
 
   -- Rotations saved after its seven days aren't about it.

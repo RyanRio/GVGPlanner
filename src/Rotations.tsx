@@ -250,6 +250,8 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     const next = challenges.find((c) => c.id === at)!;
     select(at, at === picked.challenge.id ? picked.slot : next.leaders[0]?.slotNumber ?? 1, inFolder(circuit, f) ? circuit : first ?? circuit);
   }
+  /** What a guest saves is put in their folder by the database. */
+  const saved = async () => { await onChanged(); if (guestId !== null) await onFoldersChanged(); };
   /** Folders are the gym's to change. */
   const canFile = ownFolders !== null && !readOnly && guestId === null;
   const folderNames = [...challenges.map((c) => battleFolderName(c.name)), "Any Gym Battle", ...types.values(), ...(ownFolders ?? []).map((f) => f.name)];
@@ -312,13 +314,13 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       onAttacks={(name, onCircuit, attacks) => { const attempts = attacks.map((a): BattleAttempt => ({ ...newAttempt(), ...a })), next = { ...newAttempt(), tickets: 1 }; openNewChain(challenge.id, { name: attacks[0]!.play.rotation ? "" : name, slot: open.slot, circuit: onCircuit, attempts: attacks.length > 1 ? attempts : [...attempts, next] }, null); }}
       folders={openEntry && canFile && <RotationFolderPicker rotation={openEntry.id} type={`${openEntry.anyLeader ? "Any Gym Battle" : battleFolderName(challenges.find((c) => c.id === homes.get(openEntry.id))?.name ?? challenge.name)} › ${types.get(openEntry.id) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
       reports={openEntry && <RotationReports reports={reports.filter((r) => openEntry.runs.some((run) => run.versions.some((v) => v.id === r.simulationId)))} onDelete={deleteReport} />}
-      onLine={(line) => setOpen({ line, slot: open.slot })} onSaved={async (line) => { await onChanged(); setOpen({ line, slot: open.slot }); }}
+      onLine={(line) => setOpen({ line, slot: open.slot })} onSaved={async (line) => { await saved(); setOpen({ line, slot: open.slot }); }}
       onDelete={async (versions, whole) => { try { await deleteVersions(versions); } finally { if (whole) close(); } }} onClose={close} />
   );
   const chainWindow = chainOpen && allChains !== undefined && (
     <ChainWindow key={`${challenge.id}-${chainOpen.n}`} open={chainOpen.chain} startAt={chainOpen.startAt} all={allChains} challenge={challenge} exported={exported} circuitCount={circuitCount} templates={templates} typeCatalog={typeCatalog} simulations={simulations}
       members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} profileId={profileId} checker={isPicked ? checker : null} usedIn={isPicked ? usedIn : () => []} onPlanChain={isPicked ? onPlanChain : null}
-      onChanged={onChanged} onSaved={(c) => { setChains((all) => [c, ...(all ?? []).filter((x) => x.id !== c.id)]); setChainOpen((o) => o && { ...o, chain: { ...o.chain, id: c.id } }); }} onDelete={(c) => void deleteChain(c)} onClose={close} windowSetup={setup} onOpenBuild={onOpenBuild}
+      onChanged={onChanged} onSaved={(c) => { if (guestId !== null) void onFoldersChanged(); setChains((all) => [c, ...(all ?? []).filter((x) => x.id !== c.id)]); setChainOpen((o) => o && { ...o, chain: { ...o.chain, id: c.id } }); }} onDelete={(c) => void deleteChain(c)} onClose={close} windowSetup={setup} onOpenBuild={onOpenBuild}
       folders={canFile && chainOpen.chain.id && <RotationFolderPicker rotation={chainKey(chainOpen.chain.id)} type={`${battleFolderName(challenge.name)} › ${types.get(chainKey(chainOpen.chain.id)) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />} />
   );
   const unsavedNewChains = useMemo(() => challenges.flatMap((c) => { const draft = readChainDraft(c.id, null); return draft ? [{ battle: c, draft }] : []; }), [unsavedChains, challenges]);
