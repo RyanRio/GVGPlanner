@@ -24,7 +24,8 @@ const unit = (position: "center" | "sides", hp: number): ExportUnit => ({ positi
 const fieldWith = (center: number, side: number) => ({ center: unit("center", center), side: unit("sides", side), battle: { rule: null, units: [unit("center", center), unit("sides", side)] },
   ticketTable: [{ tickets: 1, seconds: 90, syncBuff: 0 }, { tickets: 2, seconds: 120, syncBuff: 2 }, { tickets: 3, seconds: 150, syncBuff: 5 }] as const });
 
-const play = (s: BattleSession, maxActions = 9) => replayRotation(kit!.engine, s, findSteps(kit!, { session: s, maxActions }, { beamWidth: 3, tries: 20 })).session;
+// Enough tries for Sabi, who the Ground gear is for, to use a sync move: on Red (1996)'s sync it adds nothing.
+const play = (s: BattleSession, maxActions = 9) => replayRotation(kit!.engine, s, findSteps(kit!, { session: s, maxActions }, { beamWidth: 3, tries: 60 })).session;
 const attack = (session: BattleSession): ChainAttack => ({ session, plan: rotationSteps(session), tickets: 1, teamId: null, enemySetup: {}, details: null, rows: null });
 /** A 1-1 with the gym's 30% moves. */
 async function chainOn(center: number, side: number) {
