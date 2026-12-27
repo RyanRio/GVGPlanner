@@ -18,6 +18,7 @@ import { NO_DRAFT } from "./lib/rotation-builds";
 import { rotationOf } from "./lib/rotation-compare";
 import { draftRuns, dropDraft, keepDraft, readDraft } from "./lib/rotation-drafts";
 import { isChain, isPrepared, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
+import { stepOf } from "./lib/battle-screen";
 import { copyName, enemiesDealt, rotationReference } from "./lib/rotation-record";
 import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge, type NextAttack, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, rowsInBattle, type Place } from "./lib/rotation-rows";
@@ -29,6 +30,7 @@ import { saveCalculatedEstimate, saveSimulation, type CalculatedEstimate, type S
 import { gymTeams, teamDamage, teamsForLeader, type EarlierDamage, type TeamTemplate, type TicketCount } from "./lib/team-planning";
 import { rotationLink, showRotationInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
+import { BattleScreen } from "./BattleScreen";
 import { ChainCheck } from "./ChainCheck";
 import { GuestBadge } from "./GuestBadge";
 import { HealthBar, HealthFigure } from "./HealthList";
@@ -41,6 +43,7 @@ import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, Set
 import { RotationTimeline } from "./RotationTimeline";
 import { TeamPreview } from "./TeamPreview";
 import { ParameterOptions, ProtectionList, type TeamSetupProps } from "./TeamSetup";
+import { usePhone } from "./usePhone";
 
 /** A rotation as it is open here. */
 export interface RotationWork {
@@ -273,14 +276,15 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   /** Steps that weren't possible aren't in the battle, so changing its steps leaves them out. */
   const dropped = () => (impossible > 0 ? `${count(impossible, "step")} that ${impossible === 1 ? "wasn't" : "weren't"} possible here ${impossible === 1 ? "is" : "are"} left out now. Undo brings ${impossible === 1 ? "it" : "them"} back.` : "");
   /** Plays the attack again with changed steps. Refused when one of them would stop working. */
-  function edit(next: RotationStep[], select: number | null, rows?: number[] | null) {
-    if (!kit || !session) return;
+  function edit(next: RotationStep[], select: number | null, rows?: number[] | null): boolean {
+    if (!kit || !session) return false;
     const all = [...next, ...leftOver], result = replayRotation(kit.engine, rewindSession(session), all);
     const broken = result.steps.findIndex((s, i) => i < next.length && s.status === "skipped" && !s.over);
-    if (broken >= 0) { setError(`Not changed, because step ${broken + 1} (${next[broken]!.label}) wouldn't work: ${result.steps[broken]!.notes.at(-1)}`); return; }
+    if (broken >= 0) { setError(`Not changed, because step ${broken + 1} (${next[broken]!.label}) wouldn't work: ${result.steps[broken]!.notes.at(-1)}`); return false; }
     const length = result.session.history.length, over = result.steps.filter((s) => s.over).length;
     update(result.session, { select: select !== null && select < length ? select : null, rows: rows && rows.filter((s) => s < length), plan: planAfter(result.session, all, result.steps),
       note: [dropped(), over > leftOver.length ? `Every enemy is down before the last ${count(over, "step")}, so ${over === 1 ? "it isn't" : "they aren't"} needed here.` : ""].filter(Boolean).join(" ") });
+    return true;
   }
   /** Says whether the rolls of a step brought an enemy down. */
   const decide = (step: number, enemyId: string, down: boolean) =>
@@ -298,6 +302,12 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
     const ready = withGauge(kit.engine, session, action), next = kit.engine.commitAction(ready.session, ready.preview, { selected: kit.engine.defaultSelection(ready.preview) });
     update(settleTurn(next, left).session, { note: dropped() });
   });
+  /** The same from the phone's battle screen, which can be at an earlier moment: `base` is the battle after its first `at` steps. */
+  function playAt(base: BattleSession, at: number, action: SessionAction, keep: boolean): boolean {
+    if (!kit || !session) return false;
+    if (at === session.history.length) { act(action); return true; }
+    try { return edit([...steps.slice(0, at), stepOf(kit.engine, base, action, healthAtEnd(base)), ...(keep ? steps.slice(at) : [])], null); } catch (e) { setError(message(e)); return false; }
+  }
   const event = (make: (s: BattleSession) => BattleSession) => void run(() => { if (session) update(make(session), { select: selected, note: dropped() }); });
 
   /* ---------- attacks in a row ---------- */
@@ -436,6 +446,148 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
     leave(onClose);
   };
 
+  const phone = usePhone();
+  const canSave = !readOnly && !unfinished && live.problems.length === 0;
+  /** Parts that the page and the phone's battle screen both have. */
+  const pieces = work && kit && session && current && rotation ? (() => {
+    const settings = (
+      <div className="damage-controls">
+        {!chain && <label className="field"><span>Circuit</span>
+          <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>}
+        <label className="field"><span>Tickets</span>
+          <select value={current.tickets} disabled={busy || !playable} onChange={(e) => { const tickets = Number(e.target.value) as TicketCount; void change((a, i) => (i === at ? { ...a, tickets } : a), attacks.length > 1 ? chainName(work.name, attacks.map((a, i) => (i === at ? tickets : a.tickets))) : undefined); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="field"><span>Cheer</span>
+          <select value={current.enemySetup?.cheer ? "1" : "0"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ cheer: e.target.value === "1" })(a) : a))}><option value="0">None</option><option value="1">+50% power</option></select></label>
+        <label className="field"><span>Parameter</span>
+          <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
+      </div>
+    );
+    const runTabs = entry && entry.runs.length > 1 && !chained && (
+      <div className="tab-row" role="tablist" aria-label="Run">
+        {entry.runs.map((r) => <button key={r.key} type="button" role="tab" aria-selected={r === source} className={`tab-button ${r === source ? "active" : ""}`} onClick={() => { if (r !== source) leave(() => onLine(r.key)); }}>{r.label}</button>)}
+        <Verdict entry={entry} result={base} />
+      </div>
+    );
+    const list = attacks.length > 1 && (
+      <ol className="chain" aria-label="Attacks">
+        {attacks.map((a, i) => (
+          <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at) leave(() => { put({ ...now.current.work!, at: i }, { view: true }); setGridOf(null); }); }}>
+            <TeamPreview team={a.session.builds.map((b) => b.pair.trackerPairId)} catalog={catalog} />
+            <span><strong>Attack {i + 1}</strong><small>{count(a.tickets, "ticket")}</small></span>
+            <span className="num">{a.session.history.length ? formatDamage(damageOfAttack(a.session)) : "No moves yet"}</span>
+          </button></li>
+        ))}
+      </ol>
+    );
+    const stage = tab !== "players" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
+      <section className={`stage-outcome ${repeated ? "" : outcome.kind}`} aria-label="Does the stage fall?">
+        {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
+          : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
+        <div className="button-row">
+          {onChain && line && playable && (attacks.length === 1 || chained) && <button className="ghost-button" type="button" disabled={busy || changed || Boolean(chainBlocked)} title={chainBlocked || (changed ? "Save your changes first" : "")} onClick={() => leave(() => onChain(runs))}>{chained ? "Open in the chain builder" : "Use in a chain"}</button>}
+          {attacks.length > 1 && last && playable && outcome.kind !== "falls" && !adding && <button className="ghost-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => leave(() => setAdding(true))}>Next attack</button>}
+          {at > 0 && tab === "edit" && <button className="ghost-button" type="button" disabled={busy} onClick={removeAttack}>Remove attack {at + 1}</button>}
+        </div>
+        {field && editable && !chain && !repeated && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && (
+          // Next to the moves it would push them off the screen, and work itself out again after every change.
+          <details className="stage-check" key={tab} open={tab === "timeline" || checking} onToggle={(e) => { if (tab === "edit") setChecking(e.currentTarget.open); }}>
+            <summary>Gear needed, or played by one of the players</summary>
+            {(tab === "timeline" || checking) && <ChainCheck kit={kit} attacks={attacks} field={field} delaySync leaderType={attackType} teams={templates} members={members} access={access} catalog={catalog} />}
+          </details>
+        )}
+        {adding && <NextAttackForm number={attacks.length + 1} teams={attackTeams} cheer={Boolean(current.enemySetup?.cheer)} busy={busy} onStart={(a) => void addAttack(a)} onCancel={() => setAdding(false)} />}
+      </section>
+    );
+    const question = undecided.map((c) => <FaintChoice key={c.enemyId} call={c} onPick={(down) => decide(steps.length - 1, c.enemyId, down)} />);
+    const over = allDown(session) && !undecided.length && <div className="faint-choice"><p>Every enemy of C{work.circuit} is down, so no more moves or syncs can be added.</p>
+      {tougher && playable && !chain && <button type="button" className="ghost-button" disabled={busy} onClick={() => void toCircuit(tougher)}>Go on at C{tougher}, where they have more HP</button>}</div>;
+    const grid = gridOf && <PairGrid key={gridOf} live={live} pairId={gridOf} name={work.name} isAdmin={isAdmin} catalog={catalog} onOpenBuild={props.onOpenBuild} onClose={() => setGridOf(null)} />;
+    const stepList = (
+      <section className="rot-steps" aria-label="Steps">
+        <h3 className="rot-heading">Steps</h3>
+        {!steps.length && <RotationFinder key={`${at}-${current.tickets}`} session={session} tickets={current.tickets} onFound={(order) => void run(() => {
+          const result = replayRotation(kit.engine, session, order), broken = result.steps.findIndex((s) => s.status === "skipped" && !s.over);
+          if (broken >= 0) throw new Error(`The rotation found doesn't work with these builds. Step ${broken + 1}, ${order[broken]!.label}: ${result.steps[broken]!.notes.at(-1)}`);
+          update(result.session, { patch: { found: true } });
+        })} onError={setError} />}
+        <StepRows health={health} session={session} steps={steps} rows={current.rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo} onRows={setRows}
+          details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} calls={i === steps.length - 1 && undecided.length ? [] : health[i]?.calls ?? []} onFaint={(id, down) => decide(i, id, down)} onShow={() => goTo("timeline", i)} />} />
+        {leftOver.length > 0 && <p className="helper">Then, not needed on C{work.circuit} because every enemy is down: {leftOver.map((s) => s.label.replace(/ → .*$/, "")).join(", ")}. {leftOver.length === 1 ? "It stays" : "They stay"} in the rotation.{" "}
+          <button type="button" className="link-button" onClick={() => update(session, { plan: steps, select: selected })}>Leave {leftOver.length === 1 ? "it" : "them"} out</button></p>}
+        {impossible > 0 && <p className="helper">{count(impossible, "step")} {impossible === 1 ? "isn't" : "aren't"} possible here and {impossible === 1 ? "isn't" : "aren't"} listed. The Timeline shows which.</p>}
+      </section>
+    );
+    const footer = (
+      <footer className="rotation-window-more">
+        <div className="button-row">
+          {current.plan.length > 0 && editable && <button className="ghost-button" type="button" onClick={() => copyOut("text")}>{copied === "text" ? "Text copied" : "Copy as text"}</button>}
+          {saved && <button className="ghost-button" type="button" title={changed ? "Opens the saved version, without your changes" : ""} onClick={() => copyOut("link")}>{copied === "link" ? "Link copied" : "Copy link"}</button>}
+          {changed && <button className="ghost-button" type="button" disabled={busy} onClick={discard}>Discard changes</button>}
+          {developer && attacks.length === 1 && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
+          {source && isAdmin && source.versions.length > 1 && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
+            if (window.confirm(`Delete the newest version of "${source.saved.name || entry!.name}"? The one before it comes back.`)) void run(() => onDelete([source.saved], false));
+          }}>Go back to the version before</button>}
+          {source && !readOnly && (isAdmin || mine) && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
+            if (!window.confirm(`Delete "${source.saved.name || entry!.name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared ? " for every leader and Gym Battle" : ""}?`)) return;
+            void run(async () => { now.current.changed = false; dropDraft(challenge.id, now.current.home); await onDelete(source.versions, true); });
+          }}>Delete</button>}
+        </div>
+        {folders}
+        {reports}
+        {(developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
+          <details className="rot-more">
+            <summary>Recorded damage</summary>
+            <RecordedVsCalculated tickets={current.tickets} recorded={recorded} calculated={calculated} />
+            {isAdmin && (!estimatePlan
+              ? <button className="ghost-button" type="button" disabled={!session.history.length || busy} onClick={() =>
+                  setEstimatePlan(estimateChange(`${team.name}, C${work.circuit}, ${count(current.tickets, "ticket")}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage))}>Use as calculated estimate…</button>
+              : <>
+                  <p className="helper">{estimatePlan.text}{(changed || !saved) && " The rotation is saved along with it."}</p>
+                  <div className="button-row">
+                    <button className="primary-button" type="button" disabled={!estimatePlan.changed || busy} onClick={() => void run(async () => {
+                      await saveCalculatedEstimate({ teamId: team.id, challengeId: challenge.id, leaderSlot: slot, circuit: work.circuit, tickets: current.tickets }, unitDamage, changed || !saved ? await store(false) : saved.id);
+                      setEstimatePlan(null);
+                      await setup.onEstimatesChanged();
+                    })}>Apply</button>
+                    <button className="ghost-button" type="button" onClick={() => setEstimatePlan(null)}>Cancel</button>
+                  </div>
+                </>)}
+          </details>
+        )}
+        {developer && (
+          <details className="rot-more">
+            <summary>How this was calculated</summary>
+            {current.details && <ProtectionList protections={current.details.protections} />}
+            <ul>{current.details ? current.details.assumptions.map((a, i) => <li key={i}>{a}</li>) : <li>Opened battle: builds and the starting state come from the file.</li>}</ul>
+            <small className="muted-text">BattlePlanner data {kit.manifest.dataVersion}{kit.manifest.battlePlannerCommit ? ` (${kit.manifest.battlePlannerCommit})` : ""}, game data {kit.manifest.gameDataVersion ?? "?"}.</small>
+          </details>
+        )}
+      </footer>
+    );
+    return { settings, runTabs, list, stage, question, over, grid, stepList, footer };
+  })() : null;
+
+  if (phone && tab === "edit" && work && kit && session && current && pieces) return (
+    <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={work.name || "New rotation"} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
+      <BattleScreen key={`${line}${at}`} session={session} kit={kit} catalog={catalog} label={label} busy={busy} fixed={!editable} rows={current.rows} start={jump?.to === "edit" ? jump.step : null}
+        title={work.name || "New rotation"} facts={[leader?.leaderName, `C${work.circuit}`, count(current.tickets, "ticket"), attacks.length > 1 ? `attack ${at + 1} of ${attacks.length}` : "", changed ? "unsaved" : ""].filter(Boolean).join(" · ")}
+        earlier={attacks.slice(0, at).reduce((s, a) => s + damageOfAttack(a.session), 0)} question={undecided.length ? pieces.question : null} notice={pieces.over || notice} error={error || (live.problems.length ? `Not counted yet: ${live.problems.join(" ")}` : "")}
+        onPlay={playAt} onChance={(step, selected) => { edit(steps.map((s, i) => (i === step && s.kind === "action" ? { ...s, selected } : s)), null); }} onCut={(from) => { edit(steps.slice(0, from), null); }} onEvent={event}
+        onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })}
+        onUndo={past.length || live.changed ? undo : null} onClose={close} save={canSave && !chain && canReplace && (changed || !line) ? { label: "Save", act: () => save(false) } : null}
+        pairKit={(pairId, openPanel) => <PairKit live={live} pairId={pairId} open={false} onOpen={() => { setGridOf(pairId); openPanel("gear"); }} />}
+        panels={[
+          { id: "steps", label: "Steps", hint: steps.length ? String(steps.length) : "Find a rotation", body: pieces.stepList },
+          { id: "gear", label: "Gear, lucky skills and sync grids", body: <><TeamGear live={live} />{session.builds.map(({ pair: { trackerPairId: id } }) => <div key={id} className="bs-kit"><strong>{label(id)}</strong><PairKit live={live} pairId={id} open={gridOf === id} onOpen={() => setGridOf(gridOf === id ? null : id)} /></div>)}{pieces.grid}</> },
+          { id: "battle", label: "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
+          { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span><input value={work.name} maxLength={80} onChange={(e) => put({ ...work, name: e.target.value }, { typing: true, view: Boolean(chain) })} /></label>{pieces.footer}</> },
+        ]}
+        actions={[
+          { label: "Timeline", act: () => leave(() => { setTab("timeline"); setJump(null); }) }, { label: "Compare players", act: () => leave(() => { setTab("players"); setJump(null); }) },
+          ...(canSave && !chain && line && !work.asNew ? [{ label: "Save as copy", act: () => save(true) }] : []), ...(canSave && chain ? [{ label: "Save as a rotation", act: saveApart }] : []),
+        ]} />
+    </dialog>
+  );
   return (
     <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={work?.name || "New rotation"} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
       <header className="rotation-window-head" data-window-head>
@@ -470,36 +622,12 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
           <NewRotation key={slot} {...props} slot={slot} circuit={circuit} onCircuit={(c) => onSelectBattle(slot, c)} circuitCount={circuitCount} teams={leaderTeams} initialTeamId={open.line === null ? open.teamId : null}
             onBuildsChanged={setup.onBuildsChanged} onRosterChanged={setup.onRosterChanged} onLeader={(s) => onSelectBattle(s, circuit)} onStart={start} onImport={developer ? importFile : undefined} />
         ))}
-        {work && kit && session && current && rotation && (
+        {work && kit && session && current && rotation && pieces && (
           <>
             {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
-            <div className="damage-controls">
-              {!chain && <label className="field"><span>Circuit</span>
-                <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>}
-              <label className="field"><span>Tickets</span>
-                <select value={current.tickets} disabled={busy || !playable} onChange={(e) => { const tickets = Number(e.target.value) as TicketCount; void change((a, i) => (i === at ? { ...a, tickets } : a), attacks.length > 1 ? chainName(work.name, attacks.map((a, i) => (i === at ? tickets : a.tickets))) : undefined); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-              <label className="field"><span>Cheer</span>
-                <select value={current.enemySetup?.cheer ? "1" : "0"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ cheer: e.target.value === "1" })(a) : a))}><option value="0">None</option><option value="1">+50% power</option></select></label>
-              <label className="field"><span>Parameter</span>
-                <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
-            </div>
-            {entry && entry.runs.length > 1 && !chained && (
-              <div className="tab-row" role="tablist" aria-label="Run">
-                {entry.runs.map((r) => <button key={r.key} type="button" role="tab" aria-selected={r === source} className={`tab-button ${r === source ? "active" : ""}`} onClick={() => { if (r !== source) leave(() => onLine(r.key)); }}>{r.label}</button>)}
-                <Verdict entry={entry} result={base} />
-              </div>
-            )}
-            {attacks.length > 1 && (
-              <ol className="chain" aria-label="Attacks">
-                {attacks.map((a, i) => (
-                  <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at) leave(() => { put({ ...now.current.work!, at: i }, { view: true }); setGridOf(null); }); }}>
-                    <TeamPreview team={a.session.builds.map((b) => b.pair.trackerPairId)} catalog={catalog} />
-                    <span><strong>Attack {i + 1}</strong><small>{count(a.tickets, "ticket")}</small></span>
-                    <span className="num">{a.session.history.length ? formatDamage(damageOfAttack(a.session)) : "No moves yet"}</span>
-                  </button></li>
-                ))}
-              </ol>
-            )}
+            {pieces.settings}
+            {pieces.runTabs}
+            {pieces.list}
 
             {tab === "timeline" && looked && view && (
               <>
@@ -513,25 +641,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
             )}
             {tab === "edit" && <EnemyBars health={left} session={session} kit={kit} dealt={dealt} developer={developer} onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })} onEvent={event} />}
 
-            {tab !== "players" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
-              <section className={`stage-outcome ${repeated ? "" : outcome.kind}`} aria-label="Does the stage fall?">
-                {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
-                  : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
-                <div className="button-row">
-                  {onChain && line && playable && (attacks.length === 1 || chained) && <button className="ghost-button" type="button" disabled={busy || changed || Boolean(chainBlocked)} title={chainBlocked || (changed ? "Save your changes first" : "")} onClick={() => leave(() => onChain(runs))}>{chained ? "Open in the chain builder" : "Use in a chain"}</button>}
-                  {attacks.length > 1 && last && playable && outcome.kind !== "falls" && !adding && <button className="ghost-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => leave(() => setAdding(true))}>Next attack</button>}
-                  {at > 0 && tab === "edit" && <button className="ghost-button" type="button" disabled={busy} onClick={removeAttack}>Remove attack {at + 1}</button>}
-                </div>
-                {field && editable && !chain && !repeated && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && (
-                  // Next to the moves it would push them off the screen, and work itself out again after every change.
-                  <details className="stage-check" key={tab} open={tab === "timeline" || checking} onToggle={(e) => { if (tab === "edit") setChecking(e.currentTarget.open); }}>
-                    <summary>Gear needed, or played by one of the players</summary>
-                    {(tab === "timeline" || checking) && <ChainCheck kit={kit} attacks={attacks} field={field} delaySync leaderType={attackType} teams={templates} members={members} access={access} catalog={catalog} />}
-                  </details>
-                )}
-                {adding && <NextAttackForm number={attacks.length + 1} teams={attackTeams} cheer={Boolean(current.enemySetup?.cheer)} busy={busy} onStart={(a) => void addAttack(a)} onCancel={() => setAdding(false)} />}
-              </section>
-            )}
+            {pieces.stage}
 
             {tab === "timeline" && looked && notes && (
               <>
@@ -561,27 +671,14 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
                 <TeamGear live={live} />
                 <div className="rot-editor">
                   <div className="rot-next">
-                    {undecided.map((c) => <FaintChoice key={c.enemyId} call={c} onPick={(down) => decide(steps.length - 1, c.enemyId, down)} />)}
-                    {allDown(session) && !undecided.length && <div className="faint-choice"><p>Every enemy of C{work.circuit} is down, so no more moves or syncs can be added.</p>
-                      {tougher && playable && !chain && <button type="button" className="ghost-button" disabled={busy} onClick={() => void toCircuit(tougher)}>Go on at C{tougher}, where they have more HP</button>}</div>}
+                    {pieces.question}
+                    {pieces.over}
                     {left.some((e) => e.gone > 0) && <p className="helper">Every enemy left may be down already. Add moves until they surely are, or stop here.</p>}
                     <MovePicker session={session} kit={kit} label={label} catalog={catalog} busy={busy || undecided.length > 0} onAct={act} onEvent={event}
                       builds={(pairId) => <PairKit live={live} pairId={pairId} open={gridOf === pairId} onOpen={() => setGridOf(gridOf === pairId ? null : pairId)} />} />
-                    {gridOf && <PairGrid key={gridOf} live={live} pairId={gridOf} name={work.name} isAdmin={isAdmin} catalog={catalog} onOpenBuild={props.onOpenBuild} onClose={() => setGridOf(null)} />}
+                    {pieces.grid}
                   </div>
-                  <section className="rot-steps" aria-label="Steps">
-                    <h3 className="rot-heading">Steps</h3>
-                    {!steps.length && <RotationFinder key={`${at}-${current.tickets}`} session={session} tickets={current.tickets} onFound={(order) => void run(() => {
-                      const result = replayRotation(kit.engine, session, order), broken = result.steps.findIndex((s) => s.status === "skipped" && !s.over);
-                      if (broken >= 0) throw new Error(`The rotation found doesn't work with these builds. Step ${broken + 1}, ${order[broken]!.label}: ${result.steps[broken]!.notes.at(-1)}`);
-                      update(result.session, { patch: { found: true } });
-                    })} onError={setError} />}
-                    <StepRows health={health} session={session} steps={steps} rows={current.rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo} onRows={setRows}
-                      details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} calls={i === steps.length - 1 && undecided.length ? [] : health[i]?.calls ?? []} onFaint={(id, down) => decide(i, id, down)} onShow={() => goTo("timeline", i)} />} />
-                    {leftOver.length > 0 && <p className="helper">Then, not needed on C{work.circuit} because every enemy is down: {leftOver.map((s) => s.label.replace(/ → .*$/, "")).join(", ")}. {leftOver.length === 1 ? "It stays" : "They stay"} in the rotation.{" "}
-                      <button type="button" className="link-button" onClick={() => update(session, { plan: steps, select: selected })}>Leave {leftOver.length === 1 ? "it" : "them"} out</button></p>}
-                    {impossible > 0 && <p className="helper">{count(impossible, "step")} {impossible === 1 ? "isn't" : "aren't"} possible here and {impossible === 1 ? "isn't" : "aren't"} listed. The Timeline shows which.</p>}
-                  </section>
+                  {pieces.stepList}
                 </div>
               </>
             )}
@@ -591,51 +688,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
               : <RotationCompare kit={kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
                   ticketTable={exported?.tickets ?? []} team={team} leaderType={attackType || null} members={members} access={access} catalog={catalog} developer={developer} />)}
 
-            <footer className="rotation-window-more">
-              <div className="button-row">
-                {current.plan.length > 0 && editable && <button className="ghost-button" type="button" onClick={() => copyOut("text")}>{copied === "text" ? "Text copied" : "Copy as text"}</button>}
-                {saved && <button className="ghost-button" type="button" title={changed ? "Opens the saved version, without your changes" : ""} onClick={() => copyOut("link")}>{copied === "link" ? "Link copied" : "Copy link"}</button>}
-                {changed && <button className="ghost-button" type="button" disabled={busy} onClick={discard}>Discard changes</button>}
-                {developer && attacks.length === 1 && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
-                {source && isAdmin && source.versions.length > 1 && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
-                  if (window.confirm(`Delete the newest version of "${source.saved.name || entry!.name}"? The one before it comes back.`)) void run(() => onDelete([source.saved], false));
-                }}>Go back to the version before</button>}
-                {source && !readOnly && (isAdmin || mine) && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
-                  if (!window.confirm(`Delete "${source.saved.name || entry!.name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared ? " for every leader and Gym Battle" : ""}?`)) return;
-                  void run(async () => { now.current.changed = false; dropDraft(challenge.id, now.current.home); await onDelete(source.versions, true); });
-                }}>Delete</button>}
-              </div>
-              {folders}
-              {reports}
-              {(developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
-                <details className="rot-more">
-                  <summary>Recorded damage</summary>
-                  <RecordedVsCalculated tickets={current.tickets} recorded={recorded} calculated={calculated} />
-                  {isAdmin && (!estimatePlan
-                    ? <button className="ghost-button" type="button" disabled={!session.history.length || busy} onClick={() =>
-                        setEstimatePlan(estimateChange(`${team.name}, C${work.circuit}, ${count(current.tickets, "ticket")}`, calculated ? { center: calculated.center, side: calculated.side } : null, unitDamage))}>Use as calculated estimate…</button>
-                    : <>
-                        <p className="helper">{estimatePlan.text}{(changed || !saved) && " The rotation is saved along with it."}</p>
-                        <div className="button-row">
-                          <button className="primary-button" type="button" disabled={!estimatePlan.changed || busy} onClick={() => void run(async () => {
-                            await saveCalculatedEstimate({ teamId: team.id, challengeId: challenge.id, leaderSlot: slot, circuit: work.circuit, tickets: current.tickets }, unitDamage, changed || !saved ? await store(false) : saved.id);
-                            setEstimatePlan(null);
-                            await setup.onEstimatesChanged();
-                          })}>Apply</button>
-                          <button className="ghost-button" type="button" onClick={() => setEstimatePlan(null)}>Cancel</button>
-                        </div>
-                      </>)}
-                </details>
-              )}
-              {developer && (
-                <details className="rot-more">
-                  <summary>How this was calculated</summary>
-                  {current.details && <ProtectionList protections={current.details.protections} />}
-                  <ul>{current.details ? current.details.assumptions.map((a, i) => <li key={i}>{a}</li>) : <li>Opened battle: builds and the starting state come from the file.</li>}</ul>
-                  <small className="muted-text">BattlePlanner data {kit.manifest.dataVersion}{kit.manifest.battlePlannerCommit ? ` (${kit.manifest.battlePlannerCommit})` : ""}, game data {kit.manifest.gameDataVersion ?? "?"}.</small>
-                </details>
-              )}
-            </footer>
+            {pieces.footer}
           </>
         )}
       </div>
