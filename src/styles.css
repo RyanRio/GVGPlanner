@@ -1265,6 +1265,25 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-figures { display: grid; gap: 3px; padding-top: 6px; }
 .verdict-clears { background: var(--ok-soft); color: var(--ok); }
 .verdict-maybe { background: var(--warn-soft); color: var(--warn); }
+.clear-table { display: grid; gap: 12px; min-width: 0; }
+.clear-table > .helper:empty { display: none; }
+.clear-table > .helper { margin: 0; }
+.clear-table .damage-controls .field:nth-child(2) { grid-column: auto; }
+.clear-lines, .clear-line ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.clear-lines { gap: 18px; }
+.clear-line { display: grid; gap: 8px; min-width: 0; }
+.clear-line > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.clear-line h4 { margin: 0; font-size: 1.05rem; }
+.clear-line > header small, .clear-way small { color: var(--muted); }
+.clear-line > .ghost-button { justify-self: start; }
+.clear-way { display: grid; grid-template-columns: 5.5em minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 6px 14px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.clear-way:hover { border-color: var(--accent); }
+.clear-way > .badge { justify-self: start; font-variant-numeric: tabular-nums; }
+.clear-teams { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.clear-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.clear-names { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; overflow-wrap: anywhere; }
+.clear-names small + small::before { content: "then "; }
+@media (max-width: 720px) { .clear-way { grid-template-columns: auto minmax(0, 1fr); } .clear-teams { grid-row: 2; grid-column: 1 / -1; } .clear-names { grid-column: 1 / -1; display: grid; } }
 .rotation-build { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .rotation-build > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rotation-build h4, .rotation-build header p { margin: 0; }

@@ -129,3 +129,16 @@ test("the answer in sentences", () => {
   assert.deepEqual(gearLines({ sure: none, half: { move: 30, sync: null, both: null }, most: { move: 45, sync: 0, chance: 0.89, left: [] } }), ["For an even chance: 30% moves.", "No gear surely clears it: even 45% moves, the most there is, clears it in 89% of cases.", FIVES]);
   assert.deepEqual(gearLines({ sure: { move: 0, sync: 0, both: null }, half: { move: 0, sync: 0, both: null }, most: null }), ["The stage falls without any gear %."]);
 });
+
+test("more gear never makes a clear less likely, also where a side may fall early", { skip }, async () => {
+  const query = await queryFor(big!), damage = stageWith(kit!, query, { move: 20, sync: 0 }).left.map((e, i) => (i ? 200e6 : 400e6) - e.mean);
+  let between = 0;
+  for (const part of [0.9, 1, 1.1]) {
+    const hp = damage.map((d) => Math.round(d * part)), sized = <S extends BattleSession>(s: S): S => { const size = (list: S["enemies"]) => list.map((e, i) => ({ ...e, maxHp: hp[i]! })); return { ...s, enemies: size(s.enemies), initialEnemies: size(s.initialEnemies) }; };
+    const small = { ...query, field: fieldWith(hp[0]!, hp[1]!) as never, attacks: query.attacks.map((a, i) => (i ? a : { ...a, session: sized(a.session) })) };
+    const chances = Array.from({ length: 16 }, (_, i) => stageWith(kit!, small, { move: i * 3, sync: 0 }).chance);
+    between += chances.filter((c) => c > 0.01 && c < 0.99).length;
+    assert.ok(chances.every((c, i) => !i || c >= chances[i - 1]! - 0.02), `${part}: ${chances.map((c) => c.toFixed(2)).join(" ")}`);
+  }
+  assert.ok(between > 0);
+});
