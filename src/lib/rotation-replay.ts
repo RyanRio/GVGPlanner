@@ -12,7 +12,7 @@ import { readParameter } from "./battle-parameters";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
 import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, readTurn, settleTurn, type FaintCall } from "./enemy-health";
-import { readConditions, type EnemySetupState } from "./battle-engine-bridge";
+import { readBreaks, readConditions, type EnemySetupState } from "./battle-engine-bridge";
 import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
@@ -319,9 +319,9 @@ export function readRotationStart(reference: unknown): RotationStart | null {
   const e = raw as Record<string, unknown>;
   const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
   const other = Object.entries((e.otherRebuffs ?? {}) as Record<string, unknown>).filter(([type, r]) => /^\d+$/.test(type) && [1, 2, 3].includes(r as number)) as [string, number][];
-  const conditions = readConditions(e.conditions), parameter = readParameter(e.parameter);
+  const conditions = readConditions(e.conditions), breaks = readBreaks(e.breaks), parameter = readParameter(e.parameter);
   return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true, ...(e.cheer === true ? { cheer: true } : {}),
-    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(parameter ? { parameter } : {}) } };
+    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(parameter ? { parameter } : {}), ...(e.breakOver === true ? { breakOver: true as const } : {}) } };
 }
 
 /**

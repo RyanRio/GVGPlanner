@@ -9,10 +9,11 @@ import { teamScore, type TeamScore } from "../../shared/team-forecast.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
 import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
+import { addBreaks, atItsEnd, freshBreaks, type BreakOver } from "./move-breaks";
 import { faintEnemies, healthAtEnd, startHp, type Carried } from "./enemy-health";
 import { DISTRIBUTION_ASSUMPTION, damageDistribution, hitRolls, rollStats, type DamageStats, type RollHit } from "./damage-distribution";
 import {
-  buildPairCrosswalk, engineBuild, enemyFromUnit, startingSyncBuffs,
+  breakName, buildPairCrosswalk, engineBuild, enemyFromUnit, readBreaks, startingSyncBuffs,
   type BattleContext, type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
   type ProtectionKey,
 } from "./battle-engine-bridge";
@@ -350,17 +351,18 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
-export const onlyLasting = ({ affected, cheer, parameter }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}) });
-const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs and conditions the attack before left. Flinching and Move Breaks are over, and fields and the team's own boosts are gone.";
+export const onlyLasting = ({ affected, cheer, parameter, breakOver }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}) });
+const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break counts until the attack ends, because the engine has no enemy turns. Flinching is over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({
   ...Object.fromEntries((["attackRank", "defenseRank", "specialAttackRank", "specialDefenseRank", "speedRank", "accuracyRank", "evasivenessRank", "criticalRateRank"] as const).map((k) => [k, e[k] ?? 0])),
   typeRebuffRanks: { ...e.typeRebuffRanks }, conditions: e.conditions.filter((c) => !/^flinch/i.test(c)),
 });
-/** A battle that has just started, with the health the attack before left; enemies that fell in it aren't there. */
+/** A battle that has just started, with the health and Move Breaks the attack before left; enemies that fell in it aren't there. */
 function goOn(start: BattleSession, after: BattleSession): BattleSession & Carried {
   const carried = healthAtEnd(after);
-  const s = faintEnemies(start, start.enemies.filter((_, i) => after.enemies[i]?.fainted || carried[i]?.down).map((e) => e.id));
+  const left = Object.fromEntries(start.enemies.flatMap((e, i) => { const breaks = after.enemies[i] && atItsEnd(after).battle.opponentBreaks?.[after.enemies[i]!.id]; return breaks ? [[e.id, breaks]] : []; }));
+  const s = faintEnemies(addBreaks(start, left), start.enemies.filter((_, i) => after.enemies[i]?.fainted || carried[i]?.down).map((e) => e.id));
   return { ...s, carried, initialBattle: structuredClone(s.battle), initialEnemies: structuredClone(s.enemies) };
 }
 
@@ -409,7 +411,10 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
     opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
     initialFields: fields,
   };
-  const session = after ? goOn(startFrom(kit.engine, setup), after) : startFrom(kit.engine, setup);
+  const fresh = startFrom(kit.engine, setup), breaks = readBreaks(enemySetup.breaks), broken = breaks.length ? addBreaks(fresh, freshBreaks(fresh.enemies.map((e) => e.id), breaks)) : fresh;
+  if (breaks.length) assumptions.push(`${breaks.map(breakName).join(" and ")} on every enemy from the start, as entered.`);
+  const started = after ? goOn(fresh, after) : broken === fresh ? fresh : { ...broken, initialBattle: structuredClone(broken.battle) };
+  const session: BattleSession & BreakOver = enemySetup.breakOver ? { ...started, breakOver: true } : started;
   const byPair = kit.engine.mechanicsByTeam(builds, kit.mechanics);
   return { session, setup, assumptions, unmodelled, protections: protectionChecks(team, byPair, modelled), gridProblems: team.gridProblems, data: kit.manifest,
     labels: Object.fromEntries(builds.map((b, i) => [b.pair.id, team.labels[i]!])) };

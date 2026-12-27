@@ -1,6 +1,6 @@
 // Attacks in a row on the same enemies, to see whether they clear a stage: "Next attack" in the rotation window, and saved chains in
-// the Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs
-// and conditions the one before left (SimulationBattle.after), so changing one plays the later ones again.
+// the Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs,
+// conditions and Move Breaks the one before left (SimulationBattle.after), so changing one plays the later ones again.
 import type { BattleSession } from "@battleplanner/engine";
 import { leaveOn, type ChainEnds } from "./chain-ends";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";

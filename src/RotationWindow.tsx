@@ -7,7 +7,8 @@ import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { buildsRun, withBuilds, type AttackGearContext } from "./lib/attack-builds";
 import { chainName, damageOfAttack, fieldIn, leftText, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit } from "./lib/battle-engine";
-import type { EnemySetupState } from "./lib/battle-engine-bridge";
+import { breakName, MOVE_BREAKS, type EnemySetupState } from "./lib/battle-engine-bridge";
+import { breaksOn } from "./lib/move-breaks";
 import { parameterChoices } from "./lib/battle-parameters";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { allDown, healthAtEnd, healthOf, isGamble, settleTurn, startHealth, withFaintPick } from "./lib/enemy-health";
@@ -255,8 +256,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     put({ ...w, attacks: await replayAll(w, w.attacks.map(edit), w.circuit), name: name ?? w.name });
   });
   const withSetup = (patch: Partial<EnemySetupState>) => (a: ChainAttack): ChainAttack => {
-    const { cheer, parameter, ...rest } = { ...a.enemySetup, ...patch } as EnemySetupState;
-    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}) } };
+    const { cheer, parameter, breakOver, ...rest } = { ...a.enemySetup, ...patch } as EnemySetupState;
+    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}) } };
   };
 
   /* ---------- builds and gear ---------- */
@@ -346,7 +347,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   /** One more attack on what the last one left; `teamId` null = the same team with the same builds. */
   const addAttack = ({ teamId, tickets, cheer, builds }: NewAttack) => run(async () => {
     const w = now.current.work!, last = w.attacks.at(-1)!, on = fieldOn(w.circuit), { opponentCount } = last.session.context;
-    const { cheer: _, ...lasting } = onlyLasting(w.attacks[0]!.enemySetup ?? {}), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
+    const { cheer: _, breakOver: _over, ...lasting } = onlyLasting(w.attacks[0]!.enemySetup ?? {}), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
     const team = teamId ? templates.find((t) => t.id === teamId) : null;
     let started: Pick<ChainAttack, "session" | "details">;
     if (team) {
@@ -385,8 +386,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     setError("");
     if (!(await live.flush())) throw new Error(live.problems.join(" "));
     const name = now.current.work!.name === chain!.name && !chain!.fresh ? copyName(chain!.name) : now.current.work!.name;
-    const w = now.current.work!, [a] = w.attacks, met = a!.session.initialEnemies[0]!, type = a!.session.context.weaknessTypeId;
-    const setup: EnemySetupState = { ...a!.enemySetup, defenseRank: Math.min(0, met.defenseRank), specialDefenseRank: Math.min(0, met.specialDefenseRank), rebuffRanks: Math.min(3, Math.max(0, -(met.typeRebuffRanks[type] ?? 0))), ...(met.conditions.length ? { conditions: [...met.conditions] } : {}) };
+    const w = now.current.work!, [a] = w.attacks, met = a!.session.initialEnemies[0]!, type = a!.session.context.weaknessTypeId, breaks = breaksOn({ battle: a!.session.initialBattle }, met.id);
+    const setup: EnemySetupState = { ...a!.enemySetup, defenseRank: Math.min(0, met.defenseRank), specialDefenseRank: Math.min(0, met.specialDefenseRank), rebuffRanks: Math.min(3, Math.max(0, -(met.typeRebuffRanks[type] ?? 0))), ...(met.conditions.length ? { conditions: [...met.conditions] } : {}), ...(breaks.length ? { breaks } : {}) };
     const alone = await withBuilds(w.kit, [{ ...a!, after: null, enemySetup: setup }], 0, NO_DRAFT, fieldOn(w.circuit), gearContext);
     const id = await saveSimulation(recordOfAttacks(w.kit, alone, { challengeId: challenge.id, slot, circuit: w.circuit, name, found: w.found, line: null, shared: null }));
     now.current.changed = false;
@@ -435,6 +436,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const view = useMemo(() => (kit && current && tab === "timeline" ? viewOf(kit, current) : null), [kit, current, tab]);
   /** The same steps on enemies nobody attacked before; only for a single attack that is made for prepared ones. */
   const [fresh, setFresh] = useState<{ of: ChainAttack; view: AttackView } | null>(null);
+  /** The Move Breaks somebody still has when the open attack ends. */
+  const breaksLeft = session ? MOVE_BREAKS.filter((b) => session.enemies.some((e) => !e.fainted && breaksOn(session, e.id).includes(b))).map(breakName).join(" and ") : "";
   const repeated = work?.shared?.run === "next", prepared = Boolean(current?.enemySetup && attacks.length === 1 && playable && !repeated && isPrepared(current.enemySetup));
   useEffect(() => {
     if (!prepared || tab !== "timeline" || !kit || !current || !field || fresh?.of === current) return;
@@ -502,6 +505,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
           <select value={current.enemySetup?.cheer ? "1" : "0"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ cheer: e.target.value === "1" })(a) : a))}><option value="0">None</option><option value="1">+50% power</option></select></label>
         <label className="field"><span>Parameter</span>
           <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
+        {!repeated && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
+          <select title="What the next attack starts with. The calculator has no enemy turns, so it can't tell whether the Break ran out" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays</option><option value="over">Has run out</option></select></label>}
       </div>
     );
     const runTabs = entry && entry.runs.length > 1 && !chained && (
@@ -696,8 +701,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
                   {notes.luck && <li>{notes.luck}.</li>}
                   {usedIn.length > 0 && <li>Used in the battle plan: {usedIn.join(", ")}. Saving a change changes it there too.</li>}
                   {partOf.length > 0 && <li>This shows the attack on its own. It is played in {partOf.map(({ name, open: go }, i) => <span key={name + i}>{i > 0 && ", "}<button type="button" className="link-button" onClick={() => leave(go)}>{name}</button></span>)}.</li>}
-                  {chain && chain.number > 1 && <li>Starts from the HP, stat drops, rebuffs and conditions that the {whole ? "attacks" : "attempts"} before it leave.</li>}
-                  {at > 0 && <li>Starts from the damage, stat drops, rebuffs and conditions that attack {at} leaves.</li>}
+                  {chain && chain.number > 1 && <li>Starts from the HP, stat drops, rebuffs, conditions and Move Breaks that the {whole ? "attacks" : "attempts"} before it leave.</li>}
+                  {at > 0 && <li>Starts from the damage, stat drops, rebuffs, conditions and Move Breaks that attack {at} leaves.</li>}
                   {unneeded(looked) > 0 && <li>Every enemy is down before the last {count(unneeded(looked), "step")}, so {unneeded(looked) === 1 ? "it isn't" : "they aren't"} counted.</li>}
                   {work.found && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(looked), "action")}.</li>}
                   {source && !changed && isEdited(source) && <li>{editedText(source.saved)}, so it can differ from what its note says.</li>}

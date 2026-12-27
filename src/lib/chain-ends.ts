@@ -1,13 +1,14 @@
 // A step of a chain that nobody played through: somebody only says what it leaves on the enemies, such as a 1-ticket setup run that
 // ends with Def −6 and a −3 rebuff. The next attack starts from that. Pure.
 import type { BattleSession, SessionEnemy } from "@battleplanner/engine";
-import { enemyFromUnit, readConditions, type EnemySetupState } from "./battle-engine-bridge";
+import { addBreaks, atItsEnd, breaksOn, freshBreaks } from "./move-breaks";
+import { enemyFromUnit, readBreaks, readConditions, type EnemySetupState } from "./battle-engine-bridge";
 import type { ChainField } from "./attack-chain";
 import { faintEnemies, healthAtEnd, startHealth, takeDamage, type Carried, type EnemyHealth } from "./enemy-health";
 import { leavesText } from "../../shared/attempt-play-text.mjs";
 
 /** On every enemy, on top of what was there before. Damage is the average, to the center and to each side. */
-export interface ChainEnds extends Pick<EnemySetupState, "defenseRank" | "specialDefenseRank" | "rebuffRanks" | "conditions"> {
+export interface ChainEnds extends Pick<EnemySetupState, "defenseRank" | "specialDefenseRank" | "rebuffRanks" | "conditions" | "breaks"> {
   damage?: { center: number; side: number };
   /** What they have left after it, when that is known instead of the damage. */
   hp?: { center: number; left: number; right: number };
@@ -17,10 +18,10 @@ const between = (v: unknown, low: number, high: number) => (Number.isInteger(v) 
 const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 export function readEnds(raw: unknown): ChainEnds | null {
   if (!raw || typeof raw !== "object") return null;
-  const e = raw as Record<string, any>, conditions = readConditions(e.conditions), damage = { center: amount(e.damage?.center), side: amount(e.damage?.side) };
+  const e = raw as Record<string, any>, conditions = readConditions(e.conditions), breaks = readBreaks(e.breaks), damage = { center: amount(e.damage?.center), side: amount(e.damage?.side) };
   const left = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0, hp = e.hp && [e.hp.center, e.hp.left, e.hp.right].every(left) ? { center: Math.round(e.hp.center), left: Math.round(e.hp.left), right: Math.round(e.hp.right) } : null;
   return { defenseRank: between(e.defenseRank, -6, 0), specialDefenseRank: between(e.specialDefenseRank, -6, 0), rebuffRanks: between(e.rebuffRanks, 0, 3),
-    ...(conditions.length ? { conditions } : {}), ...(hp ? { hp } : damage.center || damage.side ? { damage } : {}) };
+    ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(hp ? { hp } : damage.center || damage.side ? { damage } : {}) };
 }
 
 /** "Def −6, Sp. Def −6, Fairy rebuff −3, 2.0M damage to the center" */
@@ -29,11 +30,11 @@ export const endsText = (ends: ChainEnds, leaderType: string): string => leavesT
 /** Two descriptions in a row as one. */
 export function mergeEnds(a: ChainEnds | null | undefined, b: ChainEnds): ChainEnds {
   if (!a) return b;
-  const conditions = readConditions([...(a.conditions ?? []), ...(b.conditions ?? [])]);
+  const conditions = readConditions([...(a.conditions ?? []), ...(b.conditions ?? [])]), breaks = readBreaks([...(a.breaks ?? []), ...(b.breaks ?? [])]);
   // Known HP replaces what was done before it; damage after it comes off.
   const less = (v: number, d = 0) => Math.max(0, v - d), hp = b.hp ?? (a.hp && { center: less(a.hp.center, b.damage?.center), left: less(a.hp.left, b.damage?.side), right: less(a.hp.right, b.damage?.side) });
   return { defenseRank: Math.min(a.defenseRank ?? 0, b.defenseRank ?? 0), specialDefenseRank: Math.min(a.specialDefenseRank ?? 0, b.specialDefenseRank ?? 0), rebuffRanks: Math.max(a.rebuffRanks ?? 0, b.rebuffRanks ?? 0),
-    ...(conditions.length ? { conditions } : {}), ...(hp ? { hp } : a.damage || b.damage ? { damage: { center: (a.damage?.center ?? 0) + (b.damage?.center ?? 0), side: (a.damage?.side ?? 0) + (b.damage?.side ?? 0) } } : {}) };
+    ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(hp ? { hp } : a.damage || b.damage ? { damage: { center: (a.damage?.center ?? 0) + (b.damage?.center ?? 0), side: (a.damage?.side ?? 0) + (b.damage?.side ?? 0) } } : {}) };
 }
 
 const IDS = ["enemy", "enemy-2", "enemy-3"], LABELS = ["Center", "Left side", "Right side"];
@@ -56,7 +57,8 @@ export function leaveOn(after: BattleSession & Carried, ends: ChainEnds | null |
     conditions: readConditions([...e.conditions, ...(ends.conditions ?? [])]),
   }));
   const before = healthAtEnd(after), { center = 0, side = 0 } = ends.damage ?? {}, carried = takeDamage(before, before.map((_, i) => (i ? side : center)));
-  const left = { ...after, enemies, initialEnemies: enemies, history: [], carried } as BattleSession & Carried;
+  const broken = addBreaks(atItsEnd(after), freshBreaks(enemies.map((e) => e.id), ends.breaks ?? []));
+  const left = { ...broken, enemies, initialEnemies: enemies, history: [], carried } as BattleSession & Carried;
   if (ends.hp) return withHp(left, [ends.hp.center, ends.hp.left, ends.hp.right]);
   return { ...faintEnemies(left, startHealth(left).filter((e) => e.down).map((e) => e.id)) };
 }
@@ -75,8 +77,9 @@ export function withHp(after: BattleSession & Carried, hp: readonly (number | nu
 }
 
 /** What the enemies have now, as an attempt that leaves just that: the center's stat drops and conditions count for all. */
-export function endsOf(session: BattleSession & Carried): ChainEnds | null {
+export function endsOf(ended: BattleSession & Carried): ChainEnds | null {
+  const session = atItsEnd(ended);
   const e = session.enemies.find((x) => !x.fainted) ?? session.enemies[0]!, [center, left, right] = healthAtEnd(session).map((h) => h.left?.mean);
   if (center === undefined) return null;
-  return readEnds({ defenseRank: Math.min(0, e.defenseRank), specialDefenseRank: Math.min(0, e.specialDefenseRank), rebuffRanks: Math.min(3, Math.max(0, -(e.typeRebuffRanks[session.context.weaknessTypeId] ?? 0))), conditions: e.conditions, hp: { center, left: left ?? 0, right: right ?? 0 } });
+  return readEnds({ defenseRank: Math.min(0, e.defenseRank), specialDefenseRank: Math.min(0, e.specialDefenseRank), rebuffRanks: Math.min(3, Math.max(0, -(e.typeRebuffRanks[session.context.weaknessTypeId] ?? 0))), conditions: e.conditions, breaks: breaksOn(session, e.id), hp: { center, left: left ?? 0, right: right ?? 0 } });
 }

@@ -44,7 +44,7 @@ export function NextAttackForm({ number, teams, cheer: before, busy, onStart, on
         <label className="field"><span>Cheer</span>
           <select value={cheer ? "1" : "0"} onChange={(e) => setCheer(e.target.value === "1")}><option value="0">none</option><option value="1">+50% power</option></select></label>
       </div>
-      <p className="helper">The enemies keep the damage, stat drops, rebuffs and conditions from attack {number - 1}. Flinching, Move Breaks, fields and the team's boosts are over.</p>
+      <p className="helper">The enemies keep the damage, stat drops, rebuffs, conditions and Move Breaks from attack {number - 1}. Flinching, fields and the team's boosts are over.</p>
       <div className="button-row">
         <button className="primary-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer, builds: false })}>{busy ? "Loading…" : `Start attack ${number}`}</button>
         <button className="ghost-button" type="button" disabled={busy} onClick={() => onStart({ teamId: teamId || null, tickets, cheer, builds: true })}>Change its builds first</button>

@@ -4,7 +4,7 @@
 import { gearTypeName } from "../../shared/gear-sets.mjs";
 import { lineOf, rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import type { GymChallenge } from "../types";
-import type { EnemySetupState } from "./battle-engine-bridge";
+import { breakName, type EnemySetupState } from "./battle-engine-bridge";
 import type { SharedRotation } from "./rotation-replay";
 import type { SavedSimulation } from "./simulations-data";
 import { gymTeams, teamsForLeader, type TeamTemplate, type TicketCount } from "./team-planning";
@@ -104,7 +104,7 @@ export const isChain = (entry: Pick<RotationEntry, "runs">) => entry.runs.some((
 export const usesTeam = (entry: RotationEntry, team: TeamTemplate) => entry.runs.some((r) => r.team?.id === team.id || teamHasPairs(team, r.pairIds));
 
 /** Whether an earlier run has to leave something on the enemies. A cheer comes from another player and leaves nothing. */
-export const isPrepared = (setup: EnemySetupState) => Boolean(setup.defenseRank || setup.specialDefenseRank || setup.rebuffRanks || setup.affected || setup.conditions?.length || Object.values(setup.otherRebuffs ?? {}).some(Boolean));
+export const isPrepared = (setup: EnemySetupState) => Boolean(setup.defenseRank || setup.specialDefenseRank || setup.rebuffRanks || setup.affected || setup.conditions?.length || setup.breaks?.length || Object.values(setup.otherRebuffs ?? {}).some(Boolean));
 
 /** From this share of its damage on fresh enemies, a run is worth playing without a setup run: that takes a ticket too. */
 const WORKS_FRESH = 0.75;
@@ -120,6 +120,7 @@ export const setupParts = (setup: EnemySetupState, leaderType: string): string[]
   ...(setup.rebuffRanks ? [`${leaderType} rebuff −${setup.rebuffRanks}`] : []),
   ...Object.entries(setup.otherRebuffs ?? {}).filter(([, rank]) => rank).map(([type, rank]) => `${gearTypeName(Number(type))} rebuff −${rank}`),
   ...(setup.conditions?.length ? setup.conditions : setup.affected ? ["A status or interference"] : []),
+  ...(setup.breaks ?? []).map(breakName),
 ];
 
 /**
@@ -133,6 +134,7 @@ export function runNeeds(setup: EnemySetupState, leaderType: string, { afterFirs
     ...drop(setup.defenseRank, "Def"), ...drop(setup.specialDefenseRank, "Sp. Def"), ...(setup.rebuffRanks ? [rebuff(setup.rebuffRanks, leaderType)] : []),
     ...Object.entries(setup.otherRebuffs ?? {}).filter(([, rank]) => rank).map(([type, rank]) => rebuff(rank, gearTypeName(Number(type)))),
     ...(setup.affected && !setup.conditions?.length ? ["a status condition or interference"] : []),
+    ...(setup.breaks ?? []).map((b) => `a ${breakName(b)}`),
   ];
   const and = new Intl.ListFormat("en-US");
   const what = [and.format((setup.conditions ?? []).map((c) => c.toLowerCase())), left.length ? `with ${and.format(left)}` : ""].filter(Boolean).join(", ");

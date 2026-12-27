@@ -155,6 +155,12 @@ export interface BridgedEnemy {
 /** Structural subset of BattlePlanner's TimedField (fields the enemy starts the battle with). */
 export interface BridgedField { kind: "weather"; id: string; side: "opponents"; remainingActions: null }
 
+export type MoveBreak = "special" | "physical";
+export const MOVE_BREAKS: readonly MoveBreak[] = ["special", "physical"];
+export const breakName = (b: MoveBreak) => (b === "special" ? "Special Break" : "Physical Break");
+/** The Move Breaks of a stored setup, once each. */
+export const readBreaks = (raw: unknown): MoveBreak[] => (Array.isArray(raw) ? MOVE_BREAKS.filter((b) => raw.includes(b)) : []);
+
 /** The post-setup state the user states for the enemy: ranks and rebuff are inputs, never inferred. */
 export interface EnemySetupState {
   defenseRank?: number; specialDefenseRank?: number; rebuffRanks?: number;
@@ -164,10 +170,14 @@ export interface EnemySetupState {
   affected?: boolean;
   /** Status conditions and interferences an earlier run left (`ENEMY_CONDITIONS`), at most one of them a status condition. */
   conditions?: readonly string[];
+  /** Move Breaks an earlier run left. */
+  breaks?: readonly MoveBreak[];
   /** The attack has the cheer of a player who went before: +50% power, added to the other boosts. */
   cheer?: boolean;
   /** The parameter it is played with instead of the battle's own (battle-parameters.ts). */
   parameter?: string;
+  /** The Move Breaks this attack has on the enemies have run out when it ends, so the next one starts without them. */
+  breakOver?: true;
 }
 
 /** What an enemy can still have from an earlier run, as BattlePlanner names it. It keeps only one status condition at a time. */

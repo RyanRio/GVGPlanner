@@ -14,6 +14,7 @@ import { gearAttacks, stageWith } from "../../src/lib/chain-gear";
 import { endsOf, endsText, leaveOn, mergeEnds, readEnds, untouched, type ChainEnds } from "../../src/lib/chain-ends";
 import { healthAtEnd, startHealth, takeDamage } from "../../src/lib/enemy-health";
 import { playChain, readyChain, type ChainSources } from "../../src/lib/play-chain";
+import { setupBefore } from "../../src/lib/save-attack";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
@@ -90,6 +91,27 @@ test("what an attempt is said to leave comes on top of what was there, damage in
   // Said to do everything: the stage falls, and what comes after isn't needed.
   const all = await run([attempt({ ends: { damage: { center: 4e8, side: 2e8 } } }), attempt(ONE)], sources([HUGE]));
   assert.deepEqual([all.outcome.kind, all.steps[1]!.over], ["falls", true]);
+});
+
+test("a described Break counts, and a rotation whose Break has run out leaves none", { skip }, async () => {
+  // This team puts a Physical Break on the enemies itself, so the described one is the other.
+  const from = sources([HUGE]), plain = await run([attempt({ ends: {} }), attempt(ONE), attempt(ONE)], from), broken = await run([attempt({ ends: { breaks: ["special"] } }), attempt(ONE), attempt(ONE)], from);
+  assert.ok(broken.steps[1]!.damage! > plain.steps[1]!.damage! && broken.steps[2]!.damage! > plain.steps[2]!.damage!);
+  const has = (r: typeof broken, i: number) => Boolean(r.attacks[i]!.session.initialBattle.opponentBreaks?.enemy?.special);
+  assert.deepEqual([has(broken, 0), has(broken, 1)], [true, true]);
+  // Saved with the rotation, so it comes back from the database.
+  const over = sources([HUGE], [saved("one", "2026-12-01", { enemySetup: { breakOver: true } })]);
+  const ended = await run([attempt({ ends: { breaks: ["special"] } }), attempt(ONE), attempt({ ends: { breaks: ["special"] } }), attempt(ONE)], over), gone = await run([attempt({ ends: { breaks: ["special"] } }), attempt(ONE), attempt(ONE)], over);
+  assert.deepEqual([has(gone, 0), has(gone, 1), has(ended, 1)], [true, false, true]);
+  assert.equal(Math.round(gone.steps[1]!.damage!), Math.round(broken.steps[1]!.damage!));
+  assert.ok(gone.steps[2]!.damage! < broken.steps[2]!.damage!);
+  assert.deepEqual([endsOf(broken.attacks[0]!.session)!.breaks, endsOf(gone.attacks[0]!.session)!.breaks], [["special", "physical"], undefined]);
+  assert.deepEqual(mergeEnds({ breaks: ["physical"] }, readEnds({ breaks: ["special", "other"] })!).breaks, ["special", "physical"]);
+  assert.match(endsText({ breaks: ["special"] }, "Ground"), /Special Break/);
+  // Prepared from the start is the same as described before it, also when a rotation of its own is saved for such enemies.
+  assert.deepEqual(setupBefore(gone.before[gone.steps[2]!.id]!).breaks, undefined);
+  const setup = setupBefore(broken.before[broken.steps[1]!.id]!), alone = await start(setup);
+  assert.deepEqual([setup.breaks, alone.initialBattle.opponentBreaks!["enemy-2"]], [["special"], broken.attacks[0]!.session.initialBattle.opponentBreaks!["enemy-2"]]);
 });
 
 test("an attempt nobody described or whose rotation is gone counts as nothing, and says so", { skip }, async () => {
