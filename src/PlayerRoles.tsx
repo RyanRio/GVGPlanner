@@ -1,5 +1,6 @@
 // "Player roles" on the Battle Plan: who clears which leader late, who sets up, and who opens the event on the early circuits.
 // "Suggest roles" proposes them from rosters and damage (src/lib/role-allocation.ts); nothing changes until "Use these roles".
+import { DevNote } from "./DevNote";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 import type { ChallengeStrategy, PlayerAllocation } from "./lib/battle-plan";
@@ -44,8 +45,7 @@ export function PlayerRoles({ strategy, challenge, circuitCount, members, catalo
       <details open={withRole.size > 0 || undefined}>
         <summary><strong>Player roles</strong></summary>
         <p className="helper">
-          Clearers save their tickets for the late circuits of one leader. Early clearers open the event on {earlyName}, and setup players prepare the late
-          battles. Attack suggestions put players first where their role fits. Ticket numbers are targets, not reservations.
+          Clearers save their tickets for one leader's late circuits. Early clearers open the event on {earlyName}. Setup players prepare late battles.
         </p>
         {!readOnly && <RoleSuggestion strategy={strategy} challenge={challenge} catalog={catalog} input={input} name={name} earlyName={earlyName} onUse={onChange} />}
         <div className={`role-cards ${withRole.size ? "" : "empty"}`}>
@@ -170,19 +170,19 @@ function RoleSuggestion({ strategy, challenge, catalog, input, name, earlyName, 
       <button className="primary-button" type="button" disabled={!full || Boolean(progress)} onClick={() => void suggest()}>Suggest roles</button>
       {progress ? (
         <>
-          <span role="status">{progress.total ? `Comparing teams: ${progress.done} of ${progress.total}` : "Loading the damage engine…"}</span>
+          <span role="status">{progress.total ? `Comparing teams: ${progress.done} of ${progress.total}` : "Loading…"}</span>
           <button className="link-button" type="button" onClick={cancel}>Stop</button>
         </>
-      ) : <small>From each member's teams, move levels and predicted damage. You see the result before anything changes.</small>}
+      ) : <small>You see the result before anything changes.</small>}
     </div>
   );
   return (
     <div className="subpanel role-proposal">
       <h3>Suggested roles</h3>
-      <p className="helper">
+      <DevNote>
         Clearers are compared on teams of the leader's weakness type only, and spread so that no leader falls behind. Damage is the predicted center damage of a
         3-ticket run at the member's own move levels, good for comparing players but not a promise.
-      </p>
+      </DevNote>
       {engineError && <p className="warning" role="alert">The damage engine didn't load, so this uses move levels and recorded damage only. {engineError}</p>}
       {!engineError && proposal.withoutEngine > 0 && <p className="helper">Some teams have no engine result; for those, move levels and recorded damage are used.</p>}
       <div className="button-row role-options">
@@ -247,7 +247,7 @@ function Comparison({ proposal, challenge, catalog, name }: { proposal: RoleProp
   return (
     <details className="role-comparison">
       <summary>Compare every member</summary>
-      <p className="helper">Predicted center damage of a 3-ticket run with the member's best team of each type. Darker is closer to the gym's best for that leader; an outline marks the suggested clearer.</p>
+      <p className="helper">Predicted center damage of a 3-ticket run. Darker is closer to the gym's best; outlined is the suggested clearer.</p>
       <div className="battle-table-scroll">
         <table>
           <thead><tr><th>Player</th>{challenge.leaders.map((l) => <th key={l.slotNumber}>{l.weaknessType}</th>)}</tr></thead>

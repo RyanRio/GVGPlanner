@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 export interface Settings {
-  /** Show how numbers were worked out: assumptions, calculation steps, data versions, imports and exports. */
+  /** Show how numbers were worked out: assumptions, calculation steps, the notes in DevNote, data versions, imports and exports. */
   developerMode: boolean;
   /** Admins only: the site as someone with the guest login sees it. */
   viewAsGuest: boolean;

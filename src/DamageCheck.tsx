@@ -1,6 +1,7 @@
 // Builds & Damage › Damage check: BattlePlanner's engine on a saved team, a member's roster and saved builds, and one
 // enemy unit of a circuit: everything prepared, as on the bot's /compare card (docs/IDEAL-DAMAGE.md), or the first action of the
 // battle. How the numbers were worked out shows in developer mode only. Read-only. Loaded lazily (engine + data are fetched on first open).
+import { DevNote } from "./DevNote";
 import { useEffect, useMemo, useState } from "react";
 import { DAMAGE_CAP, DEFAULT_SETUP, type IdealAttack, type IdealResult } from "../shared/ideal-damage.mjs";
 import { runDamageCheck, runIdealCheck, type DamageCheckResult, type IdealCheckResult } from "./lib/battle-engine";
@@ -56,14 +57,14 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
   const status = (
     <>
       {error && <p className="warning" role="alert">{error}</p>}
-      {running && !result && !ideal && <p className="helper">Loading the damage engine…</p>}
+      {running && !result && !ideal && <p className="helper">Working out the damage…</p>}
     </>
   );
   return (
     <div className="step-body damage-check">
-      <p className="helper">
-        {prepared ? "Damage of each attack once the team has everything set up." : "Average damage of each move at battle start."}{developer && " Open a move for details."}
-      </p>
+      <DevNote>
+        {prepared ? "Damage of each attack once the team has everything set up." : "Average damage of each move at battle start."} Open a move for details.
+      </DevNote>
       <TeamSetupControls setup={setup} prepared={prepared} extra={
         <>
           <label className="field"><span>Conditions</span>
@@ -214,7 +215,7 @@ function IdealDamage({ result, catalog, busy, affected }: { result: IdealCheckRe
           </section>
         );
       })}
-      <p className="helper">Per target; one hit does at most {whole(DAMAGE_CAP)}. Stats, ↑ Next, critical hits and lowered defenses are at their best.{missing && !developer && " Some effects aren't counted, so real damage may differ."}</p>
+      <p className="helper">Per target, with stats, ↑ Next, critical hits and lowered defenses at their best.{missing && !developer && " Some effects aren't counted, so real damage may differ."}</p>
     </div>
   );
 }

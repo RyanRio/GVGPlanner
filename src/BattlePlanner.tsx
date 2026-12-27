@@ -1,3 +1,5 @@
+import { useDeveloperMode } from "./lib/settings";
+import { DevNote } from "./DevNote";
 import { PlayerRoles } from "./PlayerRoles";
 import { AttemptMoves, ChainBadge, ChainResult, chainSources, useChain, type ChainSetup } from "./ChainResult";
 import type { ChainPick } from "./lib/attack-chains-data";
@@ -512,6 +514,7 @@ export default function BattlePlanner({
     ),
   ].filter(Boolean);
   const [bulkRule, setBulkRule] = useState("");
+  const developer = useDeveloperMode();
   if (!visible) return null;
   if (!loaded)
     return (
@@ -536,10 +539,16 @@ export default function BattlePlanner({
     { length: Math.min(4, plan.circuitCount - rangeStart + 1) },
     (_, i) => rangeStart + i,
   );
+  const unassigned = pendingBattleAttempts(plan, reports).filter(({ attempt }) => !attempt.memberId).reduce((sum, { attempt }) => sum + attempt.tickets, 0);
+  // Columns of the ticket table with nothing to say are left out.
+  const shownBudgets = playerRows.filter(({ member }) => !playerFilter || playerFilter === member.id).map((r) => r.budget);
+  const anyUnscheduled = shownBudgets.some((b) => b.unscheduled > 0);
+  const anyTarget = (plan.strategy?.allocations ?? []).some((a) => !a.conditional && a.ticketBudget);
+  const anyWarning = anyUnscheduled || shownBudgets.some((b) => b.breaches.length > 0 || b.eventRemaining < 0);
   return (
     <div className="battle-workspace">
-      {/* The build and damage tools have nothing to do with the plan; its bar stays only while there is something to save. */}
-      {(view !== "tools" || dirty) && <section className="panel battle-toolbar">
+      {/* The teams, build and damage pages have nothing to do with the plan; its bar stays only while there is something to save. */}
+      {((view !== "tools" && view !== "teams") || dirty) && <section className="panel battle-toolbar">
         <div>
           <p className="section-kicker">{challenge.name}</p>
           <h2>
@@ -557,9 +566,9 @@ export default function BattlePlanner({
                     ? "Builds & Damage"
                   : "Battle Progress"}
           </h2>
-          <p className="helper">
+          {(dirty || developer) && <p className="helper">
             {dirty ? "Unsaved draft" : `Saved version ${plan.version}`}
-          </p>
+          </p>}
           {!isGuest && <div className="live-bar">
             <span className={`live-dot ${live.status}`} aria-hidden="true" />
             <span>
@@ -593,7 +602,8 @@ export default function BattlePlanner({
           {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
-          <span className="post-range" title="Only these circuits in the Discord post">
+          {/* The bot posts the plan for members. */}
+          {(isAdmin || developer) && <><span className="post-range" title="Only these circuits in the Discord post">
             <select aria-label="Post from circuit" value={postFrom} onChange={(e) => { const v = Number(e.target.value); setPostFrom(v); if (v && postTo && postTo < v) setPostTo(v); }}>
               <option value={0}>All circuits</option>
               {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>From C{c}</option>)}
@@ -634,7 +644,7 @@ export default function BattlePlanner({
             }}
           >
             Copy day {day} Discord post
-          </button>
+          </button></>}
           {isAdmin && (
             <>
               <button
@@ -672,7 +682,7 @@ export default function BattlePlanner({
           >
             {dirty ? "Reload (discard draft)" : "Refresh"}
           </button>
-          <button
+          {(isAdmin || developer) && <button
             className="ghost-button"
             type="button"
             onClick={() =>
@@ -680,7 +690,7 @@ export default function BattlePlanner({
             }
           >
             Export plan .xlsx
-          </button>
+          </button>}
         </div>
         {message && <p role="status">{message}</p>}
         {error && (
@@ -688,9 +698,9 @@ export default function BattlePlanner({
             {error} Your draft has been kept.
           </p>
         )}
-        <div className="battle-controls">
+        {view !== "outlook" && view !== "damage-log" && <div className="battle-controls">
           <label className="field">
-            <span>Budget day</span>
+            <span>{isAdmin ? "Budget day" : "Day"}</span>
             <select
               aria-label="Budget day"
               value={autoDay && effectiveStart ? "auto" : manualDay}
@@ -731,7 +741,7 @@ export default function BattlePlanner({
               ))}
             </select>
           </label>
-        </div>
+        </div>}
         {isAdmin && (
           <details>
             <summary>Event settings</summary>
@@ -853,21 +863,16 @@ export default function BattlePlanner({
               </label>
             </div>
             <p className="helper">
-              Circuits after the goal are tentative: shown with their own ticket totals, and scheduled
-              only with the tickets left once every leader's goal circuits are done. Leave the goal blank to
-              commit to every circuit shown.
+              Circuits after the goal are tentative: planned only with leftover tickets. A blank goal commits to every circuit.
             </p>
             <p className="helper">
-              Players get {describeRelease(rules.release)}. The daily limit counts attacks and setup
-              runs, whatever tickets they use; attempts past it move to the player's next day. Give a player who can do more or less their own limit in Players & Tickets. The start
-              timestamp is the first reset; later days begin every 24 hours.
-              Leave blank to select the day manually.
+              The daily limit counts attacks and setup runs. Set one player's own limit in Players & Tickets.
             </p>
           </details>
         )}
       </section>}
 
-      {view === "battle-plan" && (
+      {view === "battle-plan" && (isAdmin || Boolean(plan.strategy && (plan.strategy.allocations.length || plan.strategy.dayOneMemberIds.length || plan.strategy.notes))) && (
         <PlayerRoles
           key={challenge.id}
           strategy={plan.strategy ?? emptyStrategy()}
@@ -962,13 +967,9 @@ export default function BattlePlanner({
               </span>
             )}
           </div>
-          <p className="helper">
-            Unassigned work:{" "}
-            {pendingBattleAttempts(plan, reports)
-              .filter(({ attempt }) => !attempt.memberId)
-              .reduce((sum, { attempt }) => sum + attempt.tickets, 0)}{" "}
-            tickets. Assign a player to include these in individual budgets.
-          </p>
+          {unassigned > 0 && <p className="helper">
+            {unassigned} planned {unassigned === 1 ? "ticket has" : "tickets have"} no player yet.
+          </p>}
           {leftoverInput && (
             <LeftoverTicketsPanel
               input={leftoverInput}
@@ -998,12 +999,12 @@ export default function BattlePlanner({
                   <th>After scheduled</th>
                   <th>Attacks on day {day}</th>
                   <th>Daily attack limit</th>
-                  <th>Unscheduled</th>
-                  <th>Strategy target</th>
+                  {anyUnscheduled && <th>Unscheduled</th>}
+                  {anyTarget && <th>Ticket target</th>}
                   <th>{tentativeShown ? "Goal committed / 30" : "Event committed / 30"}</th>
                   {tentativeShown && <th>Tentative (C{goalCircuit(plan) + 1}+)</th>}
                   {tentativeShown && <th>Left after tentative</th>}
-                  <th>Warnings</th>
+                  {anyWarning && <th>Warnings</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1046,15 +1047,15 @@ export default function BattlePlanner({
                           />
                         ) : attackLimit(rules, member.id) ?? "None"}
                       </td>
-                      <td>{b.unscheduled}</td>
-                      <td>
+                      {anyUnscheduled && <td>{b.unscheduled}</td>}
+                      {anyTarget && <td>
                         {(plan.strategy?.allocations ?? [])
                           .filter(
                             (a) => a.memberId === member.id && !a.conditional,
                           )
                           .reduce((sum, a) => sum + (a.ticketBudget ?? 0), 0) ||
-                          "Unspecified"}
-                      </td>
+                          "–"}
+                      </td>}
                       <td>{b.totalCommitted} / 30</td>
                       {tentativeShown && (
                         <td className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
@@ -1064,7 +1065,7 @@ export default function BattlePlanner({
                       {tentativeShown && (
                         <td className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
                       )}
-                      <td>
+                      {anyWarning && <td>
                         {b.breaches.length
                           ? `Over budget on days ${b.breaches.join(", ")}. `
                           : ""}
@@ -1074,18 +1075,18 @@ export default function BattlePlanner({
                         {b.unscheduled > 0
                           ? "Some planned work has no day; see Day by day in Battle Progress."
                           : ""}
-                      </td>
+                      </td>}
                     </tr>
                   ))}
               </tbody>
             </table>
           </div>
           <h3>Upcoming work</h3>
-          <p className="helper">
+          <DevNote>
             Attempts without a day count on the earliest day that fits circuit order and their
             player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day unless they have their own limit` : ""} ({describeRelease(rules.release)}).
             Tickets below consider actual spending through the selected day.
-          </p>
+          </DevNote>
           {(["goal", "tentative"] as const).flatMap((scope) => [
             scope === "tentative" && pendingBattleAttempts(plan, reports, "tentative").length ? (
               <h3 key="tentative-heading">Tentative work (after C{goalCircuit(plan)})</h3>
@@ -1115,7 +1116,7 @@ export default function BattlePlanner({
                         (l) => l.slotNumber === cell.leaderSlot,
                       )?.leaderName
                     }{" "}
-                    · C{cell.circuit} · {a.purpose} · {a.tickets} tickets
+                    · C{cell.circuit} · {a.purpose} · {a.tickets} {a.tickets === 1 ? "ticket" : "tickets"}
                   </span>
                   <span>
                     {dayLabel(a, schedule)}
@@ -1168,16 +1169,14 @@ export default function BattlePlanner({
                       ? `Next uncleared: circuit ${next}`
                       : "All planned circuits cleared"}
                   </span>
-                  <span>
-                    {running.length
-                      ? `In progress: ${running.map((r) => `${memberName(r.memberId)} (C${r.circuit})`).join(", ")}`
-                      : "No attack in progress"}
-                  </span>
+                  {running.length > 0 && <span>
+                    In progress: {running.map((r) => `${memberName(r.memberId)} (C${r.circuit})`).join(", ")}
+                  </span>}
                   {!running.length && next && (
                     <span>
                       {nextAttempt
                         ? `${memberName(nextAttempt.memberId)} · ${nextAttempt.tickets}t · ${!nextAttempt.memberId ? "assign player" : !ready ? "waiting for tickets" : dayLabel(nextAttempt, schedule)}`
-                        : "Plan the next rotation or record an unplanned attempt"}
+                        : "Nothing planned"}
                     </span>
                   )}
                 </button>
@@ -1318,7 +1317,7 @@ export default function BattlePlanner({
                           >
                             <span className="cell-topline">
                               <span className="rule-label">
-                                {battleRule(challenge, c, l.slotNumber)}
+                                {shortRuleLabel(battleRuleKey(challenge, c, l.slotNumber)) ? battleRule(challenge, c, l.slotNumber).replace(/ \(zero (special|physical) damage\)/i, "") : ""}
                               </span>
                               <span className="cell-social">
                                 {otherViewers
@@ -1346,7 +1345,7 @@ export default function BattlePlanner({
                                   : cell.attempts.length
                                     ? "Planned"
                                     : "Unplanned"}
-                              {cell.overridden ? " · Override" : ""}
+                              {isAdmin && cell.overridden ? " · Override" : ""}
                             </strong>
                             {check && !(check.status === "unknown" && chainOf(boardChains.get(`${l.slotNumber}:${c}`))) && <ClearBadge check={check} />}
                             <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
@@ -1381,20 +1380,10 @@ export default function BattlePlanner({
                               <span>
                                 {playerFilter
                                   ? "No matching planned attempts"
-                                  : "Add rotation"}
+                                  : isAdmin ? "Add rotation" : ""}
                               </span>
                             )}
-                            <small>
-                              {/* Reported attempts count the tickets actually used. */}
-                              {cell.attempts
-                                .filter((a) => a.purpose === "setup")
-                                .reduce((s, a) => s + (activeReport(reports, a.id)?.tickets ?? a.tickets), 0)}{" "}
-                              setup +{" "}
-                              {cell.attempts
-                                .filter((a) => a.purpose === "attack")
-                                .reduce((s, a) => s + (activeReport(reports, a.id)?.tickets ?? a.tickets), 0)}{" "}
-                              attack tickets
-                            </small>
+                            <CellTickets attempts={cell.attempts} reports={reports} />
                           </button>
                         </td>
                       );
@@ -1407,11 +1396,10 @@ export default function BattlePlanner({
         </section>
       )}
 
-      {view !== "outlook" && view !== "tools" && (<>
+      {view !== "outlook" && view !== "tools" && view !== "teams" && (<>
       <section className="panel rotation-panel">
         <div className="panel-header">
           <div>
-            <p className="section-kicker">Selected battle</p>
             <h2>
               {leader.leaderName} · Circuit {circuit}
             </h2>
@@ -1460,7 +1448,7 @@ export default function BattlePlanner({
               : `≈ ${selectedDamage.projectedTickets} more tickets to clear`}
           </p>
         )}
-        {latestHp && (
+        {latestHp && !selectedDamage.cleared && (
           <p className="hp-summary">
             Last reported HP: center{" "}
             {latestHp.hp.center?.toLocaleString() ?? "unknown"} · left{" "}
@@ -1470,7 +1458,7 @@ export default function BattlePlanner({
         )}
         {leader.importantPairs.length > 0 && (
           <details>
-            <summary>Important pair / roster context</summary>
+            <summary>Important pairs</summary>
             <div className="badge-row">
               {leader.importantPairs.map((pair) => (
                 <span className="badge" key={pair.pairId}>
@@ -1486,8 +1474,8 @@ export default function BattlePlanner({
             </div>
           </details>
         )}
-        <label className="field">
-          <span>Battle / handoff notes</span>
+        {(isAdmin || selected.notes) && <label className="field">
+          <span>Notes</span>
           <input
             aria-label="Battle notes"
             disabled={!isAdmin || busy}
@@ -1502,7 +1490,7 @@ export default function BattlePlanner({
               )
             }
           />
-        </label>
+        </label>}
         {/* Without recorded damage there is only the calculation. */}
         {clearChecks?.get(`${slot}:${circuit}`) && !(clearChecks.get(`${slot}:${circuit}`)!.status === "unknown" && calculates && chainOf(chainView.answer)) && <ClearCheckPanel check={clearChecks.get(`${slot}:${circuit}`)!} memberName={memberName} />}
         <AttemptEditor
@@ -1710,13 +1698,12 @@ export default function BattlePlanner({
             }
           />
         )}
-        <h3>Recorded attempts</h3>
-        {unsavedReports.length ? (
-          unsavedReports.map((r) => (
+        {unsavedReports.length > 0 && <h3>Recorded attempts</h3>}
+        {unsavedReports.map((r) => (
             <div className="report-row" key={r.id}>
               <span>
                 <strong>{memberName(r.memberId)}</strong> · {r.purpose} · day{" "}
-                {r.day} · {r.tickets} tickets · {r.status.replaceAll("_", " ")}
+                {r.day} · {r.tickets} {r.tickets === 1 ? "ticket" : "tickets"} · {r.status.replaceAll("_", " ")}
                 {r.cleared ? " · CLEARED" : ""}
                 <small>{r.notes}</small>
               </span>
@@ -1731,10 +1718,7 @@ export default function BattlePlanner({
                 </button>
               )}
             </div>
-          ))
-        ) : (
-          <p className="helper">No reports for this battle.</p>
-        )}
+          ))}
         {!isGuest && <BattleDiscussion
           comments={comments.filter((c) => c.leaderSlot === slot && c.circuit === circuit)}
           authorName={authorName}
@@ -1790,12 +1774,10 @@ export default function BattlePlanner({
       </section>
 
       {isAdmin && (
-        <section className="panel bulk-panel">
-          <h3>Leader defaults & bulk editing</h3>
+        <section className="panel bulk-panel"><details>
+          <summary><strong>Leader defaults & bulk editing</strong></summary>
           <p className="helper">
-            Applies to {leader.leaderName}. Preview changes before applying.
-            Reported cells are always skipped. Manual overrides are preserved
-            unless explicitly included.
+            Applies to {leader.leaderName}. Battles with reports are always skipped.
           </p>
           <div className="battle-controls">
             <label className="field">
@@ -2062,11 +2044,18 @@ export default function BattlePlanner({
               </button>
             </div>
           )}
-        </section>
+        </details></section>
       )}
       </>)}
     </div>
   );
+}
+/** "1 setup + 2 attack tickets"; reported attempts count the tickets actually used. */
+function CellTickets({ attempts, reports }: { attempts: BattleAttempt[]; reports: BattleReport[] }) {
+  const of = (purpose: BattleAttempt["purpose"]) => attempts.filter((a) => a.purpose === purpose).reduce((s, a) => s + (activeReport(reports, a.id)?.tickets ?? a.tickets), 0);
+  const setup = of("setup"), attack = of("attack");
+  if (!setup && !attack) return null;
+  return <small>{[setup && `${setup} setup`, attack && `${attack} attack`].filter(Boolean).join(" + ")} {setup + attack === 1 ? "ticket" : "tickets"}</small>;
 }
 function toLocalInput(iso: string) {
   const date = new Date(iso);

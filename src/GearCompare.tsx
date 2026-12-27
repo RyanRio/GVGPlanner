@@ -101,10 +101,7 @@ export default function GearCompare({ kit, gc, memberSlug, memberName, sets, tea
 
   return (
     <section className="gear-compare">
-      <h3>Compare gear</h3>
-      <p className="helper">
-        Damage of {memberName}'s attacks with each set. Nothing is saved until you press Save.
-      </p>
+      <h3>Compare gear ({memberName})</h3>
       <div className="gear-compare-controls">
         <label className="field wide"><span>Team</span>
           <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>

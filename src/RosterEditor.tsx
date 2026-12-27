@@ -112,9 +112,8 @@ export function RosterEditor({ members, catalog, isAdmin, isGuest, edits, onEdit
     <section className="panel roster-editor">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">Roster</p>
           <h2>{member ? `${member.displayName}'s pairs` : "Pairs"}</h2>
-          {member && <p className="helper">{canEdit ? "Set what you own and how far it's built, then save. The planner, Gauntlet and Discord bot all use it." : "Read-only: only this member or an admin can change it."}</p>}
+          {member && !canEdit && <p className="helper">Read-only: only this member or an admin can change it.</p>}
         </div>
         <div className="roster-actions">
           <label className="field"><span>Member</span>
@@ -178,7 +177,7 @@ export function RosterEditor({ members, catalog, isAdmin, isGuest, edits, onEdit
               <button type="button" className="ghost-button" onClick={() => changeMany({ star: "EX" })}>Set to EX</button>
               <button type="button" className="ghost-button" onClick={() => changeMany({ star: "EX", role: true })}>Set to EX with EX role</button>
             </div>
-            <p className="helper">Nothing is saved until you press Save. Pairs without an EX form or EX role skip that part.</p>
+            <p className="helper">Pairs without an EX form or EX role skip that part.</p>
           </details>
         )}
         {matches.length ? (

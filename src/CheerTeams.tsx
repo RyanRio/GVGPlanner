@@ -47,13 +47,11 @@ export function CheerTeams({ members, catalog, typeCatalog, isAdmin, challenge }
     <section className="panel cheer-teams">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">Team library</p>
           <h2>Setup &amp; cheer teams</h2>
         </div>
       </div>
       <p className="helper">
-        Support runs that leave rebuff, breaks, stat drops or status for the next attacker. Most are for one weakness type (its Arc Suit rebuff); pick “All types” for ones that work anywhere.
-        Who can run a team comes from imported rosters, and setup attempts in Battle Plan offer the teams that player owns.
+        Runs that leave rebuff, breaks, stat drops or status for the next attacker.
       </p>
       {error && <p className="warning">{error}</p>}
 

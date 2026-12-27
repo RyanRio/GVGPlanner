@@ -160,7 +160,7 @@ export function GauntletClears(props: Props) {
   return (
     <div className="gauntlet-clears">
       <div className="gauntlet-toolbar">
-        <p className="helper">Record the team you used on a boss: up to {MAX_TEAM} pairs. Every pair in a clear counts as used for {lgKey}, so the planner won't suggest it again. Everyone in the gym can see these.</p>
+        <p className="helper">Record the team you used on a boss. Its pairs count as used for {lgKey}.</p>
         <div className="chip-row">
           <button type="button" className={`chip ${scope === "gym" ? "on" : ""}`} aria-pressed={scope === "gym"} onClick={() => setScope("gym")}>Whole gym · {[...counts.values()].reduce((n, c) => n + c, 0)}</button>
           {people.map((p) => <button key={p.slug} type="button" className={`chip ${scope === p.slug ? "on" : ""}`} aria-pressed={scope === p.slug} onClick={() => setScope(p.slug)}>{p.name}{p.slug === member.id ? " (selected)" : ""} · {p.count}</button>)}
@@ -380,7 +380,7 @@ function RosterEditor({ pairId, memberId, entryRaw, have, imagePaths, onDone, on
 
   return (
     <div className="gauntlet-roster-editor">
-      <p className="helper">This updates {have ? "your" : "the"} roster entry, which the GVG planner reads too. A full re-import later replaces it.</p>
+      <p className="helper">This also changes {have ? "your" : "the"} roster.</p>
       <label className="field"><span>Move level</span>
         <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{levelLabel(n)}</option>)}

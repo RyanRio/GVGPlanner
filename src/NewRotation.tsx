@@ -38,7 +38,7 @@ export function NewRotation({ onLeader, onStart, onImport, ...props }: Omit<Team
               <select value={opponents} onChange={(e) => setOpponents(Number(e.target.value) as 1 | 2 | 3)}>
                 <option value={3}>Center + 2 sides</option><option value={2}>Center + 1 side</option><option value={1}>Center only</option>
               </select></label>} />
-          <p className="helper">Every pair is at 5/5 EX with EX role and full superawakening. Compare players shows what each member would do with the rotation.</p>
+          <p className="helper">Starts at full investment. Compare players shows what each member would do with it.</p>
           {!setup.center && <p className="warning">C{setup.circuit} has no enemy stats for this leader yet.</p>}
         </>
       )}

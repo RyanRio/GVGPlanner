@@ -1,3 +1,4 @@
+import { DevNote } from "./DevNote";
 import { useMemo, useState } from "react";
 import type { GymChallenge, PairCatalog } from "./types";
 import { damageLabels } from "./lib/important-pairs";
@@ -82,23 +83,20 @@ export function TypePairCatalog({
     <section className="panel type-catalog">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">Reusable planning data</p>
           <h2>Pair Catalog</h2>
         </div>
       </div>
-      <p className="helper">
+      <DevNote>
         Every relevant pair, by type and by generalist role. Challenges use this automatically: a leader's pairs are its
         weakness type's section plus the generalist sections, and team pickers offer the same list.
-      </p>
+      </DevNote>
       <p className="section-kicker catalog-group-label">Types{current ? ` · bold = weakness in ${current.name}` : ""}</p>
       <div className="tab-row type-tabs">{pokemonTypes.map(tab)}</div>
       <p className="section-kicker catalog-group-label">Generalists · every leader</p>
       <div className="tab-row type-tabs">{generalistSections.map(tab)}</div>
 
       <p className="helper">
-        {generalist ? sectionHelp[section]
-          : usedBy.length ? `${section} attackers, support and rebuff pairs for ${usedBy.join(", ")}. A pair can have one main role plus support and/or rebuff.`
-          : `${section} attackers, support and rebuff pairs. A pair can have one main role plus support and/or rebuff.`}
+        {generalist ? sectionHelp[section] : `${section} attackers, support and rebuff pairs${usedBy.length ? ` for ${usedBy.join(", ")}` : ""}.`}
       </p>
 
       <form

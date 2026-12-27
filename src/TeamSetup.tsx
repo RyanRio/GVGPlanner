@@ -212,7 +212,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
         )}
         {extra}
       </div>
-      {s.rule && <p className="helper">Battle rule: {s.rule}.</p>}
+      {s.rule && !/^no rules?$/i.test(s.rule) && <p className="helper">Battle rule: {s.rule}.</p>}
       {!prepared && (s.setupTeam && s.effects ? <SetupNote setup={s} /> : developer && <p className="helper">Enemy ranks and rebuff are the state after setup, as you expect it; nothing is assumed.</p>)}
       {!prepared && <PlayerSetup setup={s} />}
     </>
@@ -224,7 +224,7 @@ export function PlayerSetup({ setup: s }: { setup: TeamSetup }) {
   const developer = useDeveloperMode();
   return (
     <>
-      {s.gear && <p className="helper">Gear: {gearChoiceText(s.gear.choice)}.{developer && " Choose a member's gear per team in the Gear tab."}</p>}
+      {s.gear && <p className="helper">{developer || s.gear.choice.kind !== "set" ? `Gear: ${gearChoiceText(s.gear.choice)}.` : `Gear: ${s.gear.choice.set.name}${s.gear.choice.via === "gym" ? " (gym default)" : ""}`}</p>}
       <GearWarning setup={s} />
       <SlotPickers setup={s} />
     </>

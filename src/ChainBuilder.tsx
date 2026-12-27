@@ -1,5 +1,6 @@
 // Builds & Damage › Chains: attacks in a row against one battle, to see whether they clear it. Everyone can build and test them, without
 // touching the battle plan; members and linked guests can also save theirs. An admin can put one in the plan.
+import { shortRuleLabel } from "../shared/battle-rule.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { AttemptEditor } from "./BattleAttemptEditor";
@@ -98,9 +99,10 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
   const remove = (c: AttackChain) => { if (window.confirm(`Delete the chain "${c.name}"? This can't be undone.`)) void run(async () => { await deleteAttackChain(c.id); setSaved((all) => all?.filter((x) => x.id !== c.id)); if (chain.id === c.id) setChain((x) => ({ ...x, id: null, changed: true })); }); };
   const [copied, setCopied] = useState(false);
   const canKeep = !readOnly && saved !== null;
+  const rule = shortRuleLabel(battleRuleKey(challenge, chain.circuit, chain.slot)) && battleRule(challenge, chain.circuit, chain.slot);
   return (
     <div className="step-body chain-builder">
-      <p className="helper">Pick a battle and add attempts in the order they are played. Each one uses a saved rotation, only says what it leaves, or is just a team and its tickets, and starts from what the one before left. {onPlanChain ? "Nothing here changes the battle plan until you put it there." : "Nothing here changes the battle plan."}</p>
+      <p className="helper">Add attempts in the order they are played. Each starts from what the one before left.</p>
       {error && <p className="warning" role="alert">{error}</p>}
       {notice && <p className="helper" role="status">{notice}</p>}
       <section className="chain-open" aria-label="The open chain">
@@ -109,7 +111,7 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
           <label className="field"><span>Leader</span><select value={chain.slot} onChange={(e) => put({ slot: Number(e.target.value) })}>{challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}</select></label>
           <label className="field"><span>Circuit</span><select value={chain.circuit} onChange={(e) => put({ circuit: Number(e.target.value) })}>{Array.from({ length: Math.max(circuitCount, chain.circuit) }, (_, i) => <option key={i + 1} value={i + 1}>C{i + 1}</option>)}</select></label>
         </div>
-        <p className="helper">{battleRule(challenge, chain.circuit, chain.slot)}</p>
+        {rule && <p className="helper">{rule}</p>}
         {!setup.sources && <p className="warning">C{chain.circuit} has no enemy stats for this leader yet, so nothing can be worked out.</p>}
         {chain.attempts.length > 0 && <AttemptEditor attempts={chain.attempts} members={members} catalog={catalog} readOnly={false} withDays={false} teamOptions={teams} chain={setup.sources ? view.editing : undefined} onChange={(attempts) => put({ attempts })} />}
         <div className="button-row">

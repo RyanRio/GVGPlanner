@@ -43,9 +43,7 @@ export function VideoLibrary({ catalog, profileId, isAdmin, readOnly }: { catalo
     <section className="panel">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">From players</p>
           <h2>Videos</h2>
-          <p className="helper">Battle videos by the type the enemies are weak to.</p>
         </div>
         {!readOnly && <button type="button" className="primary-button" onClick={() => setEditing({ video: newVideo(filter.type), id: null })}>Add a video</button>}
       </div>

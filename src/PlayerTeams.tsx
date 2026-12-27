@@ -1,4 +1,5 @@
 // One player's saved teams, coloured by how far their pairs are built (rules: lib/player-teams.ts).
+import { DevNote } from "./DevNote";
 import { GuestBadge } from "./GuestBadge";
 import { useMemo, useState } from "react";
 import { shortLabel } from "./lib/pair-label";
@@ -71,10 +72,11 @@ export function PlayerTeams({ templates, members, catalog, challenge, memberId, 
           </section>
         );
       })}
-      <p className="helper">
-        A team takes the color of its least built pair; an arrow shows the level that pair still needs. Maxed is 3/5 for most pairs, 5/5 for Master, Arc and Poké Fair (Ready from 3/5), and 10/5 for EX Fair.
+      <p className="helper">A team takes the color of its least built pair. An arrow shows the level a pair still needs.</p>
+      <DevNote>
+        Maxed is 3/5 for most pairs, 5/5 for Master, Arc and Poké Fair (Ready from 3/5), and 10/5 for EX Fair.
         EX and EX role are assumed. Where a player owns an alternate that is built further, that one is shown.
-      </p>
+      </DevNote>
     </div>
   );
 }

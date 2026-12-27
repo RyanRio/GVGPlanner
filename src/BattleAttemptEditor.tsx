@@ -118,7 +118,7 @@ export function AttemptEditor({
           >
             <div className="attempt-summary">
               <span className="drag-handle" aria-hidden="true" title={locked ? "Reported attempts are fixed" : "Drag to reorder"}>
-                ⋮⋮
+                {locked ? "" : "⋮⋮"}
               </span>
               <span className="attempt-index">{index + 1}</span>
               <button
@@ -210,7 +210,7 @@ export function AttemptEditor({
                   !attempt.team.length && <span className="attempt-team-empty">{locked ? "No team" : "Pick a player first"}</span>
                 )}
                 {warnings.length > 0 && (
-                  <span className="warning" title="Some pairs are not in this player's imported roster">
+                  <span className="warning" title="Some pairs are not in this player's roster">
                     ⚠
                   </span>
                 )}
@@ -290,11 +290,11 @@ export function AttemptEditor({
                 </div>
                 {warnings.length > 0 && (
                   <p className="warning">
-                    Not in this player’s imported roster:{" "}
+                    Not in this player's roster:{" "}
                     {warnings
                       .map((id) => catalog.byId.get(id)?.label ?? id)
                       .join(", ")}
-                    . Verify ownership or refresh their roster.
+                    .
                   </p>
                 )}
                 <label className="field">
@@ -367,8 +367,7 @@ export function AttemptEditor({
       })}
       {!attempts.length && (
         <p className="helper attempt-empty">
-          No attempts planned. Add setup and attack attempts, or paste a
-          rotation.
+          No attempts planned yet.
         </p>
       )}
     </div>
@@ -424,9 +423,7 @@ export function ReportEditor({
         {report.revision ? "Correct battle report" : "Record battle attempt"}
       </h3>
       <p className="helper">
-        Actual usage replaces the planned commitment. In-progress attempts
-        already spend tickets. Skipped and void reports spend zero. Corrections
-        are audited.
+        In-progress attempts already spend their tickets; skipped and void ones spend none.
       </p>
       <div className="attempt-fields">
         <label className="field">
@@ -704,7 +701,7 @@ function RunContextFields({
   const disabled = busy || ["skipped", "void"].includes(report.status);
   return (
     <fieldset className="run-context" disabled={disabled}>
-      <legend>Run context (for calculated vs recorded damage)</legend>
+      <legend>Run context</legend>
       <div className="attempt-fields run-context-fields">
         <label className="field">
           <span>Setup before this run</span>
@@ -812,7 +809,7 @@ function RunContextFields({
       </label>
       <label className="inline-check">
         <input type="checkbox" checked={report.uncertain ?? false} onChange={(e) => onChange({ ...report, uncertain: e.target.checked })} />
-        <span>Uncertain: the team or damage may be reported wrong. Its tickets and HP still count, but not its team damage.</span>
+        <span>Uncertain: leave it out of the team's damage</span>
       </label>
     </fieldset>
   );

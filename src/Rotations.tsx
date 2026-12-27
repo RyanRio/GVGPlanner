@@ -246,7 +246,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         </div>
       ))}
       <div className="rotation-bar">
-        <p className="helper">Average damage per ticket in {battleFolderName(challenge.name)} with every pair at 5/5 EX, EX role and full superawakening, and the gym's builds and gear.</p>
+        <p className="helper">Average damage per ticket at full investment, with the gym's builds and gear.</p>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
       </div>
       <RotationReports reports={reports} onDelete={deleteReport} onOpen={(r) => {
@@ -367,7 +367,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
   return (
     <section className="rotation-missing">
       <h3 className="rot-heading">Teams without a rotation</h3>
-      <p className="helper">The engine can look for a strong order, with the sync grids and lucky skills for it, at full investment, and save it for the gym. That takes a few minutes per team, longer with more tickets. A team usually gets about 9 actions per ticket; use fewer if it falls earlier.</p>
+      <p className="helper">Looks for a strong order, with grids and lucky skills, and saves it for the gym. Takes a few minutes per team. A team usually gets about 9 actions per ticket.</p>
       <div className="button-row">
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
         <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => { const chosen = Number(e.target.value) as TicketCount; setTickets(chosen); setActions(usualActions(chosen)); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>

@@ -44,13 +44,13 @@ export function OpeningLineupEditor({ challenge, plan, members, templates, readO
     save(next);
   };
 
+  if (readOnly && !steps.length) return null;
   return (
     <details className="subpanel opening-lineup" open={steps.length > 0 || undefined}>
       <summary><strong>Opening lineup</strong> <span className="helper">{steps.length ? `${steps.length} step${steps.length > 1 ? "s" : ""}` : "Early circuits as group efforts"}</span></summary>
-      <p className="helper">
-        Battles in a step are group efforts by its crew, top step first: when a battle is in two steps, the second crew takes over once the first can't continue.
-        A crew member's run on any battle in their step counts as lineup work when reported.
-      </p>
+      {!readOnly && <p className="helper">
+        Battles in a step are group efforts by its crew. The top step goes first; the next crew takes over when it can't continue.
+      </p>}
       {steps.map((st, index) => (
         <article className="opening-step" key={st.id}>
           <header>

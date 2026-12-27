@@ -93,7 +93,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
   return (
     <div className="step-body gear-manager">
       <p className="helper">
-        A team shares one Bandana, Bracelet and Pin. Teams use the set you choose for them, else your default set, else the gym's default.
+        Teams use the set you choose for them, else your default set, else the gym's default.
         {!me && !isAdmin && " Sign in with Discord to save your own gear; this login can only read it."}
       </p>
       {access.gearError && <p className="warning">{access.gearError}</p>}
@@ -192,7 +192,7 @@ function GymGearSets({ gc, leaderType, canCopy, onCopy }: { gc: EngineGearCatalo
   return (
     <section className="build-group">
       <h3>Gym default sets</h3>
-      <p className="helper">Example gear, not anyone's real gear: 30% moves or 30% sync moves while the type's weather, terrain or zone is up, for pairs with that type's theme skill.</p>
+      <p className="helper">Example gear, not anyone's real gear.</p>
       <div className="build-toolbar">
         <label className="field"><span>Type</span>
           <select value={typeId} onChange={(e) => setTypeId(Number(e.target.value))}>{GEAR_TYPE_NAMES.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}</select></label>

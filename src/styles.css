@@ -322,6 +322,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .catalog-table th, .catalog-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .catalog-table th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .catalog-table td { overflow-wrap: anywhere; }
+.catalog-table.data-table:not(.damage-table, .record-table) td:first-child { min-width: 96px; overflow-wrap: break-word; }
 .catalog-picker { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); overflow-wrap: anywhere; }
 .catalog-filters { display: grid; gap: 12px; margin: 12px 0; }
 .catalog-filters fieldset { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }

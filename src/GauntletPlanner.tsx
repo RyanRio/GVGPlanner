@@ -1,3 +1,5 @@
+import { useDeveloperMode } from "./lib/settings";
+import { DevNote } from "./DevNote";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PairPortrait } from "./TeamPreview";
 import type { CatalogPair, ImportedMember, PairCatalog } from "./types";
@@ -29,6 +31,7 @@ function DifficultyIcons({ text }: { text: string }) {
 }
 
 export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: { members: ImportedMember[]; catalog: PairCatalog; isAdmin: boolean; onRosterChanged: () => Promise<void> }) {
+  const developer = useDeveloperMode();
   const [data, setData] = useState<GauntletData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [access, setAccess] = useState<MarkAccess | null>(null);
@@ -192,7 +195,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
       )}
       <div className="gauntlet-toolbar">
         <label className="field">
-          <span>Rounds to plan (total, counting clears so far)</span>
+          <span>Rounds to plan, with clears so far</span>
           <span className="stepper-inline">
             <button className="ghost-button" type="button" disabled={target <= 0} onClick={() => setTargetOverride(Math.max(0, target - 1))} aria-label="Fewer rounds">−</button>
             <strong aria-live="polite">{target}</strong>
@@ -266,7 +269,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
     <>
       <section className="panel-subsection">
         <h3>Cheapest upgrades that open a solo</h3>
-        <p className="helper">Owned pairs with an allowed solo they can't do yet, cheapest first. Cost is a rough scale (a 20/20 build ≈ 1, EX ≈ 1.5, EX role ≈ 2).</p>
+        <p className="helper">Cheapest first. As a rough scale, 20/20 costs 1, EX 1.5 and EX role 2.</p>
         {upgradeRows.length ? (
           <div className="catalog-table-wrap"><table className="data-table compact">
             <thead><tr><th>Pair</th><th>Boss</th><th>Solo needs</th><th>Missing</th><th className="num">Cost</th></tr></thead>
@@ -292,7 +295,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
           </table></div>
         ) : <div className="empty-state">They own every pair the sheet has solos for.</div>}
       </section>
-      {d.unmatched.length > 0 && isAdmin && (
+      {d.unmatched.length > 0 && isAdmin && developer && (
         <details className="gauntlet-details"><summary>{d.unmatched.length} sheet entries aren't tied to a pair yet</summary>
           <p className="helper">{d.unmatched.map((u) => `${u.label} (${u.solos})`).join(" · ")}. Add them to scripts/lib/gauntlet-overrides.json and run <code>npm run gauntlet:sync</code>.</p>
         </details>
@@ -303,7 +306,8 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
   // --- Debuffs & status -------------------------------------------------------------------------------------------
   const effectsView = (
     <div className="gauntlet-bosses">
-      <p className="helper">Pairs that can lower a stat or inflict a status the boss doesn't shrug off, from the pairs' move tags and the boss's mitigation in the sheet. Pairs outlined in green already have a sheet solo for that boss; the rest are ideas to test, not proven runs. Immune effects are left out.</p>
+      <p className="helper">Outlined in green: already has a solo for that boss. The rest are untested ideas.</p>
+      <DevNote>From the pairs' move tags and the boss's mitigation in the sheet. Immune effects are left out.</DevNote>
       {selected.map((b) => {
         const boss = bosses[b]!;
         if (!boss.intel) return <article className="gauntlet-boss-card" key={b}><h3>{boss.name}</h3><p className="helper">No boss info in the sheet.</p></article>;
@@ -346,7 +350,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         </div>
         <span className="muted gauntlet-source">Solo data from the <a href={data.source.url} target="_blank" rel="noreferrer">community sheet</a>, cached {new Date(data.source.fetchedAt).toLocaleDateString()}</span>
       </div>
-      <p className="helper">One round clears every boss, each with a different sync pair, and a pair is used once per gauntlet. The planner picks the pairs that give the most rounds for the least investment, using the roster in the database.</p>
+      <p className="helper">A round clears every boss, each with a different pair. A pair is used once per gauntlet.</p>
       {error && <p className="warning">{error}</p>}
 
       <div className="gauntlet-controls">
@@ -359,8 +363,8 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         <label className="field">
           <span>Plan with</span>
           <select aria-label="Plan with" value={planMode} onChange={(e) => { setMode(e.target.value as Mode); setTargetOverride(null); }} disabled={!roster}>
-            <option value="roster">Their roster (what they own and have built)</option>
-            <option value="sheet">Every pair, fully built (what the sheet supports)</option>
+            <option value="roster">Their roster</option>
+            <option value="sheet">Every pair, fully built</option>
           </select>
         </label>
         <label className="field">
@@ -383,12 +387,12 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
       </div>
       <label className="check gauntlet-cookie">
         <input type="checkbox" checked={prefs.avoidDeluxe} onChange={(e) => { setPrefs({ ...prefs, avoidDeluxe: e.target.checked }); setTargetOverride(null); }} />
-        {" "}Avoid solos that need a Deluxe Lucky Cookie skill (Fast Track 2, Critical Strike 2, Stoic 2…); used only when the alternatives are worse
+        {" "}Avoid solos that need a Deluxe Lucky Cookie skill
       </label>
       {prefs.avoidDeluxe && (
         <details className="gauntlet-details">
           <summary>Which skills count as deluxe?</summary>
-          <p className="helper">Level 2-3 lucky skills in the sheet. Highlighted ones count as hard to get; click one that's easy for your gym to turn it off.</p>
+          <p className="helper">Highlighted ones count as hard to get. Click one to turn it off.</p>
           <div className="chip-row">
             {deluxeSkills.map(([key, name, count]) => {
               const on = !prefs.deluxeOff.includes(key);
@@ -400,7 +404,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
       )}
       <label className="check gauntlet-cookie">
         <input type="checkbox" checked={prefs.avoidCookies} onChange={(e) => { setPrefs({ ...prefs, avoidCookies: e.target.checked }); setTargetOverride(null); }} />
-        {" "}Avoid solos that need a personal Event, Tower or Gym cookie (🥠); used only if nothing else fills the round
+        {" "}Avoid solos that need a personal Event, Tower or Gym cookie (🥠)
       </label>
       <details className="gauntlet-details">
         <summary>Skip solos marked with…</summary>
@@ -413,7 +417,7 @@ export function GauntletPlanner({ members, catalog, isAdmin, onRosterChanged }: 
         </div>
       </details>
       {member && member.pairs.length === 0 && planMode === "roster" && <p className="warning">{member.displayName} has no imported roster, so nothing is ready. Import one on the Roster tab or plan with every pair.</p>}
-      {!canEdit && member && <p className="helper">{isAdmin ? "This member isn't linked to a roster entry for saving." : `Progress for ${member.displayName} is read-only; you can save marks for your own roster entry.`}</p>}
+      {!canEdit && member && <p className="helper">{isAdmin ? "This member isn't linked to a roster entry for saving." : `Read-only: only ${member.displayName} or an admin can change this.`}</p>}
 
       <div className="tab-row gauntlet-tabs" role="tablist">
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>{label}</button>)}

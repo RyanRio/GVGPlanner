@@ -160,7 +160,7 @@ export default function PairBuildDialog({ request, members, catalog, access, sim
             {fromRotations.length > 0 && (
               <section className="build-group">
                 <h3>In rotations</h3>
-                <p className="helper">Copies that belong to the rotations, so that editing a build never changes a rotation's damage. Change one in its rotation, under Builds.</p>
+                <p className="helper">Each rotation keeps its own copy. Change it in the rotation, under Builds.</p>
                 <div className="build-grid">
                   {fromRotations.map(({ rotations, build }) => (
                     <article key={build.id} className={`build-card ${shownGrid === build.id ? "wide" : ""}`}>
@@ -261,7 +261,7 @@ function BuildEditor({
       <label className="field"><span>Notes</span><input value={b.notes} maxLength={500} onChange={(e) => set("notes", e.target.value)} /></label>
       <details className="build-gear" open={hasGear(initial.gear)}>
         <summary>Manual gear numbers{hasGear(b.gear) ? ` (${gearText(b.gear)})` : ""}</summary>
-        <p className="helper">Used only where no gear set applies (Gear tab: a member's set for the team, else their default set).</p>
+        <p className="helper">Used only without a gear set.</p>
         <div className="build-form">
           <label className="field"><span>Atk</span><input type="number" min={0} max={999} value={b.gear.attack} onChange={(e) => set("gear", { ...b.gear, attack: Number(e.target.value) })} /></label>
           <label className="field"><span>Sp. Atk</span><input type="number" min={0} max={999} value={b.gear.specialAttack} onChange={(e) => set("gear", { ...b.gear, specialAttack: Number(e.target.value) })} /></label>

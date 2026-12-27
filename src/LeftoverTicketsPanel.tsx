@@ -1,4 +1,5 @@
 // "Use leftover tickets" in Players & Tickets (src/lib/leftover-tickets.ts). Advice only: Add puts one attack in the draft.
+import { DevNote } from "./DevNote";
 import { useMemo, useState } from "react";
 import type { PairCatalog } from "./types";
 import { describeUnfit } from "./lib/battle-plan";
@@ -61,11 +62,12 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
   return (
     <details className="subpanel attack-suggestions" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>Use leftover tickets ({unplanned} unplanned)</summary>
-      <p className="helper">
+      <p className="helper">The best use left for each member's tickets. Suggestions count on each other, so add them from the top.</p>
+      <DevNote>
         The best remaining use for each member's unplanned tickets, lowest circuit first. Suggestions count on each other, so two members aren't sent
         to finish the same battle; a "finishes" tag relies on the others too. They are worked out again after each Add. Damage is a rough average. Opening-lineup battles are left to their crew.
         Players are preferred where their role fits. For players without one, weaker rosters are preferred on early circuits and stronger ones on late circuits (roster 1 is the strongest).
-      </p>
+      </DevNote>
       {open && !members.length && <p className="helper">No unplanned tickets.</p>}
       <div className="suggestion-list">
         {members.map((m) => (

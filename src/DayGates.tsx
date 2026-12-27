@@ -1,3 +1,4 @@
+import { DevNote } from "./DevNote";
 import { describeGate, type DayStatus, type Schedule, type ScheduleProblem } from "./lib/battle-plan";
 import { describeRelease, type TicketRules } from "../shared/ticket-rules.mjs";
 import type { GymChallenge } from "./types";
@@ -53,12 +54,12 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
   return (
     <section className="day-gates">
       <h3>Day by day{goal ? ` · goal C${goal}` : ""}</h3>
-      <p className="helper">
+      <p className="helper">The last circuit each leader has done by the end of that day, and what stops the next one.</p>
+      <DevNote>
         Attempts without a day go on the earliest day their player has the tickets ({describeRelease(rules.release)}) and is available, in circuit order.
         {rules.attacksPerDay !== null ? ` Each player gets at most ${rules.attacksPerDay} attacks a day, setup runs included, unless Players & Tickets gives them their own limit.` : ""}
-         A circuit opens for everyone once every leader's earlier planned circuits are done. Each cell is the last circuit
-        whose planned attempts are done by the end of that day, and what stops the next one. The leader furthest behind each day is highlighted.
-      </p>
+        {" "}A circuit opens for everyone once every leader's earlier planned circuits are done. The leader furthest behind each day is highlighted.
+      </DevNote>
       {availabilityError ? <p className="helper" role="status">Players' availability couldn't be loaded, so these days ignore it.</p> : null}
       {problems.length ? (
         <div className="day-gates-problems" role="status">
@@ -82,10 +83,10 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
       {goal && schedule.tentativeTimeline?.length ? (
         <>
           <h3>Tentative circuits (after C{goal})</h3>
-          <p className="helper">
+          <DevNote>
             Scheduled only with the tickets left after the goal, from the day every leader's goal circuits are done.
             "—" means no tentative circuit is done yet.
-          </p>
+          </DevNote>
           {table(schedule.tentativeTimeline, true)}
         </>
       ) : null}
