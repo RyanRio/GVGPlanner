@@ -1,4 +1,4 @@
-// Shared setup for the engine views (Damage check, Simulator): team, member roster, per-slot pair and saved build,
+// Shared setup for the engine views (Damage check, new rotations): team, member roster, per-slot pair and saved build,
 // circuit, tickets and the enemy state after setup.
 import { nameWithGuest } from "../shared/guest-tag.mjs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";

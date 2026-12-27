@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { HealthList } from "./HealthList";
 import { TeamPreview } from "./TeamPreview";
-import type { MaxRun } from "./lib/max-rotation";
+import type { AttackView } from "./lib/rotation-work";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcons } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
@@ -12,7 +12,6 @@ import type { PairCatalog } from "./types";
 import { useStepDrag } from "./useStepDrag";
 
 const SHOWN = { tile: 4, line: 5 };
-const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
 
 function Chip({ effect, kind }: { effect: Effect & { ended?: boolean }; kind: string }) {
   const [failed, setFailed] = useState(false);
@@ -27,20 +26,16 @@ function Chip({ effect, kind }: { effect: Effect & { ended?: boolean }; kind: st
   );
 }
 
-export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, onSave }: {
-  run: MaxRun; catalog: PairCatalog; developer: boolean;
-  /** Why the rows can't be saved right now. */
-  saveHint: string | null;
-  /** Whoever looks at it may not change it, only save a copy. */
-  copyOnly: boolean;
-  /** Saves the rotation with these rows, or a copy of it with them; null when this visitor can't save. */
-  onSave: ((rows: number[], copy: boolean) => Promise<void>) | null;
+export function RotationTimeline({ run, catalog, developer, shown = null, onRows, onEdit }: {
+  run: AttackView; catalog: PairCatalog; developer: boolean;
+  /** The step to start with open. */ shown?: number | null;
+  /** Changes the rows, null = back to the rule; left out: they can't be changed here. */
+  onRows: ((rows: number[] | null) => void) | null;
+  /** Goes to a step in the editor; `turn` = its place in the battle. */ onEdit: ((turn: number) => void) | null;
 }) {
-  const [draft, setDraft] = useState<number[] | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const timeline = useMemo(() => timelineOf(run.session, run.played.map((s, i) => ({ kind: s.kind, turn: run.steps[i]!.turn, damage: run.steps[i]!.damage })), draft ?? run.rows), [run, draft]);
+  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState<number | null>(shown);
+  const timeline = useMemo(() => timelineOf(run.session, run.played.map((s, i) => ({ kind: s.kind, turn: run.steps[i]!.turn, damage: run.steps[i]!.damage })), run.rows), [run]);
   const pairs = run.session.builds.map((b) => b.pair);
   const baseForms = Object.fromEntries(pairs.map((p) => [p.id, p.baseForm]));
   const trackerId = (id: string) => pairs.find((p) => p.id === id)?.trackerPairId;
@@ -51,21 +46,13 @@ export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, 
     const tracker = trackerId(line.who);
     return (catalog.byId.get(tracker ?? "")?.trainerName ?? pairs.find((p) => p.id === line.who)?.displayName ?? "").replace(/\s*\(.*\)/, "");
   };
-  const editing = draft !== null;
   const best = Math.max(...run.steps.map((s) => s.damage));
   const { drag, handle } = useStepDrag((step, to) => shift(step, to.row));
   const rowAt = (step: number) => timeline.rows.findIndex((r) => r.steps.some((s) => s.index === step));
   const last = timeline.rows.length - 1;
-  const shift = (step: number, row: number) => { if (row >= 0 && (row <= last || rowAt(step) === last)) setDraft((d) => shiftToRow(d ?? timeline.starts, run.played.length, step, row)); };
-  const changed = editing && draft.join() !== (run.rows ?? timeline.usual).join();
+  const setRows = (rows: number[]) => onRows?.(rows.join() === timeline.usual.join() ? null : rows);
+  const shift = (step: number, row: number) => { if (row >= 0 && (row <= last || rowAt(step) === last)) setRows(shiftToRow(timeline.starts, run.played.length, step, row)); };
   const { countdown, state } = timeline.start;
-
-  async function save(copy: boolean) {
-    if (!onSave || !draft) return;
-    setSaving(true); setError("");
-    try { await onSave(draft, copy); setDraft(null); } catch (e) { setError(message(e)); }
-    setSaving(false);
-  }
 
   const lines = (list: readonly EffectLine[], limit: number) => (
     <dl className="tl-state">{list.filter((l) => limit === Infinity || l.effects.some((e) => !isMinor(l.side, e))).map((l) => <StateLine key={`${l.side}${l.who}`} line={l} name={nameOf(l)} limit={limit} />)}</dl>
@@ -76,18 +63,10 @@ export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, 
         <p className="helper">{editing ? "Drag a move to the row it happens in, for example when the enemies still can't move. The moves between come along, so the order and the damage stay the same."
           : `Each row is what fits before an enemy attack. ${run.rows ? "These rows were set by hand." : "Our rule: a sync, then one move per pair. Flinching costs the enemies an attack, so the row goes on."}`}</p>
         <div className="button-row">
-          {!editing ? <button type="button" className="ghost-button" onClick={() => { setDraft([...timeline.starts]); setOpen(null); }}>Edit rows</button> : (
-            <>
-              {onSave && !copyOnly && <button type="button" className="primary-button" disabled={!changed || saving || saveHint !== null} onClick={() => void save(false)}>{saving ? "Saving…" : "Save"}</button>}
-              {onSave && <button type="button" className="ghost-button" disabled={saving || saveHint !== null} onClick={() => void save(true)}>Save as copy</button>}
-              <button type="button" className="ghost-button" onClick={() => setDraft([...timeline.usual])}>Use the rule</button>
-              <button type="button" className="ghost-button" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>
-            </>
-          )}
+          {editing && run.rows && <button type="button" className="ghost-button" onClick={() => onRows?.(null)}>Use the rule</button>}
+          {onRows && <button type="button" className={editing ? "primary-button" : "ghost-button"} aria-pressed={editing} onClick={() => { setEditing(!editing); setOpen(null); }}>{editing ? "Done" : "Edit rows"}</button>}
         </div>
       </div>
-      {editing && saveHint && <p className="helper">{saveHint}</p>}
-      {error && <p className="warning" role="alert">{error}</p>}
       <div className="tl-start">
         <strong>Start</strong>
         <span className="tl-cd" title="Sync countdown">Sync CD {countdown.to}{countdown.to !== countdown.from && <small> = {countdown.from}{countdown.reasons.map((r) => ` − ${r.less} ${r.name.replace(/^Debut: .*/, "Debut")}`).join("")}</small>}</span>
@@ -98,7 +77,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, 
         {timeline.rows.map((row, r) => (
           <li key={r} data-row={r} className={drag?.place?.row === r && rowAt(drag.step) !== r ? "tl-drop" : ""}>
             {r > 0 && <div className="tl-attack"><span>Enemies attack</span>
-              {editing && <button type="button" className="ghost-button" onClick={() => setDraft(toggleRow(draft, row.steps[0]!.index))}>Join rows</button>}</div>}
+              {editing && <button type="button" className="ghost-button" onClick={() => setRows(toggleRow(timeline.starts, row.steps[0]!.index))}>Join rows</button>}</div>}
             <article className="tl-row" aria-label={`Row ${r + 1}`}>
               <header>
                 <strong>{r + 1}</strong>
@@ -115,7 +94,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, 
                     const id = `tl-grip-${step.index}`;
                     window.requestAnimationFrame(() => document.getElementById(id)?.focus());
                   } } : null}
-                  onToggle={() => setOpen(open === step.index ? null : step.index)} onSplit={editing && k > 0 ? () => setDraft(toggleRow(draft, step.index)) : null} />
+                  onToggle={() => setOpen(open === step.index ? null : step.index)} onSplit={editing && k > 0 ? () => setRows(toggleRow(timeline.starts, step.index)) : null} />
               )} /><HealthList health={row.health} title="Health left after this row" /></div>
               {row.steps.map(({ index, turn, after }) => open === index && turn && (
                 <div key={index} id={`tl-step-${index}`} className="tl-open">
@@ -128,6 +107,7 @@ export function RotationTimeline({ run, catalog, developer, saveHint, copyOnly, 
                   {after && turn.perEnemy.length > 0 && <HealthList health={after.health} />}
                   {lines(stateLines({ battle: turn.after, enemies: turn.enemiesAfter }, { battle: turn.before, enemies: turn.enemiesBefore }, pairs.map((p) => p.id), baseForms, hiddenAt(index, timeline.flinchEnd)), Infinity)}
                   {developer && <p className="helper">Gauge {turn.before.moveGauge} → {turn.after.moveGauge}. {turn.range ? `Damage ${formatDamage(turn.range[0])} to ${formatDamage(turn.range[1])}. ` : ""}{turn.outcomes.join("; ")}</p>}
+                  {onEdit && <div className="button-row"><button type="button" className="ghost-button" onClick={() => onEdit(run.steps[index]!.turn!)}>Edit this move</button></div>}
                 </div>
               ))}
               {row.state.length > 0 && <div className="tl-end"><small>{r < timeline.rows.length - 1 ? "When the enemies attack" : "At the end"}</small>{lines(row.state, SHOWN.line)}</div>}
@@ -167,7 +147,7 @@ function StateLine({ line, name, limit }: { line: EffectLine; name: string; limi
 }
 
 function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, editing, dragged, grip, onToggle, onSplit }: {
-  step: TimelineStep; run: MaxRun; catalog: PairCatalog; pairIds: string[]; baseForms: Record<string, string | undefined>; nameOf: (line: Pick<EffectLine, "side" | "who">) => string;
+  step: TimelineStep; run: AttackView; catalog: PairCatalog; pairIds: string[]; baseForms: Record<string, string | undefined>; nameOf: (line: Pick<EffectLine, "side" | "who">) => string;
   best: number; open: boolean; editing: boolean; dragged: boolean; /** Moves it to another row; null while the rows aren't edited. */ grip: React.HTMLAttributes<HTMLButtonElement> | null;
   onToggle: () => void; onSplit: (() => void) | null;
 }) {

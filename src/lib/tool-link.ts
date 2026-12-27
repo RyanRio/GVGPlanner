@@ -1,10 +1,11 @@
-// The "Builds & Damage" page's address: ?tool=damage|grid|rotations|simulator|builds|gear, next to ?plan=. Other parameters are left alone.
-export const TOOLS = ["damage", "grid", "rotations", "simulator", "builds", "gear"] as const;
+// The "Builds & Damage" page's address: ?tool=damage|grid|rotations|builds|gear, next to ?plan=. Other parameters are left alone.
+export const TOOLS = ["damage", "grid", "rotations", "builds", "gear"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export function toolFromUrl(search = window.location.search): Tool | null {
   const given = new URLSearchParams(search).get("tool");
-  return TOOLS.find((t) => t === given) ?? null;
+  // Links from when the simulator was a view of its own: rotations are changed where they are opened now.
+  return given === "simulator" ? "rotations" : TOOLS.find((t) => t === given) ?? null;
 }
 
 /** null removes it (any other page). */
@@ -15,7 +16,7 @@ export function showToolInUrl(tool: Tool | null) {
   window.history.replaceState(window.history.state, "", url);
 }
 
-/* ---------- a saved rotation: &rotation=<id>, on the Rotations or Simulator view ---------- */
+/* ---------- a saved rotation: &rotation=<id>, open on the Rotations view ---------- */
 export const linkedRotation = () => new URLSearchParams(window.location.search).get("rotation");
 export function rotationLink(id: string | null, extra: Record<string, string> = {}): string {
   const url = new URL(window.location.href);

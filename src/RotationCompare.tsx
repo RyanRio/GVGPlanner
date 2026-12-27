@@ -1,4 +1,4 @@
-// Simulator › Compare players: one rotation played with every player's investment, builds and gear (lib/rotation-compare.ts).
+// Rotation window › Compare players: one rotation played with every player's investment, builds and gear (lib/rotation-compare.ts).
 import { useEffect, useMemo, useState } from "react";
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, TicketRow } from "../shared/challenge-export.mjs";

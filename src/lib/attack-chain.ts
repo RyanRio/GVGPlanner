@@ -1,5 +1,5 @@
-// Attacks in a row on the same enemies, to see whether they clear a stage: the simulator's "Next attack", and saved chains in the
-// Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs
+// Attacks in a row on the same enemies, to see whether they clear a stage: "Next attack" in the rotation window, and saved chains in
+// the Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs
 // and conditions the one before left (SimulationBattle.after), so changing one plays the later ones again.
 import type { BattleSession } from "@battleplanner/engine";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
@@ -7,7 +7,7 @@ import { startPreparedSimulation, type BattleKit, type GearedBuild, type Simulat
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { formatDamage } from "./damage-log";
 import { faintLuck, healthAtEnd, healthOf, isGamble, startHealth, type Carried, type EnemyHealth } from "./enemy-health";
-import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationGear, type RotationStep } from "./rotation-replay";
+import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationGear, type RotationRecipe, type RotationStep } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
 export interface ChainAttack {
@@ -24,6 +24,8 @@ export interface ChainAttack {
   rows: number[] | null;
   /** Gear saved with the rotation; without it the team's default. */
   gear?: RotationGear | null;
+  /** Pairs that have the gym's default build and change with it, by id, with what the rotation itself says of them. */
+  followsGym?: Record<string, RotationRecipe["builds"][number]>;
 }
 export type ChainField = Pick<SimulationBattle, "center" | "side" | "battle" | "ticketTable">;
 /** The stage as the engine takes it; null without enemy stats. */
@@ -46,7 +48,7 @@ export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: nu
   for (const attack of attacks.slice(from + 1)) {
     const labels = attack.session.builds.map((b) => b.pair.displayName);
     const { session } = startAfter(kit, attack.session.builds, labels, field, { tickets: attack.tickets, setup: attack.enemySetup ?? {} }, out.at(-1)!.session);
-    const replay = replayRotation(kit.engine, session, attack.plan);
+    const replay = replayRotation(kit.engine, session, attack.plan, { delaySync: true });
     lost += replay.steps.filter((s) => s.status === "skipped" && !s.over).length;
     out.push({ ...attack, session: replay.session });
   }

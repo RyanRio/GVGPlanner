@@ -16,19 +16,22 @@ function placeAt(x: number, y: number, step: number): Place | null {
 export function useStepDrag(onDrop: (step: number, place: Place) => void) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const point = useRef<{ x: number; y: number } | null>(null);
+  /** The window it is in, when that scrolls instead of the page. */
+  const scroller = useRef<Element | null>(null);
   const step = drag?.step ?? null;
   useEffect(() => {
     if (step === null) return;
-    // Near the top or bottom of the screen the page scrolls along.
+    // Near the top or bottom of the screen the page or window scrolls along.
     const timer = window.setInterval(() => {
       const p = point.current;
       if (!p) return;
-      const by = p.y < EDGE ? -SCROLL : p.y > window.innerHeight - EDGE ? SCROLL : 0;
-      if (by) { window.scrollBy(0, by); setDrag({ step, place: placeAt(p.x, p.y, step) }); }
+      const top = scroller.current?.querySelector("[data-window-head]")?.getBoundingClientRect().bottom ?? 0;
+      const by = p.y < top + EDGE ? -SCROLL : p.y > window.innerHeight - EDGE ? SCROLL : 0;
+      if (by) { (scroller.current ?? window).scrollBy(0, by); setDrag({ step, place: placeAt(p.x, p.y, step) }); }
     }, 16);
-    const cancel = (e: KeyboardEvent) => { if (e.key === "Escape") setDrag(null); };
-    window.addEventListener("keydown", cancel);
-    return () => { window.clearInterval(timer); window.removeEventListener("keydown", cancel); };
+    const cancel = (e: KeyboardEvent) => { if (e.key !== "Escape") return; e.preventDefault(); setDrag(null); };
+    window.addEventListener("keydown", cancel, true);
+    return () => { window.clearInterval(timer); window.removeEventListener("keydown", cancel, true); };
   }, [step]);
 
   const handle = (index: number) => ({
@@ -36,6 +39,7 @@ export function useStepDrag(onDrop: (step: number, place: Place) => void) {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       point.current = null;
+      scroller.current = e.currentTarget.closest("dialog");
       setDrag({ step: index, place: null });
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {

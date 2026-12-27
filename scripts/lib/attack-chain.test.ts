@@ -98,7 +98,7 @@ test("a chain is saved as one rotation and comes back whole", { skip }, async ()
   const stored = JSON.parse(JSON.stringify(record)) as typeof record & { reference: { gvgplanner: unknown; next: never[] } };
   const recipe = readRecipe(stored.reference.gvgplanner)!;
   assert.deepEqual([record.tickets, recipe.steps.length, recipe.next!.map((a) => [a.tickets, a.steps.length])], [1, one.history.length, [[2, two.history.length], [1, three.history.length]]]);
-  // As the simulator opens it: builds from the saved battles, moves from the recipe.
+  // Builds from the saved battles, moves from the recipe.
   const pairs = await Promise.all(one.builds.map((b) => kit!.loadPair(b.pair.id)));
   const reload = (raw: never) => kit!.engine.fromReference(raw, pairs, kit!.mechanics);
   const linked = relink(kit!, [attack(reload(stored.reference as never)), ...recipe.next!.map((a, i): ChainAttack => ({ ...attack(reload(stored.reference.next[i]!), a.tickets), plan: a.steps }))], 0, BIG);

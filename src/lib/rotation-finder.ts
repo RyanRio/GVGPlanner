@@ -1,4 +1,4 @@
-// Finds a strong move order for a team with BattlePlanner's search. In the simulator (Find a rotation) the builds are the user's, so only
+// Finds a strong move order for a team with BattlePlanner's search. In the rotation window (Find a rotation) the builds are the user's, so only
 // the order is looked for. In the Rotations tab everyone is at full investment, so the sync grids and lucky skills are searched too: the
 // best ones depend on the order. It takes a while, so it runs in workers (rotation-finder-worker.ts) and only the order and the builds come
 // back, to be played here like any other rotation. The number of actions is the user's estimate of how long the team survives; how

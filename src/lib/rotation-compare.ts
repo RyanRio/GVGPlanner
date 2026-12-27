@@ -1,4 +1,4 @@
-// The same rotation with different players' investment, builds and gear (Simulator › Compare players). Each player's team is
+// The same rotation with different players' investment, builds and gear (Rotation window › Compare players). Each player's team is
 // prepared as the damage check does it, started in the rotation's battle and played through the recorded steps
 // (rotation-replay.ts). Used by src/RotationCompare.tsx; no Supabase.
 import type { BattleSession } from "@battleplanner/engine";
