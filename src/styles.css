@@ -1300,6 +1300,11 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .clear-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .clear-names { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; overflow-wrap: anywhere; }
 .clear-names small + small::before { content: "then "; }
+.subpanel.gym-plan { display: block; min-width: 0; margin: 12px 0; }
+.subpanel.gym-plan[open] > * + * { margin-top: 12px; }
+.gym-plan-battle { grid-template-columns: 10em minmax(0, 1fr) auto; }
+.gym-plan-attack { display: grid; gap: 4px; justify-items: start; }
+.gym-plan-spent { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 720px) { .clear-way { grid-template-columns: auto minmax(0, 1fr); } .clear-teams { grid-row: 2; grid-column: 1 / -1; } .clear-names { grid-column: 1 / -1; display: grid; } }
 .rotation-build { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .rotation-build > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }

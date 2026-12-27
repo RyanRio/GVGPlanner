@@ -66,6 +66,7 @@ import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
+import { GymPlanPanel } from "./GymPlanPanel";
 import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
@@ -448,7 +449,7 @@ export default function BattlePlanner({
   const [rotations, setRotations] = useState<SavedSimulation[] | null>(null);
   const [builds, setBuilds] = useState<BuildAccess | null>(null);
   const loadRotations = async () => { const [sims, access] = await Promise.all([fetchSimulations(challenge.id), fetchBuildAccess()]); setRotations(sims); setBuilds(access); };
-  useEffect(() => { if (visible && view === "battle-plan") loadRotations().catch((e) => setError(`Saved rotations: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`)); }, [challenge.id, view, visible]);
+  useEffect(() => { if (visible && (view === "battle-plan" || (view === "player-tickets" && isAdmin))) loadRotations().catch((e) => setError(`Saved rotations: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`)); }, [challenge.id, view, visible, isAdmin]);
   const exported = useMemo(() => { try { return buildChallengeExport({ challenge, circuitCount: plan.circuitCount, exportedAt: "", source: "local" }); } catch { return null; } }, [challenge, plan.circuitCount]);
   const sources = useMemo(() => (rotations && builds && exported && teamsReady
     ? new Map(challenge.leaders.map((l) => [l.slotNumber, chainSources(l.slotNumber, { exported, challenge, templates: teamLibrary.all, access: builds, catalog, members, simulations: rotations })])) : null),
@@ -988,6 +989,22 @@ export default function BattlePlanner({
           {unassigned > 0 && <p className="helper">
             {unassigned} planned {unassigned === 1 ? "ticket has" : "tickets have"} no player yet.
           </p>}
+          {suggestionInput && leftoverInput && (
+            <GymPlanPanel
+              sources={sources}
+              plan={plan}
+              reports={reports}
+              cells={suggestionInput.cells}
+              availableDays={availableDays}
+              fromDay={leftoverInput.fromDay}
+              challenge={challenge}
+              catalog={catalog}
+              memberName={memberName}
+              disabled={busy || Boolean(report)}
+              onSelect={selectBattle}
+              onApply={(next, text) => { change(next); setMessage(text); }}
+            />
+          )}
           {leftoverInput && (
             <LeftoverTicketsPanel
               input={leftoverInput}

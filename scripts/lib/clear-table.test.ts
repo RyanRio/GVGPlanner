@@ -6,6 +6,7 @@ import type { ExportBattle, ExportUnit } from "../../shared/challenge-export.mjs
 import type { ChainField } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { clearPlayers } from "../../src/lib/clear-table-runs";
+import { planEngine, type PlanQuestion } from "../../src/lib/gym-plan-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
 import type { MemberBuild } from "../../src/lib/battle-builds";
@@ -110,4 +111,23 @@ test("reported damage counts only for the member who did it, on the same battle,
   const all = { id: "m", pairs: IDS.map((id) => atLevel(null, id, 5) as ImportedPair), builds: [] }, alone = await clearRow(kit!, openPool(kit!, poolWith(), all), field, { brief: true });
   const both = await clearRow(kit!, openPool(kit!, { ...poolWith(), attacks: [...attacks, run("c", { damage: { center: 2_900_000, side: 1_450_000 } })] }, all), field);
   assert.ok(both.tickets !== null && both.tickets <= (alone.tickets ?? 99) && both.tickets <= 2, `${both.tickets}`);
+});
+
+test("the planner's questions: more investment does more, and an order stays within everyone's tickets", { skip }, async () => {
+  const player = (id: string, level: number) => ({ id, builds: [], pairs: IDS.map((pairId) => atLevel(null, pairId, level) as ImportedPair) });
+  const ask = planEngine(kit!, new Map([[1, poolWith()]]), [player("strong", 10), player("weak", 3)]), field = fieldWith(2.4e6);
+  const power = (id: string) => ask({ kind: "power", slot: 1, field: fieldWith(2.4e7), attack: 0, player: id }) as Promise<number>;
+  assert.ok((await power("strong")) > (await power("weak")) && (await power("weak")) > 0);
+  const strong = [0, 1].map((attack) => ({ attack, player: "strong" })), row = await rowOf(2.4e6), size = (way: number[], from: { attack: number }[]) => way.reduce((s, i) => s + attacks[from[i]!.attack]!.tickets, 0);
+  const ways = (q: Partial<PlanQuestion>) => ask({ kind: "ways", slot: 1, field, from: strong, ...q } as PlanQuestion) as Promise<number[][]>;
+  const best = await ways({});
+  assert.ok(best.length && best.every((way) => size(way, strong) === row.tickets), JSON.stringify(best));
+  for (const way of best) assert.ok((await ask({ kind: "chance", slot: 1, field, picks: way.map((i) => strong[i]!) })) as number >= CLEARS);
+  // The strong one has a ticket less than that takes, so the weak one has to help, with more tickets.
+  const both = [...strong, ...[0, 1].map((attack) => ({ attack, player: "weak" }))], mixed = await ways({ from: both, left: [["strong", { tickets: row.tickets! - 1, attacks: 9 }], ["weak", { tickets: 9, attacks: 9 }]] } as Partial<PlanQuestion>);
+  assert.ok(mixed.length);
+  for (const way of mixed) {
+    assert.ok(size(way, both) >= row.tickets!);
+    assert.ok(size(way.filter((i) => both[i]!.player === "strong"), both) < row.tickets!);
+  }
 });

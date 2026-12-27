@@ -1,0 +1,97 @@
+// Who plays what in each battle (src/lib/gym-plan.ts), with a made-up engine: an attack takes its player's power, a battle needs `hp`.
+//   npm.cmd run test:rotations
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emptyBattlePlan, newAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
+import { gymPlan, type Oracle, type PlanAttack, type PlanBattle, type PlanPick, type PlanPlayer } from "../../src/lib/gym-plan";
+import { toFill } from "../../src/lib/gym-plan-runs";
+
+/** `power` per ticket; attacks of 1 and 2 tickets, for everyone in `players`. */
+function gym(power: Record<string, number>, { tickets = 30, attacks = 100, sizes = [1, 2] }: { tickets?: number | Record<string, number>; attacks?: number; sizes?: number[] } = {}) {
+  const list: PlanAttack[] = sizes.map((t) => ({ tickets: t, players: Object.entries(power).map(([id, p]) => ({ id, power: p * t })) }));
+  const players: PlanPlayer[] = Object.entries(power).map(([id, worth]) => ({ id, worth, attacks, tickets: typeof tickets === "number" ? tickets : tickets[id]! }));
+  return { list, players };
+}
+const powerOf = (list: PlanAttack[], attack: number, player: string) => list[attack]!.players.find((p) => p.id === player)!.power;
+const engine = (list: PlanAttack[], hp: (b: PlanBattle) => number): Oracle => ({
+  ways: async (b, from, left) => {
+    const fits = (o: PlanPick[]) => !left || o.every(({ player }) => { const theirs = o.filter((p) => p.player === player); return theirs.length <= left.get(player)!.attacks && theirs.reduce((s, p) => s + list[p.attack]!.tickets, 0) <= left.get(player)!.tickets; });
+    for (let t = 1; t <= 9; t++) {
+      const orders = (rest: number): PlanPick[][] => (rest === 0 ? [[]] : from.flatMap((p) => (list[p.attack]!.tickets <= rest ? orders(rest - list[p.attack]!.tickets).map((o) => [p, ...o]) : [])));
+      const ways = orders(t).filter((o) => fits(o) && o.reduce((s, p) => s + powerOf(list, p.attack, p.player), 0) >= hp(b));
+      if (ways.length) return ways.slice(0, 4);
+    }
+    return [];
+  },
+  chance: async (b, picks) => (picks.reduce((s, p) => s + powerOf(list, p.attack, p.player), 0) >= hp(b) ? 1 : 0),
+});
+const battle = (circuit: number, slot = 1): PlanBattle => ({ slot, circuit });
+const run = ({ list, players }: ReturnType<typeof gym>, battles: PlanBattle[], hp: (b: PlanBattle) => number) => gymPlan({ battles, attacks: new Map(battles.map((b) => [b.slot, list])), players }, engine(list, hp));
+const who = (plan: Awaited<ReturnType<typeof run>>) => plan.battles.map((b) => b.picks.map((p) => p.player).join("+"));
+
+test("a strong player is used where that takes a ticket fewer, else the weakest who is enough", async () => {
+  const plan = await run(gym({ strong: 10, middle: 6, weak: 4 }), [battle(1), battle(2), battle(3)], ({ circuit }) => [0, 9, 4, 8][circuit]!);
+  // 9 takes one ticket only from the strong one; 4 the weak one does alone; 8 needs one of the strong one's.
+  assert.deepEqual(who(plan), ["strong", "weak", "strong"]);
+  assert.deepEqual(plan.battles.map((b) => b.tickets), [1, 1, 1]);
+  assert.equal(plan.stops, null);
+});
+
+test("with the same tickets the weaker team goes, and the same team makes fewer attacks", async () => {
+  const plan = await run(gym({ strong: 10, weak: 6 }), [battle(1)], () => 12);
+  assert.deepEqual(who(plan), ["weak"]);
+  assert.equal(plan.battles[0]!.picks.length, 1);
+  // Only the shorter attacks: then it takes two.
+  assert.deepEqual(who(await run(gym({ strong: 10, weak: 6 }, { sizes: [1] }), [battle(1)], () => 12)), ["weak+weak"]);
+});
+
+test("only the attack that needs it goes to the stronger player", async () => {
+  const plan = await run(gym({ strong: 10, middle: 6, weak: 4 }, { sizes: [1] }), [battle(1)], () => 13);
+  assert.equal(plan.battles[0]!.tickets, 2);
+  assert.deepEqual(who(plan)[0]!.split("+").sort(), ["strong", "weak"]);
+});
+
+test("nobody spends more than they have, and it starts over to get further", async () => {
+  // The strong one saves a ticket on C1 and C2, but then C3 can't be done.
+  const g = gym({ strong: 10, weak: 5 }, { tickets: { strong: 2, weak: 30 }, sizes: [1] });
+  const plan = await run(g, [battle(1), battle(2), battle(3)], ({ circuit }) => (circuit === 3 ? 50 : 10));
+  assert.equal(plan.stops, null, JSON.stringify(plan.gaps));
+  for (const p of g.players) assert.ok((plan.spent.get(p.id) ?? 0) <= p.tickets);
+  // Nine tickets of the weak one aren't enough on C3, so the strong one has to have some left.
+  assert.equal(plan.battles.length, 3);
+  assert.ok(plan.battles.at(-1)!.picks.some((p) => p.player === "strong"));
+});
+
+test("a strong player with few tickets left goes together with others", async () => {
+  // Five of the strong one's tickets would do, but there are two: two of them and six of the weak one's.
+  const plan = await run(gym({ strong: 10, weak: 5 }, { tickets: { strong: 2, weak: 30 }, sizes: [1] }), [battle(1)], () => 50);
+  assert.equal(plan.battles[0]?.tickets, 8);
+  assert.deepEqual([...plan.spent].sort(), [["strong", 2], ["weak", 6]]);
+});
+
+test("tickets that run out end the plan there; a battle nobody can clear doesn't", async () => {
+  const plan = await run(gym({ one: 5 }, { tickets: 3 }), [battle(1), battle(1, 2), battle(2), battle(3), battle(4)], ({ circuit, slot }) => (slot === 2 ? 1000 : circuit === 1 ? 5 : 10));
+  assert.deepEqual(plan.gaps, [{ slot: 2, circuit: 1, why: "never" }, { slot: 1, circuit: 3, why: "tickets" }]);
+  assert.equal(plan.stops, 3);
+  assert.equal(plan.battles.length, 2);
+});
+
+test("attacks are spread over the circuits, unless nobody else can", async () => {
+  const battles = Array.from({ length: 10 }, (_, i) => battle(i + 1));
+  const plan = await run(gym({ a: 5, b: 5.1, c: 5.2 }, { attacks: 5 }), battles, () => 5);
+  // Each may have made half of their attacks, at least 2, when half of the circuits are done.
+  for (const id of ["a", "b", "c"]) assert.ok(plan.battles.slice(0, 5).filter((b) => b.picks.some((p) => p.player === id)).length <= 2);
+  assert.equal(plan.battles.length, 10);
+  assert.equal((await run(gym({ a: 5 }, { attacks: 10 }), battles.slice(0, 4), () => 15)).battles.length, 4);
+});
+
+test("only empty battles are filled, and what is planned or reported counts against the tickets", () => {
+  const unit = { position: "center", hp: 100 }, sources = new Map([[1, { exported: { battles: [1, 2, 3, 4].map((circuit) => ({ circuit, slot: 1, units: [unit] })), tickets: [] } }]]) as never;
+  const attempt = (tickets: number) => ({ ...newAttempt(), memberId: "a", tickets });
+  const plan: BattlePlan = { ...emptyBattlePlan(), circuitCount: 4, cells: [{ leaderSlot: 1, circuit: 1, overridden: false, notes: "", attempts: [attempt(3)] }, { leaderSlot: 1, circuit: 2, overridden: true, notes: "", attempts: [attempt(2)] }, { leaderSlot: 1, circuit: 3, overridden: false, notes: "", attempts: [] }] };
+  const report = { id: "r", attemptId: "x", leaderSlot: 1, circuit: 3, memberId: "a", tickets: 1, day: 1, status: "completed", cleared: false } as unknown as BattleReport;
+  const fill = (replace: boolean, reports: BattleReport[] = []) => { const f = toFill({ sources, plan, reports, fromDay: 1 }, { through: 4, replace }); return [f.battles.map((b) => b.circuit), f.left("a").tickets]; };
+  assert.deepEqual(fill(false), [[3, 4], 25]);
+  assert.deepEqual(fill(true), [[1, 3, 4], 28]);
+  assert.deepEqual(fill(true, [report]), [[1, 4], 27]);
+});
