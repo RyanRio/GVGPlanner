@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
-import { chancesOf, moveSlots, moveState, sessionAt } from "../../src/lib/battle-screen";
+import { chancesOf, moveSlots, movesOf, moveState, sessionAt } from "../../src/lib/battle-screen";
 
 const action = (id: string, more: Partial<SessionAction> = {}): SessionAction => ({ id, actorPairId: "a", label: `Move ${id}`, kind: "move", ...more });
 const session = (actions: SessionAction[], inBattleMoves: unknown[] = []) => ({
@@ -21,6 +21,11 @@ test("a move from the battle takes the place of the one it replaces, and an adde
   assert.deepEqual(names(s), [["1", "2", "7", "4", "8"], null]);
   // Before the form that brings them, the place stays with the first move.
   assert.deepEqual(names(s, (a) => !["7", "8"].includes(a.id)), [["1", "2", "3", "4"], null]);
+});
+
+test("as a list, the moves are in the same places, with the sync move last", () => {
+  const s = session([action("9", { kind: "sync" }), action("1"), action("2@x"), action("2@y"), action("3"), action("4"), action("7")], [{ move: { id: 7 }, replaces: 3 }]);
+  assert.deepEqual(movesOf(s, "a", () => true).map((a) => a.id), ["1", "2@x", "2@y", "7", "4", "9"]);
 });
 
 test("an earlier moment is the battle with its later steps taken back", () => {

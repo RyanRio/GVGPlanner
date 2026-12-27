@@ -79,12 +79,14 @@ export function effectsInText(text) {
   return { now, later };
 }
 
-const passiveIds = (build, kit) => {
+/** A build's passives as [id, the one move it is for]; null = for every move. A grid cell can hold a passive for one move ("I Better Go!: 1st Move: Restore MP 1"). */
+const passivesOf = (build, kit) => {
   const cells = new Map(build.pair.grid.map((c) => [c.cellId, c.abilityId]));
   const grid = [...connectedCells(build.pair, build.selectedGridCellIds, build.moveLevel), ...build.selectedGridCellIds];
-  return [...build.pair.passiveSkillIds, ...(build.superawakeningLevel === 5 ? build.pair.superawakening?.passiveSkillIds ?? [] : []),
-    ...new Set(grid).values().map((id) => kit.mechanics.gridAbilities.get(cells.get(id))?.passiveSkillId).filter(Boolean)];
+  return [...[...build.pair.passiveSkillIds, ...(build.superawakeningLevel === 5 ? build.pair.superawakening?.passiveSkillIds ?? [] : [])].map((id) => [id, null]),
+    ...[...new Set(grid)].map((id) => kit.mechanics.gridAbilities.get(cells.get(id))).filter((m) => m?.passiveSkillId).map((m) => [m.passiveSkillId, m.moveId ?? null])];
 };
+const passiveIds = (build, kit) => passivesOf(build, kit).map(([id]) => id);
 
 /** Everything a build can set up, with the text it comes from. Partners have synced already (that is where the sync buffs come from). */
 function buildEffects(build, kit, { focal, afterFirstSync }) {
@@ -242,7 +244,7 @@ export function usesOf(kit, build, { move, before }) {
   const restored = (text, pattern) => [...text.matchAll(pattern)].filter(([, , what]) => (what === "buddy move" ? move.group === "Buddy" : /^(moves?|the user)/.test(what) || what === move.name))
     .reduce((sum, [, amount]) => sum + AMOUNTS[amount], 0);
   let uses = move.uses;
-  for (const id of new Set(passiveIds(build, kit))) {
+  for (const id of new Set(passivesOf(build, kit).filter(([, moveId]) => moveId === null || moveId === move.id).map(([id]) => id))) {
     const text = String(kit.passiveTexts.get(id)?.description ?? "").replace(/\s+/g, " ").replace(/’/g, "'");
     if (!text.includes("MP")) continue;
     uses += restored(text, RESTORED_BY_USE);
