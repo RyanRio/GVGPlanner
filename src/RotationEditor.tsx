@@ -3,8 +3,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import type { damageDealt, BattleKit } from "./lib/battle-engine";
+import { breakName } from "./lib/battle-engine-bridge";
 import { faintLuck, isGamble, type EnemyHealth, type FaintCall, type healthOf } from "./lib/enemy-health";
 import { formatDamage } from "./lib/damage-log";
+import { breaksOn } from "./lib/move-breaks";
 import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
 import { luckText, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
 import { nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
@@ -81,7 +83,7 @@ export function EnemyBars({ health, session, kit, dealt, developer, onTarget, on
         const d = dealt?.perEnemy[e.id];
         const own = health.find((h) => h.id === e.id)!;
         const marks = [e.defenseRank && `Def ${rank(e.defenseRank)}`, e.specialDefenseRank && `Sp. Def ${rank(e.specialDefenseRank)}`,
-          ...Object.values(e.typeRebuffRanks).filter(Boolean).map((v) => `Rebuff ${rank(v!)}`)].filter(Boolean);
+          ...Object.values(e.typeRebuffRanks).filter(Boolean).map((v) => `Rebuff ${rank(v!)}`), ...breaksOn(session, e.id).map(breakName)].filter(Boolean);
         return (
           <article key={e.id} className={`rot-enemy ${e.fainted ? "fainted" : ""} ${targetId === e.id && !e.fainted ? "targeted" : ""}`}>
             <button type="button" className="rot-target" aria-pressed={targetId === e.id} disabled={e.fainted} title="Aim the next moves at this enemy" onClick={() => onTarget(e.id)}>
