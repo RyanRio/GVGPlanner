@@ -3,7 +3,7 @@
 // Keep in step with BattlePlanner's src/engine/action-damage.ts, battle-state.ts, grid.ts and domain/scenario.ts.
 declare module "@battleplanner/engine" {
   export interface EnginePlannerAction {
-    id: string; actorPairId: string; label: string; moveName?: string; damageCategory?: string; kind?: string; buddyMove?: boolean; guaranteedCritical?: boolean;
+    id: string; actorPairId: string; label: string; moveName?: string; damageCategory?: string; kind?: string; buddyMove?: boolean; guaranteedCritical?: boolean; typeId?: number;
   }
   /** Terrains the engine calculates, by field id. */
   export const TERRAIN_TYPE_IDS: Readonly<Record<string, number>>;
@@ -80,7 +80,7 @@ declare module "@battleplanner/engine" {
   export interface SessionPairState {
     currentHPPercent?: number; form?: string; attackRank: number; specialAttackRank: number; defenseRank?: number; specialDefenseRank?: number;
     speedRank: number; criticalRateRank: number; physicalMovesUpNext: number; specialMovesUpNext: number; syncMoveUpNext: number;
-    superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>; syncsUsed: number;
+    superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>; syncsUsed: number; freeMoveNext?: boolean;
   }
   export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; variant?: string }
   export interface SessionBattle {
