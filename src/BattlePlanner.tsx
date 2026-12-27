@@ -469,7 +469,7 @@ export default function BattlePlanner({
     locked: new Set(reports.filter((r) => r.status !== "void").map((r) => r.attemptId)),
   };
   const chainView = useChain(chain);
-  /** Opens the attempts of a battle in the chain builder, as a copy. */
+  /** Opens the attempts of a battle as a rotation with several attacks, a copy. */
   const [chainPick, setChainPick] = useState<ChainPick | null>(null);
   const suggestionInput = useMemo(() => checker && isAdmin ? {
     challenge, plan, reports, members, templates: teamLibrary.teams, typeCatalog: teamLibrary.typeCatalog, checker,
@@ -1526,7 +1526,7 @@ export default function BattlePlanner({
               const real = chainOf(chainView.answer)?.played.real, left = real && endsOf(real), done = new Set(reality.reported.map((r) => r.attemptId));
               setChainPick({ name: `${leader.leaderName} C${circuit}`, slot, circuit, attempts: left ? [{ ...newAttempt(), tickets: 1, notes: "Already played", play: { ends: left } }, ...selected.attempts.filter((a) => !done.has(a.id))] : selected.attempts });
               onView("tools");
-            }}>{selected.attempts.length ? "Try changes in the chain builder" : "Try a chain in the chain builder"}</button>
+            }}>{selected.attempts.length ? "Try changes without the plan" : "Try attacks without the plan"}</button>
           </ChainResult>
         )}
         {chain.sources && exported && builds && (

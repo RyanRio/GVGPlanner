@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { allCommands } from "../src/commands.mjs";
 import { createHandler } from "../src/handler.mjs";
-import { createRotationFlow, filledFolders, readSeconds, rotationEntries, rotationMenu, rotationMessages, writeRotations } from "../src/rotations.mjs";
+import { chainEntries, createRotationFlow, filledFolders, readSeconds, rotationEntries, rotationMenu, rotationMessages, writeRotations } from "../src/rotations.mjs";
 
 const sql = readFileSync(new URL("../../supabase/migrations/20261224070000_shared_rotations.sql", import.meta.url), "utf8");
 const starters = JSON.parse(sql.split("$rotations$")[1]).map((r, i) => ({ id: `s${i}`, leaderSlot: null, name: r.name, pairIds: r.pairIds, tickets: r.tickets, createdAt: "2026-12-23T00:00:00Z", recipe: r.recipe }));
@@ -167,4 +167,30 @@ test("the moves of a planned attempt: a saved rotation, its second attack, or th
   assert.match(mine, /Moves made for this battle · 2 tickets\n.*\n\nBlue Discharge/);
   assert.deepEqual([slow, none], [1, 0], "a time report is about a saved rotation");
   await assert.rejects(moves({ rotation: "saved:gone" }), /was deleted/);
+});
+
+test("a rotation with several attacks is one entry, and what is only a part of it isn't listed on its own", async () => {
+  const step = [{ kind: "action", actorId: "a", actionId: "b", label: "Hit" }], recipe = { line: null, steps: step, builds: [] }, id = "22222222-2222-2222-2222-222222222222";
+  const saved = [own("a", { recipe, tickets: 1 }), own("b", { recipe }), own("c", { recipe: { ...recipe, next: [{ tickets: 1, steps: step, builds: [{ pairId: "084|0025|2" }] }] } })];
+  const attempts = [{ tickets: 1, team: [], play: { ends: { defenseRank: -6 } } }, { tickets: 1, team: [], play: { rotation: "saved:a" } }, { tickets: 2, team: [], play: { rotation: "saved:b", part: true } }, { tickets: 1, team: [], play: { rotation: "saved:c#2" } }, { tickets: 1, team: [], play: { rotation: "saved:gone" } }];
+  const chains = [{ id, name: "One two", guestName: null, slot: 2, circuit: 9, attempts, updatedAt: "x" }], asked = [];
+  const flow = createRotationFlow({ rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [{ ...cheap, rotations: [`chain:${id}`, "saved:b"] }], buildsFor: async () => [], attackChains: async () => chains },
+    { write: async ({ runs }) => { asked.push(...runs.map((r) => [r.pairIds[0], r.attack])); return runs.map((_, i) => `text ${i}`); } });
+  const menu = interaction("");
+  await flow.command(menu, await context());
+  const open = interaction("gvgr1:folder", [cheap.id]), type = interaction("gvgr1:folder", ["Electric"]), grass = interaction("gvgr1:folder", ["Grass"]);
+  for (const i of [open, type, grass]) await flow.component(i, { context });
+  assert.deepEqual(options(open.sent[0].edit.components[1]), [["One two", "Misty C9 · 1-1-2-1-1 tickets · ", id]]);
+  assert.deepEqual(options(type.sent[0].edit.components[1]).map(([label]) => label), ["Own a", "Own c"]);
+  assert.deepEqual(options(grass.sent[0].edit.components[1]).map(([label]) => label), ["One two"]);
+  const pick = interaction(open.sent[0].edit.components[1].toJSON().components[0].custom_id, [id]);
+  await flow.component(pick, { context });
+  const { content, components } = pick.sent[0].edit;
+  assert.match(content, /Attack 1.*\nLeaves Def −6\n[^]*Attack 2.*\ntext 0\n[^]*Attack 3.*\ntext 1\n[^]*Attack 4.*\ntext 3\n[^]*Attack 5.*\nIts rotation was deleted/);
+  assert.deepEqual(asked, [["067|0642", 0], ["067|0642", 0], ["067|0642", 0], ["084|0025|2", 1]]);
+  assert.deepEqual(components.at(-1).toJSON().components.map((b) => b.custom_id), [`gvgr1:post:0:${id}`]);
+  const post = interaction(`gvgr1:post:0:${id}`);
+  await flow.component(post, { context });
+  assert.deepEqual([post.sent[0].post.content, post.sent[0].post.components.length], [content, 0]);
+  assert.equal(chainEntries(chains, []).length, 1);
 });

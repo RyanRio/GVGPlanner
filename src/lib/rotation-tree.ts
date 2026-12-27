@@ -46,6 +46,7 @@ export function battlesOfRotations(saved: readonly SavedSimulation[], challenges
 
 /** `battles` in the order they are listed; `homes` = battlesOfRotations; `types` = rotation id → type (rotationTypes). */
 export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">[], homes: ReadonlyMap<string, string | null>, types: ReadonlyMap<string, string>, own: readonly OwnFolder[]): TreeFolder[] {
+  const homeOf = (id: string) => homes.get(id);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   const top = (key: string, name: string, battle: string | null): TreeFolder => {
     const rotations = [...homes].filter(([, home]) => home === battle).map(([id]) => id), byType = new Map<string, string[]>();
@@ -56,11 +57,11 @@ export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">
   };
   const tops = battles.map((b) => top(battleKey(b.id), battleFolderName(b.name), b.id)), any = top("any", "Any Gym Battle", null), loose: TreeFolder[] = [];
   for (const f of [...own].sort(byName)) {
-    const rotations = f.rotations.filter((id) => homes.has(id)), of = tops.filter((t) => rotations.some((id) => homes.get(id) === t.battle)), circuits = folderCircuits(f);
+    const rotations = f.rotations.filter((id) => homeOf(id) !== undefined), of = tops.filter((t) => rotations.some((id) => homeOf(id) === t.battle)), circuits = folderCircuits(f);
     const made: TreeFolder = { key: f.id, name: f.name, circuits, own: f, battle: of[0]?.battle ?? null, rotations, folders: [] };
     if (of.length === 1) { of[0]!.folders.push(made); of[0]!.rotations = [...new Set([...of[0]!.rotations, ...rotations])]; continue; }
     // One with rotations of several Gym Battles is in none of them, and has a folder for each.
-    made.folders = of.map((t) => ({ key: `${f.id}/${t.battle}`, name: t.name, circuits, own: null, battle: t.battle, rotations: rotations.filter((id) => (homes.get(id) ?? t.battle) === t.battle), folders: [] }));
+    made.folders = of.map((t) => ({ key: `${f.id}/${t.battle}`, name: t.name, circuits, own: null, battle: t.battle, rotations: rotations.filter((id) => (homeOf(id) ?? t.battle) === t.battle), folders: [] }));
     loose.push(made);
   }
   return [...tops, ...(any.rotations.length ? [any] : []), ...loose];

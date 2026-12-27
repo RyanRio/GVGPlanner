@@ -1,18 +1,11 @@
-// The "Builds & Damage" page's address: ?tool=damage|grid|rotations|chains|builds|gear, next to ?plan=. Other parameters are left alone.
-export const TOOLS = ["damage", "grid", "rotations", "chains", "builds", "gear"] as const;
+// The "Builds & Damage" page's address: ?tool=damage|grid|rotations|builds|gear, next to ?plan=. Other parameters are left alone.
+export const TOOLS = ["damage", "grid", "rotations", "builds", "gear"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export function toolFromUrl(search = window.location.search): Tool | null {
   const given = new URLSearchParams(search).get("tool");
-  // Links from when the simulator was a view of its own: rotations are changed where they are opened now.
-  return given === "simulator" ? "rotations" : TOOLS.find((t) => t === given) ?? null;
-}
-
-/** A shared chain: &chain=<id>, opened once on the Chains view. */
-export function takeLinkedChain(): string | null {
-  const url = new URL(window.location.href), id = url.searchParams.get("chain");
-  if (id) { url.searchParams.delete("chain"); window.history.replaceState(window.history.state, "", url); }
-  return id;
+  // Links from when the simulator and the chains were views of their own: both are where rotations are opened now.
+  return given === "simulator" || given === "chains" ? "rotations" : TOOLS.find((t) => t === given) ?? null;
 }
 
 /** null removes it (any other page). */
@@ -32,3 +25,12 @@ export function rotationLink(id: string | null, extra: Record<string, string> = 
   return url.toString();
 }
 export const showRotationInUrl = (id: string | null) => window.history.replaceState(null, "", rotationLink(id));
+
+/* ---------- one with several attacks: &chain=<id> ---------- */
+export const linkedChain = () => new URLSearchParams(window.location.search).get("chain");
+export function chainLink(id: string | null, extra: Record<string, string> = {}): string {
+  const url = new URL(rotationLink(null, extra));
+  if (id) url.searchParams.set("chain", id); else url.searchParams.delete("chain");
+  return url.toString();
+}
+export const showChainInUrl = (id: string | null) => window.history.replaceState(null, "", chainLink(id));

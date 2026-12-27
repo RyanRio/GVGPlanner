@@ -67,13 +67,14 @@ const better = (then: StageOutcome, now: StageOutcome) => then.kind === "falls" 
 /** Edits often follow each other quickly. */
 const WAIT = 250;
 /** `jobs` must keep its identity while nothing changed. Answers appear one by one, and one that is being worked out again stays until the new one is there. */
-export function useChainResults(jobs: readonly ChainJob[]): { answers: ReadonlyMap<string, ChainAnswer>; /** Those whose answer isn't for what is shown yet. */ busy: ReadonlySet<string> } {
+export function useChainResults(jobs: readonly ChainJob[]): { answers: ReadonlyMap<string, ChainAnswer>; /** Those whose answer isn't for what is shown yet. */ busy: ReadonlySet<string>; /** Whether both are about these jobs already. */ current: boolean } {
   const [answers, setAnswers] = useState<ReadonlyMap<string, ChainAnswer>>(new Map());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [of, setOf] = useState<readonly ChainJob[] | null>(null);
   const latest = useRef(answers);
   useEffect(() => {
     const worth = jobs.filter(anythingKnown), open = new Set(worth.map((j) => j.key)), now = new Map([...latest.current].filter(([key]) => open.has(key)));
-    const show = () => { latest.current = new Map(now); setAnswers(latest.current); setBusy(new Set(open)); };
+    const show = () => { latest.current = new Map(now); setAnswers(latest.current); setBusy(new Set(open)); setOf(jobs); };
     show();
     if (!worth.length) return;
     let stale = false;
@@ -87,7 +88,7 @@ export function useChainResults(jobs: readonly ChainJob[]): { answers: ReadonlyM
     })(), WAIT);
     return () => { stale = true; window.clearTimeout(timer); };
   }, [jobs]);
-  return { answers, busy };
+  return { answers, busy, current: of === jobs };
 }
 
 /** Chains worth working out for the board: those with an attack that has moves. */

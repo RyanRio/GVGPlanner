@@ -19,6 +19,8 @@ export interface AttemptPlay {
   before?: ChainEnds;
   /** Left out: as the rotation has it. */
   cheer?: boolean;
+  /** In a rotation with several attacks: its rotation is only an attack of this one, so the list doesn't show it on its own. */
+  part?: true;
 }
 export type PlayKind = "none" | "ends" | "rotation" | "own";
 export const playKind = (play: AttemptPlay | undefined): PlayKind => (!play ? "none" : play.ends ? "ends" : play.rotation ? "rotation" : play.own ? "own" : "none");
@@ -30,7 +32,7 @@ export function readPlay(raw: unknown): AttemptPlay | undefined {
   const p = raw as Record<string, unknown>, ends = readEnds(p.ends), before = readEnds(p.before), own = readAttack(p.own), text = (v: unknown) => (typeof v === "string" && v ? v : null);
   const cheer = typeof p.cheer === "boolean" ? { cheer: p.cheer } : {}, rotation = text(p.rotation), version = text(p.version);
   if (ends) return { ends };
-  return rotation || own ? { ...(rotation ? { rotation } : {}), ...(rotation && version ? { version } : {}), ...(own ? { own } : {}), ...(before ? { before } : {}), ...cheer } : undefined;
+  return rotation || own ? { ...(rotation ? { rotation } : {}), ...(rotation && version ? { version } : {}), ...(own ? { own } : {}), ...(before ? { before } : {}), ...cheer, ...(rotation && p.part === true ? { part: true as const } : {}) } : undefined;
 }
 
 export interface RotationOption { key: string; name: string; tickets: 1 | 2 | 3; pairIds: readonly string[]; run: RotationRunSource }

@@ -24,6 +24,8 @@ export interface ChainEditing {
   busy: boolean;
   /** Opens an attempt's moves and builds; null while that isn't possible. */
   onMoves: ((attempt: BattleAttempt) => void) | null;
+  /** In a rotation with several attacks: whether each is also listed on its own. */
+  parts?: boolean;
 }
 
 const RANKS = Array.from({ length: 1 - LOWEST_STAT_RANK }, (_, i) => -i);
@@ -70,6 +72,8 @@ export function PlayPicker({ attempt, index, owner, locked, chain, catalog, onCh
         {hasMoves({ play }) && <>
           {chain.onMoves && (option || own) && <button type="button" className="ghost-button" onClick={() => chain.onMoves!(attempt)}>{locked ? "Look at the moves" : "Look at or change the moves"}</button>}
           <label className="inline-check"><input type="checkbox" checked={cheered} disabled={locked} onChange={(e) => put({ ...play, cheer: e.target.checked })} />Cheered</label>
+          {chain.parts && kind === "rotation" && option && !option.run.shared && !option.run.saved.recipe?.next?.length && <label className="inline-check" title="Off: it is only shown under the rotations it is an attack of. It can still be picked anywhere.">
+            <input type="checkbox" checked={!play!.part} disabled={locked} onChange={(e) => { const { part: _, ...rest } = play!; put(e.target.checked ? rest : { ...rest, part: true }); }} />Also listed on its own</label>}
         </>}
       </div>
       {kind === "rotation" && own && <p className="helper">The moves or builds were changed for this battle only.{" "}
