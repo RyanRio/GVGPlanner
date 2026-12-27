@@ -7,11 +7,13 @@ import { mapWorkspace, memberName } from "./domain.mjs";
 import { card, COLORS } from "./embeds.mjs";
 import { JOBS_PREFIX } from "./pair-tiles.mjs";
 import { comparisonLines, draftSetupBefore, draftTentative } from "./run.mjs";
+import { rotationLine, rotationMenu, teamMenu, teamOf, teamText } from "./run-team.mjs";
+import { isTeam } from "../../shared/report-rotations.mjs";
 import { leavesText } from "../../shared/attempt-play-text.mjs";
 
 export const RUN_PREFIX = "gvgrun:";
 /** Actions on saved reports; every other one is about a draft. */
-export const REPORT_ACTIONS = ["open", "fix", "fixed", "remove", "removeok", "share"];
+export const REPORT_ACTIONS = ["open", "fix", "fixed", "remove", "removeok", "share", "team", "teamset", "teamtyped", "moves", "moved"];
 const SIDES = [["center", "Center"], ["left", "Left side"], ["right", "Right side"]];
 const NONE = { parse: [] };
 const button = (action, ref, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`${RUN_PREFIX}${action}:${ref}`).setLabel(label).setStyle(style);
@@ -51,6 +53,7 @@ export function runCard(draft, context) {
       ["Counts as", choice ? `${draft.skipped ? "Skips the" : "The"} planned ${choice.attempt.purpose}${choice.report ? " you have in progress" : ""}`
         : draft.lineup ? `Group work for the opening lineup (${draft.lineup})` : `An unplanned ${draft.purpose ?? "attack"}`],
       ["The plan counts on it leaving", leaves && !draft.skipped ? `${leaves}\nIf you got less, say so under **Add details**.` : ""],
+      ["Team", draft.skipped || !draft.known ? "" : [isTeam(teamOf(draft)) ? teamText(draft.known.catalog, teamOf(draft)) : "Not known. Pick it below, so the run counts for that team.", rotationLine(draft)].filter(Boolean).join("\n")],
       ["Details", draft.skipped ? "" : extra],
       ["⚠ Please check", [...run.warnings.filter(warnings), ...(!draft.compare && tentative ? [`Saved, but not used for team damage: ${tentative.text}.`] : [])].map((w) => `- ${w}`).join("\n")],
       ["Compared with earlier runs", draft.compare ? comparisonLines(draft, context, workspace, draft.compare.templates, draft.compare.history).join("\n") : ""],
@@ -62,6 +65,11 @@ export function runCard(draft, context) {
       ...draft.choices.slice(0, 24).map((c) => ({ label: c.label.slice(0, 100), value: c.id, default: c.id === draft.attemptId })),
       ...(draft.skipped ? [] : [{ label: `Unplanned ${draft.purpose ?? "attack"}`, value: "unplanned", default: !draft.attemptId }]),
     ])));
+  if (!draft.skipped && draft.known) {
+    rows.push(teamMenu(`${RUN_PREFIX}ownteam:${draft.token}`, draft.teamChoices, teamOf(draft), draft.known.catalog));
+    const which = rotationMenu(`${RUN_PREFIX}ownrotation:${draft.token}`, draft);
+    if (which) rows.push(which);
+  }
   if (!draft.skipped && draft.cheerPairs?.length > 1)
     rows.push(row(new StringSelectMenuBuilder().setCustomId(`${RUN_PREFIX}cheerpair:${draft.token}`).setPlaceholder("Which pair cheered?").addOptions([
       ...draft.cheerPairs.map((p) => ({ label: String(p.label ?? p.pairId).slice(0, 100), value: p.pairId, default: p.pairId === draft.cheerPairId })),
@@ -120,6 +128,17 @@ const STATUS = { in_progress: "in progress", skipped: "skipped", void: "removed"
 /** Notes the bot wrote itself say nothing new on a card. */
 const ownNote = (notes) => String(notes ?? "").split(" · ").filter((n) => n && !/^(Quick report|Reported from screenshot|Skipped)$/.test(n)).join(" · ");
 
+/** Whether the plan says with which moves it was played. */
+const playedAsPlanned = (workspace, r) => {
+  const planned = workspace.cells.flatMap((c) => c.attempts).find((a) => a.id === r.attemptId);
+  return Boolean(planned?.play?.rotation || planned?.play?.own) && planned.team?.length === r.team.length && planned.team.every((id) => r.team.includes(id));
+};
+/** The menu for a saved report without a team. */
+export const teamCard = (context, r, options, catalog) => ({ content: `Which team did you use on **${nameOfLeader(context, r.leader_slot)} C${r.circuit}**?`, embeds: [], allowedMentions: NONE,
+  components: [teamMenu(`${RUN_PREFIX}teamset:${r.id}:${r.revision}`, options, r.team, catalog, { unknown: false }), row(button("open", r.id, "Back"))] });
+export const movesModal = (context, r) => new ModalBuilder().setCustomId(`${RUN_PREFIX}moved:${r.id}:${r.revision}`).setTitle(`Moves: ${nameOfLeader(context, r.leader_slot)} C${r.circuit}`.slice(0, 45))
+  .addComponents(field("moves", "The moves in order, or a link to a video", { value: r.rotation_text ?? "", placeholder: "e.g. Korrina buddy, Red sync, Red T4, ...", long: true, max: 500 }));
+
 /** A saved report. `shared`: for everybody in the channel, without buttons. */
 export function reportCard(context, reportId, { notice = "", shared = false } = {}) {
   const workspace = mapWorkspace(context.workspace), r = reportOf(workspace, reportId);
@@ -137,6 +156,8 @@ export function reportCard(context, reportId, { notice = "", shared = false } = 
   });
   const buttons = shared ? [] : [
     ...(done ? [button("share", r.id, "Share in this channel", ButtonStyle.Primary), button("fix", r.id, "Fix")] : []), ...(removed ? [] : [button("remove", r.id, "Remove")]),
+    // Only what is missing is asked for. The moves of a run that was planned with a rotation are known.
+    ...(!done ? [] : !isTeam(r.team) ? [button("team", r.id, "Add team")] : r.purpose === "attack" && !r.rotation_text && !playedAsPlanned(workspace, r) ? [button("moves", r.id, "Add moves")] : []),
     ...(r.memberId === context.actor?.memberId ? [new ButtonBuilder().setCustomId(`${JOBS_PREFIX}mine`).setLabel("My next jobs").setStyle(ButtonStyle.Secondary)] : [])];
   return { content: notice, embeds: [embed], components: buttons.length ? [row(...buttons)] : [], allowedMentions: NONE };
 }

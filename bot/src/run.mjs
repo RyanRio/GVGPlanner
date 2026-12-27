@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { dayFor, mapWorkspace, openingSteps, pendingAttempts, resolveMember, stableUuid } from "./domain.mjs";
 import { inCrew, stepLabel, stepsForCell } from "../../shared/opening-lineup.mjs";
 import { interpretRun, parseHpPercentText, unitMaxHp, damageFraction, hpFromPercent } from "../../shared/run-result.mjs";
+import { rotationsOf, teamOf } from "./run-team.mjs";
 import { compareRun, describeComparison, setupRanBefore, tentativeReason } from "../../shared/damage-chain.mjs";
 
 
@@ -229,6 +230,11 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     setupOverride: typeof options.setup_before === "boolean" ? options.setup_before : null,
     rotationText: options.rotation?.trim() ? options.rotation.trim().slice(0, 500) : null,
     lineup,
+    // What the card asks (run-team.mjs). null = the planned team; [] = not sure.
+    team: null,
+    rotationId: null,
+    known: null,
+    teamChoices: [],
     skipped,
     purpose: options.purpose ?? null,
     extraction,
@@ -322,7 +328,7 @@ export function comparisonLines(draft, context, workspace, templates, history = 
       circuit: run.circuit,
       tickets,
       purpose: choice?.attempt.purpose ?? draft.purpose ?? "attack",
-      team: choice?.attempt.team ?? [],
+      team: teamOf(draft),
       damage: runDamage(run, workspace, roundStats),
       hpBefore: previousHp(workspace, roundStats, run.leaderSlot, run.circuit),
       hpAfter: run.cleared ? { center: 0, left: 0, right: 0 } : run.hp,
@@ -360,7 +366,7 @@ export function finalizeRun(draft, context) {
     purpose: choice?.attempt.purpose ?? draft.purpose ?? "attack",
     tickets,
     day: draft.day,
-    team: choice?.attempt.team ?? [],
+    team: teamOf(draft),
     status: draft.skipped ? "skipped" : "completed",
     cleared: !draft.skipped && draft.run.cleared,
     hp: draft.skipped ? { center: null, left: null, right: null } : draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
@@ -373,6 +379,8 @@ export function finalizeRun(draft, context) {
       cheerMemberId: draft.cheerMemberId ?? null,
       cheerPairId: draft.cheerPairId ?? null,
       rotationText: draft.rotationText ?? null,
+      // Only what the player picked, for the team it was picked for. Every other match is worked out from the team and tickets, so it follows later rotations.
+      rotationSimulationId: (draft.rotationId && rotationsOf(draft).find((r) => r.ids.includes(draft.rotationId)) ? draft.rotationId : null),
     });
   // A removed report still holds its attempt's place (one report per attempt), so reporting it again brings that one back.
   const existing = choice?.report ?? (choice && mapWorkspace(context.workspace).reports.find((r) => r.attemptId === choice.id)) ?? null;

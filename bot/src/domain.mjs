@@ -202,7 +202,7 @@ export function correctReport(context, workspace, actorUserId, options) {
       ? 0
       : (options.tickets ?? existing.tickets),
     day: options.day ?? existing.day,
-    team: existing.team,
+    team: options.team ?? existing.team,
     status,
     cleared,
     hp: cleared
@@ -213,6 +213,7 @@ export function correctReport(context, workspace, actorUserId, options) {
           right: options.right ?? existing.hp.right,
         },
     notes: options.notes ?? existing.notes,
+    ...(options.rotationText === undefined ? {} : { rotationText: options.rotationText }),
   };
   return { id: existing.id, revision: options.revision, report };
 }
