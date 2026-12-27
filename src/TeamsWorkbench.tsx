@@ -449,7 +449,8 @@ export function TeamsWorkbench({
               simulations={allSimulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               windowSetup={windowSetup}
               usedIn={(line) => plan.cells.filter((c) => c.attempts.some((a) => a.play?.rotation === line || a.play?.rotation?.startsWith(`${line}#`))).map((c) => `${challenge.leaders.find((l) => l.slotNumber === c.leaderSlot)?.leaderName} C${c.circuit}`)}
-              onChain={(s, c, name, runs) => { setChainStart({ name, slot: s, circuit: c, attempts: runs.map((run) => withRotation(newAttempt(), { key: run.key, name, tickets: run.tickets, pairIds: run.pairIds, run })) }); setStep("chains"); }} />
+              onChain={(s, c, name, runs) => { setChainStart({ name, slot: s, circuit: c, attempts: runs.map((run) => withRotation(newAttempt(), { key: run.key, name, tickets: run.tickets, pairIds: run.pairIds, run })) }); setStep("chains"); }}
+              profileId={profileId} onOpenChain={(chain) => { setChainStart(chain); setStep("chains"); }} />
           )}
         </Suspense>
       )}
@@ -459,7 +460,7 @@ export function TeamsWorkbench({
           {allSimulations === null || (buildAccess === NO_BUILDS && !loadError) ? <p className="empty-state">Loading rotations…</p> : (
             <ChainBuilder key={challenge.id} challenge={challenge} exported={exported} slot={slot} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} templates={templates} typeCatalog={typeCatalog} simulations={simulations ?? []}
               members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} profileId={profileId} pick={chainPick ?? chainStart} onPicked={() => { setChainStart(null); onChainPicked(); }}
-              checker={checker} onPlanChain={onPlanChain} onChanged={reloadSimulations} windowSetup={windowSetup} onOpenBuild={openBuild} />
+              folders={isGuest || guestId !== null ? null : rotationFolders} onFoldersChanged={reloadFolders} checker={checker} onPlanChain={onPlanChain} onChanged={reloadSimulations} windowSetup={windowSetup} onOpenBuild={openBuild} />
           )}
         </Suspense>
       )}

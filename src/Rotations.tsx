@@ -26,6 +26,11 @@ import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate, type 
 import { battleFolderName, battlesOfRotations, folderPath, rotationTree, type TreeFolder } from "./lib/rotation-tree";
 import { linkedRotation } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
+import { chainKey, deleteAttackChain, fetchAttackChains, type AttackChain } from "./lib/attack-chains-data";
+import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
+import { fieldIn } from "./lib/attack-chain";
+import { chainSources } from "./ChainResult";
+import { chainDamage, ChainRow, chainWidest } from "./ChainRow";
 import { GuestBadge } from "./GuestBadge";
 import { FolderBrowser, FolderForm, RotationFolderPicker } from "./RotationFolders";
 import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, usedActions, Verdict } from "./RotationNotes";
@@ -43,7 +48,8 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, onChain }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, onChain, profileId, onOpenChain }: {
+  /** Whoever looks at it. */ profileId: string; /** Opens a saved chain of the picked Gym Battle in the chain builder. */ onOpenChain: (chain: AttackChain) => void;
   /** The battles of the plan that use a rotation, by its line; for the picked Gym Battle. */ usedIn: (line: string) => string[];
   /** Opens the chain builder with these runs, on the picked Gym Battle. */ onChain: (slot: number, circuit: number, name: string, runs: readonly RotationRunSource[]) => void;
   /** The one picked at the top of the page. Rotations of another Gym Battle are looked at in theirs. */ picked: PickedBattle;
@@ -73,12 +79,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const challenges = useMemo(() => (known.some((c) => c.id === picked.challenge.id) ? known.map((c) => (c.id === picked.challenge.id ? picked.challenge : c)) : [picked.challenge]), [known, picked.challenge]);
   const homes = useMemo(() => battlesOfRotations(allSimulations, challenges), [allSimulations, challenges]);
   const types = useMemo(() => rotationTypes(allSimulations, { weaknessOf: (s, id) => challenges.find((c) => c.id === id)?.leaders.find((l) => l.slotNumber === s)?.weaknessType, typeOf: (id) => catalog.byId.get(id)?.type }), [allSimulations, challenges, catalog]);
+  /** Saved chains that somebody put in a folder; the others are only on the Chains page. */
+  const [chains, setChains] = useState<AttackChain[]>([]);
+  useEffect(() => { fetchAttackChains(null).then((all) => setChains(all ?? []), (e) => setError(message(e))); }, []);
+  const filed = useMemo(() => { const ids = new Set((ownFolders ?? []).flatMap((f) => f.rotations)); return chains.filter((c) => ids.has(chainKey(c.id)) && challenges.some((b) => b.id === c.challengeId)); }, [chains, ownFolders, challenges]);
   /** Those with rotations, newest first. */
   const battles = useMemo(() => {
-    const filled = new Set(homes.values()), found = challenges.filter((c) => filled.has(c.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const filled = new Set([...homes.values(), ...filed.map((c) => c.challengeId)]), found = challenges.filter((c) => filled.has(c.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     return found.length ? found : [picked.challenge];
-  }, [homes, challenges, picked.challenge]);
-  const tree = useMemo(() => rotationTree(battles, homes, types, ownFolders ?? []), [battles, homes, types, ownFolders]);
+  }, [homes, filed, challenges, picked.challenge]);
+  const tree = useMemo(() => rotationTree(battles, homes, types, ownFolders ?? [], new Map(filed.map((c) => [chainKey(c.id), c.challengeId]))), [battles, homes, types, ownFolders, filed]);
   const path = folderPath(tree, folderKey), folder = path.at(-1) ?? null, ownFolder = folder?.own ?? null;
   /** Where a folder's rotations are played. Among all of them, the picked Gym Battle if it has any, else the newest that does. */
   const battleIn = (f: TreeFolder | null) => (f ? f.battle ?? picked.challenge.id : battles.some((b) => b.id === picked.challenge.id) ? picked.challenge.id : battles[0]!.id);
@@ -144,7 +154,20 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 
   const ranked = entries.map((entry) => ({ entry, damage: damageOf(entry, (r) => resultOf(entry, r)) })).sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const rows = leader === "all" ? onePerRotation(ranked, (s) => leaderOf(s)?.weaknessType ?? "") : ranked;
-  const most = Math.max(1, ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
+  const chainsHere = useMemo(() => filed.filter((c) => c.challengeId === challenge.id && (leader === "all" || c.slot === leader) && (tickets === "any" || c.attempts.some((a) => a.tickets === tickets)) && (!folder || folder.rotations.includes(chainKey(c.id)))),
+    [filed, challenge.id, leader, tickets, folder]);
+  // On the battle each was made for, whatever circuit is picked for the rotations.
+  const chainJobs = useMemo((): ChainJob[] => {
+    if (!exported || open) return [];
+    const sources = new Map<number, ReturnType<typeof chainSources>>();
+    return chainsHere.filter((c) => fieldIn(exported, c.slot, c.circuit)).map((c) => {
+      if (!sources.has(c.slot)) sources.set(c.slot, chainSources(c.slot, { exported, challenge, templates, access, catalog, members, simulations }));
+      return { key: c.id, attempts: c.attempts, sources: sources.get(c.slot)!, slot: c.slot, circuit: c.circuit, players: false, brief: true };
+    });
+  }, [chainsHere, exported, challenge, templates, access, catalog, members, simulations, open === null]);
+  const { answers: chainAnswers } = useChainResults(chainJobs);
+  const listed = [...rows.map(({ entry, damage }) => ({ entry, chain: null, damage })), ...chainsHere.map((chain) => ({ entry: null, chain, damage: chainDamage(chain, chainAnswers.get(chain.id)) }))].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
+  const most = Math.max(1, ...chainsHere.map((c) => chainWidest(c, chainOf(chainAnswers.get(c.id)))), ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
 
   /** A folder for some circuits shows its damage in one of them. */
   const inFolder = (c: number, f: OwnFolder | null = ownFolder) => !f?.firstCircuit || (c >= f.firstCircuit && c <= f.lastCircuit!);
@@ -200,6 +223,12 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     setDeleting(entry.id); setError("");
     try { await deleteVersions(versions); for (const r of lines) dropDraft(challenge.id, r.key); } catch (e) { setError(`"${entry.name}" was not fully deleted: ${message(e)}`); } finally { setDeleting(null); }
   }
+  const mayDelete = (chain: AttackChain) => !readOnly && (isAdmin || chain.createdBy === profileId);
+  async function deleteChain(chain: AttackChain) {
+    if (!window.confirm(`Delete the chain "${chain.name}"? Its rotations stay. This can't be undone.`)) return;
+    setDeleting(chain.id); setError("");
+    try { await deleteAttackChain(chain.id); setChains((all) => all.filter((c) => c.id !== chain.id)); } catch (e) { setError(message(e)); } finally { setDeleting(null); }
+  }
   const canDelete = (entry: RotationEntry) => !readOnly && (isAdmin || (guestId !== null && entry.runs.every((r) => r.guestId === guestId)));
 
   /** A rotation that isn't there any more closes. */
@@ -254,9 +283,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         return sim ? () => openSaved(sim) : null;
       }} />
       {battles.length > 1 && (!folder || folder.folders.some((f) => f.battle !== folder.battle)) && <p className="helper">This lists {battleFolderName(challenge.name)}. Open another Gym Battle's folder for its rotations.</p>}
-      {rows.length ? (
+      {listed.length ? (
         <ol className="rotation-list">
-          {rows.map(({ entry, damage }) => (
+          {listed.map(({ entry, chain, damage }) => chain ? (
+            <li key={chain.id} className={mayDelete(chain) ? "deletable" : ""}>
+              <button type="button" className="rotation-row" onClick={() => { if (isPicked) onOpenChain(chain); else setError(`Pick ${battleFolderName(challenge.name)} at the top of the page to open "${chain.name}".`); }}>
+                <ChainRow chain={chain} answer={chainAnswers.get(chain.id)} damage={damage} most={most} leader={leaderOf(chain.slot)} simulations={simulations} catalog={catalog} folders={(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(chainKey(chain.id))).map((f) => f.name)} />
+              </button>
+              {mayDelete(chain) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${chain.name}`} onClick={() => void deleteChain(chain)}>{deleting === chain.id ? "Deleting…" : "Delete"}</button>}
+            </li>
+          ) : (
             <li key={`${entry.slot}${entry.id}`} className={canDelete(entry) ? "deletable" : ""}>
               <button type="button" className="rotation-row" onClick={() => setOpen({ line: entry.runs[0]!.key, slot: entry.slot })}>
                 <RotationRow unsaved={entry.runs.some((r) => unsaved.has(r.key))} entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} leader={leader === "all" ? `${leaderOf(entry.slot)?.leaderName} · ${leaderOf(entry.slot)?.weaknessType} weak` : ""}

@@ -6,15 +6,17 @@ import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 
 export interface AttackChain {
-  id: string; name: string; slot: number; circuit: number; attempts: BattleAttempt[];
+  id: string; challengeId: string; name: string; slot: number; circuit: number; attempts: BattleAttempt[];
   guestName: string | null; createdBy: string | null; updatedAt: string;
 }
-/** A chain to open in the builder. */
-export type ChainPick = Pick<AttackChain, "name" | "slot" | "circuit" | "attempts">;
+/** A chain to open in the builder; with an id it is the saved one, else a new one. */
+export type ChainPick = Pick<AttackChain, "name" | "slot" | "circuit" | "attempts"> & { id?: string | null };
+/** Its name in a rotation folder (gym_rotation_folder_entries.rotation), next to the rotations' ids. */
+export const chainKey = (id: string) => `chain:${id}`;
 
 const need = () => { if (!supabase) throw new Error("Supabase is not configured."); return supabase; };
-const COLUMNS = "id, name, leader_slot, circuit, attempts, guest_name, created_by, updated_at";
-type Row = { id: string; name: string; leader_slot: number; circuit: number; attempts: unknown; guest_name: string | null; created_by: string | null; updated_at: string };
+const COLUMNS = "id, challenge_id, name, leader_slot, circuit, attempts, guest_name, created_by, updated_at";
+type Row = { id: string; challenge_id: string; name: string; leader_slot: number; circuit: number; attempts: unknown; guest_name: string | null; created_by: string | null; updated_at: string };
 
 /** Attempts as somebody stored them, in the database or in this browser. */
 export const readAttempts = (raw: unknown): BattleAttempt[] => (Array.isArray(raw) ? raw : []).flatMap((a) => {
@@ -23,12 +25,13 @@ export const readAttempts = (raw: unknown): BattleAttempt[] => (Array.isArray(ra
   return [{ id: a.id, memberId: text(a.memberId), purpose: a.purpose === "setup" ? "setup" : "attack", tickets: [1, 2, 3].includes(a.tickets) ? a.tickets : 1, day: Number.isInteger(a.day) ? a.day : null,
     team: (Array.isArray(a.team) ? a.team : []).filter((id: unknown) => typeof id === "string").slice(0, 3), notes: text(a.notes), ...(play ? { play } : {}) } satisfies BattleAttempt];
 });
-const mapRow = (r: Row): AttackChain => ({ id: r.id, name: r.name, slot: r.leader_slot, circuit: r.circuit, attempts: readAttempts(r.attempts), guestName: r.guest_name, createdBy: r.created_by, updatedAt: r.updated_at });
+const mapRow = (r: Row): AttackChain => ({ id: r.id, challengeId: r.challenge_id, name: r.name, slot: r.leader_slot, circuit: r.circuit, attempts: readAttempts(r.attempts), guestName: r.guest_name, createdBy: r.created_by, updatedAt: r.updated_at });
 
-/** Newest first; null: this database can't keep them yet. */
-export async function fetchAttackChains(challengeId: string): Promise<AttackChain[] | null> {
+/** Newest first, of one Gym Battle or of all; null: this database can't keep them yet. */
+export async function fetchAttackChains(challengeId: string | null): Promise<AttackChain[] | null> {
   if (guestSnapshot()) return [];
-  const { data, error } = await need().from("gym_attack_chains").select(COLUMNS).eq("challenge_id", challengeId).order("updated_at", { ascending: false });
+  const all = need().from("gym_attack_chains").select(COLUMNS);
+  const { data, error } = await (challengeId ? all.eq("challenge_id", challengeId) : all).order("updated_at", { ascending: false });
   if (error?.code === "PGRST205") return null;
   if (error) throw error;
   return (data as Row[]).map(mapRow);

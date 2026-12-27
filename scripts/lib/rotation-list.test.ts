@@ -73,6 +73,9 @@ test("every Gym Battle has its folder with its types and the gym's own, and thos
   assert.deepEqual(tree.map(text), ["Gym Battle 6 2 (Fairy 1, Flying 1, Tests 1)", "Gym Battle 5 1 (Rock 1)", "Any Gym Battle 1 (Grass 1)", "Both 3 (Gym Battle 6 2, Gym Battle 5 2)", "Empty 0"]);
   assert.deepEqual(folderPath(tree, "battle:6/Flying").map((f) => [f.name, f.battle]), [["Gym Battle 6", "6"], ["Flying", "6"]]);
   assert.deepEqual(folderPath(tree, "Rock"), []);
+  // A saved chain is only in the folders it was put in, and in the Gym Battle those stand in.
+  const withChain = rotationTree([{ id: "6", name: "Pasio Gym Battle No. 6" }, { id: "5", name: "Pasio Gym Battle No. 5" }], homes, types, [own("Tests", ["a", "chain:x"]), own("Chains", ["chain:y", "chain:deleted"])], new Map([["chain:x", "6"], ["chain:y", "5"]]));
+  assert.deepEqual(withChain.map(text), ["Gym Battle 6 3 (Fairy 1, Flying 1, Tests 2)", "Gym Battle 5 2 (Rock 1, Chains 1)", "Any Gym Battle 1 (Grass 1)"]);
   assert.equal(battleFolderName("New Challenge (8/1/2026)"), "New Challenge (8/1/2026)");
 });
 

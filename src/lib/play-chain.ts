@@ -105,6 +105,8 @@ export interface PlayedStep {
   damage: number | null;
   /** After it. */
   health: EnemyHealth[];
+  /** Moves that were played, and what they count on by chance; only for an attack. */
+  actions?: number; luck?: string[];
   notes: string[];
   /** Nobody knows what it does, so it counts as nothing. */
   open: boolean;
@@ -184,9 +186,10 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
     if (step.kind === "reported") continue;
     const { attack, notes } = await attackNow(step);
     now = attack.session; ends = null;
-    luck.push(...luckOfAttack(now));
+    const lucky = luckOfAttack(now);
+    luck.push(...lucky);
     if (!brief) attacks.push(attack);
-    done({ damage: damageOfAttack(now), notes });
+    done({ damage: damageOfAttack(now), notes, actions: now.history.length, luck: lucky });
   }
   const health = healthNow();
   // The spreads are only needed to go on from here.

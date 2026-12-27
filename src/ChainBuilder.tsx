@@ -7,7 +7,7 @@ import { AttemptEditor } from "./BattleAttemptEditor";
 import { AttemptMoves, ChainBadge, ChainResult, chainSources, useChain, type ChainSetup } from "./ChainResult";
 import { GuestBadge } from "./GuestBadge";
 import { fieldIn } from "./lib/attack-chain";
-import { deleteAttackChain, fetchAttackChains, keepOpenChain, readOpenChain, saveAttackChain, type AttackChain, type ChainPick, type OpenChain } from "./lib/attack-chains-data";
+import { chainKey, deleteAttackChain, fetchAttackChains, keepOpenChain, readOpenChain, saveAttackChain, type AttackChain, type ChainPick, type OpenChain } from "./lib/attack-chains-data";
 import { attemptPattern } from "./lib/attempt-play";
 import type { OpenBuild } from "./lib/battle-builds";
 import { battleRule, battleRuleKey, newAttempt, type BattleAttempt } from "./lib/battle-plan";
@@ -20,19 +20,22 @@ import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from
 import { rotationLink, takeLinkedChain } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { message } from "./RotationNotes";
+import type { OwnFolder } from "../shared/rotation-folders.mjs";
+import { RotationFolderPicker } from "./RotationFolders";
 import type { RotationWindowSetup } from "./RotationWindow";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 /** Puts attempts in the plan; says why when it can't. */
 export type PlanChain = (slot: number, circuit: number, attempts: BattleAttempt[]) => string | null;
 
-export default function ChainBuilder({ challenge, exported, slot, circuit, circuitCount, onSelectBattle, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, pick, onPicked, checker, onPlanChain, onChanged, windowSetup, onOpenBuild }: {
+export default function ChainBuilder({ challenge, exported, slot, circuit, circuitCount, onSelectBattle, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, pick, onPicked, checker, onPlanChain, onChanged, folders, onFoldersChanged, windowSetup, onOpenBuild }: {
   challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: SavedSimulation[]; /** With linked guests. */ members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess;
   isAdmin: boolean; /** The shared guest login: nothing can be saved. */ readOnly: boolean; guestId: string | null; /** Whoever looks at it. */ profileId: string;
   /** To open instead of what was open last. */ pick: ChainPick | null; onPicked: () => void;
   /** What teams without a rotation are expected to do; null until it is loaded. */ checker: ClearChecker | null;
   /** null: not theirs to change. */ onPlanChain: PlanChain | null;
+  /** The gym's rotation folders; null when they aren't theirs to fill. */ folders: OwnFolder[] | null; onFoldersChanged: () => Promise<void>;
   /** After a rotation was saved. */ onChanged: () => Promise<void>; windowSetup: RotationWindowSetup; onOpenBuild?: OpenBuild;
 }) {
   const [saved, setSaved] = useState<AttackChain[] | null | undefined>(undefined);
@@ -88,7 +91,7 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
   const mayLeave = useRef<() => boolean>(() => true);
   mayLeave.current = () => !chain.changed || !chain.attempts.length || window.confirm(`"${nameOf(chain)}" has changes that aren't saved. Lose them?`);
   // From the battle plan or a rotation.
-  useEffect(() => { if (!pick) return; if (mayLeave.current()) show({ ...pick, id: null, changed: pick.attempts.length > 0 }); onPicked(); }, [pick]);
+  useEffect(() => { if (!pick) return; if (mayLeave.current()) show({ ...pick, id: pick.id ?? null, changed: !pick.id && pick.attempts.length > 0 }); onPicked(); }, [pick]);
   function open(c: AttackChain) { show({ id: c.id, name: c.name, slot: c.slot, circuit: c.circuit, attempts: structuredClone(c.attempts), changed: false }); }
   const save = (copy: boolean) => run(async () => {
     const into = !copy && own && mine(own) ? own.id : null, name = nameOf(chain);
@@ -132,6 +135,7 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
           {own && !chain.changed && <button className="ghost-button" type="button" onClick={() => void run(async () => { await navigator.clipboard.writeText(rotationLink(null, { plan: challenge.id, tool: "chains", chain: own.id })); setCopied(true); window.setTimeout(() => setCopied(false), 2000); })}>{copied ? "Link copied" : "Copy link"}</button>}
           {(chain.attempts.length > 0 || own) && <button className="ghost-button" type="button" onClick={() => { if (mayLeave.current()) show({ id: null, name: "", slot: chain.slot, circuit: chain.circuit, attempts: [], changed: false }); }}>New chain</button>}
         </div>
+        {own && folders && <RotationFolderPicker rotation={chainKey(own.id)} type={null} folders={folders} taken={[...challenge.leaders.map((l) => l.weaknessType), ...folders.map((f) => f.name)]} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
         {readOnly && <p className="helper">With the shared guest login chains can't be saved. This one stays in this browser.</p>}
         {!readOnly && saved === null && <p className="helper">Chains can't be saved yet, because the database hasn't been updated for them. This one stays in this browser.</p>}
       </section>

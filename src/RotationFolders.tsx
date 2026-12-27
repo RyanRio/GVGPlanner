@@ -62,7 +62,7 @@ export function FolderForm({ folder = null, taken, circuitCount, onSaved, onDele
 
 /** Which folders a rotation is in: always its type's, and any of the gym's, switched on and off here. */
 export function RotationFolderPicker({ rotation, type, folders, taken, circuitCount, onChanged, onError }: {
-  rotation: string; type: string; folders: readonly OwnFolder[]; taken: readonly string[]; circuitCount: number; onChanged: () => Promise<void>; onError: (text: string) => void;
+  /** Its id; a chain has one too (chainKey). */ rotation: string; /** null: it is in none by itself. */ type: string | null; folders: readonly OwnFolder[]; taken: readonly string[]; circuitCount: number; onChanged: () => Promise<void>; onError: (text: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function RotationFolderPicker({ rotation, type, folders, taken, circuitCo
     <div className="rotation-folders">
       <div className="chip-row" role="group" aria-label="Folders">
         <span className="chip-label">Folders</span>
-        <span className="badge" title="Every rotation is in its type's folder by itself">{type}</span>
+        {type !== null && <span className="badge" title="Every rotation is in its type's folder by itself">{type}</span>}
         {[...folders].sort((a, b) => a.name.localeCompare(b.name)).map((f) => {
           const on = f.rotations.includes(rotation), circuits = folderCircuits(f);
           return <button key={f.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} disabled={busy !== null} onClick={() => void toggle(f)}>{on ? "✓ " : "+ "}{f.name}{circuits && ` · ${circuits}`}</button>;
