@@ -78,7 +78,7 @@ export function RotationFolderPicker({ rotation, type, folders, taken, circuitCo
         {type !== null && <span className="badge" title="Every rotation is in its type's folder by itself">{type}</span>}
         {[...folders].sort((a, b) => a.name.localeCompare(b.name)).map((f) => {
           const on = f.rotations.includes(rotation), circuits = folderCircuits(f);
-          return <button key={f.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} disabled={busy !== null} onClick={() => void toggle(f)}>{on ? "✓ " : "+ "}{f.name}{circuits && ` · ${circuits}`}</button>;
+          return <button key={f.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} disabled={busy !== null} onClick={() => void toggle(f)}>{on ? "✓ " : "+ "}{f.name}{circuits && ` · ${circuits}`}{f.guest && " · guests see it"}</button>;
         })}
         {!adding && <button type="button" className="chip" onClick={() => setAdding(true)}>New folder…</button>}
       </div>

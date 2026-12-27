@@ -4,16 +4,16 @@ import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 
 const need = () => { if (!supabase) throw new Error("Supabase is not configured."); return supabase; };
-type FolderRow = { id: string; name: string; first_circuit: number | null; last_circuit: number | null; created_by: string | null; gym_rotation_folder_entries: { rotation: string }[] };
+type FolderRow = { id: string; name: string; first_circuit: number | null; last_circuit: number | null; created_by: string | null; guest_id: string | null; gym_rotation_folder_entries: { rotation: string }[] };
 export type FolderInput = Pick<OwnFolder, "name" | "firstCircuit" | "lastCircuit">;
 
 /** null: this database has no folders yet, so there is only one per type. */
 export async function fetchRotationFolders(): Promise<OwnFolder[] | null> {
   if (guestSnapshot()) return [];
-  const { data, error } = await need().from("gym_rotation_folders").select("id, name, first_circuit, last_circuit, created_by, gym_rotation_folder_entries(rotation)");
+  const { data, error } = await need().from("gym_rotation_folders").select("id, name, first_circuit, last_circuit, created_by, guest_id, gym_rotation_folder_entries(rotation)");
   if (error?.code === "PGRST205") return null;
   if (error) throw error;
-  return (data as FolderRow[]).map((f) => ({ id: f.id, name: f.name, firstCircuit: f.first_circuit, lastCircuit: f.last_circuit, createdBy: f.created_by, rotations: f.gym_rotation_folder_entries.map((e) => e.rotation) }));
+  return (data as FolderRow[]).map((f) => ({ id: f.id, name: f.name, firstCircuit: f.first_circuit, lastCircuit: f.last_circuit, createdBy: f.created_by, guest: f.guest_id !== null, rotations: f.gym_rotation_folder_entries.map((e) => e.rotation) }));
 }
 
 /** Makes a folder, or changes the one with this id. */
