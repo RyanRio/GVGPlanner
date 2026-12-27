@@ -1068,7 +1068,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
   .ideal-bar { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- Builds & Damage › Simulator ---------- */
+/* ---------- Damage check and new rotations ---------- */
 .protection-list, .recorded-vs-calculated { display: grid; gap: 6px; margin-bottom: 10px; }
 .protection-list ul { margin: 0; padding-left: 18px; }
 .ok-text { color: var(--ok); }
@@ -1081,11 +1081,10 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-x { margin-left: 4px; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
 
-/* ---------- Rotations (Simulator.tsx, RotationCompare.tsx) ---------- */
+/* ---------- Rotations (RotationEditor.tsx, RotationCompare.tsx) ---------- */
 :root { --rot-sides: #2a78d6; }
 :root[data-theme="dark"] { --rot-sides: #3987e5; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rot-sides: #3987e5; } }
-.simulator .battle-team-strip { margin: 0; }
 .rot-heading { margin: 0; font-size: 1rem; }
 .rot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rot-title { flex: 1 1 220px; display: grid; min-width: 0; color: var(--muted); font-size: 0.88rem; }
@@ -1146,7 +1145,9 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .chain-check small { color: var(--muted); }
 .chain-check .field { justify-self: start; max-width: 100%; }
 .chain-gear, .player-outcome { display: grid; gap: 2px; }
-.stage-outcome .chain-check { flex-basis: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
+.stage-check { flex-basis: 100%; min-width: 0; }
+.stage-check summary { cursor: pointer; font-size: 0.88rem; color: var(--ink-2); }
+.stage-check .chain-check { padding-top: 10px; }
 .next-attack { display: grid; flex: 1 1 100%; gap: 10px; }
 .rot-finder { display: grid; gap: 10px; justify-items: start; }
 .rot-finder input { width: 6rem; }
@@ -1256,25 +1257,47 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-figures { display: grid; gap: 3px; padding-top: 6px; }
 .verdict-clears { background: var(--ok-soft); color: var(--ok); }
 .verdict-maybe { background: var(--warn-soft); color: var(--warn); }
-.rotation-builds { display: grid; gap: 20px; }
 .rotation-build { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .rotation-build > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rotation-build h4, .rotation-build header p { margin: 0; }
 .rotation-build header .button-row { margin-left: auto; }
-.rotation-gear { display: grid; gap: 10px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
-.rotation-gear > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 14px; }
-.rotation-gear h4, .rotation-gear header p { margin: 0; }
+.rotation-gear { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; min-width: 0; }
 .rotation-gear summary { cursor: pointer; }
+.rotation-gear > details[open] { flex-basis: 100%; }
 .rotation-gear .gear-slots { margin-top: 10px; }
 .rotation-gear .field { min-width: min(100%, 320px); }
+.pair-kit { display: grid; gap: 6px; min-width: 0; }
+.pair-kit select { width: 100%; min-width: 0; }
+.pair-kit .ghost-button { justify-self: start; }
+/* The rotation window (RotationWindow.tsx) */
+:root:has(.rotation-window[open]) { overflow: hidden; }
+.rotation-window { width: min(1480px, calc(100vw - 24px)); max-width: none; height: calc(100dvh - 24px); max-height: none; padding: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.rotation-window:focus { outline: none; }
+.rotation-window::backdrop { background: rgba(0, 0, 0, 0.55); }
+.rotation-window-head { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 18px 0; border-bottom: 1px solid var(--line); background: var(--surface); }
+.rotation-window-head .battle-team-strip, .rotation-window .rot-pair .battle-team-strip { margin: 0; }
+.rotation-window-head h3 { margin: 0 0 12px; font-size: 1.15rem; }
+.rotation-window-head .button-row { margin: 0; }
+.rotation-window-head h3 ~ .button-row { padding-bottom: 12px; }
+.rotation-window-head .tab-row { flex-basis: 100%; margin: 0; }
+.rotation-window-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 18px 24px; }
+.rotation-window-body > :is(p, .tab-row) { margin: 0; }
+.rotation-window-body .damage-controls .field:nth-child(-n + 2) { grid-column: auto; }
+.rotation-window-more { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* The moves stay in view next to a long list of steps. */
+@media (min-width: 1001px) {
+  .rot-editor > .rot-next { position: sticky; top: 132px; max-height: calc(100dvh - 24px - 146px); overflow: auto; overscroll-behavior: auto; }
+}
+.rotation-window :is([data-step], [id^="tl-step-"], #pair-grid) { scroll-margin-top: 130px; }
+.new-rotation-leader { max-width: 320px; }
+.badge.unsaved { background: var(--warn-soft); color: var(--warn); }
+.unsaved-rotation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); }
+.unsaved-rotation p { margin: 0; }
 .rotation-kit { display: flex; flex-wrap: wrap; align-items: start; gap: 10px 20px; }
 .rotation-kit .field { flex: 0 1 240px; min-width: 0; }
 .rotation-kit select, .rotation-gear select { width: 100%; min-width: 0; }
 .rotation-kit p { flex: 1 1 240px; display: grid; gap: 4px; margin: 0; font-size: 0.9rem; }
 .rotation-kit small { color: var(--muted); }
-.rotation-savebar { margin: 0; padding: 12px 0; }
-.rotation-build summary { cursor: pointer; }
-.rotation-build details[open] > summary { margin-bottom: 10px; }
 .rotation-conditions { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
 .rot-setup { display: grid; gap: 10px; }
 .rot-setup p { margin: 0; font-size: 0.88rem; }
@@ -1379,6 +1402,12 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 }
 @media (max-width: 720px) {
   .rot-enemies { gap: 6px; }
+  .rotation-window { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  .rotation-window-head { padding: 8px 12px 0; }
+  .rotation-window-head > .battle-team-strip { display: none; }
+  .rotation-window-body { padding: 12px 12px 24px; }
+  .rotation-window :is([data-step], [id^="tl-step-"], #pair-grid) { scroll-margin-top: 170px; }
+  .rotation-window-body .damage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rot-target { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 8px 6px; }
   .rotation-run { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rotation-team { display: flex; align-items: center; gap: 8px; }

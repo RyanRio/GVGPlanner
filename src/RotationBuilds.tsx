@@ -1,12 +1,11 @@
-// Rotations › Builds: what the team is played with, in one place: its gear, and every pair's lucky skill and sync grid. Changes are
-// played at once to show what they do to the damage, and belong to this rotation only (lib/rotation-builds.ts).
-import { useEffect, useMemo, useState } from "react";
+// What a rotation's team is played with, next to its moves in the rotation window: the team's gear, and every pair's lucky skill and
+// sync grid. A change is played as soon as it is made and belongs to this rotation only (lib/rotation-builds.ts); the window saves it.
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EngineGearCatalog, EngineGearPiece, EngineGearSlot } from "@battleplanner/engine";
 import { GEAR_SLOTS, GYM_GEAR_KINDS, emptyGearSlots, gearSetLines, gearSetProblems, gymGearSet, newGearSet, resolvedGearText, type GearChoice, type GearSlotName, type GearPieceData } from "../shared/gear-sets.mjs";
 import { gridState, pruneSelection } from "../shared/sync-grid.mjs";
 import { defaultBuildFor, gearText, hasGear, NO_GEAR, type OpenBuild } from "./lib/battle-builds";
 import type { EnginePair } from "./lib/battle-engine";
-import { formatDamage } from "./lib/damage-log";
 import type { BuildsRun } from "./lib/attack-builds";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { buildFromRotation, cellsApart, isChanged, NO_DRAFT, rotationBuildsFor, sameSetup, withoutFree, type RotationDraft, type Setup } from "./lib/rotation-builds";
@@ -20,186 +19,163 @@ import type { ImportedMember, PairCatalog } from "./types";
 
 const NAME_LENGTH = 60;
 const CHANGED = " (changed)";
-const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
+/** A grid is changed cell by cell; it is played once the clicking stops. */
+const WAIT_MS = 350;
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const lost = (runs: readonly BuildsRun[]) => runs.reduce((n, r) => n + r.steps.filter((s) => s.status === "skipped" && !s.over).length, 0);
-const total = (runs: readonly BuildsRun[]) => runs.reduce((n, r) => n + r.total, 0);
-const allFall = (runs: readonly BuildsRun[]) => runs.at(-1)!.health.every((e) => e.down || e.gone >= 0.99);
 const nameOfGear = (c: GearChoice) => (c.kind === "set" ? c.set.name : "none");
 
-export function RotationBuilds({ run, all, attack, name, draft, onDraft, onPlay, onSave, copyOnly, inSimulator = false, access, members, catalog, simulations, isAdmin, onOpenBuild }: {
-  run: BuildsRun; /** The runs its damage is told by: itself, or every attack of its chain. */ all: readonly BuildsRun[]; /** Its place among them. */ attack: number;
-  name: string; draft: RotationDraft; onDraft: (draft: RotationDraft) => void;
-  /** Plays `all` with the draft. */ onPlay: (draft: RotationDraft) => Promise<BuildsRun[]>;
-  /** null: only for looking at. */ onSave: ((draft: RotationDraft, copy: boolean) => Promise<void>) | null; /** The rotation isn't theirs to change. */ copyOnly: boolean;
-  /** Changes one attack of the rotation that is open there, which is saved as a whole later. */ inSimulator?: boolean;
-  access: BuildAccess; members: ImportedMember[]; catalog: PairCatalog; simulations: readonly SavedSimulation[]; isAdmin: boolean; onOpenBuild?: OpenBuild;
-}) {
-  const me = access.mySlug, { kit } = run, { engine } = kit;
-  const [gc, setGc] = useState<EngineGearCatalog | null>(null);
-  const [preview, setPreview] = useState<{ draft: RotationDraft; runs: BuildsRun[] } | { draft: RotationDraft; error: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  /** Counts up when a grid is replaced, so that its editor starts over. */
-  const [turn, setTurn] = useState(0);
-  useEffect(() => { kit.gearCatalog().then(setGc, () => { /* the gear is named without its pieces */ }); }, [kit]);
+export interface BuildsContext { access: BuildAccess; members: ImportedMember[]; catalog: PairCatalog; simulations: readonly SavedSimulation[]; isAdmin: boolean; onOpenBuild?: OpenBuild }
 
-  const pairs = useMemo(() => run.session.builds.map((b) => {
+/** Builds and gear of the open attack, and changes to them. `onPlay` plays the attack with a draft; one that breaks a rule waits. */
+export function useLiveBuilds(run: BuildsRun | null, { access, members, catalog, simulations }: BuildsContext, onPlay: (draft: RotationDraft) => Promise<void>) {
+  const [draft, setDraft] = useState<RotationDraft>(NO_DRAFT);
+  /** Counts up when a grid is replaced from outside its editor, so that it starts over. */
+  const [turn, setTurn] = useState(0);
+  const [gc, setGc] = useState<EngineGearCatalog | null>(null);
+  const kit = run?.kit ?? null;
+  useEffect(() => { kit?.gearCatalog().then(setGc, () => { /* the gear is named without its pieces */ }); }, [kit]);
+
+  const pairs = useMemo(() => run?.session.builds.map((b) => {
     // The battle holds the pair as it was loaded; its type only names what a battle needs.
     const pair = b.pair as unknown as EnginePair, pairId = pair.trackerPairId;
-    return { pairId, pair, moveLevel: b.moveLevel as GridMoveLevel, saved: { gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null } as Setup,
-      stored: access.builds.filter((s) => s.pairId === pairId), others: rotationBuildsFor(pairId, simulations, pair.grid) };
-  }), [run, access.builds, simulations]);
+    return { pairId, pair, label: catalog.byId.get(pairId)?.label ?? pairId, moveLevel: b.moveLevel as GridMoveLevel, now: { gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null } as Setup, gear: b.gear, resolvedGear: b.resolvedGear };
+  }) ?? [], [run?.session.builds, catalog]);
+  const setupOf = (pairId: string): Setup => draft.builds[pairId] ?? pairs.find((p) => p.pairId === pairId)!.now;
+  function setPair(pairId: string, next: Setup, restart = false) {
+    const p = pairs.find((x) => x.pairId === pairId)!;
+    setDraft((d) => {
+      const { [pairId]: _, ...builds } = d.builds;
+      return { ...d, builds: sameSetup(withoutFree(next, p.pair.grid), withoutFree(p.now, p.pair.grid)) ? builds : { ...builds, [pairId]: next } };
+    });
+    if (restart) setTurn((n) => n + 1);
+  }
 
-  /* ---------- gear ---------- */
-  const ownGear = draft.gear === undefined ? run.ownGear : draft.gear;
-  const gear: RotationGear | null = ownGear ?? (run.defaultGear.kind === "set" ? { name: run.defaultGear.set.name, slots: run.defaultGear.set.slots } : null);
-  const setGear = (next: RotationGear | null) => {
-    const { gear: _, ...rest } = draft;
-    onDraft(JSON.stringify(next) === JSON.stringify(run.ownGear) ? rest : { ...rest, gear: next });
-  };
+  const ownGear = draft.gear === undefined ? run?.ownGear ?? null : draft.gear;
+  const defaultGear = run?.defaultGear ?? null;
+  const gear: RotationGear | null = ownGear ?? (defaultGear?.kind === "set" ? { name: defaultGear.set.name, slots: defaultGear.set.slots } : null);
+  const setGear = (next: RotationGear | null) => setDraft(({ gear: _, ...rest }) => (JSON.stringify(next) === JSON.stringify(run?.ownGear ?? null) ? rest : { ...rest, gear: next }));
   const setPiece = (slot: GearSlotName, piece: GearPieceData | null) => {
     const from = gear?.name ?? "Gear";
     setGear({ name: from.endsWith(CHANGED) ? from : from.slice(0, NAME_LENGTH - CHANGED.length) + CHANGED, slots: { ...(gear?.slots ?? emptyGearSlots()), [slot]: piece } });
   };
-  const gymSets = run.attackTypeId === null ? [] : GYM_GEAR_KINDS.map((k) => gymGearSet(run.attackTypeId, k)!);
-  const memberName = (slug: string | null) => members.find((m) => m.id === slug)?.displayName ?? slug ?? "The gym";
-  const sets = [...gymSets, ...(access.gearSets ?? [])];
 
-  /* ---------- pairs ---------- */
-  function setPair(p: (typeof pairs)[number], next: Setup, restart = false) {
-    const { [p.pairId]: _, ...builds } = draft.builds;
-    const same = sameSetup(withoutFree(next, p.pair.grid), withoutFree(p.saved, p.pair.grid));
-    onDraft({ ...draft, builds: same ? builds : { ...builds, [p.pairId]: next } });
-    if (restart) setTurn((n) => n + 1);
-  }
-  const lucky = (id: number | null) => (id === null ? "No lucky skill" : kit.passiveNames.get(id) ?? `Lucky skill ${id}`);
-  const labelOf = (pairId: string) => catalog.byId.get(pairId)?.label ?? pairId;
-
-  /* ---------- the draft ---------- */
   const changed = isChanged(draft);
-  const problems = useMemo(() => [
+  const problems = useMemo(() => (!kit ? [] : [
     ...(draft.gear ? [...(GEAR_SLOTS.some((s) => draft.gear!.slots[s]) ? [] : ["The gear needs at least one piece."]), ...gearSetProblems({ ...newGearSet("", draft.gear.name), slots: draft.gear.slots }),
-      ...(gc ? engine.teamGearSetProblems(gc, draft.gear.slots as Record<EngineGearSlot, EngineGearPiece | null>) : [])] : []),
-    ...pairs.flatMap(({ pairId, pair, moveLevel }) => {
+      ...(gc ? kit.engine.teamGearSetProblems(gc, draft.gear.slots as Record<EngineGearSlot, EngineGearPiece | null>) : [])] : []),
+    ...pairs.flatMap(({ pairId, pair, label, moveLevel }) => {
       const own = draft.builds[pairId];
       if (!own) return [];
-      return !own.gridCellIds.length ? [`${labelOf(pairId)} needs at least one cell of its sync grid.`] : gridState(pair, own.gridCellIds, moveLevel).valid ? [] : [`${labelOf(pairId)}'s sync grid breaks the rules. Press Fix above it.`];
+      // Saved without a grid, the pair would have the gym's default again.
+      if (!own.gridCellIds.length) return pairs.find((p) => p.pairId === pairId)!.now.gridCellIds.length ? [`${label} needs at least one cell of its sync grid.`] : [];
+      return gridState(pair, own.gridCellIds, moveLevel).valid ? [] : [`${label}'s sync grid breaks the rules. Press Fix above it.`];
     }),
-  ], [draft, gc, pairs]);
-  const wrong = problems.length > 0;
-  useEffect(() => {
-    if (!changed || wrong) { setPreview(null); return; }
-    let stale = false;
-    const timer = window.setTimeout(() => {
-      onPlay(draft).then((runs) => { if (!stale) setPreview({ draft, runs }); }, (e) => { if (!stale) setPreview({ draft, error: message(e) }); });
-    }, 300);
-    return () => { stale = true; window.clearTimeout(timer); };
-  }, [draft, run, changed, wrong]);
-  const played = preview && "runs" in preview ? preview.runs : null, fresh = preview?.draft === draft;
-  /** The battle with the changes, once it was played. */
-  const now = (fresh && played?.[attack]) || run;
-  async function save(copy: boolean) {
-    setBusy(true);
-    try { await onSave!(draft, copy); setError(""); } catch (e) { setError(message(e)); } finally { setBusy(false); }
+  ]), [draft, gc, pairs, kit]);
+  /** Plays what is waiting now. False when it can't be played. */
+  async function flush(): Promise<boolean> {
+    if (!changed) return true;
+    if (problems.length) return false;
+    await onPlay(draft);
+    // What was changed in the meantime is played next.
+    setDraft((d) => (d === draft ? NO_DRAFT : d));
+    return true;
   }
-  const before = total(all), after = played && total(played), gone = played ? lost(played) - lost(all) : 0;
+  useEffect(() => {
+    if (!changed || problems.length) return;
+    const timer = window.setTimeout(() => void flush(), WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [draft, problems]);
+  return { run, kit, gc, pairs, turn, changed, problems, setupOf, setPair, gear, ownGear, defaultGear, setGear, setPiece, flush, access, simulations,
+    memberName: (slug: string | null) => members.find((m) => m.id === slug)?.displayName ?? slug ?? "The gym",
+    /** Forgets what wasn't played, when another attack or an earlier state is shown. */ reset: () => { setDraft(NO_DRAFT); setTurn((n) => n + 1); } };
+}
+export type LiveBuilds = ReturnType<typeof useLiveBuilds>;
 
+/** The team's gear in one line, with its pieces to open. */
+export function TeamGear({ live }: { live: LiveBuilds }) {
+  const { kit, gc, gear, ownGear, defaultGear, access, run } = live;
+  if (!run || !kit || !defaultGear) return null;
+  const gymSets = run.attackTypeId === null ? [] : GYM_GEAR_KINDS.map((k) => gymGearSet(run.attackTypeId, k)!), own = access.gearSets ?? [];
   return (
-    <div className="rotation-builds">
-      <p className="helper">{inSimulator ? "What you change here belongs to this attack. The other attacks and the gym's builds stay as they are." : onSave ? "What you change here belongs to this rotation. The gym's builds and other rotations stay as they are." : "This rotation's own copies: they don't change when somebody edits a build."}</p>
-      <section className="rotation-gear" aria-label="Gear">
-        <header>
-          <div><h4>Gear</h4><p className="helper">One Bandana, Bracelet and Pin, shared by the three pairs.</p></div>
-          {onSave ? (
-            <label className="field"><span>Gear set</span>
-              <select value={ownGear ? "own" : ""} onChange={(e) => {
-                const set = sets.find((s) => s.id === e.target.value);
-                if (set) setGear({ name: set.name, slots: structuredClone(set.slots) }); else if (!e.target.value) setGear(null);
-              }}>
-                {ownGear && <option value="own">{ownGear.name}</option>}
-                <option value="">Team's default: {nameOfGear(run.defaultGear)}</option>
-                {gymSets.length > 0 && <optgroup label="The gym's sets">{gymSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>}
-                {(access.gearSets ?? []).length > 0 && <optgroup label="Players' sets">{access.gearSets.map((s) => <option key={s.id} value={s.id}>{memberName(s.memberSlug)}: {s.name}</option>)}</optgroup>}
-              </select></label>
-          ) : <strong>{gear?.name ?? "No gear set"}</strong>}
-        </header>
-        {gear && <ul className="gear-lines">{gearSetLines({ slots: gear.slots }, gc).map((line) => <li key={line}>{line}</li>)}</ul>}
-        {onSave && gc && (
-          <details><summary>Change the pieces</summary>
-            <div className="gear-slots">{GEAR_SLOTS.map((slot) => <GearSlotEditor key={slot} slot={slot} piece={gear?.slots[slot] ?? null} kit={kit} gc={gc} onChange={(p) => setPiece(slot, p)} />)}</div></details>
-        )}
-      </section>
-
-      {pairs.map((p) => {
-        const { pairId, pair, moveLevel, saved, stored, others } = p;
-        const label = labelOf(pairId), setup = draft.builds[pairId] ?? saved, plain = withoutFree(setup, pair.grid);
-        const twin = (b: Setup) => sameSetup(withoutFree(b, pair.grid), plain);
-        const known = stored.find((b) => b.memberSlug === null && twin(b)), gym = defaultBuildFor(access.builds, null, pairId);
-        const apart = gym ? cellsApart(withoutFree(gym, pair.grid), plain) : 0;
-        const origin = draft.builds[pairId] ? `Changed, not ${inSimulator ? "used" : "saved"} yet` : run.gymBuilds.includes(pairId) ? "The gym's default build, and changes with it"
-          : !plain.gridCellIds.length ? "No sync grid yet"
-          : known ? `Same as the gym build "${known.name}"` : `This rotation's own build${apart ? `, ${count(apart, "cell")} apart from the gym's default` : ""}`;
-        const worn = now.session.builds.find((b) => b.pair.trackerPairId === pairId), numbers = { ...NO_GEAR, ...worn?.gear };
-        const choices = [
-          ...stored.map((b) => ({ id: b.id, group: b.memberSlug === null ? "Gym builds" : "Players' builds", text: b.memberSlug === null ? b.name : `${memberName(b.memberSlug)}: ${b.name}`, setup: b as Setup })),
-          ...others.map(({ rotations, build }) => ({ id: build.id, group: "Rotations", text: rotations.join(" · "), setup: build as Setup })),
-        ].filter((c) => c.setup.gridCellIds.length > 0 && !twin(c.setup));
-        return (
-          <section key={pairId} className="rotation-build" aria-label={`${label}'s build`}>
-            <header>
-              <TeamPreview team={[pairId]} catalog={catalog} />
-              <div><h4>{label}</h4><p className="helper">{origin}</p></div>
-              {onOpenBuild && (
-                <div className="button-row">
-                  {!known && isAdmin && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: buildFromRotation(pairId, name, setup) })}>Save as gym build…</button>}
-                  {me && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: buildFromRotation(pairId, name, setup, me) })}>Copy to my builds…</button>}
-                  <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: "list" })}>All builds</button>
-                </div>
-              )}
-            </header>
-            <div className="rotation-kit">
-              {onSave ? (
-                <>
-                  <LuckySkillField kit={kit} pair={pair} value={setup.luckySkillId} onChange={(luckySkillId) => setPair(p, { ...setup, luckySkillId })} noneAllowed={false} />
-                  {choices.length > 0 && (
-                    <label className="field"><span>Take over a build</span>
-                      <select value="" onChange={(e) => {
-                        const from = choices.find((c) => c.id === e.target.value)?.setup;
-                        if (from) setPair(p, { gridCellIds: pruneSelection(pair, from.gridCellIds, moveLevel).selection, luckySkillId: from.luckySkillId ?? setup.luckySkillId }, true);
-                      }}>
-                        <option value="">Grid and lucky skill from…</option>
-                        {["Gym builds", "Players' builds", "Rotations"].map((g) => choices.some((c) => c.group === g) && <optgroup key={g} label={g}>{choices.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.text}</option>)}</optgroup>)}
-                      </select></label>
-                  )}
-                </>
-              ) : <p><small>Lucky skill</small>{lucky(setup.luckySkillId)}</p>}
-              <p><small>Gets from the gear</small>{worn?.resolvedGear ? !worn.resolvedGear.damageEffects.length && !worn.resolvedGear.attack && !worn.resolvedGear.specialAttack ? "Nothing for its damage" : resolvedGearText(worn.resolvedGear, engine.gearConditionText) : hasGear(numbers) ? gearText(numbers) : "Nothing"}</p>
-            </div>
-            <details open><summary>Sync grid</summary>
-              <SyncGridEditor key={`${turn}${onSave ? "" : setup.gridCellIds.join()}`} kit={kit} pair={pair} initialSelection={setup.gridCellIds} moveLevel={moveLevel} readOnly={!onSave}
-                linkBuild={{ level: 200, potential: 20, superawakening: 5, isEx: true, exRoleUnlocked: true, luckySkillId: setup.luckySkillId }} onChange={(gridCellIds) => setPair(p, { ...setup, gridCellIds })} />
-            </details>
-          </section>
-        );
-      })}
-
-      {onSave && changed && (
-        <div className="build-savebar rotation-savebar">
-          {wrong ? <p className="warning">{problems.join(" ")}</p>
-            : preview && "error" in preview && fresh ? <p className="warning">{preview.error}</p>
-            : <p role="status">{!played || !fresh ? "Working out the damage…" : inSimulator && !run.session.history.length ? "No moves yet, so there is no damage to compare." : <>
-                <strong>{formatDamage(after!)}</strong> with these changes, {formatDamage(before)} without{before > 0 && Math.abs(after! / before - 1) >= 0.0005 && ` (${after! > before ? "+" : "−"}${Math.abs((after! / before - 1) * 100).toFixed(1)}%)`}.
-                {allFall(all) && allFall(played) && " Every enemy falls either way, so pick a higher circuit to see the difference."}</>}</p>}
-          {fresh && gone > 0 && <p className="warning">{count(gone, "step")} of the rotation {gone === 1 ? "isn't" : "aren't"} possible any more{inSimulator ? `, so ${gone === 1 ? "it is" : "they are"} left out.` : ". The Timeline shows which after saving."}</p>}
-          {error && <p className="warning" role="alert">{error}</p>}
-          <div className="button-row">
-            {!copyOnly && <button className="primary-button" type="button" disabled={busy || !fresh || !played} onClick={() => void save(false)}>{inSimulator ? "Use these builds" : "Save"}</button>}
-            {!inSimulator && <button className={copyOnly ? "primary-button" : "ghost-button"} type="button" disabled={busy || !fresh || !played} onClick={() => void save(true)}>Save as copy</button>}
-            <button className="ghost-button" type="button" disabled={busy} onClick={() => { onDraft(NO_DRAFT); setTurn((n) => n + 1); }}>Discard</button>
-          </div>
-        </div>
+    <section className="rotation-gear" aria-label="Gear">
+      <label className="field"><span>Gear for the team</span>
+        <select value={ownGear ? "own" : ""} onChange={(e) => {
+          const set = [...gymSets, ...own].find((s) => s.id === e.target.value);
+          if (set) live.setGear({ name: set.name, slots: structuredClone(set.slots) }); else if (!e.target.value) live.setGear(null);
+        }}>
+          {ownGear && <option value="own">{ownGear.name}</option>}
+          <option value="">Team's default: {nameOfGear(defaultGear)}</option>
+          {gymSets.length > 0 && <optgroup label="The gym's sets">{gymSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>}
+          {own.length > 0 && <optgroup label="Players' sets">{own.map((s) => <option key={s.id} value={s.id}>{live.memberName(s.memberSlug)}: {s.name}</option>)}</optgroup>}
+        </select></label>
+      {gc && (
+        <details><summary>Pieces</summary>
+          {gear && <ul className="gear-lines">{gearSetLines({ slots: gear.slots }, gc).map((line) => <li key={line}>{line}</li>)}</ul>}
+          <div className="gear-slots">{GEAR_SLOTS.map((slot) => <GearSlotEditor key={slot} slot={slot} piece={gear?.slots[slot] ?? null} kit={kit} gc={gc} onChange={(p) => live.setPiece(slot, p)} />)}</div></details>
       )}
+    </section>
+  );
+}
+
+/** Under a pair's name: its lucky skill, and the button that opens its grid. */
+export function PairKit({ live, pairId, open, onOpen }: { live: LiveBuilds; pairId: string; /** Its grid is open. */ open: boolean; onOpen: () => void }) {
+  const p = live.pairs.find((x) => x.pairId === pairId);
+  if (!p || !live.kit) return null;
+  const setup = live.setupOf(pairId), { energy, limit } = gridState(p.pair, setup.gridCellIds, p.moveLevel);
+  return (
+    <div className="pair-kit">
+      <LuckySkillField kit={live.kit} pair={p.pair} value={setup.luckySkillId} onChange={(luckySkillId) => live.setPair(pairId, { ...setup, luckySkillId })} noneAllowed={false} />
+      <button type="button" className="ghost-button" aria-expanded={open} aria-controls="pair-grid" onClick={onOpen}>{open ? "Close grid" : setup.gridCellIds.length ? "Sync grid" : "No sync grid yet"}{!open && setup.gridCellIds.length > 0 && <small> {energy}/{limit}</small>}</button>
     </div>
+  );
+}
+
+/** A pair's sync grid, where it comes from, and other builds to take over. */
+export function PairGrid({ live, pairId, name, isAdmin, catalog, onOpenBuild, onClose }: Pick<BuildsContext, "isAdmin" | "catalog" | "onOpenBuild"> & { live: LiveBuilds; pairId: string; /** The rotation's. */ name: string; onClose: () => void }) {
+  const p = live.pairs.find((x) => x.pairId === pairId), { kit, access, simulations } = live;
+  const others = useMemo(() => (p ? rotationBuildsFor(pairId, simulations, p.pair.grid) : []), [pairId, simulations, p?.pair]);
+  // It opens below the moves, so bring it into view.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "start" }); }, []);
+  if (!p || !kit || !live.run) return null;
+  const { pair, label, moveLevel } = p, me = access.mySlug, stored = access.builds.filter((s) => s.pairId === pairId);
+  const setup = live.setupOf(pairId), plain = withoutFree(setup, pair.grid), twin = (b: Setup) => sameSetup(withoutFree(b, pair.grid), plain);
+  const known = stored.find((b) => b.memberSlug === null && twin(b)), gym = defaultBuildFor(access.builds, null, pairId), apart = gym ? cellsApart(withoutFree(gym, pair.grid), plain) : 0;
+  const origin = live.run.gymBuilds.includes(pairId) && sameSetup(setup, p.now) ? "The gym's default build, and changes with it"
+    : !plain.gridCellIds.length ? "No sync grid yet"
+    : known ? `Same as the gym build "${known.name}"` : `This rotation's own build${apart ? `, ${count(apart, "cell")} apart from the gym's default` : ""}`;
+  const choices = [
+    ...stored.map((b) => ({ id: b.id, group: b.memberSlug === null ? "Gym builds" : "Players' builds", text: b.memberSlug === null ? b.name : `${live.memberName(b.memberSlug)}: ${b.name}`, setup: b as Setup })),
+    ...others.map(({ rotations, build }) => ({ id: build.id, group: "Rotations", text: rotations.join(" · "), setup: build as Setup })),
+  ].filter((c) => c.setup.gridCellIds.length > 0 && !twin(c.setup));
+  const numbers = { ...NO_GEAR, ...p.gear }, worn = p.resolvedGear;
+  return (
+    <section id="pair-grid" ref={box} className="rotation-build" aria-label={`${label}'s sync grid`}>
+      <header>
+        <TeamPreview team={[pairId]} catalog={catalog} />
+        <div><h4>{label}</h4><p className="helper">{origin}. Changes here belong to this rotation only.</p></div>
+        <div className="button-row">
+          {onOpenBuild && !known && isAdmin && plain.gridCellIds.length > 0 && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: buildFromRotation(pairId, name, setup) })}>Save as gym build…</button>}
+          {onOpenBuild && me && plain.gridCellIds.length > 0 && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: buildFromRotation(pairId, name, setup, me) })}>Copy to my builds…</button>}
+          {onOpenBuild && <button className="ghost-button" type="button" onClick={() => onOpenBuild({ pairId, start: "list" })}>All builds</button>}
+          <button className="ghost-button" type="button" onClick={onClose}>Close grid</button>
+        </div>
+      </header>
+      <div className="rotation-kit">
+        {choices.length > 0 && (
+          <label className="field"><span>Take over a build</span>
+            <select value="" onChange={(e) => {
+              const from = choices.find((c) => c.id === e.target.value)?.setup;
+              if (from) live.setPair(pairId, { gridCellIds: pruneSelection(pair, from.gridCellIds, moveLevel).selection, luckySkillId: from.luckySkillId ?? setup.luckySkillId }, true);
+            }}>
+              <option value="">Grid and lucky skill from…</option>
+              {["Gym builds", "Players' builds", "Rotations"].map((g) => choices.some((c) => c.group === g) && <optgroup key={g} label={g}>{choices.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.text}</option>)}</optgroup>)}
+            </select></label>
+        )}
+        <p><small>Gets from the gear</small>{worn ? !worn.damageEffects.length && !worn.attack && !worn.specialAttack ? "Nothing for its damage" : resolvedGearText(worn, kit.engine.gearConditionText) : hasGear(numbers) ? gearText(numbers) : "Nothing"}</p>
+      </div>
+      <SyncGridEditor key={`${pairId}${live.turn}`} kit={kit} pair={pair} initialSelection={setup.gridCellIds} moveLevel={moveLevel}
+        linkBuild={{ level: 200, potential: 20, superawakening: 5, isEx: true, exRoleUnlocked: true, luckySkillId: setup.luckySkillId }} onChange={(gridCellIds) => live.setPair(pairId, { ...setup, gridCellIds })} />
+    </section>
   );
 }

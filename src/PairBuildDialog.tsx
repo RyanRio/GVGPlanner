@@ -1,5 +1,5 @@
 // The build window: one pair's saved builds and their editor (progress, lucky skill, gear numbers, sync grid), opened
-// over whatever needs a build (team cards, the team editor, damage check, simulator, Builds tab). Everyone sees every
+// over whatever needs a build (team cards, the team editor, damage check, rotation window, Builds tab). Everyone sees every
 // build; Discord-linked members edit their own and copy others'; admins edit any build and the gym's.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildProblems, buildSummary, copyBuild, defaultBuildFor, effectivePotential, gearText, hasGear, rosterProgress, startBuild, type BuildRequest, type MemberBuild } from "./lib/battle-builds";

@@ -40,10 +40,10 @@ import { PlayerTeams } from "./PlayerTeams";
 import { newTeam, TeamEditor } from "./TeamEditor";
 import { shortLabel } from "./lib/pair-label";
 import { TeamPreview } from "./TeamPreview";
-import { rotationsForLeader, usesTeam, type RotationPlace } from "./lib/rotation-list";
+import { rotationsForLeader, usesTeam } from "./lib/rotation-list";
 import { damageOf, maxKey, maxJobs, rankedRun, useMaxRuns } from "./lib/max-runs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import type { OpenedChain, OpenedRotation } from "./Simulator";
+import type { OpenRotation } from "./RotationWindow";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
 // The engine-backed views load on first open (BattlePlanner engine + data stay out of the main bundle).
@@ -52,7 +52,6 @@ const TeamPlayerGrid = lazy(() => import("./TeamPlayerGrid"));
 const BuildManager = lazy(() => import("./BuildManager"));
 const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Rotations = lazy(() => import("./Rotations"));
-const Simulator = lazy(() => import("./Simulator"));
 const GearManager = lazy(() => import("./GearManager"));
 
 type Step = "pairs" | "teams" | "fielding" | "player";
@@ -65,10 +64,10 @@ const teamSteps: StepGroup[] = [
 /** The "Builds & Damage" page: not tied to one leader's team library. */
 const toolSteps: StepGroup[] = [
   { label: "Test a team", steps: [["damage", "Damage check"], ["grid", "Team by player"]] },
-  { label: "Rotations", steps: [["rotations", "Rotations"], ["simulator", "Simulator"]] },
+  { label: "Rotations", steps: [["rotations", "Rotations"]] },
   { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
-const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", rotations: "Rotations", simulator: "Simulator", builds: "Pair builds", gear: "Gear" };
+const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", rotations: "Rotations", builds: "Pair builds", gear: "Gear" };
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 /** The tool looked at last, which stays open when another Gym Battle is picked. */
@@ -137,9 +136,8 @@ export function TeamsWorkbench({
   const [simulations, setSimulations] = useState<SavedSimulation[] | null>(null);
   /** null until read, and where the database has none. */
   const [rotationFolders, setRotationFolders] = useState<OwnFolder[] | null>(null);
-  /** The rotation to open in the Rotations tab, and the battle to open in the simulator. */
-  const [rotationPick, setRotationPick] = useState<RotationPlace | null>(null);
-  const [openedBattle, setOpenedBattle] = useState<OpenedRotation | OpenedChain | null>(null);
+  /** The rotation to open in the Rotations tab, or the team to start a new one with. */
+  const [rotationPick, setRotationPick] = useState<OpenRotation | null>(null);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot) ?? challenge.leaders[0];
@@ -390,7 +388,7 @@ export function TeamsWorkbench({
                       onDelete={() => { if (window.confirm(`Delete team "${team.name}"?`)) void deleteTeamTemplate(team.id).then(reload).catch((e) => setLoadError(e.message)); }}
                       onSaveEstimates={(estimates) => save({ ...team, estimates })}
                       onDamageCheck={() => { setDamageMemberId(null); setDamageTeamId(team.id); setStep("damage"); }}
-                      onSimulate={() => { setDamageTeamId(team.id); setStep("simulator"); }}
+                      onSimulate={() => { setRotationPick({ line: null, slot, teamId: team.id }); setStep("rotations"); }}
                       calculated={calculated.filter((c) => c.teamId === team.id && c.leaderSlot === slot)}
                       circuit={cardCircuit}
                       rotations={cardRotations.filter((e) => usesTeam(e, team)).map((e) => ({ id: e.runs[0]!.key, name: e.name, damage: damageOf(e, (r) => cardDamage.get(maxKey(e, r))), withSetup: e.runs.some((r) => { const run = cardDamage.get(maxKey(e, r)); return Boolean(run && "session" in run && rankedRun(run, r.tickets).setup === "counted"); }) }))}
@@ -430,17 +428,8 @@ export function TeamsWorkbench({
           {simulations === null ? <p className="empty-state">Loading rotations…</p> : (
             <Rotations challenge={challenge} exported={exported} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} slot={slot} templates={templates} typeCatalog={typeCatalog}
               simulations={simulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
-              onEdit={(battle) => { onSelectBattle(battle.origin.slot, battle.origin.circuit); setDamageTeamId(battle.origin.teamId); setOpenedBattle(battle); setStep("simulator"); }} />
+              windowSetup={{ cells, earlier, calculated, onEstimatesChanged: reloadCalculated, onBuildsChanged: reloadBuilds, onRosterChanged }} />
           )}
-        </Suspense>
-      )}
-
-      {step === "simulator" && (
-        <Suspense fallback={<p className="helper">Loading the simulator…</p>}>
-          <Simulator simulations={simulations ?? []} key={`${slot}-${damageTeamId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
-            members={everyone} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId}
-            isAdmin={isAdmin} isGuest={isGuest} guestId={guestId} onOpenBuild={openBuild} onEstimatesChanged={reloadCalculated}
-            opened={openedBattle} onOpened={() => setOpenedBattle(null)} onSaved={reloadSimulations} onRotations={(place) => { setRotationPick(place ?? null); setStep("rotations"); }} />
         </Suspense>
       )}
 
@@ -571,7 +560,7 @@ function TeamCard({
       )}
       <div className="button-row">
         {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onDamageCheck}>Damage check</button>}
-        {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onSimulate}>Simulate</button>}
+        {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onSimulate}>New rotation</button>}
         {canChange && <button className="ghost-button" type="button" onClick={onEdit}>Edit</button>}
         {canCopy && <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>}
         {isAdmin && <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Damage</button>}

@@ -1,5 +1,5 @@
 // A chain of attacks as one player would play it: the same moves with their own levels, builds and gear, each attack on what their
-// own one before left. For the simulator and the Rotations tab (ChainCheck.tsx), for members and guests alike.
+// own one before left. For the rotation window (ChainCheck.tsx), for members and guests alike.
 import type { ImportedMember, PairCatalog } from "../types";
 import type { ChainAttack, ChainField } from "./attack-chain";
 import { prepareTeam, startPreparedSimulation, type BattleKit } from "./battle-engine";

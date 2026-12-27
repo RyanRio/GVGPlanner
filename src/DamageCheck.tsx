@@ -140,7 +140,7 @@ export default function DamageCheck(props: TeamSetupProps & { cells: CellSummary
           {!developer && result.rows.some((r) => !r.exact) && <p className="helper">Some effects aren't counted, so real damage may differ.</p>}
           <div className="damage-compare">
             <RecordedVsCalculated tickets={tickets} recorded={recorded} calculated={calculated}
-              note={!developer ? undefined : "A run's damage is the sum of its moves. Plan the rotation in the Simulator tab; its total can be saved as the calculated estimate."} />
+              note={!developer ? undefined : "A run's damage is the sum of its moves. Plan the rotation in the Rotations tab; its total can be saved as the calculated estimate."} />
             {developer && <EngineNotes result={result} />}
           </div>
         </>

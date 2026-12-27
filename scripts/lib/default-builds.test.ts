@@ -68,6 +68,6 @@ test("grids are full, legal at every move level, and beat an empty one", { skip:
 });
 
 test("tool links", () => {
-  assert.equal(toolFromUrl("?plan=x&tool=simulator&rotation=1"), "simulator");
+  assert.equal(toolFromUrl("?plan=x&tool=simulator&rotation=1"), "rotations");
   assert.equal(toolFromUrl("?tool=other"), null);
 });

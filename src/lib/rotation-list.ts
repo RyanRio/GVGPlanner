@@ -68,9 +68,6 @@ export function teamHasPairs(team: Pick<TeamTemplate, "slots">, pairIds: readonl
 export { lineOf, rotationVersions, sharedOf };
 export const latestVersions = (saved: readonly SavedSimulation[]) => [...rotationVersions(saved).values()].map((versions) => versions[0]!);
 
-/** Where a rotation is in the list; `line` = the run to show. */
-export interface RotationPlace { line: string; slot: number }
-
 export function rotationsForLeader(challenge: GymChallenge, slot: number, templates: TeamTemplate[], saved: readonly SavedSimulation[]): RotationEntry[] {
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   if (!leader) return [];

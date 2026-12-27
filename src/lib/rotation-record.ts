@@ -1,4 +1,4 @@
-// A battle as a saved rotation (gym_battle_simulations): used by the simulator and by the rotation finder in the Rotations tab.
+// A battle as a saved rotation (gym_battle_simulations): used by the rotation window (rotation-work.ts) and the finder in the Rotations tab.
 import type { BattleSession } from "@battleplanner/engine";
 import { damageDealt, type BattleKit } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
@@ -58,13 +58,12 @@ export function rotationRecord({ challengeId, kit, session, origin, name, found,
 /** Marks a row that holds the steps and builds, but not the battle: the Rotations tab plays it. */
 const STEPS_ONLY = "steps only";
 /**
- * A rotation with other builds or gear as a saved one. It keeps every step as it was, also those these builds can't do or this circuit
+ * A rotation with steps that weren't played, or builds that follow the gym's, as a saved one. It keeps every step as it was, also those these builds can't do or this circuit
  * doesn't need, so nothing is lost by saving. `record` = the battle as it goes with the new builds.
  */
 export function rebuiltRecord(record: ReturnType<typeof rotationRecord>, recipe: RotationRecipe, { line = null, shared }: { line?: string | null; shared?: SharedRotation | null }): ReturnType<typeof rotationRecord> {
   const { shared: _shared, line: _line, ...rest } = recipe;
   const gvgplanner: RotationRecipe = { ...rest, line, ...(shared ? { shared } : {}) };
-  // The simulator needs the battles of a chain; a rotation of one attack is opened from its steps.
   return recipe.next?.length ? { ...record, reference: { ...(record.reference as object), gvgplanner } }
     : { ...record, dataVersion: STEPS_ONLY, reference: { schemaVersion: 2, app: "GVGPlanner", gvgplanner } };
 }
