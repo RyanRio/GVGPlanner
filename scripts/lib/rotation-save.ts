@@ -80,14 +80,17 @@ export function parseRotationFile(raw: unknown): RotationFile {
 
 type Session = Awaited<ReturnType<typeof openAttacks>>["attacks"][number]["session"];
 const same = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
+/** After the move that puts it up: no damage of that attack counts the weather (EnemySetupState.weatherOff). */
+const WEARS_OFF = /\blet the [^;()]+ wear off\b/i;
 /** "Red Original on left (9 SMUN; lucky: MP; note: slow)" without what's in the last brackets, unless they belong to a trainer move. */
 function readMove(text: string) {
   let move = text.trim(), lucky: string[] = [], note = "";
-  for (let end = move.match(/\s*\(([^()]*)\)$/); end && !/\bTM$/i.test(move.slice(0, end.index)); end = move.match(/\s*\(([^()]*)\)$/)) {
+  for (let end = move.match(/\s*\(([^()]*)\)$/); end && (WEARS_OFF.test(end[1]!) || !/\bTM$/i.test(move.slice(0, end.index))); end = move.match(/\s*\(([^()]*)\)$/)) {
     for (const part of end[1]!.split(";").map((p) => p.trim())) {
       const own = part.match(/^(lucky|note):\s*(.+)$/i);
       if (own?.[1]!.toLowerCase() === "lucky") lucky = [...lucky, own[2]!];
       else if (own) note = own[2]!;
+      else if (WEARS_OFF.test(part)) continue;
       // The copied text says how many Moves Up Next a hit uses. That is worked out again.
       else if (!/^\d+ (SMUN|PMUN|SyMUN)(, \d+ (SMUN|PMUN|SyMUN))*$/i.test(part)) throw new Error(`"${text}": can't read "(${part})". Use "lucky: ..." or "note: ...".`);
     }
@@ -148,7 +151,8 @@ export async function checkRotation(kit: BattleKit, file: RotationFile, sources:
   const recipes: RotationRecipe[] = [], lines: string[] = [], warnings: string[] = [], problems: string[] = [];
   let after: Session | null = null;
   for (const [i, attack] of file.attacks.entries()) {
-    const where = several ? `Attack ${i + 1}: ` : "", enemySetup: EnemySetupState = { ...attack.setup, ...(attack.cheer ? { cheer: true } : {}) };
+    const where = several ? `Attack ${i + 1}: ` : "", enemySetup: EnemySetupState = { ...attack.setup, ...(attack.cheer ? { cheer: true } : {}),
+      ...(attack.moves.some((m) => typeof m === "string" && WEARS_OFF.test(m)) ? { weatherOff: true as const } : {}) };
     for (const b of attack.team) if (!catalog.byId.has(b.pairId)) throw new Error(`${where}no pair with the id ${b.pairId}.`);
     const open = async (steps: RotationStep[]) => {
       const recipe: NextAttack = { steps, builds: attack.team, enemySetup, tickets: attack.tickets, teamId: null };

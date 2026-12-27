@@ -41,6 +41,7 @@ and `npm.cmd run battle:data`.
   ("Red The Original Thunder"), and " on left" or " on right" aims at a side. A list can also hold steps with the engine's `actorId` and
   `actionId`, as the rotation search gives them, with their `selected` effects.
 - After a move, in brackets: `(lucky: MP)` counts on an effect that only happens by chance, by a part of its text, and `(note: slow)` keeps a note.
+  `(let the sun wear off)` marks weather that is only there to end the boss's own: no damage of that attack counts it.
 - With several attacks each needs a `name`, and each starts from what the ones before it leave. The attacks don't show in the list on their own.
 - With one attack, `setup` can say what the enemies have beforehand (`EnemySetupState` in `src/lib/battle-engine-bridge.ts`).
 

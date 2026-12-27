@@ -86,6 +86,10 @@ declare module "@battleplanner/engine" {
   export interface SessionBattle {
     actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
+    /** The weather is only there to wear off: no damage counts it. */
+    weatherWearsOff?: true;
+    /** Every field in the order it was put up. */
+    fieldApplications?: Array<{ pairId: string; kind: string; id: string }>;
     /** Enemies that haven't fainted. */
     opponentsOnField?: number;
     /** Physical/Special Break by enemy id. The engine has no enemy moves, so a Break never ends in it. */
@@ -124,7 +128,7 @@ declare module "@battleplanner/engine" {
   export interface BattleReference { schemaVersion: 1 | 2; app: string; builds: Array<{ pairId: string; pairName: string }>; totals: { calculatedDamage: number; observedDamage: number | null; elapsedSeconds: number }; turns: unknown[]; [key: string]: unknown }
   export interface SessionSetup {
     builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
-    syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[];
+    syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[]; weatherWearsOff?: boolean;
   }
   export function startSession(setup: SessionSetup): BattleSession;
   /** Whether the pair has the move at this point: some moves need a form, or appear after the move they replace. */

@@ -178,6 +178,8 @@ export interface EnemySetupState {
   parameter?: string;
   /** The Move Breaks this attack has on the enemies have run out when it ends, so the next one starts without them. */
   breakOver?: true;
+  /** A pair's weather is only there to end the boss's endless one and wear off itself (Sunny Day over an endless sun), so no damage counts the weather. */
+  weatherOff?: true;
 }
 
 /** What an enemy can still have from an earlier run, as BattlePlanner names it. It keeps only one status condition at a time. */

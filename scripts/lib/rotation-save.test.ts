@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
-import type { RotationStep } from "../../src/lib/rotation-replay";
+import { attackRun } from "../../src/lib/play-chain";
+import { fieldEffects } from "../../src/lib/rotation-rows";
+import { readRotationStart, rotationSteps, type RotationStep } from "../../src/lib/rotation-replay";
+import { rotationText } from "../../src/lib/rotation-text";
+import { openAttacks } from "../../src/lib/rotation-work";
 import { pickChallenge } from "./agent-ops";
 import { skip, testKit } from "./engine-test-kit";
 import { attemptsFor, checkRotation, folderKey, insertSql, parseRotationFile, plainSources, splitMoves } from "./rotation-save";
@@ -79,6 +83,29 @@ test("several attacks go on from each other, and one that isn't needed is said",
   assert.deepEqual(attempts.map((a) => a.play), [{ rotation: "saved:a", version: "a", cheer: false, part: true }, { rotation: "saved:b", version: "b", cheer: true, part: true }]);
   assert.equal(folderKey(["a", "b"], "c"), "chain:c");
   assert.equal(folderKey(["a"], null), "saved:a");
+});
+
+test("weather that has to wear off doesn't count for damage, and the text says so", { skip }, async () => {
+  const sunny = exportedWith(1e8);
+  for (const b of sunny.battles) for (const u of b.units) u.passives.push("Debut: Continuous Sun", "Sunscreen 5");
+  const rock = ["002|0095|2", "237|0058", "258|0500"].map((pairId) => ({ pairId, moveLevel: 5 }));
+  const played = async (moves: string) => {
+    const { recipes: [recipe], problems } = await checkRotation(kit!, parseRotationFile(file({ attacks: [attack({ team: rock, moves })] })), plainSources(kit!, sunny));
+    assert.deepEqual(problems, []);
+    const saved = readRotationStart({ gvgplanner: { enemySetup: recipe!.enemySetup } })!.enemySetup;
+    const { kit: engine, attacks: [open] } = await openAttacks([attackRun({ recipe: { ...recipe!, tickets: 1, teamId: null, enemySetup: saved }, shared: null, team: null }, 6)],
+      { battles: sunny.battles, slot: 1, circuit: 6, ticketTable: sunny.tickets, leaderType: "Rock", cheer: false, ...plainSources(kit!, sunny) }, kit!);
+    const { session } = open!, steps = rotationSteps(session);
+    return { setup: saved.weatherOff, damage: session.history.at(-1)!.calculatedDamage, weather: fieldEffects(session.battle).filter((e) => e.key.startsWith("weather")).map((e) => e.label),
+      text: rotationText({ kit: engine, session, played: steps, rows: null }, (id) => ({ "258|0500": "Paxton", "002|0095|2": "Arc Suit Brock" })[id] ?? "Perrin") };
+  };
+  const counts = await played("Paxton Sunny, Arc Suit Brock Almighty Rock"), off = await played("Paxton Sunny (let the sun wear off), Arc Suit Brock Almighty Rock");
+  assert.deepEqual([counts.setup, off.setup], [undefined, true]);
+  // Sunscreen 5 halves attacks in the sun, which the team also gets something out of.
+  assert.ok(off.damage > 1.5 * counts.damage, `${off.damage} vs ${counts.damage}`);
+  assert.deepEqual([counts.weather, off.weather], [["sun"], ["sun (wears off)"]]);
+  assert.match(off.text, /^Paxton Sunny \(let the sun wear off\), Arc Suit Brock/);
+  assert.equal(counts.text, off.text.replace(" (let the sun wear off)", ""));
 });
 
 test("the SQL quotes names and refuses ids that aren't any", { skip }, async () => {

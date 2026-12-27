@@ -321,7 +321,7 @@ export function readRotationStart(reference: unknown): RotationStart | null {
   const other = Object.entries((e.otherRebuffs ?? {}) as Record<string, unknown>).filter(([type, r]) => /^\d+$/.test(type) && [1, 2, 3].includes(r as number)) as [string, number][];
   const conditions = readConditions(e.conditions), breaks = readBreaks(e.breaks), parameter = readParameter(e.parameter);
   return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true, ...(e.cheer === true ? { cheer: true } : {}),
-    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(parameter ? { parameter } : {}), ...(e.breakOver === true ? { breakOver: true as const } : {}) } };
+    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(parameter ? { parameter } : {}), ...(e.breakOver === true ? { breakOver: true as const } : {}), ...(e.weatherOff === true ? { weatherOff: true as const } : {}) } };
 }
 
 /**

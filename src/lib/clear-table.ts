@@ -84,8 +84,8 @@ export function openPool(kit: BattleKit, pool: ClearPool): OpenPool {
       const slot = await maxSlot(kit, id, labels[i]!, pool.access, level < 5 && own ? { ...own, moveLevel: 5 } : own);
       return level < 5 ? { ...slot, roster: atLevel(null, id, level) as ImportedPair } : slot;
     }));
-    const prepared = await prepareTeam(slots, undefined, kit), { breakOver } = recipe.enemySetup, { parameter } = pool.settings;
-    const setup: EnemySetupState = { ...(breakOver ? { breakOver } : {}), ...(parameter ? { parameter } : {}) };
+    const prepared = await prepareTeam(slots, undefined, kit), { breakOver, weatherOff } = recipe.enemySetup, { parameter } = pool.settings;
+    const setup: EnemySetupState = { ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}), ...(parameter ? { parameter } : {}) };
     const { session } = startPreparedSimulation(prepared, { ...field, opponentCount: field.side ? 3 : 1, tickets, setup });
     // A team of three types without a saved type gets gear for the type the rotation attacks with.
     const typeOf = (id: string) => gearTypeId(pairs.get(id)?.type), slotsOf = { slots: pairIds.map((pairId) => ({ pairId })) }, own = team ?? slotsOf;
