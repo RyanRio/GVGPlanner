@@ -38,7 +38,8 @@ import { createBuildFlow } from "./builds.mjs";
 import { createJobsFlow, jobButtons, JOBS_PREFIX, jobsButton, teamNoteFor } from "./jobs.mjs";
 import { hpPercents, jobState, rotationNames, whatToDo } from "./battle-state.mjs";
 import { card, COLORS, planMessages, textCard } from "./embeds.mjs";
-import { applyDetails, detailsModal, fixModal, readHpModal, removeCard, REPORT_ACTIONS, reportCard, RUN_PREFIX, runCard, runsCard } from "./run-cards.mjs";
+import { applyDetails, detailsModal, fixModal, movesModal, readHpModal, removeCard, REPORT_ACTIONS, reportCard, RUN_PREFIX, runCard, runsCard, teamCard } from "./run-cards.mjs";
+import { askTeam, loadRunTeams, NO_TEAM, OTHER_TEAM, readTeam, readTeamModal, rotationsAgainst, teamModal, teamOf, teamOptions } from "./run-team.mjs";
 import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
@@ -324,6 +325,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       extraction, options, source: imageUrl ? "screenshot" : "quick", screenshotPath,
     });
     draft.messageUrl = messageUrl;
+    // The report saves without any of it.
+    if (!draft.skipped && backend.rosters) askTeam(draft, await loadRunTeams(backend, context.challenge.id), context, workspace);
     if (draft.cheerMemberId && backend.cheerPairs)
       setCheerPairs(draft, await backend.cheerPairs(actorArguments(interaction), draft.cheerMemberId).catch(() => []));
     if (options.compare) {
@@ -365,6 +368,15 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       await interaction.showModal(fixModal(context, find(context)));
       return;
     }
+    if (action === "moves") {
+      const context = await backend.context(actor, { timeoutMs: 2300 });
+      await interaction.showModal(movesModal(context, find(context)));
+      return;
+    }
+    if (action === "teamset" && interaction.values?.[0] === OTHER_TEAM) {
+      await interaction.showModal(teamModal(`${RUN_PREFIX}teamtyped:${reportId}:${revision}`, null, []));
+      return;
+    }
     if (action === "share") {
       await interaction.deferReply();
       const context = await backend.context(actor);
@@ -381,7 +393,17 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       return withReport(context, saved.id, next, saved.report);
     };
     if (action === "open") await interaction.editReply(reportCard(context, r.id));
-    else if (action === "remove") await interaction.editReply(removeCard(context, r));
+    else if (action === "team") {
+      const known = await loadRunTeams(backend, context.challenge.id), weakness = context.challenge.leaders?.find((l) => l.slot === r.leader_slot)?.weakness ?? "";
+      const options = teamOptions({ ...known, rotations: rotationsAgainst(known.rotations, r.leader_slot, weakness) }, { workspace: mapWorkspace(context.workspace), memberId: r.memberId, slot: r.leader_slot, weakness, purpose: r.purpose });
+      await interaction.editReply(teamCard(context, r, options, known.catalog));
+    } else if (action === "teamset" || action === "teamtyped") {
+      const team = action === "teamtyped" ? readTeamModal(interaction.fields, await backend.pairCatalog()) : readTeam(interaction.values?.[0]);
+      await interaction.editReply(reportCard(await change({ revision: Number(revision), team }), r.id, { notice: "✅ Team saved. The run counts for it now." }));
+    } else if (action === "moved") {
+      const rotationText = interaction.fields.getTextInputValue("moves").trim().slice(0, 500) || null;
+      await interaction.editReply(reportCard(await change({ revision: Number(revision), rotationText }), r.id, { notice: rotationText ? "✅ Moves saved. An officer can turn them into a rotation on the site." : "Moves removed." }));
+    } else if (action === "remove") await interaction.editReply(removeCard(context, r));
     else if (action === "removeok") await interaction.editReply(reportCard(await change({ revision: r.revision, status: "void" }), r.id, { notice: "Removed. It no longer counts." }));
     else {
       const typed = readHpModal(interaction.fields), stats = context.challenge.roundStats ?? [], was = hpPercents(r.hp, stats, r.circuit), exact = hpFromPercent(typed.percent, unitMaxHp(stats, r.circuit));
@@ -393,9 +415,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   }
   /** The context with a report as it was just saved, so its card needn't ask again. */
   function withReport(context, id, revision, report) {
-    const old = (context.workspace.reports ?? []).filter((r) => r.id !== id);
+    const old = (context.workspace.reports ?? []).filter((r) => r.id !== id), before = (context.workspace.reports ?? []).find((r) => r.id === id);
     const saved = { id, revision, attempt_id: report.attemptId, member_slug: report.memberId, leader_slot: report.leaderSlot, circuit: report.circuit, purpose: report.purpose, tickets: report.tickets, event_day: report.day,
-      team: report.team, status: report.status, cleared: report.cleared, hp: report.hp, notes: report.notes, updated_at: new Date().toISOString() };
+      team: report.team, status: report.status, cleared: report.cleared, hp: report.hp, notes: report.notes, rotation_text: report.rotationText === undefined ? before?.rotation_text ?? null : report.rotationText, updated_at: new Date().toISOString() };
     return { ...context, workspace: { ...context.workspace, reports: [...old, saved] } };
   }
 
@@ -421,6 +443,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       await interaction.update({ content: "Cancelled. Nothing was saved.", embeds: [], components: [] });
       return;
     }
+    if (action === "ownteam" && interaction.values?.[0] === OTHER_TEAM) {
+      await interaction.showModal(teamModal(`${RUN_PREFIX}ownteamtyped:${token}`, teamOf(draft), draft.known?.catalog ?? []));
+      return;
+    }
     const context = await backend.context(actor, action === "details" ? { timeoutMs: 2300 } : undefined);
     if (action === "details") {
       await interaction.showModal(detailsModal(draft, mapWorkspace(context.workspace)));
@@ -429,6 +455,20 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     if (action === "attempt") {
       const value = interaction.values?.[0];
       draft.attemptId = value === "unplanned" ? null : value;
+      await interaction.update(runCard(draft, context));
+      return;
+    }
+    if (action === "ownteam" || action === "ownteamtyped") {
+      let problem = "";
+      // The card stays when a name doesn't fit, so nothing has to be reported again.
+      try { draft.team = action === "ownteam" ? readTeam(interaction.values?.[0]) : readTeamModal(interaction.fields, draft.known?.catalog ?? []); draft.rotationId = null; } catch (error) { problem = error.message; }
+      const next = runCard(draft, context);
+      await interaction.update(problem ? { ...next, content: `⚠ ${truncate(problem, 1500)}\n${next.content}` } : next);
+      return;
+    }
+    if (action === "ownrotation") {
+      const value = interaction.values?.[0];
+      draft.rotationId = value === NO_TEAM ? null : value;
       await interaction.update(runCard(draft, context));
       return;
     }
