@@ -25,41 +25,52 @@ export function shortMove(name: string, moves: readonly string[]): string {
   return own.slice(0, count).join(" ").replace(/(?<=[\p{L}\d])[!?,.…]+$/u, "");
 }
 
+type NamedSession = Pick<MaxRun["session"], "builds" | "actions">;
+/** How a rotation's text calls a pair, and a move of it: "Red Original", "Hilbert TM (Path on Red)", "Blue sync". */
+export function moveNames(session: NamedSession, nameOf: (pairId: string) => string) {
+  const pairs = session.builds.map((b) => b.pair);
+  const trainers = shortNames(pairs.map((p) => nameOf(p.trackerPairId)));
+  const name = (id: string) => trainers[pairs.findIndex((p) => p.id === id)] ?? "";
+  const move = (step: { actorId: string; actionId: string; label: string }) => {
+    const own = session.actions.filter((a) => a.actorPairId === step.actorId), action = own.find((a) => a.id === step.actionId);
+    const sync = action?.kind === "sync", trainer = action?.kind === "trainer-move";
+    const plain = (label: string) => label.replace(/ → .*$/, "");
+    // Told apart from the pair's other moves of its kind; a trainer move only needs a name when the pair has several.
+    const names = [...new Set(own.filter((a) => a.kind === action?.kind).map((a) => plain(a.label)))];
+    const short = shortMove(plain(step.label), names);
+    const ally = pairs.find((p) => p.id === step.actionId.split("@")[1])?.id;
+    const on = ally ? ` on ${ally === step.actorId ? "self" : name(ally)}` : "";
+    const what = sync ? "sync" : !trainer ? `${short}${on}` : names.length > 1 ? `TM (${short}${on})` : `TM${on}`;
+    return { sync, text: `${name(step.actorId)} ${what}`, /** With the move's whole name. */ long: `${name(step.actorId)} ${plain(step.label)}${on}` };
+  };
+  return { name, move };
+}
+
 /**
  * `nameOf` gives the trainer of a SyncPairsTracker id. The order is played once more against enemies without a known HP: in an early
  * circuit they fall before its end, and the text is of the whole rotation, whichever circuit is looked at.
  */
 export function rotationText(run: Pick<MaxRun, "kit" | "session" | "played" | "rows">, nameOf: (pairId: string) => string): string {
-  const pairs = run.session.builds.map((b) => b.pair);
-  const trainers = shortNames(pairs.map((p) => nameOf(p.trackerPairId)));
-  const name = (id: string) => trainers[pairs.findIndex((p) => p.id === id)] ?? "";
   const first = rewindSession(run.session);
   const endless = <E extends object>(enemies: readonly E[]) => enemies.map((e) => ({ ...e, maxHp: undefined }));
   const start = { ...first, enemies: endless(first.enemies), initialEnemies: endless(first.initialEnemies) };
   const { session, steps } = replayRotation(run.kit.engine, start, run.played, { delaySync: true });
   const { rows } = timelineOf(session, run.played.map((s, i) => ({ kind: s.kind, turn: steps[i]!.turn, damage: 0 })), run.rows);
+  const names = moveNames(session, nameOf);
   let text = "";
   for (const row of rows) {
     let fresh = true;
     for (const { index, turn } of row.steps) {
       const step = run.played[index]!;
       if (step.kind !== "action") continue;
-      const own = session.actions.filter((a) => a.actorPairId === step.actorId), action = own.find((a) => a.id === step.actionId);
-      const sync = action?.kind === "sync", trainer = action?.kind === "trainer-move";
-      const plain = (label: string) => label.replace(/ → .*$/, "");
-      // Told apart from the pair's other moves of its kind; a trainer move only needs a name when the pair has several.
-      const names = [...new Set(own.filter((a) => a.kind === action?.kind).map((a) => plain(a.label)))];
-      const move = shortMove(plain(step.label), names);
-      const ally = pairs.find((p) => p.id === step.actionId.split("@")[1])?.id;
-      const on = ally ? ` on ${ally === step.actorId ? "self" : name(ally)}` : "";
+      const { sync, text: move } = names.move(step);
       const [aimed] = turn?.perEnemy ?? [];
       // Moves aim at the center unless said otherwise.
       const side = turn?.perEnemy.length === 1 && aimed!.targetId !== session.enemies[0]!.id ? session.enemies.find((e) => e.id === aimed!.targetId)?.label.toLowerCase() : "";
       const used = turn ? spentEffects(turn).flatMap((e) => (BOOSTS[e.key] ? [`${e.value} ${BOOSTS[e.key]}`] : [])) : [];
       const notes = turn ? used : ["not possible with this build"];
       if (text) text += sync ? "\n\n" : fresh ? "\n" : ", ";
-      const what = sync ? "sync" : !trainer ? `${move}${on}` : names.length > 1 ? `TM (${move}${on})` : `TM${on}`;
-      text += `${name(step.actorId)} ${what}${side ? ` on ${side}` : ""}${notes.length ? ` (${notes.join(", ")})` : ""}`;
+      text += `${move}${side ? ` on ${side}` : ""}${notes.length ? ` (${notes.join(", ")})` : ""}`;
       fresh = false;
     }
   }

@@ -267,6 +267,14 @@ export function resolveLeader(challenge: GymChallenge, ref: number | string): nu
   throw new Error(`Leader "${ref}" ${hits.length ? "is ambiguous" : "not found"}. Leaders: ${challenge.leaders.map((l) => `${l.slotNumber} ${l.leaderName} (${l.weaknessType})`).join(", ")}`);
 }
 
+/** A Gym Battle by its id, or by a part of its name that only one has ("No. 6"). */
+export function pickChallenge<T extends Pick<GymChallenge, "id" | "name">>(challenges: readonly T[], ref: string): T {
+  const want = ref.trim().toLowerCase(), exact = challenges.filter((c) => c.id === ref || c.name.toLowerCase() === want);
+  const hits = exact.length ? exact : challenges.filter((c) => c.name.toLowerCase().includes(want));
+  if (hits.length === 1) return hits[0]!;
+  throw new Error(`Gym Battle "${ref}" ${hits.length ? "is ambiguous" : "not found"}. There are: ${challenges.map((c) => c.name).join(", ")}`);
+}
+
 /** Apply one op; returns the new plan and human notes (skips etc.). */
 export function applyOp(ctx: Ctx, plan: BattlePlan, reports: BattleReport[], op: PlanOp): { plan: BattlePlan; notes: string[] } {
   const slot = resolveLeader(ctx.challenge, op.leader);

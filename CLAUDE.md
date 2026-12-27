@@ -16,6 +16,7 @@
 
 ## Agent CLI
 - `npm.cmd run agent -- help`: read/write the current challenge's Battle Plan and team library on local Supabase (signs in as the local admin). Writes print a diff and save only with `--apply`. Add `--remote` to target the hosted project (signs in as `RAMPARDOS_REPORTING_PROFILE_ID` using `bot/.env`; never print those values). Pure logic lives in `scripts/lib/agent-ops.ts`.
+- Save rotations and 1-2s only with `rotation-save` (`docs/SAVE-ROTATIONS.md`), never with hand-written rows. In a cloud session use its `--battles` and `--sql`.
 
 ## Verification
 - `npm.cmd run test:battle-plan`, `test:type-catalog`, `test:challenge-form`, `test:gvg-datamine`, `test:agent`, `test:teams`, `test:clear-check`, `test:suggestions`, `test:roles`, `test:player-teams`, `test:leftover`, `test:schedule`, `test:discord-post`, `test:availability`, `test:gym-gear`, `test:clear-records`, `test:player-videos`, `test:ideal-damage`, `test:rotations`; `npm --prefix bot test`.
