@@ -21,7 +21,8 @@ test("texts: rebuffs and Supereffective ↑ Next", () => {
 const pair = { id: "x", trackerPairId: "1|1", displayName: "A & B", moves: [{ id: "m", category: "Status", basePower: 0, group: "Regular" }], syncMove: { id: "s", category: "Special", basePower: 200 } };
 test("limits and missing attacks are refused before any damage is worked out", () => {
   assert.throws(() => idealDamage({ pairs: [] }, pair, { setup: { syncBuffs: 99 } }), /syncBuffs must be from 0 to 30/);
-  assert.throws(() => idealDamage({ pairs: [] }, pair, { setup: { attack: "move" } }), /no attack move/);
+  const engine = { pairMoves: ({ moves }) => moves.map((move) => ({ move })), isSyncMove: () => false };
+  assert.throws(() => idealDamage({ pairs: [], engine }, pair, { setup: { attack: "move" } }), /no attack move/);
   assert.equal(attacksOf(pair, "sync").length, 1);
 });
 test("moves: which side of the own sync they can be used on", () => {

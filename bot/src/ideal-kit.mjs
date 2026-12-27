@@ -8,12 +8,12 @@ export async function loadKit(root) {
   let engine;
   try {
     loadTypeScript(root);
-    const files = ["scenario", "optimize-grid", "action-damage", "forms", "multistrike", "resolve-passives"];
+    const files = ["scenario", "optimize-grid", "action-damage", "forms", "multistrike", "resolve-passives", "pair-moves", "move-uses"];
     engine = Object.assign({}, ...(await Promise.all(files.map((f) => import(pathToFileURL(join(root, "src", "engine", `${f}.ts`)).href)))));
   } catch (error) {
     throw new Error(`This Node (${process.version}) can't load BattlePlanner's TypeScript; run the bot on Node 23.6 or newer. (${error?.code ?? error?.message ?? "import failed"})`);
   }
-  if (!engine.optimizeGridForScore || !engine.circleMultiplier) throw new Error("The BattlePlanner checkout on the bot host is too old (git submodule update --init vendor/battleplanner).");
+  if (!engine.optimizeGridForScore || !engine.circleMultiplier || !engine.usesAroundSync) throw new Error("The BattlePlanner checkout on the bot host is too old (git submodule update --init vendor/battleplanner).");
   const json = async (name) => JSON.parse(await readFile(join(root, "data", "normalized", name), "utf8"));
   const [{ pairs }, catalog] = await Promise.all([json("structured-pairs.json"), json("mechanics-catalog.json")]);
   return {
