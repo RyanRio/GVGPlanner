@@ -7,7 +7,7 @@ import type { ChainField } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { clearPlayers } from "../../src/lib/clear-table-runs";
 import { atLevel } from "../../src/lib/rotation-compare";
-import { circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
+import { battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
 import type { MemberBuild } from "../../src/lib/battle-builds";
 import { maxSlot } from "../../src/lib/max-rotation";
 import { findSteps } from "../../src/lib/rotation-finder";
@@ -96,4 +96,18 @@ test("a member's own levels and builds count, and only teams they have", { skip 
   assert.deepEqual(await clearRow(kit!, openPool(kit!, withGym, bare), fieldWith(2.4e6), { brief: true }), low);
   // Nobody's team: nothing is tried.
   assert.deepEqual(await rowOfPlayer({ id: "none", pairs: members[2]!.pairs, builds: [] }), { tickets: null, tried: 0, ways: [] });
+});
+
+test("reported damage counts only for the member who did it, on the same battle, as early in it", { skip }, async () => {
+  const field = fieldWith(3e6), battle = battleKey(field.battle as unknown as ExportBattle), member = { id: "m", pairs: [], builds: [] };
+  const run = (key: string, reported: Partial<NonNullable<PoolAttack["reported"]>>): PoolAttack => ({ ...attacks[0]!, key, pairIds: ["x", "y", key], reported: { memberId: "m", battle, first: true, damage: { center: 2e6, side: 8e5 }, ...reported } });
+  const pool = (list: PoolAttack[]) => openPool(kit!, { ...poolWith(), attacks: list }, member), row = (list: PoolAttack[]) => clearRow(kit!, pool(list), field, { brief: true });
+  // Two different ones, the second only after another: 2M + 2M and 0.8M + 0.8M are enough for 3M and 1.5M.
+  const found = await row([run("a", {}), run("b", { first: false })]);
+  assert.deepEqual([found.tickets, found.ways[0]!.attacks], [2, [0, 1]]);
+  for (const list of [[run("a", {})], [run("b", { first: false })], [run("a", { battle: "other" }), run("b", { first: false })], [run("a", { memberId: "z" }), run("b", { first: false })]]) assert.equal((await row(list)).tickets, null);
+  // The moves of a rotation go on from what the reported attack left.
+  const all = { id: "m", pairs: IDS.map((id) => atLevel(null, id, 5) as ImportedPair), builds: [] }, alone = await clearRow(kit!, openPool(kit!, poolWith(), all), field, { brief: true });
+  const both = await clearRow(kit!, openPool(kit!, { ...poolWith(), attacks: [...attacks, run("c", { damage: { center: 2_900_000, side: 1_450_000 } })] }, all), field);
+  assert.ok(both.tickets !== null && both.tickets <= (alone.tickets ?? 99) && both.tickets <= 2, `${both.tickets}`);
 });

@@ -15,6 +15,8 @@ export interface AttemptPlay {
   own?: NextAttack;
   /** Nobody plays it through: only what it leaves. */
   ends?: ChainEnds;
+  /** `ends` holds what was reported for its team, until a rotation for that team is saved (`withSavedMoves`). */
+  reported?: true;
   /** What the enemies already have when it starts, on top of what is known, such as after a reported attack that nobody planned. */
   before?: ChainEnds;
   /** Left out: as the rotation has it. */
@@ -31,7 +33,7 @@ export function readPlay(raw: unknown): AttemptPlay | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const p = raw as Record<string, unknown>, ends = readEnds(p.ends), before = readEnds(p.before), own = readAttack(p.own), text = (v: unknown) => (typeof v === "string" && v ? v : null);
   const cheer = typeof p.cheer === "boolean" ? { cheer: p.cheer } : {}, rotation = text(p.rotation), version = text(p.version);
-  if (ends) return { ends };
+  if (ends) return { ends, ...(p.reported === true ? { reported: true as const } : {}) };
   return rotation || own ? { ...(rotation ? { rotation } : {}), ...(rotation && version ? { version } : {}), ...(own ? { own } : {}), ...(before ? { before } : {}), ...cheer, ...(rotation && p.part === true ? { part: true as const } : {}) } : undefined;
 }
 
@@ -58,6 +60,11 @@ export function changedAttempt(attempt: BattleAttempt, patch: Partial<BattleAtte
 export const withRotation = (attempt: BattleAttempt, option: RotationOption): BattleAttempt => ({
   ...attempt, tickets: option.tickets, team: [...option.pairIds], play: { rotation: option.key, version: option.run.saved.id, ...(attempt.play?.before ? { before: attempt.play.before } : {}), ...(attempt.play?.cheer ? { cheer: true } : {}) },
 });
+/** Attacks that only have their reported damage, with the rotation that was saved for their team since. The same list when there is none. */
+export function withSavedMoves(attempts: BattleAttempt[], options: readonly RotationOption[]): BattleAttempt[] {
+  const next = attempts.map((a) => { const option = a.play?.reported ? options.find((o) => o.tickets === a.tickets && samePairs(o.pairIds, a.team)) : null; return option ? withRotation(a, option) : a; });
+  return next.some((a, i) => a !== attempts[i]) ? next : attempts;
+}
 /** An attack without moves yet, with the gym's builds. */
 export const emptyAttack = (pairIds: readonly string[], tickets: number, teamId: string | null): NextAttack => ({
   steps: [], builds: pairIds.map((pairId) => ({ pairId, moveLevel: 5, gridCellIds: [], luckySkillId: null })), enemySetup: {}, tickets: tickets as NextAttack["tickets"], teamId,

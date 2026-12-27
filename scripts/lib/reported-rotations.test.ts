@@ -2,12 +2,12 @@
 //   npm.cmd run test:reported-rotations
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RotationOption } from "../../src/lib/attempt-play";
 import { emptyBattlePlan, type BattleAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import type { ChainAnswer } from "../../src/lib/chain-results";
 import { summarizeChallenge } from "../../src/lib/damage-log";
 import type { ChainSources } from "../../src/lib/play-chain";
-import { expectedJobs, jobKey, markOf, otherCauses, playedAttempts, reportedAttacks, reportedRotations, startJobs, verdictOf } from "../../src/lib/reported-rotations";
+import { withSavedMoves, type RotationOption } from "../../src/lib/attempt-play";
+import { averageDamage, expectedJobs, jobKey, markOf, otherCauses, playedAttempts, playedRotation, realClears, reportedAttacks, reportedDamage, reportedRotations, startJobs, verdictOf } from "../../src/lib/reported-rotations";
 
 const TEAM = ["a", "b", "c"], OTHER = ["a", "b", "d"];
 const challenge = { roundStats: [{ roundNumber: 1, points: 0, middleHp: 100_000_000, sideHp: 50_000_000 }] };
@@ -75,4 +75,32 @@ test("other causes come first: a missing report, another team, a cheer nobody me
   const causes = otherCauses(run!, false);
   assert.ok(causes[0]!.includes("missing report") && causes[1]!.includes("Another team") && causes[2]!.includes("cheer") && causes[3]!.includes("setup run"));
   assert.ok(!otherCauses(run!, true)[0]!.includes("missing report"));
+});
+
+const HP = (center: number, left: number, right = left) => ({ center: center * 1e6, left: left * 1e6, right: right * 1e6 });
+test("real clears: attacks in order with who played them, none with a report that may be wrong", () => {
+  const one = report({ memberId: "x", hp: HP(40, 20) }), two = report({ memberId: "y", tickets: 2, cleared: true, hp: HP(0, 0) });
+  assert.deepEqual(realClears(summarizeChallenge(challenge, plan(), [one, two])), [{ slot: 1, circuit: 1, tickets: 3, pattern: "1-2", memberIds: ["x", "y"] }]);
+  assert.deepEqual(realClears(summarizeChallenge(challenge, plan(), [{ ...one, uncertain: true }, two])), []);
+  assert.deepEqual(realClears(summarizeChallenge(challenge, plan(), [one])), []);
+});
+
+test("reported damage is a member's own, by what came before it, and only without a rotation", () => {
+  const list = [report({ hp: HP(80, 50) }), report({ circuit: 2, hp: HP(60, 40, 44) }), report({ circuit: 2, team: OTHER, hp: HP(30, 40, 44) })];
+  const two = { roundStats: [1, 2].map((roundNumber) => ({ ...challenge.roundStats[0]!, roundNumber })) };
+  const of = (options: RotationOption[]) => reportedDamage(reportedAttacks(summarizeChallenge(two, plan(), list), plan(), () => options), () => "same");
+  assert.deepEqual(of([]).map((r) => [r.pairIds, r.first, r.runs, r.damage]), [[TEAM, true, 2, { center: 30e6, side: 4e6 }], [OTHER, false, 1, { center: 30e6, side: 0 }]]);
+  assert.deepEqual(of([option("one")]).map((r) => r.pairIds), [OTHER]);
+  // An enemy that was down before says nothing.
+  const cell = summarizeChallenge(challenge, plan(), [report({ hp: HP(50, 0, 50) }), report({ hp: HP(20, 0, 30) })])[0]!;
+  assert.deepEqual(averageDamage([cell.entries[1]!]), { center: 30e6, side: 20e6 });
+});
+
+test("a cleared battle becomes a rotation: moves where they are known, reported damage until they are", () => {
+  const one = report({ hp: HP(40, 20) }), two = report({ team: OTHER, tickets: 2, cleared: true, hp: HP(0, 0), rotationText: "Sync first" });
+  const [cell] = summarizeChallenge(challenge, plan(), [one, two]), known = option("one"), attempts = playedRotation(cell!, [], [known]);
+  assert.deepEqual(attempts.map((a) => [a.tickets, a.memberId, a.play?.rotation ?? null, a.play?.ends?.damage ?? null, a.play?.reported ?? false, a.notes]), [[1, "", "one", null, false, ""], [2, "", null, { center: 40e6, side: 20e6 }, true, "Sync first"]]);
+  assert.equal(withSavedMoves(attempts, [known]), attempts);
+  const later = withSavedMoves(attempts, [known, option("wrong", OTHER, 1), option("two", ["d", "b", "a"], 2)]);
+  assert.deepEqual([later[0], later[1]!.play], [attempts[0], { rotation: "two", version: "two-v2" }]);
 });
