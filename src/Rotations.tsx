@@ -43,7 +43,9 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, onChain }: {
+  /** The battles of the plan that use a rotation, by its line; for the picked Gym Battle. */ usedIn: (line: string) => string[];
+  /** Opens the chain builder with these runs, on the picked Gym Battle. */ onChain: (slot: number, circuit: number, name: string, runs: readonly RotationRunSource[]) => void;
   /** The one picked at the top of the page. Rotations of another Gym Battle are looked at in theirs. */ picked: PickedBattle;
   /** Every Gym Battle; empty when only the picked one is known. */ challenges: readonly GymChallenge[];
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; /** Of every Gym Battle. */ simulations: SavedSimulation[]; members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess; isAdmin: boolean;
@@ -205,6 +207,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     <RotationWindow key={challenge.id} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
       onSelectBattle={(s, c) => { onSelectBattle(s, c); setOpen((o) => (o?.line === null && o.slot !== s ? { ...o, slot: s, teamId: null } : o)); }}
       challenge={challenge} templates={templates} typeCatalog={typeCatalog} simulations={simulations} members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} onOpenBuild={onOpenBuild} setup={setup}
+      usedIn={isPicked && openEntry ? [...new Set(openEntry.runs.flatMap((r) => usedIn(r.key)))] : []} chainBlocked={isPicked ? "" : `Pick ${battleFolderName(challenge.name)} at the top of the page first`} onChain={(runs) => onChain(open.slot, circuit, openEntry!.name, runs)}
       folders={openEntry && canFile && <RotationFolderPicker rotation={openEntry.id} type={`${openEntry.anyLeader ? "Any Gym Battle" : battleFolderName(challenges.find((c) => c.id === homes.get(openEntry.id))?.name ?? challenge.name)} › ${types.get(openEntry.id) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
       reports={openEntry && <RotationReports reports={reports.filter((r) => openEntry.runs.some((run) => run.versions.some((v) => v.id === r.simulationId)))} onDelete={deleteReport} />}
       onLine={(line) => setOpen({ line, slot: open.slot })} onSaved={async (line) => { await onChanged(); setOpen({ line, slot: open.slot }); }}

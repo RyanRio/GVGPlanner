@@ -7,6 +7,8 @@ import {
   ownershipWarnings,
 } from "./lib/battle-plan";
 import type { ImportedMember, PairCatalog } from "./types";
+import { PlayPicker, PlayResult, type ChainEditing } from "./AttemptPlay";
+import { changedAttempt } from "./lib/attempt-play";
 import { TeamPreview } from "./TeamPreview";
 import { parseHpInput } from "./lib/damage-log";
 import { fieldTeam, reportMatchesTeam, type TeamTemplate } from "./lib/team-planning";
@@ -23,7 +25,13 @@ export function AttemptEditor({
   onReport,
   teamOptions = { attack: [], setup: [] },
   schedule,
+  chain,
+  withDays = true,
 }: {
+  /** To say how each attempt is played, and what they come to one after the other. */
+  chain?: ChainEditing;
+  /** Off for attempts that aren't planned for a Gym Battle. */
+  withDays?: boolean;
   /** Automatic days for attempts without one. */
   schedule?: Schedule;
   /** Saved teams for this battle: attack = usable on its rule; setup = any team for this leader. */
@@ -37,7 +45,12 @@ export function AttemptEditor({
   onReport?: (attempt: BattleAttempt) => void;
 }) {
   function update(index: number, patch: Partial<BattleAttempt>) {
-    onChange(attempts.map((a, i) => (i === index ? { ...a, ...patch } : a)));
+    put(index, changedAttempt(attempts[index]!, patch, chain?.options));
+  }
+  function put(index: number, next: BattleAttempt) {
+    // One that is open because it's new stays open while it is filled in.
+    if (isNew(attempts[index]!)) setOpenIds((ids) => new Set(ids).add(next.id));
+    onChange(attempts.map((a, i) => (i === index ? next : a)));
   }
   function move(index: number, target: number) {
     if (readOnly || index === target || target < 0 || target >= attempts.length)
@@ -53,6 +66,7 @@ export function AttemptEditor({
     onChange(next);
   }
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const isNew = (a: BattleAttempt) => !a.memberId && a.team.length === 0;
   const toggle = (id: string) =>
     setOpenIds((current) => {
       const next = new Set(current);
@@ -61,16 +75,15 @@ export function AttemptEditor({
       return next;
     });
   return (
-    <div className="attempt-list">
+    <div className={`attempt-list ${withDays ? "" : "no-days"}`}>
       {attempts.map((attempt, index) => {
         const report = activeReport(reports, attempt.id);
         const locked = readOnly || Boolean(report);
         const owner = members.find((m) => m.id === attempt.memberId);
-        const warnings = ownershipWarnings(attempt, members);
+        const warnings = attempt.memberId ? ownershipWarnings(attempt, members) : [];
         // New, unassigned attempts open automatically so they can be filled in.
         const open =
-          openIds.has(attempt.id) ||
-          (!locked && !attempt.memberId && attempt.team.length === 0);
+          openIds.has(attempt.id) || (!locked && isNew(attempt));
         const pairOptions = [...catalog.byId.values()].sort(
           (a, b) =>
             Number(owner?.pairs.some((p) => p.pairId === b.pairId)) -
@@ -79,10 +92,10 @@ export function AttemptEditor({
         );
         const status = report ? report.status.replaceAll("_", " ") : "planned";
         // Player first, then only the teams they own that suit this attempt.
-        const ownedTeams = owner
+        const ownedTeams = owner || chain
           ? [
               ...(attempt.purpose === "setup" ? teamOptions.setup : teamOptions.attack)
-                .filter((t) => fieldTeam(t, owner).status === "full")
+                .filter((t) => !owner || fieldTeam(t, owner).status === "full")
                 // Setup attempts list setup/cheer teams before attack teams.
                 .sort((a, b) => Number(a.purpose === "attack") - Number(b.purpose === "attack") || a.name.localeCompare(b.name)),
             ]
@@ -127,7 +140,7 @@ export function AttemptEditor({
                 value={attempt.memberId}
                 onChange={(e) => update(index, { memberId: e.target.value })}
               >
-                <option value="">Unassigned</option>
+                <option value="">{withDays ? "Unassigned" : "Full investment"}</option>
                 {!owner && attempt.memberId && (
                   <option value={attempt.memberId}>
                     {attempt.memberId} (inactive)
@@ -153,7 +166,7 @@ export function AttemptEditor({
                   </option>
                 ))}
               </select>
-              <select
+              {withDays && <select
                 className="attempt-day"
                 aria-label={`Day for attempt ${index + 1}`}
                 disabled={locked}
@@ -170,10 +183,10 @@ export function AttemptEditor({
                     Day {n}
                   </option>
                 ))}
-              </select>
+              </select>}
               <span className="attempt-team">
                 {attempt.team.length > 0 && <TeamPreview team={attempt.team} catalog={catalog} />}
-                {!locked && owner ? (
+                {!locked && (owner || chain) ? (
                   <select
                     className="team-pick"
                     aria-label={`Team for attempt ${index + 1}`}
@@ -181,13 +194,13 @@ export function AttemptEditor({
                     onChange={(e) => {
                       const team = ownedTeams.find((t) => t.id === e.target.value);
                       if (!team) return;
-                      update(index, { team: fieldTeam(team, owner).pairIds, notes: attempt.notes || team.name });
+                      update(index, { team: owner ? fieldTeam(team, owner).pairIds : team.slots.map((s) => s.pairId), notes: attempt.notes || team.name });
                     }}
                   >
                     <option value="">
                       {ownedTeams.length
                         ? attempt.team.length ? "Other pairs (expand to edit)" : `Choose a team (${ownedTeams.length})`
-                        : `No saved ${attempt.purpose} team owned`}
+                        : `No saved ${attempt.purpose} team${owner ? " owned" : ""}`}
                     </option>
                     {ownedTeams.map((t) => (
                       <option key={t.id} value={t.id}>{t.name}</option>
@@ -203,7 +216,7 @@ export function AttemptEditor({
                 )}
               </span>
               <span className="attempt-actions">
-                <span className={`attempt-status ${report ? "done" : ""}`}>{status}</span>
+                {(report || onReport) && <span className={`attempt-status ${report ? "done" : ""}`}>{status}</span>}
                 {report && report.status !== "skipped" && report.tickets !== attempt.tickets && (
                   <span className="ticket-diff" title={`Planned ${attempt.tickets}t`}>used {report.tickets}t</span>
                 )}
@@ -232,9 +245,11 @@ export function AttemptEditor({
                   {attempt.notes}
                 </span>
               )}
+              {chain && <PlayResult attempt={attempt} chain={chain} />}
             </div>
             {open && (
               <div className="attempt-detail">
+                {chain && <PlayPicker attempt={attempt} index={index} owner={owner} locked={locked} chain={chain} catalog={catalog} onChange={(next) => put(index, next)} />}
                 <div className="team-slots">
                   {[0, 1, 2].map((slot) => (
                     <label className="field" key={slot}>

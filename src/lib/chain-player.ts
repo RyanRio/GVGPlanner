@@ -28,7 +28,9 @@ export async function playedBy(member: ImportedMember, attacks: readonly ChainAt
   for (const [i, attack] of attacks.entries()) {
     const { session, plan, tickets, teamId, enemySetup } = attack;
     const rotation = rotationOf(session, (id) => catalog.byId.get(id)?.label ?? id);
-    const own = playerTeam(rotation, member, "own", access.builds);
+    const saved = playerTeam(rotation, member, "own", access.builds), rotations = playerTeam(rotation, member, "same", access.builds), without = saved.slots.filter((slot) => !slot.build).map((slot) => short(slot.pairId));
+    // Neither they nor the gym saved a build for a pair: they would make the rotation's own, as far as their levels allow.
+    const own = { ...saved, slots: saved.slots.map((slot, n) => (slot.build ? slot : rotations.slots[n]!)) };
     const prepared = await prepareTeam(own.slots, playerGear(member, teams.find((t) => t.id === teamId) ?? null, own, leaderType, access, catalog), kit);
     const { battle } = rotationBattle(kit, rotation, { ...field, opponentCount: session.context.opponentCount, tickets, after: out.length ? leaveOn(out.at(-1)!.session, attack.ends) : attack.after ?? null }, enemySetup);
     const { session: start, setup: _setup, ...details } = startPreparedSimulation(prepared, battle);
@@ -36,7 +38,7 @@ export async function playedBy(member: ImportedMember, attacks: readonly ChainAt
     out.push({ ...attack, session: replay.session, details, enemySetup: battle.setup });
     const where = attacks.length > 1 ? ` in attack ${i + 1}` : "", skipped = replay.steps.filter((s) => s.status === "skipped" && !s.over).length;
     if (skipped) notes.push(`${skipped} ${skipped === 1 ? "move isn't" : "moves aren't"} possible${where}`);
-    for (const slot of own.slots) if (!slot.build) notes.push(`No build for ${short(slot.pairId)}, so no grid or lucky skill`);
+    if (without.length) notes.push(`No build saved for ${without.join(", ")}, so this counts the rotation's grid and lucky skill`);
     notes.push(...prepared.gridProblems.map((p) => p.replace(/\.$/, "")));
   }
   return { attacks: out, notes: [...new Set(notes)] };

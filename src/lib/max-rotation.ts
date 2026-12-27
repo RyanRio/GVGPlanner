@@ -12,7 +12,7 @@ import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
 import { isPrepared, type EnemyFigure, type RotationRunSource } from "./rotation-list";
 import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationGear, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
-import { fetchSimulation, type SavedSimulation } from "./simulations-data";
+import type { SavedSimulation } from "./simulations-data";
 import type { TeamTemplate, TicketCount } from "./team-planning";
 
 export interface MaxContext {
@@ -101,7 +101,7 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
   if (sim.recipe) return Promise.resolve(sim.recipe);
   if (!loaded.has(sim.id)) {
     const load = (async () => {
-      const full = await fetchSimulation(sim.id, sim.challengeId);
+      const full = await (await import("./simulations-data")).fetchSimulation(sim.id, sim.challengeId);
       if (!full) throw new Error("This rotation was deleted.");
       const [kit, session] = await Promise.all([loadBattleKit(), sessionFromReference(full.reference)]);
       const setup = readRotationStart(full.reference)?.enemySetup

@@ -19,7 +19,7 @@ import { rotationOf } from "./lib/rotation-compare";
 import { draftRuns, dropDraft, keepDraft, readDraft } from "./lib/rotation-drafts";
 import { isChain, isPrepared, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
 import { copyName, enemiesDealt, rotationReference } from "./lib/rotation-record";
-import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
+import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge, type NextAttack, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, rowsInBattle, type Place } from "./lib/rotation-rows";
 import { rotationText } from "./lib/rotation-text";
 import { openAttacks, planAfter, recipeOfAttacks, recordOfAttacks, stepsLeftOver, viewOf, withoutSetup, type AttackView } from "./lib/rotation-work";
@@ -64,10 +64,19 @@ type Tab = "timeline" | "edit" | "players";
 export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean };
 export interface RotationWindowSetup extends Pick<TeamSetupProps, "onBuildsChanged" | "onRosterChanged"> { cells: CellSummary[]; earlier: EarlierDamage[]; calculated: CalculatedEstimate[]; onEstimatesChanged: () => Promise<void> }
 
+/** One attempt of a chain (ChainResult.tsx) instead of a rotation: it starts from what the ones before leave, and what is changed belongs to the chain. */
+export interface ChainMoves {
+  run: RotationRunSource; after: BattleSession | null; name: string; /** Moves made from nothing, not from a rotation. */ fresh: boolean; /** Of the attempt, from 1. */ number: number;
+  /** Only to look at. */ locked: boolean;
+  onKeep: (own: NextAttack) => void; /** It was saved as a rotation with this id. */ onRotation: (id: string) => void;
+}
+
 const UNDO_STEPS = 50;
 
-export function RotationWindow({ open, entry, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
-  open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
+export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chainBlocked = "", base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
+  open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
+  /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** Opens the chain builder with these runs as its attempts. */ onChain?: (runs: readonly RotationRunSource[]) => void; /** Why that isn't possible. */ chainBlocked?: string;
+  /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: readonly SavedSimulation[];
   /** The shared guest login: nothing can be saved. */ readOnly: boolean; /** The linked guest looking at it. */ guestId: string | null;
@@ -117,19 +126,24 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
   /** Keeps unsaved changes in this browser. */
   function persist() {
     const { work: w, changed: is, home, loaded } = now.current;
+    if (chain) { if (w && is && !chain.locked) { now.current.changed = false; chain.onKeep(recipeAsAttack(w)); } return; }
     if (!w || !is || w.imported) return;
     const { recipe } = recipeOfAttacks(w.kit, w.attacks, { found: w.found, shared: w.shared }), [first] = w.attacks;
     keepDraft(challenge.id, home, { name: w.name, slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: loaded.id, asNew: w.asNew });
   }
   const persistNow = useRef(persist);
   persistNow.current = persist;
-  useEffect(() => { if (!changed) return; const timer = window.setTimeout(() => persistNow.current(), 400); return () => window.clearTimeout(timer); }, [work, changed]);
+  useEffect(() => { if (!changed || chain) return; const timer = window.setTimeout(() => persistNow.current(), 400); return () => window.clearTimeout(timer); }, [work, changed]);
   useEffect(() => {
     const keep = () => persistNow.current();
     window.addEventListener("pagehide", keep);
     return () => { window.removeEventListener("pagehide", keep); keep(); };
   }, []);
 
+  const recipeAsAttack = (w: RotationWork): NextAttack => {
+    const { recipe: { next: _next, found: _found, line: _line, shared: _shared, ...own } } = recipeOfAttacks(w.kit, w.attacks, { found: w.found }), [first] = w.attacks;
+    return { ...own, tickets: first!.tickets, teamId: first!.teamId };
+  };
   const loading = useRef(0);
   const contextOn = (c: number, opponentCount?: 1 | 2 | 3) => ({ ...maxContext(slot, { exported: exported!, challenge, circuit: c, access, catalog, cheer: false }), opponentCount });
   async function load(useDraft: boolean) {
@@ -151,6 +165,12 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
           draft.base && draft.base !== saved?.id ? "Somebody saved a newer version after you started changing this one. Save would replace it, so discard your changes to see it, or save them as a copy." : "These are your unsaved changes, kept in this browser.");
         return;
       } catch (e) { if (!runs.length) throw e; setNotice("Your unsaved changes couldn't be opened, so this is the saved version."); }
+      if (chain) {
+        const { kit, attacks, found } = await openAttacks([chain.run], { ...contextOn(circuit), after: chain.after });
+        begin({ kit, attacks: attacks.map((a) => ({ ...a, after: chain.after })), found, at: 0, circuit, name: chain.name, asNew: true, shared: chain.run.shared, imported: false }, false);
+        if (!attacks[0]!.plan.length) setTab("edit");
+        return;
+      }
       if (!runs.length) return;
       const { kit, attacks, found } = await openAttacks(runs, contextOn(circuit));
       begin({ kit, attacks, found, at: source!.attack, circuit, name: saved!.name || entry!.name, asNew: false, shared: source!.shared, imported: false }, false);
@@ -158,6 +178,7 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
   }
   useEffect(() => {
     const { work: w, changed: is, home, loaded } = now.current;
+    if (chain) { if (!w) void load(false); return; }
     if (!line) { if (!w && open.line === null && open.resume) { setTab("edit"); void load(true); } return; }
     if (w && home === line) {
       // Just saved here, or somebody else's version came in while this one is being changed.
@@ -167,7 +188,7 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
     void load(true);
   }, [line, saved?.id, access]);
   // The address names the version shown, for sharing.
-  useEffect(() => { showRotationInUrl(saved?.id ?? null); return () => showRotationInUrl(null); }, [saved?.id]);
+  useEffect(() => { if (chain) return; showRotationInUrl(saved?.id ?? null); return () => showRotationInUrl(null); }, [saved?.id]);
 
   /* ---------- what it is played on ---------- */
   const kit = work?.kit ?? null, attacks = work?.attacks ?? [], at = work?.at ?? 0, current = attacks[at] ?? null, session = current?.session ?? null;
@@ -322,8 +343,21 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
     await onSaved(next);
     return id;
   }
+  /** As a rotation of its own, made for enemies as this attempt meets them. */
+  const saveApart = () => void run(async () => {
+    setError("");
+    if (!(await live.flush())) throw new Error(live.problems.join(" "));
+    const name = now.current.work!.name === chain!.name && !chain!.fresh ? copyName(chain!.name) : now.current.work!.name;
+    const w = now.current.work!, [a] = w.attacks, met = a!.session.initialEnemies[0]!, type = a!.session.context.weaknessTypeId;
+    const setup: EnemySetupState = { ...a!.enemySetup, defenseRank: Math.min(0, met.defenseRank), specialDefenseRank: Math.min(0, met.specialDefenseRank), rebuffRanks: Math.min(3, Math.max(0, -(met.typeRebuffRanks[type] ?? 0))), ...(met.conditions.length ? { conditions: [...met.conditions] } : {}) };
+    const alone = await withBuilds(w.kit, [{ ...a!, after: null, enemySetup: setup }], 0, NO_DRAFT, fieldOn(w.circuit), gearContext);
+    const id = await saveSimulation(recordOfAttacks(w.kit, alone, { challengeId: challenge.id, slot, circuit: w.circuit, name, found: w.found, line: null, shared: null }));
+    now.current.changed = false;
+    await onSaved(`saved:${id}`);
+    chain!.onRotation(id); onClose();
+  });
   const save = (copy: boolean) => void run(async () => { setError(""); await store(copy); });
-  const discard = () => { if (!window.confirm("Discard the unsaved changes?")) return; dropDraft(challenge.id, now.current.home); now.current.changed = false; if (line) void load(false); else { show(null, false); setPast([]); } };
+  const discard = () => { if (!window.confirm("Discard the unsaved changes?")) return; if (!chain) dropDraft(challenge.id, now.current.home); now.current.changed = false; if (line || chain) void load(false); else { show(null, false); setPast([]); } };
   const [copied, setCopied] = useState<"link" | "text" | null>(null);
   const copyOut = (what: "link" | "text") => void run(async () => {
     await navigator.clipboard.writeText(what === "link" ? rotationLink(saved!.id, { plan: challenge.id, tool: "rotations" }) : rotationText(viewOf(kit!, current!), (id) => catalog.byId.get(id)?.trainerName ?? id));
@@ -409,18 +443,20 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
           <>
             <TeamPreview team={rotation.pairIds} catalog={catalog} />
             <div className="rot-title">
-              <input aria-label="Rotation name" value={work.name} maxLength={80} onChange={(e) => put({ ...work, name: e.target.value }, { typing: true })} />
+              <input aria-label="Rotation name" value={work.name} maxLength={80} title={chain ? "Its name if you save it as a rotation" : undefined} onChange={(e) => put({ ...work, name: e.target.value }, { typing: true, view: Boolean(chain) })} />
               <span>{leader?.leaderName} · {formatDamage(looksPrepared || tab !== "timeline" ? total : unprepared!.total)} in all{" "}
+                {chain && <>· <strong>Attempt {chain.number} on C{work.circuit}</strong></>}{" "}
                 {Math.abs(more) >= 0.0005 && <strong className={more > 0 ? "ok-text" : "rot-bad"}>{more > 0 ? "+" : "−"}{Math.abs(more * 100).toFixed(1)}% vs. saved</strong>}
-                {" "}{changed && <span className="badge unsaved">Unsaved changes</span>} <GuestBadge name={source?.guestName ?? null} /> {entry && <NeutralNote entry={entry} leaderType={leader?.weaknessType ?? ""} />}</span>
+                {" "}{changed && <span className="badge unsaved">{chain ? "Changed for this battle" : "Unsaved changes"}</span>} <GuestBadge name={source?.guestName ?? null} /> {entry && <NeutralNote entry={entry} leaderType={leader?.weaknessType ?? ""} />}</span>
             </div>
           </>
         ) : <h3 className="rot-title">{entry?.name ?? "New rotation"}</h3>}
         <div className="button-row">
           {work && <button className="ghost-button" type="button" disabled={busy || (!past.length && !live.changed)} onClick={undo}>Undo</button>}
-          {work && !readOnly && canReplace && (changed || !line) && <button className="primary-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(false)}>{work.asNew ? "Save as new" : "Save"}</button>}
+          {work && chain && !readOnly && <button className="ghost-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={saveApart}>Save as a rotation</button>}
+          {work && !chain && !readOnly && canReplace && (changed || !line) && <button className="primary-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(false)}>{work.asNew ? "Save as new" : "Save"}</button>}
           {work && !readOnly && line && !work.asNew && <button className={canReplace || !changed ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(true)}>Save as copy</button>}
-          <button className="ghost-button" type="button" onClick={close}>Close</button>
+          <button className={chain && changed ? "primary-button" : "ghost-button"} type="button" onClick={close}>{chain && changed ? "Keep changes" : "Close"}</button>
         </div>
         {work && <div className="tab-row" role="tablist">{tabButton("timeline", "Timeline")}{tabButton("edit", "Edit")}{tabButton("players", "Compare players")}</div>}
       </header>
@@ -429,7 +465,8 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
         {error && <p className="warning" role="alert">{error}</p>}
         {live.problems.length > 0 && <p className="warning" role="alert">Not counted yet: {live.problems.join(" ")}</p>}
         {notice && <p className="helper" role="status">{notice}</p>}
-        {!work && (line || busy ? !error && <p className="helper">Working out the damage…</p> : exported && (
+        {chain?.locked && <p className="helper">This is only to look at. Changes made here aren't kept.</p>}
+        {!work && (line || busy || chain ? !error && <p className="helper">Working out the damage…</p> : exported && (
           <NewRotation key={slot} {...props} slot={slot} circuit={circuit} onCircuit={(c) => onSelectBattle(slot, c)} circuitCount={circuitCount} teams={leaderTeams} initialTeamId={open.line === null ? open.teamId : null}
             onBuildsChanged={setup.onBuildsChanged} onRosterChanged={setup.onRosterChanged} onLeader={(s) => onSelectBattle(s, circuit)} onStart={start} onImport={developer ? importFile : undefined} />
         ))}
@@ -437,8 +474,8 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
           <>
             {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
             <div className="damage-controls">
-              <label className="field"><span>Circuit</span>
-                <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>
+              {!chain && <label className="field"><span>Circuit</span>
+                <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>}
               <label className="field"><span>Tickets</span>
                 <select value={current.tickets} disabled={busy || !playable} onChange={(e) => { const tickets = Number(e.target.value) as TicketCount; void change((a, i) => (i === at ? { ...a, tickets } : a), attacks.length > 1 ? chainName(work.name, attacks.map((a, i) => (i === at ? tickets : a.tickets))) : undefined); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
               <label className="field"><span>Cheer</span>
@@ -481,10 +518,11 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
                 {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
                   : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
                 <div className="button-row">
-                  {last && playable && outcome.kind !== "falls" && !adding && <button className="ghost-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => leave(() => setAdding(true))}>Next attack</button>}
+                  {onChain && line && playable && (attacks.length === 1 || chained) && <button className="ghost-button" type="button" disabled={busy || changed || Boolean(chainBlocked)} title={chainBlocked || (changed ? "Save your changes first" : "")} onClick={() => leave(() => onChain(runs))}>{chained ? "Open in the chain builder" : "Use in a chain"}</button>}
+                  {attacks.length > 1 && last && playable && outcome.kind !== "falls" && !adding && <button className="ghost-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => leave(() => setAdding(true))}>Next attack</button>}
                   {at > 0 && tab === "edit" && <button className="ghost-button" type="button" disabled={busy} onClick={removeAttack}>Remove attack {at + 1}</button>}
                 </div>
-                {field && editable && !repeated && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && (
+                {field && editable && !chain && !repeated && outcome.kind !== "unknown" && attacks.every((x) => x.plan.length) && (
                   // Next to the moves it would push them off the screen, and work itself out again after every change.
                   <details className="stage-check" key={tab} open={tab === "timeline" || checking} onToggle={(e) => { if (tab === "edit") setChecking(e.currentTarget.open); }}>
                     <summary>Gear needed, or played by one of the players</summary>
@@ -500,6 +538,8 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
                 <ul className="rotation-conditions">
                   {!unprepared && notes.needs.map((n) => <li key={n}>{n}.</li>)}
                   {notes.luck && <li>{notes.luck}.</li>}
+                  {usedIn.length > 0 && <li>Used in the battle plan: {usedIn.join(", ")}. Saving a change changes it there too.</li>}
+                  {chain && chain.number > 1 && <li>Starts from what the attempts before it leave.</li>}
                   {at > 0 && <li>Starts from the damage, stat drops, rebuffs and conditions that attack {at} leaves.</li>}
                   {unneeded(looked) > 0 && <li>Every enemy is down before the last {count(unneeded(looked), "step")}, so {unneeded(looked) === 1 ? "it isn't" : "they aren't"} counted.</li>}
                   {work.found && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(looked), "action")}.</li>}
@@ -523,7 +563,7 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
                   <div className="rot-next">
                     {undecided.map((c) => <FaintChoice key={c.enemyId} call={c} onPick={(down) => decide(steps.length - 1, c.enemyId, down)} />)}
                     {allDown(session) && !undecided.length && <div className="faint-choice"><p>Every enemy of C{work.circuit} is down, so no more moves or syncs can be added.</p>
-                      {tougher && playable && <button type="button" className="ghost-button" disabled={busy} onClick={() => void toCircuit(tougher)}>Go on at C{tougher}, where they have more HP</button>}</div>}
+                      {tougher && playable && !chain && <button type="button" className="ghost-button" disabled={busy} onClick={() => void toCircuit(tougher)}>Go on at C{tougher}, where they have more HP</button>}</div>}
                     {left.some((e) => e.gone > 0) && <p className="helper">Every enemy left may be down already. Add moves until they surely are, or stop here.</p>}
                     <MovePicker session={session} kit={kit} label={label} catalog={catalog} busy={busy || undecided.length > 0} onAct={act} onEvent={event}
                       builds={(pairId) => <PairKit live={live} pairId={pairId} open={gridOf === pairId} onOpen={() => setGridOf(gridOf === pairId ? null : pairId)} />} />
@@ -548,7 +588,7 @@ export function RotationWindow({ open, entry, base, startWithoutSetup, exported,
 
             {tab === "players" && (!steps.length ? <p className="empty-state">Add some moves first.</p>
               : work.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
-              : <RotationCompare kit={kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : null} tickets={current.tickets}
+              : <RotationCompare kit={kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
                   ticketTable={exported?.tickets ?? []} team={team} leaderType={attackType || null} members={members} access={access} catalog={catalog} developer={developer} />)}
 
             <footer className="rotation-window-more">
