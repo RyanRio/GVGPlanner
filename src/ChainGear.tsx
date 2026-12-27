@@ -1,6 +1,7 @@
 // Under "The stage falls": the gear % the attacks need for it (lib/chain-gear.ts), worked out by itself whenever they change.
 import { useEffect, useState } from "react";
 import type { ChainAttack, ChainField } from "./lib/attack-chain";
+import type { ChainEnds } from "./lib/chain-ends";
 import type { BattleKit } from "./lib/battle-engine";
 import { gearAttacks, gearInUse, gearLines, splitText, startChainGear, type ChainGear as Result } from "./lib/chain-gear";
 import { gearTypeId } from "../shared/gear-sets.mjs";
@@ -11,8 +12,8 @@ import type { PairCatalog } from "./types";
 const WAIT = 500;
 
 /** `attacks` must keep its identity while nothing changed. */
-export function ChainGear({ kit, attacks, field, delaySync, leaderType, teams, catalog }: {
-  kit: BattleKit; attacks: readonly ChainAttack[]; field: ChainField; /** How the attacks were played (ChainGearQuery). */ delaySync: boolean; leaderType: string; teams: readonly TeamTemplate[]; catalog: PairCatalog;
+export function ChainGear({ kit, attacks, ends = null, field, delaySync, leaderType, teams, catalog }: {
+  kit: BattleKit; attacks: readonly ChainAttack[]; /** Described after the last attack. */ ends?: ChainEnds | null; field: ChainField; /** How the attacks were played (ChainGearQuery). */ delaySync: boolean; leaderType: string; teams: readonly TeamTemplate[]; catalog: PairCatalog;
 }) {
   const [found, setFound] = useState<{ attacks: readonly ChainAttack[]; result: Result | string | null } | null>(null);
   useEffect(() => {
@@ -22,7 +23,7 @@ export function ChainGear({ kit, attacks, field, delaySync, leaderType, teams, c
         const query = await gearAttacks(kit, attacks, gearTypeId(leaderType), (a) => teams.find((t) => t.id === a.teamId) ?? null, (id) => gearTypeId(catalog.byId.get(id)?.type));
         if (stale) return;
         if (!query) { setFound({ attacks, result: null }); return; }
-        const { gear, cancel } = startChainGear({ attacks: query, field, delaySync });
+        const { gear, cancel } = startChainGear({ attacks: query, field, delaySync, ends });
         stop = cancel;
         const result = await gear;
         if (!stale) setFound({ attacks, result });

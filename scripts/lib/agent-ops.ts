@@ -1,4 +1,5 @@
 // Pure plan/team operations for scripts/gvg-agent.ts (no Supabase), so they can be unit tested.
+import { endsText } from "../../src/lib/chain-ends";
 import type { BattleAttempt, BattleCell, BattlePlan, BattleReport, Schedule } from "../../src/lib/battle-plan";
 import { applyBulk, battleRule, battleRuleKey, dayLabel, getCell, newAttempt, replaceCell } from "../../src/lib/battle-plan";
 import { fieldTeam, normaliseTypes, type TeamTemplate, type TicketCount, type UnitDamage } from "../../src/lib/team-planning";
@@ -200,10 +201,16 @@ export function fielders(team: TeamTemplate, members: ImportedMember[]) {
 
 /* ---------------- Printing ---------------- */
 
+/** How it is played, for the diff: its rotation, or what it is said to leave. */
+function playText({ play }: BattleAttempt) {
+  if (!play) return "";
+  return play.ends ? ` · leaves ${endsText(play.ends, "type") || "nothing"}` : ` · ${play.rotation ?? "own moves"}${play.rotation && play.own ? " (changed here)" : ""}${play.before ? `, on enemies with ${endsText(play.before, "type") || "nothing"}` : ""}${play.cheer === undefined ? "" : play.cheer ? ", cheered" : ", no cheer"}`;
+}
+
 export function describeAttempt(ctx: Pick<Ctx, "members" | "catalog">, a: BattleAttempt, reported = false, schedule?: Schedule) {
   const who = ctx.members.find((m) => m.id === a.memberId)?.displayName ?? (a.memberId || "(unassigned)");
   const team = a.team.map((id) => ctx.catalog.get(id)?.label ?? id).join(" / ") || "no team";
-  return `${who} · ${a.purpose} ${a.tickets}t · ${dayLabel(a, schedule)} · ${team}${a.notes ? ` · "${a.notes}"` : ""}${reported ? " · REPORTED" : ""}`;
+  return `${who} · ${a.purpose} ${a.tickets}t · ${dayLabel(a, schedule)} · ${team}${playText(a)}${a.notes ? ` · "${a.notes}"` : ""}${reported ? " · REPORTED" : ""}`;
 }
 
 export function describeCell(ctx: Ctx, cell: BattleCell, reports: BattleReport[], schedule?: Schedule) {
@@ -224,7 +231,7 @@ export function describeCell(ctx: Ctx, cell: BattleCell, reports: BattleReport[]
 export function diffPlans(ctx: Ctx, before: BattlePlan, after: BattlePlan, reports: BattleReport[]) {
   const keys = new Set([...before.cells, ...after.cells].map((c) => `${c.leaderSlot}:${c.circuit}`));
   const sig = (c: BattleCell) =>
-    JSON.stringify([c.overridden, c.notes, c.attempts.map((a) => [a.memberId, a.purpose, a.tickets, a.day, a.team, a.notes])]);
+    JSON.stringify([c.overridden, c.notes, c.attempts.map((a) => [a.memberId, a.purpose, a.tickets, a.day, a.team, a.notes, a.play ?? null])]);
   const out: string[] = [];
   for (const k of [...keys].sort((a, b) => {
     const [sa, ca] = a.split(":").map(Number), [sb, cb] = b.split(":").map(Number);

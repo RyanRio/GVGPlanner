@@ -12,7 +12,7 @@ import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
 import { isPrepared, type EnemyFigure, type RotationRunSource } from "./rotation-list";
 import { readRotationStart, recipeOf, replayRotation, summarizeRun, turnDamage, type RotationGear, type RotationRecipe, type RotationRun, type RotationStep } from "./rotation-replay";
-import { fetchSimulation, type SavedSimulation } from "./simulations-data";
+import type { SavedSimulation } from "./simulations-data";
 import type { TeamTemplate, TicketCount } from "./team-planning";
 
 export interface MaxContext {
@@ -28,6 +28,8 @@ export interface MaxContext {
   cheer: boolean;
   /** Left out: the center and both sides. */
   opponentCount?: 1 | 2 | 3;
+  /** The enemies as something before the first attack left them; left out: as the battle starts. */
+  after?: BattleSession | null;
 }
 export interface MaxRun extends RotationRun {
   kit: BattleKit;
@@ -99,7 +101,7 @@ export function savedRecipe(sim: SavedSimulation, ctx: MaxContext): Promise<Rota
   if (sim.recipe) return Promise.resolve(sim.recipe);
   if (!loaded.has(sim.id)) {
     const load = (async () => {
-      const full = await fetchSimulation(sim.id, sim.challengeId);
+      const full = await (await import("./simulations-data")).fetchSimulation(sim.id, sim.challengeId);
       if (!full) throw new Error("This rotation was deleted.");
       const [kit, session] = await Promise.all([loadBattleKit(), sessionFromReference(full.reference)]);
       const setup = readRotationStart(full.reference)?.enemySetup
@@ -147,7 +149,7 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const setup = ctx.cheer ? { ...recipe.enemySetup, cheer: true } : recipe.enemySetup;
   const slots = await Promise.all(source.pairIds.map((id) => maxSlot(kit, id, ctx.catalog.byId.get(id)?.label ?? id, ctx.access, recipe.builds.find((b) => b.pairId === id))));
   const { steps } = recipe;
-  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType }, ctx.opponentCount, before?.session, recipe.gear);
+  const start = (enemies: EnemySetupState) => startAtMax(kit, slots, source.team, enemies, source.tickets, { ...ctx, leaderType: source.shared?.attackType ?? ctx.leaderType }, ctx.opponentCount, before?.session ?? ctx.after, recipe.gear);
   const gymBuilds = source.pairIds.filter((id) => { const gym = defaultBuildFor(ctx.access.builds, null, id); return gym && !keepsOwn(recipe.builds.find((b) => b.pairId === id), gym); });
   const play = async (enemies: EnemySetupState, fresh: MaxRun | null): Promise<MaxRun> => {
     const { session, setup: _, gear, gearChoice, defaultGear, attackTypeId, ...details } = await start(enemies);

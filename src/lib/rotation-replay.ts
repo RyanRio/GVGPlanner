@@ -281,6 +281,15 @@ function readGear(raw: unknown): RotationGear | null {
   return GEAR_SLOTS.some((s) => slots[s]) ? { name: typeof g.name === "string" && g.name ? g.name : "Own gear", slots } : null;
 }
 
+/** One attack with its moves, as a chain or the battle plan stores it; null when it can't be read. */
+export function readAttack(raw: unknown): NextAttack | null {
+  const own = raw as Partial<NextAttack> | null | undefined;
+  const recipe = own && typeof own === "object" ? readRecipe({ ...own, next: undefined, shared: undefined, line: undefined }) : null;
+  if (!recipe || recipe.builds.length !== 3 || ![1, 2, 3].includes(own!.tickets!)) return null;
+  const { enemySetup, steps, builds, rows, gear } = recipe;
+  return { enemySetup, steps, builds, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}), tickets: own!.tickets!, teamId: typeof own!.teamId === "string" ? own!.teamId : null };
+}
+
 /** The recipe of a saved rotation's `gvgplanner` part; null for one saved before recipes were stored. */
 export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   const raw = gvgplanner as Partial<Record<keyof RotationRecipe, unknown>> | null;
@@ -289,10 +298,9 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
   // A later attack is a recipe of its own. When one can't be read, the ones before it still can.
   const next: NextAttack[] = [];
   for (const own of Array.isArray(raw.next) ? raw.next as (Partial<NextAttack> | null)[] : []) {
-    const recipe = readRecipe({ ...own, next: undefined, shared: undefined, line: undefined });
-    if (!recipe || recipe.builds.length !== 3 || ![1, 2, 3].includes(own!.tickets!)) break;
-    const { enemySetup, steps, builds, rows, gear } = recipe;
-    next.push({ enemySetup, steps, builds, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}), tickets: own!.tickets!, teamId: typeof own!.teamId === "string" ? own!.teamId : null });
+    const attack = readAttack(own);
+    if (!attack) break;
+    next.push(attack);
   }
   const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))

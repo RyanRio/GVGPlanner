@@ -2,6 +2,7 @@
 // the Rotations tab. Each attack is a battle of its own with its own team, tickets and moves. It starts from the HP, stat changes, rebuffs
 // and conditions the one before left (SimulationBattle.after), so changing one plays the later ones again.
 import type { BattleSession } from "@battleplanner/engine";
+import { leaveOn, type ChainEnds } from "./chain-ends";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { startPreparedSimulation, type BattleKit, type GearedBuild, type SimulationBattle, type SimulationDetails } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
@@ -26,6 +27,10 @@ export interface ChainAttack {
   gear?: RotationGear | null;
   /** Pairs that have the gym's default build and change with it, by id, with what the rotation itself says of them. */
   followsGym?: Record<string, RotationRecipe["builds"][number]>;
+  /** For the first attack: the enemies as something before it left them (play-chain.ts); left out: as the battle starts. */
+  after?: BattleSession | null;
+  /** What was only described between the attack before and this one. The first attack's is in `after`. */
+  ends?: ChainEnds | null;
 }
 export type ChainField = Pick<SimulationBattle, "center" | "side" | "battle" | "ticketTable">;
 /** The stage as the engine takes it; null without enemy stats. */
@@ -47,7 +52,7 @@ export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: nu
   let lost = 0;
   for (const attack of attacks.slice(from + 1)) {
     const labels = attack.session.builds.map((b) => b.pair.displayName);
-    const { session } = startAfter(kit, attack.session.builds, labels, field, { tickets: attack.tickets, setup: attack.enemySetup ?? {} }, out.at(-1)!.session);
+    const { session } = startAfter(kit, attack.session.builds, labels, field, { tickets: attack.tickets, setup: attack.enemySetup ?? {} }, leaveOn(out.at(-1)!.session, attack.ends));
     const replay = replayRotation(kit.engine, session, attack.plan, { delaySync: true });
     lost += replay.steps.filter((s) => s.status === "skipped" && !s.over).length;
     out.push({ ...attack, session: replay.session });

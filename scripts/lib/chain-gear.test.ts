@@ -105,7 +105,7 @@ test("a player's own levels, builds and gear go through the whole chain", { skip
   // The second attack goes on from what this player's first one left, not from the plan's.
   const left = healthAtEnd(low.attacks[1]!.session).reduce((s, e) => s + e.left!.mean, 0);
   assert.ok(Math.abs(800_000_000 - left - damageOfAttack(low.attacks[0]!.session) - damageOfAttack(low.attacks[1]!.session)) < 1);
-  assert.ok(low.notes.some((n) => n.startsWith("No build for")));
+  assert.ok(low.notes.some((n) => n.startsWith("No build saved for")));
   // The gear they have now gives their own result, also when a sync move isn't ready where the plan has it.
   const isSync = (step: ChainAttack["plan"][number]) => step.kind === "action" && attacks[0]!.session.actions.find((a) => a.id === step.actionId)?.kind === "sync";
   assert.ok(attacks[0]!.plan.some(isSync));

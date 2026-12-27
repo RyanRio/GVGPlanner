@@ -3,6 +3,7 @@ import type {
   GymChallengeLeader,
   ImportedMember,
 } from "../types";
+import type { AttemptPlay } from "./attempt-play";
 import { draftKnownRule } from "../../shared/battle-rule.mjs";
 import { parameterLabel, roundParameter } from "./ticket-parameters";
 import type { OpeningStep } from "../../shared/opening-lineup.mjs";
@@ -21,6 +22,8 @@ export interface BattleAttempt {
   day: number | null;
   team: string[];
   notes: string;
+  /** Its rotation, or what it leaves on the enemies (attempt-play.ts); left out: nobody said. */
+  play?: AttemptPlay;
 }
 export interface BattleCell {
   leaderSlot: number;
