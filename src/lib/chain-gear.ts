@@ -11,8 +11,8 @@ import { leaveOn, type ChainEnds } from "./chain-ends";
 import { percent, startAfter, type ChainAttack, type ChainField } from "./attack-chain";
 import type { BattleKit, EnginePair } from "./battle-engine";
 import { formatDamage } from "./damage-log";
-import { healthAtEnd, healthOf, isGamble } from "./enemy-health";
-import { replayRotation, rewindSession } from "./rotation-replay";
+import { faintPick, healthAtEnd, healthOf, isFaintPick, isGamble } from "./enemy-health";
+import { replayRotation, rewindSession, type RotationStep } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
 /** What the gym's default sets have. */
@@ -63,7 +63,7 @@ export async function gearAttacks(kit: BattleKit, attacks: readonly ChainAttack[
 }
 
 /** An attack's builds with this much gear %. */
-function withGear({ session, moves, syncs }: GearAttack, { move, sync }: GearSplit): BattleSession["builds"] {
+export function withGear({ session, moves, syncs }: Pick<GearAttack, "session" | "moves" | "syncs">, { move, sync }: GearSplit): BattleSession["builds"] {
   const part = (gear: EngineResolvedGear, percent: number) => gear.damageEffects.map((e) => ({ ...e, percent: (e.percent * percent) / USUAL_GEAR }));
   return session.builds.map((b, i) => {
     // Gear typed in by hand is only used without a set, so its stats move into one.
@@ -72,22 +72,38 @@ function withGear({ session, moves, syncs }: GearAttack, { move, sync }: GearSpl
   });
 }
 
-/** Every attack with this much gear %: how likely the stage falls by the rolls, and what is left on average. */
-export function stageWith(kit: BattleKit, { attacks, field, delaySync, ends }: ChainGearQuery, split: GearSplit): { chance: number; left: { label: string; mean: number }[] } {
-  let last: BattleSession | null = null, gambles = 1;
+/** The steps with every enemy that may be down counted as still up, until it surely is down. */
+export const countedUp = (plan: readonly RotationStep[], enemies: readonly { id: string }[]): RotationStep[] => plan.map((step) =>
+  step.kind === "action" ? { ...step, selected: [...step.selected.filter((id) => !isFaintPick(id)), ...enemies.map((e) => faintPick(e.id, false))] } : step);
+/** How likely it is that all those the rolls decide about fell where the battle goes on as if they had. */
+export const fallsCounted = (session: BattleSession) => healthOf(session).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
+
+interface Stage { chance: number; left: { label: string; mean: number }[] }
+/**
+ * Every attack with this much gear %: how likely the stage falls by the rolls, and what is left on average. A battle that goes on as if an
+ * enemy fell says nothing about when it didn't, although later moves may well finish it. So then the attacks are also played with everyone
+ * counted as up until they surely fell, and the better of the two counts: both leave ways to win out, so neither says too much.
+ */
+export function stageWith(kit: BattleKit, query: ChainGearQuery, split: GearSplit): Stage {
+  const [usual, counted] = stageOnce(kit, query, split, false);
+  if (counted === 1) return usual;
+  const [up] = stageOnce(kit, query, split, true);
+  return up.chance > usual.chance ? up : usual;
+}
+function stageOnce(kit: BattleKit, { attacks, field, delaySync, ends }: ChainGearQuery, split: GearSplit, up: boolean): [Stage, number] {
+  let last: BattleSession | null = null, counted = 1;
   for (const attack of attacks) {
     const builds = withGear(attack, split), { session, tickets, enemySetup } = attack;
     const start: BattleSession = last ? startAfter(kit, builds, builds.map((b) => b.pair.displayName), field, { tickets, setup: enemySetup ?? {} }, leaveOn(last, attack.ends)).session
       : { ...session, builds, context: { ...session.context, builds } };
-    last = replayRotation(kit.engine, start, attack.plan, { delaySync }).session;
-    // The rotation goes on as if these had fallen, so all of them have to.
-    gambles *= healthOf(last).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
+    last = replayRotation(kit.engine, start, up ? countedUp(attack.plan, session.enemies) : attack.plan, { delaySync }).session;
+    counted *= fallsCounted(last);
   }
   const health = healthAtEnd(leaveOn(last!, ends));
-  return {
-    chance: health.length ? health.reduce((p, e) => p * (e.down ? 1 : e.gone), gambles) : 0,
+  return [{
+    chance: health.length ? health.reduce((p, e) => p * (e.down ? 1 : e.gone), counted) : 0,
     left: health.filter((e) => e.left && !e.down).map((e) => ({ label: e.label, mean: e.left!.mean })),
-  };
+  }, counted];
 }
 
 /** The first whole number from `from` to `to` that is enough, when `to` is. */

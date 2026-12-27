@@ -63,11 +63,13 @@ export const startHealth = (session: Pick<BattleSession, "initialEnemies"> & Car
 /** One more hit: the damage spread below its HP, and the chance that the hit brings it down. */
 function hitSpread(spread: Float64Array, maxHp: number, rolls: readonly number[]): { spread: Float64Array; chance: number } {
   const next = new Float64Array(STEPS);
-  let gone = 0;
+  let gone = 0, first = 0, end = STEPS;
+  while (first < STEPS && !spread[first]) first++;
+  while (end > first && !spread[end - 1]) end--;
   for (const roll of rolls) {
     // Between two steps, both get a share, so the average stays right.
     const at = (roll / maxHp) * STEPS, whole = Math.floor(at + 1e-9), share = Math.max(0, at - whole);
-    for (let i = 0; i < STEPS; i++) {
+    for (let i = first; i < end; i++) {
       const p = spread[i]! / rolls.length;
       if (!p) continue;
       if (i + whole < STEPS) next[i + whole]! += p * (1 - share); else gone += p * (1 - share);
@@ -77,6 +79,7 @@ function hitSpread(spread: Float64Array, maxHp: number, rolls: readonly number[]
   return { spread: next, chance: Math.min(1, gone) };
 }
 
+const total = (spread: Float64Array) => { let sum = 0; for (let i = 0; i < STEPS; i++) sum += spread[i]!; return sum; };
 const downed = (e: EnemyHealth): EnemyHealth => ({ ...e, down: true, gone: 0, left: e.maxHp ? { mean: 0, low: 0, high: 0 } : null });
 
 /** Health after a turn. `decide` says for each enemy it may bring down which way to count it. */
@@ -99,14 +102,15 @@ function afterTurn(health: readonly EnemyHealth[], turn: Pick<SessionTurn, "perE
     const goesOn = open && !call.certain;
     calls.push({ ...call, open: goesOn, down: call.down && !goesOn });
     if (call.down && !goesOn) return downed(e);
-    const maxHp = e.maxHp!, up = e.spread!.reduce((s, p) => s + p, 0);
+    const maxHp = e.maxHp!, up = total(e.spread!);
     if (up < 1e-9) return downed(e);
     // Counted on to be still up, so the rolls that would have brought it down didn't happen.
     return goesOn ? { ...e, gone: chance } : { ...e, gone: 0, spread: e.spread!.map((p) => p / up), range: [e.range[0], Math.min(e.range[1], maxHp - 1)] as [number, number] };
   }).map((e) => {
     if (e.down || !e.maxHp || !e.spread) return e;
     const [low, high] = [Math.max(0, e.maxHp - e.range[1]), Math.max(0, e.maxHp - e.range[0])];
-    const mean = e.spread.reduce((s, p, i) => s + p * (e.maxHp! - (i * e.maxHp!) / STEPS), 0);
+    let mean = 0;
+    for (let i = 0; i < STEPS; i++) mean += e.spread[i]! * (e.maxHp - (i * e.maxHp) / STEPS);
     return { ...e, left: { mean: Math.min(high, Math.max(low, mean)), low, high } };
   }) };
 }
@@ -129,14 +133,21 @@ export function takeDamage(health: readonly EnemyHealth[], damage: readonly numb
   return now;
 }
 
+/** The same battle is asked about several times: its health, its lucky effects, what the next attack starts from. */
+const worked = new WeakMap<object, { length: number; last: unknown; initialEnemies: unknown; carried: unknown; turns: TurnHealth[] }>();
 /** Health after each turn of a battle as it was recorded: whoever the battle has as fainted is down. */
 export function healthOf(session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): TurnHealth[] {
+  const { history, initialEnemies, carried } = session, known = worked.get(history), last = history.at(-1);
+  // The engine adds a turn to its own copy of the battle, so the length and last turn tell whether it is still the same one.
+  if (known && known.length === history.length && known.last === last && known.initialEnemies === initialEnemies && known.carried === carried) return known.turns;
   let health = startHealth(session);
-  return session.history.map((turn) => {
+  const turns = history.map((turn) => {
     const now = readTurn(health, turn);
     health = now.health;
     return now;
   });
+  worked.set(history, { length: history.length, last, initialEnemies, carried, turns });
+  return turns;
 }
 /** What the enemies have left after the last turn. */
 export const healthAtEnd = (session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): EnemyHealth[] => healthOf(session).at(-1)?.health ?? startHealth(session);

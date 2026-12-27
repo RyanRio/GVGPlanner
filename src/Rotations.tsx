@@ -33,6 +33,7 @@ import { chainsWith, partLines, partsOnlyIn } from "./lib/rotation-parts";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { fieldIn } from "./lib/attack-chain";
 import { chainSources } from "./ChainResult";
+import { ClearTable } from "./ClearTable";
 import { ChainWindow, type PlanChain } from "./ChainWindow";
 import { chainDamage, ChainRow, chainWidest } from "./ChainRow";
 import { GuestBadge } from "./GuestBadge";
@@ -177,8 +178,10 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
   const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? [])
     .filter((e) => !parts.has(e.id) && (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (homes.get(e.id) ?? challenge.id) === challenge.id && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, tickets, folder, homes, parts, challenge.id]);
+  /** The clear table instead of the list. */
+  const [table, setTable] = useState(false);
   const openEntry = open?.line ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
-  const shown = useMemo(() => (openEntry ? [openEntry] : entries), [openEntry, entries]);
+  const shown = useMemo(() => (openEntry ? [openEntry] : table ? [] : entries), [openEntry, entries, table]);
   const jobs = useMemo(() => (exported ? maxJobs(shown, { exported, challenge, circuit, access, catalog, cheer: cheer && !openEntry }) : []), [shown, exported, challenge, circuit, access, catalog, cheer, openEntry]);
   const results = useMaxRuns(jobs);
   const madeFor = (entry: RotationEntry, run: RotationRunSource) => results.get(maxKey(entry, run));
@@ -189,15 +192,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const rows = leader === "all" ? onePerRotation(ranked, (s) => leaderOf(s)?.weaknessType ?? "") : ranked;
   const chainsHere = useMemo(() => chains.filter((c) => c.challengeId === challenge.id && (leader === "all" || c.slot === leader) && (tickets === "any" || c.attempts.some((a) => a.tickets === tickets)) && (!folder || folder.rotations.includes(chainKey(c.id)))),
     [chains, challenge.id, leader, tickets, folder]);
+  const tableSources = useMemo(() => (table && exported ? chainSources(slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [table, exported, slot, challenge, templates, access, catalog, members, simulations]);
   // On the battle each was made for, whatever circuit is picked for the rotations.
   const chainJobs = useMemo((): ChainJob[] => {
-    if (!exported || open || chainOpen) return [];
+    if (!exported || open || chainOpen || table) return [];
     const sources = new Map<number, ReturnType<typeof chainSources>>();
     return chainsHere.filter((c) => fieldIn(exported, c.slot, c.circuit)).map((c) => {
       if (!sources.has(c.slot)) sources.set(c.slot, chainSources(c.slot, { exported, challenge, templates, access, catalog, members, simulations }));
       return { key: c.id, attempts: c.attempts, sources: sources.get(c.slot)!, slot: c.slot, circuit: c.circuit, players: false, brief: true };
     });
-  }, [chainsHere, exported, challenge, templates, access, catalog, members, simulations, open === null, chainOpen === null]);
+  }, [chainsHere, exported, challenge, templates, access, catalog, members, simulations, open === null, chainOpen === null, table]);
   const { answers: chainAnswers } = useChainResults(chainJobs);
   const listed = [...rows.map(({ entry, damage }) => ({ entry, chain: null, damage })), ...chainsHere.map((chain) => ({ entry: null, chain, damage: chainDamage(chain, chainAnswers.get(chain.id)) }))].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const most = Math.max(1, ...chainsHere.map((c) => chainWidest(c, chainOf(chainAnswers.get(c.id)))), ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
@@ -303,7 +307,14 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       {chainWindow}
       <div className="button-row">
         <button className="primary-button" type="button" disabled={!exported} onClick={() => setOpen({ line: null, slot: leader === "all" ? slot : leader, teamId: null })}>New rotation</button>
+        <button className="ghost-button" type="button" aria-pressed={table} disabled={!exported} onClick={() => setTable(!table)}>{table ? "Back to the list" : "Clear table"}</button>
       </div>
+      {table ? <ClearTable sources={tableSources} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
+        onOpen={(attempts, c) => {
+          const [only] = attempts;
+          if (attempts.length > 1) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
+          if (only?.play?.rotation) { onSelectBattle(slot, c); setOpen({ line: only.play.rotation, slot }); }
+        }} /> : <>
       {unsavedNew.map(({ battle, draft }) => (
         <div key={battle.id} className="unsaved-rotation">
           <p><strong>{draft.name}</strong> <small>New rotation, not saved yet · {battleFolderName(battle.name)} · {battle.leaders.find((l) => l.slotNumber === draft.slot)?.leaderName} C{draft.circuit}</small></p>
@@ -367,6 +378,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         : without.length > 0 && exported && (
           <FindMissing key={`${leader}-${circuit}`} teams={without} catalog={catalog} onSaved={onChanged} find={(team, how, onCancel) => findRotation({ team, how, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
         )}
+      </>}
     </div>
   );
 }
