@@ -1276,6 +1276,12 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .clear-line h4 { margin: 0; font-size: 1.05rem; }
 .clear-line > header small, .clear-way small { color: var(--muted); }
 .clear-line > .ghost-button { justify-self: start; }
+.clear-members { display: grid; gap: 6px; margin: 0; }
+.clear-members > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: baseline; gap: 2px 14px; }
+.clear-members dt { font-weight: 600; white-space: nowrap; }
+.clear-members dd { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.clear-members small { color: var(--muted); }
+.clear-members .ghost-button { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; }
 .clear-way { display: grid; grid-template-columns: 5.5em minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 6px 14px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .clear-way:hover { border-color: var(--accent); }
 .clear-way > .badge { justify-self: start; font-variant-numeric: tabular-nums; }

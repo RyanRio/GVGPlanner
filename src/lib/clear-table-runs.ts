@@ -1,10 +1,10 @@
 // Fills the clear table (clear-table.ts) with a few workers, the first circuits first. What was worked out stays until the page is reloaded.
 import { useEffect, useState } from "react";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
-import { fieldIn } from "./attack-chain";
+import { fieldIn, type ChainField } from "./attack-chain";
 import { withRotation } from "./attempt-play";
 import { newAttempt } from "./battle-plan";
-import { sameBattles, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
+import { playerHas, sameBattles, type ClearPlayer, type ClearPool, type ClearRow, type ClearSettings } from "./clear-table";
 import type { ClearTableAsk, ClearTableReply } from "./clear-table-worker";
 import { attackOf, type ChainSources } from "./play-chain";
 
@@ -30,43 +30,72 @@ export async function clearPool(sources: ChainSources, slot: number, settings: C
     pairs: [...ids].flatMap((id) => { const pair = sources.catalog.byId.get(id); return pair ? [[id, pair] as [string, typeof pair]] : []; }) };
 }
 
-export interface ClearLine { circuits: number[]; row: ClearRow | { error: string } | null; /** Fewest tickets at LOW_LEVEL; undefined until known, null when nothing found clears it. */ low: number | null | undefined }
+/** The members who have every pair of at least one attack, with what counts of them. */
+export function clearPlayers({ members, access }: Pick<ChainSources, "members" | "access">, pool: ClearPool): ClearPlayer[] {
+  const ids = new Set(pool.pairs.map(([id]) => id));
+  return members.filter((m) => pool.attacks.some((a) => playerHas(m, a.pairIds)))
+    .map(({ id, pairs }) => ({ id, pairs: pairs.filter((p) => ids.has(p.pairId)), builds: access.builds.filter((b) => b.memberSlug === id && ids.has(b.pairId)) }));
+}
+
+/** Whose levels count: everyone at the move level of the settings, that and each member next to it, or one member. */
+export type ClearWho = "all" | "each" | { member: string };
+/** What a member needs alone; `row` null = not worked out yet. */
+export interface ClearMember { id: string; row: ClearRow | { error: string } | null }
+export interface ClearLine { circuits: number[]; row: ClearRow | { error: string } | null; /** Fewest tickets at LOW_LEVEL; undefined until known, null when nothing found clears it. */ low: number | null | undefined; /** With "each": the members who have a team. */ members: ClearMember[] }
+const NOBODY: ClearRow = { tickets: null, tried: 0, ways: [] };
 const known = new Map<string, ClearRow>();
 
-/** `sources` and `settings` must keep their identity while nothing changed; null = nothing to work out. */
-export function useClearTable(sources: ChainSources | null, slot: number, settings: ClearSettings): { pool: ClearPool | null; lines: ClearLine[]; /** Battles still to be worked out. */ left: number; error: string } {
+/** `sources`, `settings` and `who` must keep their identity while nothing changed; null = nothing to work out. */
+export function useClearTable(sources: ChainSources | null, slot: number, settings: ClearSettings, who: ClearWho): { pool: ClearPool | null; lines: ClearLine[]; /** Battles still to be worked out. */ left: number; error: string } {
   const [state, setState] = useState<{ pool: ClearPool | null; lines: ClearLine[]; left: number; error: string }>({ pool: null, lines: [], left: 0, error: "" });
   useEffect(() => {
     if (!sources) { setState({ pool: null, lines: [], left: 0, error: "" }); return; }
     const { exported } = sources, workers: Worker[] = [];
     let stale = false, failed = "";
-    const lines: ClearLine[] = sameBattles(exported.battles, slot).map((circuits) => ({ circuits, row: null, low: settings.level === LOW_LEVEL ? null : undefined }));
+    const lines: ClearLine[] = sameBattles(exported.battles, slot).map((circuits) => ({ circuits, row: null, low: undefined, members: [] }));
     const show = (pool: ClearPool | null, left: number) => { if (!stale) setState({ pool, lines: lines.map((l) => ({ ...l })), left: failed ? 0 : left, error: failed }); };
     show(null, lines.length);
     void (async () => {
       try {
         const pool = await clearPool(sources, slot, settings);
         if (stale) return;
-        if (!pool.attacks.length) { lines.length = 0; show(pool, 0); return; }
-        const base = JSON.stringify(pool), levels = settings.level === LOW_LEVEL ? [settings.level] : [settings.level, LOW_LEVEL as ClearSettings["level"]];
-        const jobs = levels.flatMap((level, n) => lines.map((line) => ({ line, level, brief: n > 0, field: fieldIn(exported as ChallengeExport, slot, line.circuits[0]!)! })));
-        const put = ({ line, brief }: (typeof jobs)[number], row: ClearLine["row"]) => { if (brief) line.low = row && "tickets" in row ? row.tickets : null; else line.row = row; };
-        const keyOf = ({ field, level, brief }: (typeof jobs)[number]) => JSON.stringify([base, level, brief, field.battle.rule, field.battle.units, exported.tickets]);
-        const waiting = jobs.filter((job) => { const row = known.get(keyOf(job)); if (row) put(job, row); return !row; });
+        const everyone = who === "all" ? [] : clearPlayers(sources, pool), players = typeof who === "object" ? everyone.filter((p) => p.id === who.member) : everyone;
+        if (!pool.attacks.length || (typeof who === "object" && !players.length)) { lines.length = 0; show(pool, 0); return; }
+        const base = JSON.stringify(pool), inFull = new Map(players.map((p) => [p.id, JSON.stringify(p)]));
+        interface Job { line: ClearLine; level: ClearSettings["level"]; brief: boolean; player?: string; field: ChainField }
+        const job = (line: ClearLine, rest: Omit<Job, "line" | "field">): Job => ({ line, ...rest, field: fieldIn(exported as ChallengeExport, slot, line.circuits[0]!)! });
+        const one = typeof who === "object" ? who.member : undefined;
+        if (who === "each") for (const line of lines) line.members = players.map(({ id }) => ({ id, row: null }));
+        const jobs = [...lines.map((line) => job(line, { level: settings.level, brief: false, player: one })),
+          ...(who === "all" && settings.level !== LOW_LEVEL ? lines.map((line) => job(line, { level: LOW_LEVEL, brief: true })) : []),
+          ...lines.flatMap((line) => line.members.map(({ id }) => job(line, { level: settings.level, brief: true, player: id })))];
+        const put = ({ line, brief, player }: Job, row: ClearRow | { error: string }) => {
+          if (!brief) line.row = row;
+          else if (player) line.members = line.members.map((m) => (m.id === player ? { ...m, row } : m));
+          else line.low = "tickets" in row ? row.tickets : null;
+        };
+        const keyOf = ({ field, level, brief, player }: Job) => JSON.stringify([base, player ? inFull.get(player) : level, brief, field.battle.rule, field.battle.units, exported.tickets]);
+        const waiting = jobs.filter((j) => { const row = known.get(keyOf(j)); if (row) put(j, row); return !row; });
         let left = waiting.length;
         show(pool, left);
         for (let w = 0; w < Math.min(MOST_WORKERS, Math.max(1, (navigator.hardwareConcurrency || 2) - 1), left); w++) {
           const worker = new Worker(new URL("./clear-table-worker.ts", import.meta.url), { type: "module" });
           workers.push(worker);
-          worker.postMessage({ pool } satisfies ClearTableAsk);
-          let at: (typeof jobs)[number] | undefined;
-          const next = () => { at = waiting.shift(); if (at) worker.postMessage({ id: w, field: at.field, brief: at.brief, level: at.level } satisfies ClearTableAsk); else worker.terminate(); };
+          worker.postMessage({ pool, players } satisfies ClearTableAsk);
+          let at: Job | undefined;
+          const next = () => {
+            at = waiting.shift();
+            // What full investment can't clear, no member does.
+            while (at?.brief && at.player && at.line.row && "tickets" in at.line.row && at.line.row.tickets === null) { put(at, NOBODY); left--; at = waiting.shift(); }
+            show(pool, left);
+            if (at) worker.postMessage({ id: w, field: at.field, brief: at.brief, level: at.level, player: at.player } satisfies ClearTableAsk); else worker.terminate();
+          };
           worker.onerror = (e) => { worker.terminate(); failed = e.message || "The damage engine could not be started."; show(pool, 0); };
           worker.onmessage = ({ data }: MessageEvent<ClearTableReply>) => {
             if (!at) return;
             if ("row" in data) known.set(keyOf(at), data.row);
             put(at, "row" in data ? data.row : { error: data.error });
-            show(pool, --left);
+            left--;
             next();
           };
           next();
@@ -74,6 +103,6 @@ export function useClearTable(sources: ChainSources | null, slot: number, settin
       } catch (e) { failed = e instanceof Error ? e.message : String(e); show(null, 0); }
     })();
     return () => { stale = true; workers.forEach((w) => w.terminate()); };
-  }, [sources, slot, settings]);
+  }, [sources, slot, settings, who]);
   return state;
 }

@@ -178,7 +178,10 @@ export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: Team
     // A grid made for a higher move level is cut to what this player can turn on; the engine refuses it otherwise.
     const { selection, removed } = pruneSelection(pair as unknown as Parameters<typeof pruneSelection>[0], resolved.settings.gridCellIds, resolved.settings.moveLevel);
     if (removed.length) gridProblems.push(gridCutText(slot, resolved, removed.length));
-    const build: GearedBuild = engineBuild(pair, { ...resolved.settings, gridCellIds: selection });
+    // A roster can hold a level above 5 for a pair that has no superawakening; the engine refuses it.
+    const beyond = resolved.settings.superawakening > 0 && !("superawakening" in pair && pair.superawakening);
+    if (beyond) assumptions.push(`${slot.label}: counted at move level 5, since there is no superawakening data for this pair.`);
+    const build: GearedBuild = engineBuild(pair, { ...resolved.settings, ...(beyond && { superawakening: 0 }), gridCellIds: selection });
     if (gearSet && catalog) {
       build.resolvedGear = kit.engine.resolvePairGear(catalog, gearSet.slots, pair, { attackTypeId: gear!.attackTypeId });
       assumptions.push(`${slot.label} gear: ${build.resolvedGear.trace.join(" ") || "the set's slots are empty."}${build.resolvedGear.storedOnly.length ? ` Not modelled: ${build.resolvedGear.storedOnly.join(", ")}.` : ""}`);

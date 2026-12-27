@@ -5,10 +5,13 @@ import test from "node:test";
 import type { ExportBattle, ExportUnit } from "../../shared/challenge-export.mjs";
 import type { ChainField } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
+import { clearPlayers } from "../../src/lib/clear-table-runs";
+import { atLevel } from "../../src/lib/rotation-compare";
 import { circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
+import type { MemberBuild } from "../../src/lib/battle-builds";
 import { maxSlot } from "../../src/lib/max-rotation";
 import { findSteps } from "../../src/lib/rotation-finder";
-import type { CatalogPair } from "../../src/types";
+import type { CatalogPair, ImportedMember, ImportedPair } from "../../src/types";
 import { skip, testKit } from "./engine-test-kit";
 
 const kit = skip ? null : await testKit();
@@ -72,4 +75,25 @@ test("equal battles are one row", () => {
   const groups = sameBattles([battle(1, 5), battle(5, 9), battle(3, 9), battle(4, 9), battle(2, 5, "x"), battle(7, 9)], 1);
   assert.deepEqual(groups, [[1], [2], [3, 4, 5, 7]]);
   assert.equal(circuitsText(groups[2]!), "C3 to C5, C7");
+});
+
+test("a member's own levels and builds count, and only teams they have", { skip }, async () => {
+  const member = (id: string, levels: (number | null)[]) => ({ id, displayName: id, pairs: IDS.flatMap((pairId, i) => (levels[i] ? [atLevel(null, pairId, levels[i]!) as ImportedPair] : [])) }) as ImportedMember;
+  const members = [member("full", [10, 10, 10]), member("low", [3, 3, 3]), member("none", [5, 5, null])];
+  const grid = { id: "b", memberSlug: "low", pairId: IDS[0]!, name: "Empty", isDefault: true, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null, potential: 0, level: 200, luckySkillId: null, gridCellIds: [], gridLink: "",
+    gear: { attack: 0, specialAttack: 0, moveDamagePercent: 0, syncDamagePercent: 0 }, notes: "", copiedFromId: null } as unknown as MemberBuild;
+  const players = clearPlayers({ members, access: { builds: [grid] } as never }, poolWith());
+  assert.deepEqual(players.map((p) => [p.id, p.builds.length]), [["full", 0], ["low", 1]]);
+  const rowOfPlayer = (p: (typeof players)[number], brief = true) => clearRow(kit!, openPool(kit!, poolWith(), p), fieldWith(2.4e6), { brief });
+  const all = await rowOf(2.4e6), [full, low] = [await rowOfPlayer(players[0]!, false), await rowOfPlayer(players[1]!)];
+  // Someone who has everything gets what full investment gets.
+  assert.deepEqual(full, all);
+  assert.ok((low.tickets ?? 99) > all.tickets!, `${low.tickets} vs ${all.tickets}`);
+  if (low.tickets) assert.equal(low.ways[0]!.tickets, low.tickets);
+  // Without a build of their own the gym's counts, as in an opened way.
+  const gym = { ...grid, id: "g", memberSlug: null, pairId: IDS[0]! }, pool = poolWith();
+  const withGym = { ...pool, access: { builds: [...pool.access.builds.filter((b) => b.pairId !== IDS[0]), gym] } }, bare = { ...players[1]!, builds: [] };
+  assert.deepEqual(await clearRow(kit!, openPool(kit!, withGym, bare), fieldWith(2.4e6), { brief: true }), low);
+  // Nobody's team: nothing is tried.
+  assert.deepEqual(await rowOfPlayer({ id: "none", pairs: members[2]!.pairs, builds: [] }), { tickets: null, tried: 0, ways: [] });
 });
