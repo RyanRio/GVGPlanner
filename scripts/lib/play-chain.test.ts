@@ -169,7 +169,7 @@ test("a reported attempt counts with its real HP and its planned effects, and th
   assert.equal(Math.round(after.steps[1]!.damage!), Math.round(calculated.steps[1]!.damage!));
   assert.equal(after.attacks.length, 1);
   // Another team was reported: only the HP is known.
-  const other = await run([setup, hit], sources([HUGE]), 1, real([setup, hit], [report(setup.id, hp, { tickets: 2 })]));
+  const other = await run([setup, hit], sources([HUGE]), 1, real([{ ...setup, team: IDS }, hit], [report(setup.id, hp, { team: ["x"] })]));
   assert.ok(other.steps[0]!.blind && other.steps[1]!.damage! < played.steps[1]!.damage!);
 });
 
@@ -198,4 +198,23 @@ test("reports: a clear is a clear, whoever is reported alive is back, a run that
   // A later attempt was played first, and one was skipped.
   const order = await run([a, b], sources([HUGE]), 1, real([a, b], [report(b.id, { center: 3e8, left: 1e8, right: 1e8 }), report(a.id, none, { status: "skipped" })]));
   near(left(order.health), [3e8, 1e8, 1e8]);
+});
+
+test("what planned attempts left stays through an attack nobody planned", { skip }, async () => {
+  const hp = { center: 3.5e8, left: 1.8e8, right: 1.8e8 }, later = { center: 3e8, left: 1.5e8, right: 1.5e8 }, hit = attempt(ONE);
+  const described = attempt({ ends: { defenseRank: -6, specialDefenseRank: -4, rebuffRanks: 3 } }), rotation = attempt(ONE);
+  for (const setup of [described, rotation]) {
+    // Also when it took more tickets than planned.
+    const direct = await run([setup, hit], sources([HUGE]), 1, real([setup, hit], [report(setup.id, later, { tickets: 2 })]));
+    const through = await run([setup, hit], sources([HUGE]), 1, real([setup, hit], [report(setup.id, hp), report("extra", later)]));
+    const [a, b] = [direct, through].map((p) => p.real!.enemies.map((e) => [e.defenseRank, e.specialDefenseRank, e.typeRebuffRanks, e.conditions]));
+    assert.deepEqual(a, b);
+    assert.ok(through.steps[1]!.blind && Math.abs(through.steps[2]!.damage! - direct.steps[1]!.damage!) < 2);
+    near(left(through.steps[1]!.health), [3e8, 1.5e8, 1.5e8]);
+  }
+  const alone = await run([hit], sources([HUGE]), 1, real([hit], [report("extra", later)])), after = await run([described, hit], sources([HUGE]), 1, real([described, hit], [report(described.id, hp), report("extra", later)]));
+  assert.ok(after.steps[2]!.damage! > alone.steps[1]!.damage!);
+  // Reported before a planned setup that is still to come: that one counts for whatever follows it.
+  const first = await run([described, hit], sources([HUGE]), 1, real([described, hit], [report("extra", later)]));
+  assert.ok(Math.abs(first.steps[2]!.damage! - after.steps[2]!.damage!) < 2);
 });

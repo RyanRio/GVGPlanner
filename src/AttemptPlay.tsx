@@ -77,7 +77,7 @@ export function PlayPicker({ attempt, index, owner, locked, chain, catalog, onCh
       {hasMoves({ play }) && (play!.before || chainOf(chain.answer)?.played.steps.some((s) => s.blind)) && (play!.before
         ? <><EndsEditor title="Before it, every enemy already has" ends={play!.before} leaderType={leaderType} disabled={locked} onChange={(before) => put({ ...play, before })} />
           {!locked && <button type="button" className="link-button" onClick={() => { const { before: _, ...rest } = play!; put(rest); }}>Leave that out</button>}</>
-        : !locked && <p className="helper">Reports only say the HP. <button type="button" className="link-button" onClick={() => put({ ...play, before: {} })}>Add the stat drops and rebuffs the enemies already have</button></p>)}
+        : !locked && <p className="helper">Reports only say the HP. What the planned attempts left still counts. <button type="button" className="link-button" onClick={() => put({ ...play, before: {} })}>Add stat drops and rebuffs from an unplanned attack</button></p>)}
       {kind === "ends" && <EndsEditor ends={play!.ends!} leaderType={leaderType} disabled={locked} onChange={(ends) => put({ ends })} />}
     </div>
   );

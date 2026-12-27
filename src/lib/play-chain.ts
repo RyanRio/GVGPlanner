@@ -175,7 +175,7 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
       if (!brief) real = now;
       const more = steps.slice(i + 1).some((s) => s.kind === "attack" && !s.before), unsure = hp.slice(0, field.side ? 3 : 1).some((v) => v === null);
       done({ reported: true, blind: !planned, damage: lost(), notes: [...(unsure ? [planned ? "Not every enemy's HP was reported, so the rest is as calculated" : "Not every enemy's HP was reported, so the rest counts as unchanged"] : []),
-        ...(more && !planned ? ["Only its HP is known, so stat drops and rebuffs it left don't count"] : [])] });
+        ...(more && !planned ? ["Stat drops and rebuffs from the attempts before it still count. New ones it added aren't known"] : [])] });
       continue;
     }
     if (over) { done({}); continue; }

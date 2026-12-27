@@ -10,7 +10,7 @@ export interface ReportedRun {
   attemptId: string; memberId: string;
   /** After it; null for an enemy nobody reported. */
   hp: BattleReport["hp"];
-  /** The planned team with the planned tickets, so its planned effects count. */
+  /** The planned team, so what it was planned to leave counts, also with other tickets. */
   asPlanned: boolean;
   skipped: boolean;
 }
@@ -34,7 +34,7 @@ export function reportedRuns(attempts: readonly BattleAttempt[], ordered: readon
     const planned = attempts.find((a) => a.id === r.attemptId), skipped = r.status === "skipped", nothing = !r.cleared && r.hp.center === null && r.hp.left === null && r.hp.right === null;
     if (r.status === "void" || (r.status === "in_progress" && nothing) || (skipped && !planned)) return [];
     return [{ attemptId: r.attemptId, memberId: r.memberId, hp: r.cleared ? { center: 0, left: 0, right: 0 } : { ...r.hp }, skipped,
-      asPlanned: Boolean(planned) && r.tickets === planned!.tickets && (!r.team.length || !planned!.team.length || samePairs(r.team, planned!.team)) }];
+      asPlanned: Boolean(planned) && (!r.team.length || !planned!.team.length || samePairs(r.team, planned!.team)) }];
   });
 }
 const samePairs = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
