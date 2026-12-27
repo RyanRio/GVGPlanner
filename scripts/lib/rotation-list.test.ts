@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
-import { battleFolderName, folderPath, rotationTree } from "../../src/lib/rotation-tree";
+import { battleFolderName, battlesOfRotations, folderPath, rotationTree } from "../../src/lib/rotation-tree";
 import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
@@ -65,16 +65,26 @@ test("every rotation is in its type's folder, and in any of the gym's", () => {
   assert.equal(folderCircuits(own("", [], 5)), "C5");
 });
 
-test("folders of the Gym Battle hold its types and the gym's own, and those for any leader stand apart", () => {
-  const listedHere = [{ id: "a", anyLeader: false }, { id: "b", anyLeader: false }, { id: "a", anyLeader: false }, { id: "c", anyLeader: true }];
-  const types = new Map([["a", "Flying"], ["b", "Fairy"], ["c", "Grass"], ["gone", "Rock"]]);
+test("every Gym Battle has its folder with its types and the gym's own, and those for any leader stand apart", () => {
+  const homes = new Map<string, string | null>([["a", "6"], ["b", "6"], ["c", null], ["d", "5"]]), types = new Map([["a", "Flying"], ["b", "Fairy"], ["c", "Grass"], ["d", "Rock"]]);
   const own = (id: string, rotations: string[]) => ({ id, name: id, firstCircuit: 9, lastCircuit: 9, rotations });
-  const tree = rotationTree("Pasio Gym Battle No. 6", listedHere, types, [own("Tests", ["a", "old"]), own("Empty", []), own("Earlier", ["old"])]);
+  const tree = rotationTree([{ id: "6", name: "Pasio Gym Battle No. 6" }, { id: "5", name: "Pasio Gym Battle No. 5" }], homes, types, [own("Tests", ["a", "gone"]), own("Empty", []), own("Both", ["a", "c", "d"])]);
   const text = (f: (typeof tree)[number]): string => `${f.name} ${f.rotations.length}${f.folders.length ? ` (${f.folders.map(text).join(", ")})` : ""}`;
-  assert.deepEqual(tree.map(text), ["Gym Battle 6 2 (Fairy 1, Flying 1, Empty 0, Tests 1)", "Any Gym Battle 1 (Grass 1)", "Earlier 0"]);
-  assert.deepEqual(folderPath(tree, "battle/Flying").map((f) => f.name), ["Gym Battle 6", "Flying"]);
+  assert.deepEqual(tree.map(text), ["Gym Battle 6 2 (Fairy 1, Flying 1, Tests 1)", "Gym Battle 5 1 (Rock 1)", "Any Gym Battle 1 (Grass 1)", "Both 3 (Gym Battle 6 2, Gym Battle 5 2)", "Empty 0"]);
+  assert.deepEqual(folderPath(tree, "battle:6/Flying").map((f) => [f.name, f.battle]), [["Gym Battle 6", "6"], ["Flying", "6"]]);
   assert.deepEqual(folderPath(tree, "Rock"), []);
   assert.equal(battleFolderName("New Challenge (8/1/2026)"), "New Challenge (8/1/2026)");
+});
+
+test("a rotation stays with the Gym Battle it was made for, whichever is picked", () => {
+  const battle = (id: string, day: string, ...weak: string[]) => ({ id, name: id, createdAt: `2026-${day}T00:00:00Z`, leaders: weak.map((weaknessType, i) => ({ slotNumber: i + 1, leaderName: "", weaknessType })) }) as unknown as GymChallenge;
+  const battles = [battle("5", "11-22", "Rock", "Fire"), battle("6", "12-23", "Rock", "Flying"), battle("7", "12-30", "Rock", "Fire")];
+  const typed = (id: string, leaderType: string, day: string) => saved({ id, challengeId: null, leaderSlot: null, createdAt: `2026-${day}T00:00:00Z`, recipe: { ...recipe(null), shared: { chain: id, run: "only", leaderType, attackType: "Rock", note: "" } } });
+  const rock = typed("rock", "Rock", "12-24"), later = { ...typed("rock2", "Rock", "12-31"), recipe: { ...rock.recipe!, line: "saved:rock" } };
+  const homes = battlesOfRotations([later, rock, typed("fire", "Fire", "12-24"), typed("early", "Flying", "12-01"), typed("any", "any", "12-24"), typed("none", "Ice", "12-24"), saved({ id: "own", challengeId: "5" }), saved({ id: "lost", challengeId: "4" })], battles);
+  assert.deepEqual(Object.fromEntries(homes), { "shared:rock": "6", "shared:fire": "5", "shared:early": "6", "shared:any": null, "saved:own": "5" });
+  // Leader 1 of another Gym Battle is another leader.
+  assert.deepEqual(rotationsForLeader(challenge, 1, [], [saved({}), saved({ id: "x", challengeId: "other" })]).map((e) => e.id), ["saved:s"]);
 });
 
 test("among all leaders a rotation for neutral damage stands where it is neutral, unless it does nothing there", () => {

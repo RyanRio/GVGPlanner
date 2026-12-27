@@ -20,7 +20,7 @@ export function rotationTypes(saved, { weaknessOf, typeOf }) {
   const types = new Map();
   for (const [line, versions] of rotationVersions(saved)) {
     const shared = sharedOf(versions);
-    types.set(rotationId(line, shared), rotationType(shared, versions[0].pairIds.map(typeOf), weaknessOf(versions[0].leaderSlot)));
+    types.set(rotationId(line, shared), rotationType(shared, versions[0].pairIds.map(typeOf), weaknessOf(versions[0].leaderSlot, versions[0].challengeId)));
   }
   return types;
 }

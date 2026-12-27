@@ -970,7 +970,7 @@ function App() {
             </section>
           </div>
         )}
-        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} onDirtyChange={setPlanningDirty} members={players} everyone={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} guestId={profile.guestId} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
+        {planningChallenge && <BattlePlanner key={planningChallenge.id} viewer={{ profileId: profile.id, displayName: profile.displayName }} challenge={planningChallenge} challenges={challengeList} onDirtyChange={setPlanningDirty} members={players} everyone={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} guestId={profile.guestId} onGuestRefresh={refreshGuestData} onRosterChanged={reloadMembers}
           view={isBattleView(activeView) ? activeView : "battle-plan"}
           visible={isBattleView(activeView)} onView={(view) => {
             // Opened from a team: stays with the Gym Battle that team was looked at in.

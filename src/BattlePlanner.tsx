@@ -85,6 +85,7 @@ import { TeamPreview } from "./TeamPreview";
 export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
 export default function BattlePlanner({
   challenge,
+  challenges,
   members,
   everyone,
   catalog,
@@ -101,6 +102,8 @@ export default function BattlePlanner({
 }: {
   viewer: { profileId: string; displayName: string };
   challenge: GymChallenge;
+  /** Every Gym Battle; empty for the shared guest login. */
+  challenges: GymChallenge[];
   members: ImportedMember[];
   /** With linked guests, for the tools that work with one player's roster. */
   everyone: ImportedMember[];
@@ -844,6 +847,7 @@ export default function BattlePlanner({
           page={view}
           onPage={onView}
           challenge={challenge}
+          challenges={challenges}
           plan={plan}
           reports={reports}
           members={members}

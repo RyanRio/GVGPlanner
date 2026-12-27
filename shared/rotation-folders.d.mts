@@ -6,7 +6,7 @@ export interface OwnFolder { id: string; name: string; firstCircuit: number | nu
 export interface ListedFolder { key: string; name: string; own: boolean; circuits: string; rotations: string[] }
 export const OTHER_TYPES: string;
 export function rotationType(shared: Pick<SharedRotation, "attackType"> | null, pairTypes: readonly (string | null | undefined)[], weakness: string | null | undefined): string;
-export function rotationTypes(saved: readonly (VersionedRotation & { pairIds: readonly string[]; leaderSlot: number | null })[], of: {
-  weaknessOf: (slot: number | null) => string | null | undefined; typeOf: (pairId: string) => string | null | undefined }): Map<string, string>;
+export function rotationTypes(saved: readonly (VersionedRotation & { pairIds: readonly string[]; leaderSlot: number | null; challengeId?: string | null })[], of: {
+  weaknessOf: (slot: number | null, challengeId?: string | null) => string | null | undefined; typeOf: (pairId: string) => string | null | undefined }): Map<string, string>;
 export function folderCircuits(folder: Pick<OwnFolder, "firstCircuit" | "lastCircuit">): string;
 export function rotationFolders(types: ReadonlyMap<string, string>, own: readonly OwnFolder[]): ListedFolder[];
