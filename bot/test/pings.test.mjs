@@ -1,3 +1,4 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
@@ -100,8 +101,8 @@ test("plan ping_online mentions players who are on now and schedules the rest", 
     Date.now = realNow;
   }
   const post = responses.find((r) => r.followUp).followUp;
-  assert.match(post.content, /Attack · <@700000000000000001> · 2t/);
-  assert.match(post.content, /Attack · Lata · 1t/);
+  assert.match(said(post), /Attack · <@700000000000000001> · 2t/);
+  assert.match(said(post), /Attack · Lata · 1t/);
   assert.deepEqual(post.allowedMentions.users, ["700000000000000001"]);
   assert.equal(scheduled.length, 1);
   assert.deepEqual(scopes, [{ guild_id: config.guildId, challenge_id: "c", member_slugs: ["on", "later"] }], "replaces pending pings for everyone in the post");
@@ -109,9 +110,9 @@ test("plan ping_online mentions players who are on now and schedules the rest", 
   assert.equal(scheduled[0].channel_id, config.channelIds[0]);
   assert.equal(scheduled[0].due_at, "2026-12-03T18:00:00.000Z");
   assert.deepEqual(scheduled[0].attempt_ids, ["a2"]);
-  assert.match(scheduled[0].content, /^⏰ <@700000000000000002> you're usually on now/);
-  assert.match(scheduled[0].content, /Attack · Lata · 1t/);
-  assert.doesNotMatch(scheduled[0].content, /Onny/);
-  assert.match(responses.at(-1).content, /pinging 1 linked player now/);
-  assert.match(responses.at(-1).content, /Scheduled pings: Lata <t:\d+:R>/);
+  assert.match(said(scheduled[0]), /^⏰ <@700000000000000002> you're usually on now/);
+  assert.match(said(scheduled[0]), /Attack · Lata · 1t/);
+  assert.doesNotMatch(said(scheduled[0]), /Onny/);
+  assert.match(said(responses.at(-1)), /pinging 1 linked player now/);
+  assert.match(said(responses.at(-1)), /Scheduled pings: Lata <t:\d+:R>/);
 });

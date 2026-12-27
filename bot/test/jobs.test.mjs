@@ -1,3 +1,4 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
@@ -68,11 +69,11 @@ test("next: a picture of the first jobs with builds, a dropdown to open them, an
   await handler(i);
   const { content, files, components } = i.responses.at(-1);
   assert.equal(files[0].attachment.subarray(1, 4).toString(), "PNG");
-  assert.match(files[0].description, /Brock C1 #1, Attack, 3 tickets, .*Lear & Hoopa \(gym build, 1 grid cells\); Red & Pikachu \(no build yet\)/);
-  assert.match(files[0].description, /Brock C2 #1, Attack, 1 ticket, .*no team yet/);
-  assert.match(content, /\*\*After these\*\*\n\*\*Brock C4 #1\*\* attack · 3t/);
+  assert.match(files[0].description, /Brock C1, Attack, 3 tickets, .*Your turn: Lear & Hoopa \(gym build, 1 grid cells\); Red & Pikachu \(no build yet\)/);
+  assert.match(files[0].description, /Brock C2, Attack, 1 ticket, .*Opens when C1 is cleared, Brock to go: no team yet/);
+  assert.match(content, /\*\*After these\*\*\n\*\*Brock C4\*\* attack · 3 tickets/);
   assert.doesNotMatch(content, /Brock C1/);
-  assert.deepEqual(components[0].toJSON().components[0].options.map((o) => o.value), [HOOPA, RED]);
+  assert.deepEqual(components.find((r) => r.toJSON().components[0].options).toJSON().components[0].options.map((o) => o.value), [HOOPA, RED]);
 });
 
 test("next still answers as text when builds can't be read", async () => {
@@ -83,7 +84,7 @@ test("next still answers as text when builds can't be read", async () => {
     const i = interaction();
     await handler(i);
     assert.deepEqual(i.responses.at(-1).files, []);
-    assert.match(i.responses.at(-1).content, /\*\*Upcoming\*\*\n\*\*Brock C1 #1\*\*/);
+    assert.match(said(i.responses.at(-1)), /\*\*Brock C1\*\* attack · 3 tickets · day 1\n   🟢 Your turn/);
   } finally { console.error = error; }
 });
 
@@ -92,7 +93,7 @@ test("the posted plan's button answers privately with the presser's own jobs", a
   const i = interaction({ customId: "gvgj1:mine" });
   await handler(i);
   assert.equal(i.defers[0].flags, 64);
-  assert.match(i.responses.at(-1).content, /Ann — day 1/);
+  assert.match(said(i.responses.at(-1)), /Ann · day 1/);
   assert.equal(i.responses.at(-1).files.length, 1);
 });
 

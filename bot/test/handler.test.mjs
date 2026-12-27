@@ -1,3 +1,4 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
@@ -45,7 +46,7 @@ test("unapproved guild/channel never reaches the backend", async () => {
   i.channelId = "other";
   await handler(i);
   assert.equal(calls, 0);
-  assert.match(i.responses[0].content, /approved gym/);
+  assert.match(said(i.responses[0]), /approved gym/);
 });
 test("acknowledgements are private and never allow mentions", async () => {
   const handler = createHandler(config, {
@@ -68,7 +69,7 @@ test("backend failure cannot produce a false successful report acknowledgement",
   });
   const i = interaction();
   await handler(i);
-  assert.match(i.responses[1].content, /Backend unavailable/);
+  assert.match(said(i.responses[1]), /Backend unavailable/);
   assert.ok(!i.responses[1].content.includes("Saved"));
 });
 test("a redelivered interaction replays its durable receipt without rebuilding or writing", async () => {
@@ -88,8 +89,8 @@ test("a redelivered interaction replays its durable receipt without rebuilding o
   i.options.getSubcommand = () => "correct";
   await handler(i);
   assert.equal(writes, 0);
-  assert.match(i.responses[1].content, /already saved/);
-  assert.match(i.responses[1].content, /old-report/);
+  assert.match(said(i.responses[1]), /already saved/);
+  assert.match(said(i.responses[1]), /old-report/);
 });
 
 function pingInteraction(userId = "444444444444444444") {
@@ -130,7 +131,7 @@ test("ping respects the channel allowlist and backend authorization", async () =
   await handler(denied);
   assert.equal(calls, 1);
   assert.ok(!denied.responses.some((r) => r.followUp));
-  assert.match(denied.responses.at(-1).content, /Integration disabled/);
+  assert.match(said(denied.responses.at(-1)), /Integration disabled/);
 });
 test("ping rejects missing or mention-injection targets without posting", async () => {
   const handler = createHandler(config, {
@@ -145,7 +146,7 @@ test("ping rejects missing or mention-injection targets without posting", async 
     i.options.data[0].options[0].value = target;
     await handler(i);
     assert.ok(!i.responses.some((r) => r.followUp));
-    assert.match(i.responses.at(-1).content, /Choose a Discord user/);
+    assert.match(said(i.responses.at(-1)), /Choose a Discord user/);
   }
 });
 test("failed public ping is not acknowledged as sent", async () => {
@@ -157,7 +158,7 @@ test("failed public ping is not acknowledged as sent", async () => {
     throw new Error("Missing permission to post");
   };
   await handler(i);
-  assert.match(i.responses.at(-1).content, /Missing permission/);
+  assert.match(said(i.responses.at(-1)), /Missing permission/);
   assert.ok(!i.responses.some((r) => r.content === "Bonk sent."));
 });
 test("server-wide mode accepts other channels and threads in the configured guild", async () => {
@@ -227,8 +228,8 @@ test("plan previews privately by default without mentions", async () => {
   const i = planInteraction([{ name: "day", value: 2 }]);
   await handler(i);
   assert.ok(!i.responses.some((r) => r.followUp));
-  assert.match(i.responses[1].content, /Day 2 plan/);
-  assert.match(i.responses[1].content, /Attack · Pab · 2t/);
+  assert.match(said(i.responses[1]), /Day 2 plan/);
+  assert.match(said(i.responses[1]), /Attack · Pab · 2t/);
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
 });
 test("plan leader: only that leader's battles, by name", async () => {
@@ -240,16 +241,16 @@ test("plan leader: only that leader's battles, by name", async () => {
   const handler = createHandler(config, { context: async () => context });
   const all = planInteraction([{ name: "day", value: 2 }]);
   await handler(all);
-  assert.match(all.responses[1].content, /Misty/);
+  assert.match(said(all.responses[1]), /Misty/);
   const i = planInteraction([{ name: "day", value: 2 }, { name: "leader", value: "misty" }, { name: "post", value: true }]);
   await handler(i);
-  const posted = i.responses.filter((r) => r.followUp).map((r) => r.followUp.content).join(" ");
+  const posted = i.responses.filter((r) => r.followUp).map((r) => said(r.followUp)).join(" ");
   assert.match(posted, /Misty/);
   assert.doesNotMatch(posted, /Brock/);
-  assert.match(i.responses.at(-1).content, /Posted the Misty day 2 plan \(1 attempts, 3 tickets\)/);
+  assert.match(said(i.responses.at(-1)), /Posted the Misty day 2 plan \(1 attempts, 3 tickets\)/);
   const bad = planInteraction([{ name: "day", value: 2 }, { name: "leader", value: "Nobody" }]);
   await handler(bad);
-  assert.match(bad.responses.at(-1).content, /No leader "Nobody"/);
+  assert.match(said(bad.responses.at(-1)), /No leader "Nobody"/);
 });
 test("plan shows the battle rule and team pairs instead of the team name", async () => {
   const context = planContext(false);
@@ -266,7 +267,7 @@ test("plan shows the battle rule and team pairs instead of the team name", async
   const handler = createHandler(config, { context: async () => context });
   const i = planInteraction([{ name: "day", value: 2 }]);
   await handler(i);
-  const text = i.responses[1].content;
+  const text = said(i.responses[1]);
   assert.match(text, /\*\*Brock\*\* \(Fighting weak\) · Physical only/);
   assert.match(text, /1\. Attack · Pab · 2t · Lear & Hoopa \/ Cynthia & Garchomp$/m);
   assert.match(text, /2\. Setup · Rei · 1t — lead with sync/);
@@ -277,7 +278,7 @@ test("only officers can post publicly", async () => {
   const i = planInteraction([{ name: "day", value: 2 }, { name: "post", value: true }]);
   await handler(i);
   assert.ok(!i.responses.some((r) => r.followUp));
-  assert.match(i.responses.at(-1).content, /Only gym officers/);
+  assert.match(said(i.responses.at(-1)), /Only gym officers/);
 });
 test("officer post pings only linked assignees and reports unlinked ones", async () => {
   const handler = createHandler(config, { context: async () => planContext(true) });
@@ -286,46 +287,46 @@ test("officer post pings only linked assignees and reports unlinked ones", async
   const posts = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].flags, 0);
-  assert.match(posts[0].content, /Attack · <@444444444444444444> · 2t/);
-  assert.match(posts[0].content, /Setup · Rei · 1t/);
+  assert.match(said(posts[0]), /Attack · <@444444444444444444> · 2t/);
+  assert.match(said(posts[0]), /Setup · Rei · 1t/);
   assert.deepEqual(posts[0].allowedMentions, { parse: [], users: ["444444444444444444"] });
-  assert.match(i.responses.at(-1).content, /pinging 1 linked player/);
-  assert.match(i.responses.at(-1).content, /Not linked, so not pinged: Rei/);
+  assert.match(said(i.responses.at(-1)), /pinging 1 linked player/);
+  assert.match(said(i.responses.at(-1)), /Not linked, so not pinged: Rei/);
 });
 test("plan for a circuit range needs no day and shows every day", async () => {
   const handler = createHandler(config, { context: async () => planContext(false) });
   const i = planInteraction([{ name: "from", value: 1 }, { name: "to", value: 4 }]);
   await handler(i);
-  assert.match(i.responses[1].content, /No\. 5 — C1–C4 plan/);
-  assert.match(i.responses[1].content, /Attack · Pab · 2t · day 2/);
+  assert.match(said(i.responses[1]), /No\. 5 — C1–C4 plan/);
+  assert.match(said(i.responses[1]), /Attack · Pab · 2t · day 2/);
   const none = planInteraction([{ name: "from", value: 5 }, { name: "to", value: 6 }]);
   await handler(none);
-  assert.match(none.responses[1].content, /No open attempts are scheduled in C5–C6/);
+  assert.match(said(none.responses[1]), /No open attempts are scheduled in C5–C6/);
   const bad = planInteraction([{ name: "from", value: 3 }, { name: "to", value: 1 }]);
   await handler(bad);
-  assert.match(bad.responses.at(-1).content, /`to` must be at least `from`/);
+  assert.match(said(bad.responses.at(-1)), /`to` must be at least `from`/);
 });
 test("officer can post a circuit range for one day", async () => {
   const handler = createHandler(config, { context: async () => planContext(true) });
   const i = planInteraction([{ name: "day", value: 2 }, { name: "from", value: 4 }, { name: "post", value: true }]);
   await handler(i);
   const posts = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
-  assert.match(posts[0].content, /— Day 2 · C4 plan/);
-  assert.match(i.responses.at(-1).content, /Posted the day 2 C4 plan/);
+  assert.match(said(posts[0]), /— Day 2 · C4 plan/);
+  assert.match(said(i.responses.at(-1)), /Posted the day 2 C4 plan/);
 });
 
 test("plan mine:true shows only your attempts, privately", async () => {
   const mineContext = (officer) => ({ ...planContext(officer), links: [{ userId: "333333333333333333", memberId: "rei" }] });
   const i = planInteraction([{ name: "day", value: 2 }, { name: "mine", value: true }]);
   await createHandler(config, { context: async () => mineContext(false) })(i);
-  const text = i.responses.at(-1).content;
-  assert.match(text, /Day 2 plan for Rei\*\*/);
+  const text = said(i.responses.at(-1));
+  assert.match(text, /Day 2 plan for Rei$/m);
   assert.match(text, /Setup · Rei · 1t/);
   assert.ok(!/Pab/.test(text));
   assert.ok(!i.responses.some((r) => r.followUp));
   const posted = planInteraction([{ name: "day", value: 2 }, { name: "mine", value: true }, { name: "post", value: true }]);
   await createHandler(config, { context: async () => mineContext(true) })(posted);
-  assert.match(posted.responses.at(-1).content, /private view/);
+  assert.match(said(posted.responses.at(-1)), /private view/);
   assert.ok(!posted.responses.some((r) => r.followUp));
 });
 test("plan and tickets follow availability; an attempt with no suitable day is named in the preview", async () => {
@@ -342,16 +343,16 @@ test("plan and tickets follow availability; an attempt with no suitable day is n
   context.scheduleEntries = [busy("pab", 2)];
   const day3 = planInteraction([{ name: "day", value: 3 }]);
   await handler(day3);
-  assert.match(day3.responses[1].content, /Attack · Pab · 2t/);
-  assert.doesNotMatch(day3.responses[1].content, /No available day/);
+  assert.match(said(day3.responses[1]), /Attack · Pab · 2t/);
+  assert.doesNotMatch(said(day3.responses[1]), /No available day/);
   const day1 = planInteraction([{ name: "day", value: 1 }]);
   await handler(day1);
-  assert.doesNotMatch(day1.responses[1].content, /Attack · Pab/);
+  assert.doesNotMatch(said(day1.responses[1]), /Attack · Pab/);
   // Away for the whole event.
   context.scheduleEntries = [busy("pab", 7)];
   const none = planInteraction([{ name: "day", value: 1 }]);
   await handler(none);
-  assert.match(none.responses[1].content, /No available day for: Pab \(Brock C1\)/);
+  assert.match(said(none.responses[1]), /No available day for: Pab \(Brock C1\)/);
 });
 
 const USER = "444444444444444444";
@@ -367,7 +368,7 @@ async function linkWith(sub, options, { officer = true, found = { username: "ann
   i.options = { data: [{ options: Object.entries(options).map(([name, value]) => ({ name, value })) }], getSubcommand: () => sub };
   i.client = { users: { fetch: async () => { if (!found) throw new Error("Unknown User"); return found; } } };
   await handler(i);
-  return { reply: i.responses.at(-1).content, calls };
+  return { reply: said(i.responses.at(-1)), calls };
 }
 test("link: a member as before, and a guest from this server or by user ID", async () => {
   assert.deepEqual((await linkWith("link", { user: USER, member: "ryan" })).calls, [["link", USER, "ryan"]]);

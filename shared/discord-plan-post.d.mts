@@ -1,3 +1,5 @@
+import type { AttemptPlay } from "../src/lib/attempt-play";
+
 export interface PlanPostAttempt {
   id: string;
   memberId: string;
@@ -7,6 +9,7 @@ export interface PlanPostAttempt {
   /** Pair ids (SyncPairsTracker canonical ids). */
   team?: string[];
   notes?: string;
+  play?: AttemptPlay;
 }
 export interface PlanPostCell {
   leaderSlot: number;
@@ -40,6 +43,8 @@ export interface PlanPostInput {
   teamNames?: string[];
   /** The saved team's notes for an attempt (shown on a line under it); "" for none. */
   teamNotes?: (attempt: PlanPostAttempt) => string;
+  /** What to play, or what to leave on the enemies (attempt-play-text.mjs); "" for none. */
+  playOf?: (attempt: PlanPostAttempt, cell: PlanPostCell) => string;
   /** Day each attempt is played (e.g. automatic days from attempt-schedule). Default: its set day. */
   dayOf?: (attempt: PlanPostAttempt) => number | null;
   /** Only these players' attempts (e.g. one player's own). */

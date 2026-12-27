@@ -4,8 +4,7 @@ import type { BattleSession, SessionEnemy } from "@battleplanner/engine";
 import { enemyFromUnit, readConditions, type EnemySetupState } from "./battle-engine-bridge";
 import type { ChainField } from "./attack-chain";
 import { faintEnemies, healthAtEnd, startHealth, takeDamage, type Carried, type EnemyHealth } from "./enemy-health";
-import { setupParts } from "./rotation-list";
-import { formatDamage } from "./damage-log";
+import { leavesText } from "../../shared/attempt-play-text.mjs";
 
 /** On every enemy, on top of what was there before. Damage is the average, to the center and to each side. */
 export interface ChainEnds extends Pick<EnemySetupState, "defenseRank" | "specialDefenseRank" | "rebuffRanks" | "conditions"> {
@@ -25,11 +24,7 @@ export function readEnds(raw: unknown): ChainEnds | null {
 }
 
 /** "Def −6, Sp. Def −6, Fairy rebuff −3, 2.0M damage to the center" */
-export function endsText({ damage, hp, ...left }: ChainEnds, leaderType: string): string {
-  return [...setupParts(left, leaderType).map((p) => (/^(Def|Sp|.* rebuff)/.test(p) ? p : p.toLowerCase())),
-    ...(damage?.center ? [`${formatDamage(damage.center)} damage to the center`] : []), ...(damage?.side ? [`${formatDamage(damage.side)} damage to each side`] : []),
-    ...(hp ? [`HP ${[hp.center, hp.left, hp.right].map((v) => formatDamage(v)).join(" · ")}`] : [])].join(", ");
-}
+export const endsText = (ends: ChainEnds, leaderType: string): string => leavesText(ends, leaderType);
 
 /** Two descriptions in a row as one. */
 export function mergeEnds(a: ChainEnds | null | undefined, b: ChainEnds): ChainEnds {

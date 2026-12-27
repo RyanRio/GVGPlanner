@@ -1,7 +1,8 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { draftRun, finalizeRun } from "../src/run.mjs";
-import { runCard } from "../src/handler.mjs";
+import { runCard } from "../src/run-cards.mjs";
 import { mapWorkspace, pendingAttempts } from "../src/domain.mjs";
 
 // No. 5 numbers; opening lineup C1 (Wally + Chere), C2 (Melissa), C2–C3 (Sid/Anthamin/Penguin),
@@ -63,8 +64,8 @@ test("C1 group effort: Chere clearing Brock (planned for Wally) saves as lineup 
   assert.equal(draft.attemptId, null);
   assert.equal(draft.lineup, "C1 first hour: C1 · all leaders");
   assert.ok(!draft.run.warnings.some((w) => /opening lineup for/.test(w)));
-  const card = runCard(draft, ctx).content;
-  assert.match(card, /Opening lineup \(C1 first hour: C1 · all leaders\): saves as group work/);
+  const card = said(runCard(draft, ctx));
+  assert.match(card, /Group work for the opening lineup \(C1 first hour: C1 · all leaders\)/);
   const saved = finalizeRun(draft, ctx).report;
   assert.equal(saved.memberId, "chere");
   assert.equal(saved.leaderSlot, 1);

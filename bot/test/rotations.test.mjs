@@ -155,3 +155,16 @@ test("the worker writes it as the site does", { skip: findBattlePlannerRoot() ? 
   assert.match(two, /^Juliana sync/);
   await assert.rejects(writeRotations({ runs: [{ ...entry.runs[0], recipe: {} }], builds: [], names }), /without its steps/);
 });
+
+test("the moves of a planned attempt: a saved rotation, its second attack, or the attempt's own", { skip: findBattlePlannerRoot() ? false : "needs a BattlePlanner checkout" }, async () => {
+  const { shared: _, ...first } = starters[0].recipe, { shared: __, ...second } = starters[1].recipe, next = [{ ...second, tickets: 1 }];
+  const saved = [own("a", { name: "Bolts", pairIds: starters[0].pairIds, recipe: { ...first, line: null } }), own("c", { name: "Two hits", pairIds: starters[0].pairIds, recipe: { ...first, line: null, next } })];
+  const flow = createRotationFlow({ rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [] });
+  const moves = async (play) => { const { messages, components } = await flow.moves({ challenge: { id: "c", leaders } }, { play, weakness: "Electric", title: "Misty C4 attack" }); return [messages.join("\n"), components.length]; };
+  const [[one, slow], [two], [mine, none]] = await Promise.all([moves({ rotation: "saved:a" }), moves({ rotation: "saved:c#2" }), moves({ own: { ...first, tickets: 2, teamId: null } })]);
+  assert.match(one, /^\*\*Misty C4 attack\*\* · Bolts · 2 tickets\nRed, Hilbert, Blue\n\nBlue Discharge/);
+  assert.match(two, /Two hits · attack 2 · 1 ticket\n.*\n\nJuliana sync/);
+  assert.match(mine, /Moves made for this battle · 2 tickets\n.*\n\nBlue Discharge/);
+  assert.deepEqual([slow, none], [1, 0], "a time report is about a saved rotation");
+  await assert.rejects(moves({ rotation: "saved:gone" }), /was deleted/);
+});

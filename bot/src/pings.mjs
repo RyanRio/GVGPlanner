@@ -1,6 +1,7 @@
 // /gvg plan ping_online: ping each player when their online window starts, not when the plan is posted.
 import { memberStatus } from "../../shared/availability.mjs";
 import { availabilityOf } from "./availability.mjs";
+import { pingMessage } from "./embeds.mjs";
 
 const DAY = 24 * 3600_000;
 /** A ping more than this late (the bot was offline) is dropped rather than sent. */
@@ -55,7 +56,7 @@ export async function deliverDuePings(backend, send, now = Date.now(), { compone
       else if (ping.attempt_ids?.length && (await reportedOrNull(ping.attempt_ids))?.length >= ping.attempt_ids.length) status = "skipped";
       else {
         const rows = components(ping.channel_id);
-        await send(ping.channel_id, { content: ping.content, ...(rows.length ? { components: rows } : {}), allowedMentions: { parse: [], users: [ping.discord_user_id] } });
+        await send(ping.channel_id, { ...pingMessage(ping.content), ...(rows.length ? { components: rows } : {}), allowedMentions: { parse: [], users: [ping.discord_user_id] } });
       }
     } catch (err) {
       status = "failed";

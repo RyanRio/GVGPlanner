@@ -58,6 +58,7 @@ import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, gymTeams, 
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { fetchEarlierDamage } from "./lib/damage-history-data";
 import { endsOf } from "./lib/chain-ends";
+import { readPlay } from "./lib/attempt-play";
 import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-reality";
 import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
@@ -69,6 +70,7 @@ import { fetchTeamTemplates } from "./lib/team-templates-data";
 import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
+import { playText } from "../shared/attempt-play-text.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
 import { formatDamage, orderedCellReports, startingHp, summarizeCell, summarizeChallenge, type RunScore } from "./lib/damage-log";
 import {
@@ -622,6 +624,8 @@ export default function BattlePlanner({
                 ruleFor: (leaderSlot, c) => shortRuleLabel(battleRuleKey(challenge, c, leaderSlot)),
                 pairLabel: (id) => catalog.byId.get(id)?.label ?? id,
                 teamNames: teamLibrary.teams.map((t) => t.name),
+                playOf: (a, { leaderSlot }) => playText(readPlay(a.play), challenge.leaders.find((l) => l.slotNumber === leaderSlot)?.weaknessType ?? "",
+                  (key) => (sources ? sources.get(leaderSlot)?.options.find((o) => o.key === key)?.name ?? null : "")),
               });
               void navigator.clipboard
                 .writeText(post.chunks.join("\n\n"))

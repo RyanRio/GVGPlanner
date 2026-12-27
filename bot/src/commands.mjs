@@ -35,7 +35,7 @@ export const command = new SlashCommandBuilder()
       player(
         s
           .setName("next")
-          .setDescription("View upcoming assignments and current attacks"),
+          .setDescription("Your jobs: what to play, your builds, and reporting"),
       ),
     ),
   )
@@ -44,14 +44,14 @@ export const command = new SlashCommandBuilder()
       player(
         s
           .setName("tickets")
-          .setDescription("View a player’s actual and committed ticket budget"),
+          .setDescription("A player's tickets left"),
       ),
     ),
   )
   .addSubcommand((s) => {
     s.setName("correct")
       .setDescription(
-        "Correct or void a saved report (ID and revision from its confirmation)",
+        "Correct a report by its ID (easier: /gvg next)",
       )
       .addStringOption((o) =>
         o
@@ -218,7 +218,7 @@ export const command = new SlashCommandBuilder()
   .addSubcommand((s) =>
     s
       .setName("status")
-      .setDescription("Check the current challenge and your roster link"),
+      .setDescription("Start here: which command does what"),
   )
   .addSubcommand((s) => {
     s.setName("run")

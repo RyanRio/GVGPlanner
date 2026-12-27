@@ -1,3 +1,4 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ChannelType, OverwriteType, PermissionFlagsBits } from "discord.js";
@@ -131,12 +132,12 @@ test("/gvg plan channel:… posts the plan in a new channel under gvg-5 (officer
   await handler(i);
   assert.equal(guild.sent.length, 1);
   assert.equal(guild.sent[0].channel, "circuits-1-to-3");
-  assert.match(guild.sent[0].content, /C1–C3 plan/);
-  assert.match(i.responses.at(-1).content, /new channel <#ch2> \(gvg-5\)/);
+  assert.match(said(guild.sent[0]), /C1–C3 plan/);
+  assert.match(said(i.responses.at(-1)), /new channel <#ch2> \(gvg-5\)/);
   ctx.actor.officer = false;
   const denied = interaction(guild, "plan", [{ name: "channel", value: "x" }]);
   await handler(denied);
-  assert.match(denied.responses.at(-1).content, /Only gym officers/);
+  assert.match(said(denied.responses.at(-1)), /Only gym officers/);
 });
 
 test("/gvg channels is officer-only and previews by default", async () => {
@@ -145,13 +146,13 @@ test("/gvg channels is officer-only and previews by default", async () => {
   const handler = createHandler(config, { context: async () => ctx }, createDraftStore());
   const i = interaction(guild, "channels", []);
   await handler(i);
-  assert.match(i.responses.at(-1).content, /Preview: category gvg-5/);
-  assert.match(i.responses.at(-1).content, /#brock-fighting · new · 1 member · \+<@300000000000000001> · not linked: Sid/);
+  assert.match(said(i.responses.at(-1)), /Preview: category gvg-5/);
+  assert.match(said(i.responses.at(-1)), /#brock-fighting · new · 1 member · \+<@300000000000000001> · not linked: Sid/);
   assert.equal(guild.channels.cache.size, 0);
   ctx.actor.officer = false;
   const denied = interaction(guild, "channels", [{ name: "apply", value: true }]);
   await handler(denied);
-  assert.match(denied.responses.at(-1).content, /Only gym officers/);
+  assert.match(said(denied.responses.at(-1)), /Only gym officers/);
 });
 
 test("missing server permissions are named; previews still work; only held permissions are granted", async () => {
@@ -187,22 +188,22 @@ test("/gvg plan leader_pings: updates leader channel access, posts the plan with
   // Main post here: names only, no mentions.
   const main = i.responses.filter((r) => r.followUp).map((r) => r.followUp);
   assert.equal(main.length, 1);
-  assert.match(main[0].content, /C1–C4 plan/);
-  assert.doesNotMatch(main[0].content, /<@/);
+  assert.match(said(main[0]), /C1–C4 plan/);
+  assert.doesNotMatch(said(main[0]), /<@/);
   assert.deepEqual(main[0].allowedMentions, { parse: [], users: [] });
   // Leader channels were created with access, and each got its own assignments.
   const brock = guild.sent.find((m) => m.channel === "brock-fighting");
   const surge = guild.sent.find((m) => m.channel === "lt-surge-ground");
-  assert.match(brock.content, /Assignments on Brock\*\* for <@300000000000000001>/);
-  assert.match(brock.content, /C1–C4 plan · Brock/);
-  assert.match(brock.content, /Attack · <@300000000000000001> · 3t/);
-  assert.match(brock.content, /Attack · Sid · 3t/, "unlinked players are named, not pinged");
-  assert.doesNotMatch(brock.content, /Lt\. Surge/);
+  assert.match(said(brock), /Assignments on Brock\*\* for <@300000000000000001>/);
+  assert.match(said(brock), /C1–C4 plan · Brock/);
+  assert.match(said(brock), /Attack · <@300000000000000001> · 3t/);
+  assert.match(said(brock), /Attack · Sid · 3t/, "unlinked players are named, not pinged");
+  assert.doesNotMatch(said(brock), /Lt\. Surge/);
   assert.deepEqual(brock.allowedMentions, { parse: [], users: [users.pab] });
-  assert.match(surge.content, /Assignments on Lt\. Surge/);
+  assert.match(said(surge), /Assignments on Lt\. Surge/);
   const surgeChannel = [...guild.channels.cache.values()].find((c) => c.name === "lt-surge-ground");
   assert.ok(surgeChannel.permissionOverwrites.cache.get(users.rei).allow.has(PermissionFlagsBits.ViewChannel));
-  const reply = i.responses.at(-1).content;
+  const reply = said(i.responses.at(-1));
   assert.match(reply, /pinging 1 linked player in 2 leader channels/);
   assert.match(reply, /Leader channel access updated: #brock-fighting \(created\)/);
   assert.match(reply, /Not linked, so not pinged: Sid/);
@@ -216,12 +217,12 @@ test("/gvg plan leader_channels: posts each leader's part in its channel without
   await handler(i);
   assert.equal(i.responses.filter((r) => r.followUp).length, 0, "no main post without post:true");
   const brock = guild.sent.find((m) => m.channel === "brock-fighting");
-  assert.match(brock.content, /Assignments on Brock\*\* · report with \/gvg run/);
-  assert.match(brock.content, /Attack · Pab · 3t/);
-  assert.doesNotMatch(brock.content, /<@|full plan in/);
+  assert.match(said(brock), /Assignments on Brock\*\* · report with the button or \/gvg run/);
+  assert.match(said(brock), /Attack · Pab · 3t/);
+  assert.doesNotMatch(said(brock), /<@|full plan in/);
   assert.deepEqual(brock.allowedMentions, { parse: [], users: [] });
   assert.ok(guild.sent.some((m) => m.channel === "lt-surge-ground"));
-  const reply = i.responses.at(-1).content;
+  const reply = said(i.responses.at(-1));
   assert.match(reply, /Posted the C1–C4 plan to 2 leader channels \(.*\), without pings/);
   assert.doesNotMatch(reply, /pinging/);
 
@@ -230,8 +231,8 @@ test("/gvg plan leader_channels: posts each leader's part in its channel without
   await handler(both);
   const main = both.responses.filter((r) => r.followUp).map((r) => r.followUp);
   assert.equal(main.length, 1);
-  assert.doesNotMatch(main[0].content, /<@/);
-  assert.match(both.responses.at(-1).content, /and each leader's part to 2 leader channels .* without pings\./);
+  assert.doesNotMatch(said(main[0]), /<@/);
+  assert.match(said(both.responses.at(-1)), /and each leader's part to 2 leader channels .* without pings\./);
 });
 
 test("/gvg plan leader channel posts add the saved team's notes", async () => {
@@ -247,9 +248,9 @@ test("/gvg plan leader channel posts add the saved team's notes", async () => {
   const i = interaction(guild, "plan", [{ name: "from", value: 1 }, { name: "to", value: 4 }, { name: "leader_channels", value: true }, { name: "post", value: true }]);
   await handler(i);
   const brock = guild.sent.find((m) => m.channel === "brock-fighting");
-  assert.match(brock.content, /1\. Attack · Pab · 3t · .*\n   ↳ _Sync on turn 2; p2 sets up first_\n2\. Attack · Sid/);
-  assert.equal((brock.content.match(/↳/g) ?? []).length, 1, "a team with no notes adds no line");
-  const main = i.responses.filter((r) => r.followUp).map((r) => r.followUp.content).join(" ");
+  assert.match(said(brock), /1\. Attack · Pab · 3t · .*\n   ↳ _Sync on turn 2; p2 sets up first_\n2\. Attack · Sid/);
+  assert.equal((said(brock).match(/↳/g) ?? []).length, 1, "a team with no notes adds no line");
+  const main = i.responses.filter((r) => r.followUp).map((r) => said(r.followUp)).join(" ");
   assert.doesNotMatch(main, /↳/, "the full plan stays compact");
 });
 
@@ -259,7 +260,7 @@ test("/gvg plan leader_pings is officer-only and changes nothing for others", as
   ctx.actor.officer = false;
   const i = interaction(guild, "plan", [{ name: "leader_pings", value: true }]);
   await createHandler(config, { context: async () => ctx }, createDraftStore())(i);
-  assert.match(i.responses.at(-1).content, /Only gym officers/);
+  assert.match(said(i.responses.at(-1)), /Only gym officers/);
   assert.equal(guild.channels.cache.size, 0);
   assert.equal(guild.sent.length, 0);
 });

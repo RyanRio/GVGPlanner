@@ -179,8 +179,8 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
   if (options.cleared) { run.cleared = true; run.hp = { center: 0, left: 0, right: 0 }; }
   if ((options.leader || options.circuit) && run.hpPercent && !run.cleared)
     run.hp = hpFromPercent(run.hpPercent, unitMaxHp(roundStats, run.circuit));
-  if (!run.leaderSlot) throw new Error(`${run.warnings[0] ?? "Couldn't tell the leader."} Re-run with /gvg run leader:<slot>.`);
-  if (!run.circuit) throw new Error("Couldn't tell the circuit from the base score. Re-run with /gvg run circuit:<n>.");
+  if (!run.leaderSlot) throw new Error(`${run.warnings[0] ?? "Couldn't tell the leader."} Try again with /gvg run and pick the leader.`);
+  if (!run.circuit) throw new Error("Couldn't tell the circuit from the base score. Try again with /gvg run and give the circuit.");
 
   // cheer: (picked from the roster) wins over the name read from the screenshot.
   const cheerOption = options.cheer ? resolveCheerMember(context, options.cheer) : null;
@@ -189,7 +189,9 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
   const choices = attemptChoices(workspace, memberId, run.leaderSlot, run.circuit);
   // purpose: picks the setup/attack attempt when both are planned here; otherwise it's the
   // purpose of an unplanned run.
-  const chosen = (options.purpose ? choices.find((c) => c.attempt.purpose === options.purpose) : choices[0]) ?? null;
+  // attemptId: the job whose Report button was pressed.
+  if (options.attemptId && !choices.some((c) => c.id === options.attemptId)) throw new Error("That job is already reported, or the plan changed. Open /gvg next again.");
+  const chosen = (options.attemptId ? choices.find((c) => c.id === options.attemptId) : options.purpose ? choices.find((c) => c.attempt.purpose === options.purpose) : choices[0]) ?? null;
   const skipped = Boolean(options.skipped);
   if (skipped && !choices.length)
     throw new Error(`You have nothing planned on ${context.challenge.leaders.find((l) => l.slot === run.leaderSlot)?.name ?? "that leader"} C${run.circuit} to skip.`);
@@ -216,7 +218,8 @@ export function draftRun({ context, workspace, actorUserId, forUserId, interacti
     day,
     source,
     screenshotPath,
-    notes: [options.notes, run.hpEstimated?.length && !options.cleared ? `${run.hpEstimated.join("/")} HP estimated (cut off in screenshot)` : "", cheer ?`Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
+    note: options.notes?.trim() || "",
+    notes: [run.hpEstimated?.length && !options.cleared ? `${run.hpEstimated.join("/")} HP estimated (cut off in screenshot)` : "", cheer ?`Cheer: ${cheer.name}` : extraction.cheer ? `Cheer: ${extraction.cheer}` : ""].filter(Boolean).join(" · "),
     cheer: cheer?.name ?? extraction.cheer ?? null,
     cheerMemberId: cheer?.id ?? null,
     // Filled in by the handler from the cheering player's roster (cheerPairChoices); null = unknown.
@@ -361,7 +364,7 @@ export function finalizeRun(draft, context) {
     status: draft.skipped ? "skipped" : "completed",
     cleared: !draft.skipped && draft.run.cleared,
     hp: draft.skipped ? { center: null, left: null, right: null } : draft.run.cleared ? { center: 0, left: 0, right: 0 } : draft.run.hp,
-    notes: [draft.notes || (draft.skipped ? "Skipped" : draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
+    notes: [[draft.note, draft.notes].filter(Boolean).join(" · ") || (draft.skipped ? "Skipped" : draft.source === "screenshot" ? "Reported from screenshot" : "Quick report"), draft.lineup ? `Lineup: ${draft.lineup}` : ""].filter(Boolean).join(" · "),
   };
   // Run context for comparing calculated with recorded damage (not for skipped runs).
   if (!draft.skipped)
@@ -371,10 +374,12 @@ export function finalizeRun(draft, context) {
       cheerPairId: draft.cheerPairId ?? null,
       rotationText: draft.rotationText ?? null,
     });
+  // A removed report still holds its attempt's place (one report per attempt), so reporting it again brings that one back.
+  const existing = choice?.report ?? (choice && mapWorkspace(context.workspace).reports.find((r) => r.attemptId === choice.id)) ?? null;
   const fraction = draft.run.damageFraction ?? damageFraction(draft.run.score, draft.run.baseScore);
   return {
-    id: choice?.report?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:report`),
-    revision: choice?.report?.revision ?? 0,
+    id: existing?.id ?? stableUuid(`${context.challenge.id}:${draft.interactionId}:report`),
+    revision: existing?.revision ?? 0,
     report,
     evidence: {
       source: draft.source,
