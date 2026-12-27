@@ -41,3 +41,9 @@ export function rotationFolders(types, own) {
     ...[...byType].map(([type, rotations]) => ({ key: type, name: type, own: false, circuits: "", rotations })).sort((a, b) => Number(a.key === OTHER_TYPES) - Number(b.key === OTHER_TYPES) || byName(a, b)),
   ];
 }
+
+/**
+ * Lines of rotations that are only listed under a rotation with several attacks (gym_attack_chains): those with an attempt that says so
+ * (`play.part`, src/lib/attempt-play.ts).
+ */
+export const partLines = (chains) => new Set(chains.flatMap((c) => c.attempts.flatMap(({ play }) => (play?.part === true && play.rotation && !play.ends ? [play.rotation.replace(/#\d+$/, "")] : []))));

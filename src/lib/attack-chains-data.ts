@@ -1,5 +1,5 @@
-// gym_attack_chains: chains that members and linked guests put together outside the battle plan. The shared guest login builds them
-// too, but can't save.
+// gym_attack_chains: rotations with several attacks. Each attack is an attempt as in the battle plan, played with a saved rotation or only
+// described (attempt-play.ts). Members and linked guests save theirs; the shared guest login builds them too, but can't save.
 import { readPlay } from "./attempt-play";
 import type { BattleAttempt } from "./battle-plan";
 import { guestSnapshot } from "./guest";
@@ -9,7 +9,7 @@ export interface AttackChain {
   id: string; challengeId: string; name: string; slot: number; circuit: number; attempts: BattleAttempt[];
   guestName: string | null; createdBy: string | null; updatedAt: string;
 }
-/** A chain to open in the builder; with an id it is the saved one, else a new one. */
+/** One to open; with an id it is the saved one, else a new one. */
 export type ChainPick = Pick<AttackChain, "name" | "slot" | "circuit" | "attempts"> & { id?: string | null };
 /** Its name in a rotation folder (gym_rotation_folder_entries.rotation), next to the rotations' ids. */
 export const chainKey = (id: string) => `chain:${id}`;
@@ -39,29 +39,38 @@ export async function fetchAttackChains(challengeId: string | null): Promise<Att
 
 /** Saves a new one, or changes the one with this id. */
 export async function saveAttackChain(challengeId: string, { name, slot, circuit, attempts }: ChainPick, id: string | null): Promise<AttackChain> {
-  const row = { name: name.trim().slice(0, 80).trim() || "Chain", leader_slot: slot, circuit, attempts }, table = need().from("gym_attack_chains");
+  const row = { name: name.trim().slice(0, 80).trim() || "Rotation", leader_slot: slot, circuit, attempts }, table = need().from("gym_attack_chains");
   const { data, error } = await (id ? table.update(row).eq("id", id) : table.insert({ ...row, challenge_id: challengeId })).select(COLUMNS);
   if (error) throw error;
-  if (!data.length) throw new Error("Only an admin or whoever saved the chain can change it. Save it as a copy instead.");
+  if (!data.length) throw new Error("Only an admin or whoever saved this rotation can change it. Save it as a copy instead.");
   return mapRow(data[0] as Row);
 }
 
 export async function deleteAttackChain(id: string) {
   const { data, error } = await need().from("gym_attack_chains").delete().eq("id", id).select("id");
   if (error) throw error;
-  if (!data.length) throw new Error("Only an admin or whoever saved the chain can delete it.");
+  if (!data.length) throw new Error("Only an admin or whoever saved this rotation can delete it.");
 }
 
-/* ---------- the chain being worked on, kept in this browser ---------- */
+/* ---------- unsaved changes, kept in this browser: one per saved rotation, and one for a new one ---------- */
 export interface OpenChain extends ChainPick { /** The saved one it is; null for a new one. */ id: string | null; changed: boolean }
-const keyOf = (challengeId: string) => `gvgplanner.chain.${challengeId}`;
-export function readOpenChain(challengeId: string): OpenChain | null {
+const prefix = (challengeId: string) => `gvgplanner.chain.${challengeId}.`, keyOf = (challengeId: string, id: string | null) => prefix(challengeId) + (id ?? "new");
+function parse(text: string | null): OpenChain | null {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(keyOf(challengeId)) ?? "null");
+    const raw = JSON.parse(text ?? "null");
     if (!raw || typeof raw.name !== "string" || ![raw.slot, raw.circuit].every(Number.isInteger)) return null;
-    return { id: typeof raw.id === "string" ? raw.id : null, name: raw.name, slot: raw.slot, circuit: raw.circuit, changed: raw.changed === true, attempts: readAttempts(raw.attempts) };
+    const attempts = readAttempts(raw.attempts);
+    return attempts.length ? { id: typeof raw.id === "string" ? raw.id : null, name: raw.name, slot: raw.slot, circuit: raw.circuit, changed: true, attempts } : null;
   } catch { return null; }
 }
-export function keepOpenChain(challengeId: string, chain: OpenChain | null) {
-  try { if (chain) window.localStorage.setItem(keyOf(challengeId), JSON.stringify(chain)); else window.localStorage.removeItem(keyOf(challengeId)); } catch { /* the browser keeps nothing */ }
+export function readChainDraft(challengeId: string, id: string | null): OpenChain | null { try { return parse(window.localStorage.getItem(keyOf(challengeId, id))); } catch { return null; } }
+export function keepChainDraft(challengeId: string, chain: OpenChain) { try { window.localStorage.setItem(keyOf(challengeId, chain.id), JSON.stringify(chain)); } catch { /* the browser keeps nothing */ } }
+export function dropChainDraft(challengeId: string, id: string | null) { try { window.localStorage.removeItem(keyOf(challengeId, id)); } catch { /* nothing kept there */ } }
+/** The saved ones with unsaved changes, by id; null = the new one. */
+export function chainDrafts(challengeId: string): Set<string | null> {
+  const ids = new Set<string | null>();
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) { const key = window.localStorage.key(i)!; if (key.startsWith(prefix(challengeId))) { const id = key.slice(prefix(challengeId).length); ids.add(id === "new" ? null : id); } }
+  } catch { /* nothing is kept */ }
+  return ids;
 }

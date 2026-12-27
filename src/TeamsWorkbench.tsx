@@ -43,10 +43,8 @@ import { TeamPreview } from "./TeamPreview";
 import { rotationsForLeader, usesTeam } from "./lib/rotation-list";
 import { damageOf, maxKey, maxJobs, rankedRun, useMaxRuns } from "./lib/max-runs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
-import type { PlanChain } from "./ChainBuilder";
+import type { PlanChain } from "./ChainWindow";
 import type { ChainPick } from "./lib/attack-chains-data";
-import { withRotation } from "./lib/attempt-play";
-import { newAttempt } from "./lib/battle-plan";
 import type { ClearChecker } from "./lib/clear-check";
 import type { OpenRotation } from "./RotationWindow";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -58,7 +56,6 @@ const BuildManager = lazy(() => import("./BuildManager"));
 const PairBuildDialog = lazy(() => import("./PairBuildDialog"));
 const Rotations = lazy(() => import("./Rotations"));
 const GearManager = lazy(() => import("./GearManager"));
-const ChainBuilder = lazy(() => import("./ChainBuilder"));
 
 type Step = "pairs" | "teams" | "fielding" | "player";
 type StepGroup = { label: string; numbered?: boolean; steps: [Step | Tool, string][] };
@@ -70,10 +67,10 @@ const teamSteps: StepGroup[] = [
 /** The "Builds & Damage" page: not tied to one leader's team library. */
 const toolSteps: StepGroup[] = [
   { label: "Test a team", steps: [["damage", "Damage check"], ["grid", "Team by player"]] },
-  { label: "Rotations", steps: [["rotations", "Rotations"], ["chains", "Chains"]] },
+  { label: "Rotations", steps: [["rotations", "Rotations"]] },
   { label: "Builds and gear", steps: [["builds", "Builds"], ["gear", "Gear"]] },
 ];
-const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", rotations: "Rotations", chains: "Chains", builds: "Pair builds", gear: "Gear" };
+const toolTitles: Record<Tool, string> = { damage: "Damage check", grid: "Team by player", rotations: "Rotations", builds: "Pair builds", gear: "Gear" };
 const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null, gearSets: [], teamGear: [], gearError: "" };
 
 /** The tool looked at last, which stays open when another Gym Battle is picked. */
@@ -83,7 +80,7 @@ export function TeamsWorkbench({
   page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged, profileId, chainPick, onChainPicked, onPlanChain, checker,
 }: {
   profileId: string;
-  /** Attempts of the battle plan to open in the chain builder. */
+  /** Attempts of the battle plan to open as a rotation with several attacks. */
   chainPick: ChainPick | null;
   onChainPicked: () => void;
   /** null: the plan isn't theirs to change. */
@@ -111,7 +108,7 @@ export function TeamsWorkbench({
   isAdmin: boolean;
 }) {
   const [teamStep, setTeamStep] = useState<Step>("teams");
-  const [tool, setTool] = useState<Tool>(() => (chainPick ? "chains" : toolFromUrl() ?? lastTool));
+  const [tool, setTool] = useState<Tool>(() => (chainPick ? "rotations" : toolFromUrl() ?? lastTool));
   const step = page === "teams" ? teamStep : tool;
   const setStep = (next: Step | Tool) => {
     const isTool = (TOOLS as readonly string[]).includes(next);
@@ -157,7 +154,6 @@ export function TeamsWorkbench({
   /** The rotation to open in the Rotations tab, or the team to start a new one with. */
   const [rotationPick, setRotationPick] = useState<OpenRotation | null>(null);
   /** A rotation to start a chain with. */
-  const [chainStart, setChainStart] = useState<ChainPick | null>(null);
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   const [earlier, setEarlier] = useState<EarlierDamage[]>([]);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot) ?? challenge.leaders[0];
@@ -286,7 +282,7 @@ export function TeamsWorkbench({
           <h2>{page === "teams" ? "Team library" : toolTitles[tool]}</h2>
         </div>
         {/* A player's teams cover every leader at once; builds and gear belong to pairs and players. */}
-        {step !== "player" && step !== "builds" && step !== "gear" && step !== "rotations" && step !== "chains" && <label className="field">
+        {step !== "player" && step !== "builds" && step !== "gear" && step !== "rotations" && <label className="field">
           <span>Leader</span>
           <select value={slot} onChange={(e) => onSelectBattle(Number(e.target.value), circuit)}>
             {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
@@ -449,18 +445,7 @@ export function TeamsWorkbench({
               simulations={allSimulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               windowSetup={windowSetup}
               usedIn={(line) => plan.cells.filter((c) => c.attempts.some((a) => a.play?.rotation === line || a.play?.rotation?.startsWith(`${line}#`))).map((c) => `${challenge.leaders.find((l) => l.slotNumber === c.leaderSlot)?.leaderName} C${c.circuit}`)}
-              onChain={(s, c, name, runs) => { setChainStart({ name, slot: s, circuit: c, attempts: runs.map((run) => withRotation(newAttempt(), { key: run.key, name, tickets: run.tickets, pairIds: run.pairIds, run })) }); setStep("chains"); }}
-              profileId={profileId} onOpenChain={(chain) => { setChainStart(chain); setStep("chains"); }} />
-          )}
-        </Suspense>
-      )}
-
-      {step === "chains" && (
-        <Suspense fallback={<p className="helper">Loading chains…</p>}>
-          {allSimulations === null || (buildAccess === NO_BUILDS && !loadError) ? <p className="empty-state">Loading rotations…</p> : (
-            <ChainBuilder key={challenge.id} challenge={challenge} exported={exported} slot={slot} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} templates={templates} typeCatalog={typeCatalog} simulations={simulations ?? []}
-              members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} profileId={profileId} pick={chainPick ?? chainStart} onPicked={() => { setChainStart(null); onChainPicked(); }}
-              folders={isGuest || guestId !== null ? null : rotationFolders} onFoldersChanged={reloadFolders} checker={checker} onPlanChain={onPlanChain} onChanged={reloadSimulations} windowSetup={windowSetup} onOpenBuild={openBuild} />
+              profileId={profileId} chainPick={chainPick} onChainPicked={onChainPicked} onPlanChain={onPlanChain} checker={checker} />
           )}
         </Suspense>
       )}

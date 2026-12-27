@@ -3,6 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
+import type { AttackChain } from "../../src/lib/attack-chains-data";
+import { readPlay, type AttemptPlay } from "../../src/lib/attempt-play";
+import { chainsWith, otherUses, partLines, partsOnlyIn } from "../../src/lib/rotation-parts";
 import { battleFolderName, battlesOfRotations, folderPath, rotationTree } from "../../src/lib/rotation-tree";
 import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
@@ -73,10 +76,29 @@ test("every Gym Battle has its folder with its types and the gym's own, and thos
   assert.deepEqual(tree.map(text), ["Gym Battle 6 2 (Fairy 1, Flying 1, Tests 1)", "Gym Battle 5 1 (Rock 1)", "Any Gym Battle 1 (Grass 1)", "Both 3 (Gym Battle 6 2, Gym Battle 5 2)", "Empty 0"]);
   assert.deepEqual(folderPath(tree, "battle:6/Flying").map((f) => [f.name, f.battle]), [["Gym Battle 6", "6"], ["Flying", "6"]]);
   assert.deepEqual(folderPath(tree, "Rock"), []);
-  // A saved chain is only in the folders it was put in, and in the Gym Battle those stand in.
-  const withChain = rotationTree([{ id: "6", name: "Pasio Gym Battle No. 6" }, { id: "5", name: "Pasio Gym Battle No. 5" }], homes, types, [own("Tests", ["a", "chain:x"]), own("Chains", ["chain:y", "chain:deleted"])], new Map([["chain:x", "6"], ["chain:y", "5"]]));
-  assert.deepEqual(withChain.map(text), ["Gym Battle 6 3 (Fairy 1, Flying 1, Tests 2)", "Gym Battle 5 2 (Rock 1, Chains 1)", "Any Gym Battle 1 (Grass 1)"]);
+  // One with several attacks is a rotation like the others.
+  const withChain = rotationTree([{ id: "6", name: "Pasio Gym Battle No. 6" }, { id: "5", name: "Pasio Gym Battle No. 5" }], new Map([...homes, ["chain:x", "6"], ["chain:y", "5"]]), new Map([...types, ["chain:x", "Flying"], ["chain:y", "Rock"]]), [own("Tests", ["a", "chain:x"]), own("Chains", ["chain:y", "chain:deleted"])]);
+  assert.deepEqual(withChain.map(text), ["Gym Battle 6 3 (Fairy 1, Flying 2, Tests 2)", "Gym Battle 5 2 (Rock 2, Chains 1)", "Any Gym Battle 1 (Grass 1)"]);
   assert.equal(battleFolderName("New Challenge (8/1/2026)"), "New Challenge (8/1/2026)");
+});
+
+test("an attack that is only a part of other rotations isn't listed on its own, and a change says where else it counts", () => {
+  const chain = (id: string, ...plays: AttemptPlay[]) => ({ id, name: id, attempts: plays.map((play) => ({ play })) }) as unknown as AttackChain;
+  const own = { steps: [], builds: ["a", "b", "c"].map((pairId) => ({ pairId, moveLevel: 5, gridCellIds: [], luckySkillId: null })), enemySetup: {}, tickets: 1 as const, teamId: null };
+  const all = [chain("X", { rotation: "saved:1" }, { rotation: "saved:2", part: true }), chain("Y", { rotation: "saved:2" }, { rotation: "saved:3#2" }), chain("Z", { rotation: "saved:1", own })];
+  assert.deepEqual([...partLines(all)], ["saved:2"]);
+  assert.deepEqual(chainsWith(all, "saved:1").map((c) => c.id), ["X"]);
+  assert.deepEqual(chainsWith(all, "saved:1", { changedToo: true }).map((c) => c.id), ["X", "Z"]);
+  assert.deepEqual(chainsWith(all, "saved:3").map((c) => c.id), ["Y"]);
+  assert.deepEqual(otherUses("saved:2", { chains: all, inside: "X", inPlan: [] }), ['"Y"']);
+  assert.deepEqual(otherUses("saved:2", { chains: all.slice(0, 1), inside: "X", inPlan: [] }), []);
+  assert.deepEqual(otherUses("saved:1", { chains: all, inside: "X", inPlan: ["Lear C9"] }), ["the battle plan (Lear C9)", "the list, as a rotation of its own"]);
+  // What another one or the plan uses stays when this one is deleted, and so does what is listed on its own.
+  assert.deepEqual(partsOnlyIn(all[0]!, all, () => false), []);
+  assert.deepEqual(partsOnlyIn(all[0]!, all.slice(0, 1), () => false), ["saved:2"]);
+  assert.deepEqual(partsOnlyIn(all[0]!, all.slice(0, 1), () => true), []);
+  assert.deepEqual(readPlay({ rotation: "saved:2", part: true }), { rotation: "saved:2", part: true });
+  assert.equal(readPlay({ own, part: true })!.part, undefined);
 });
 
 test("a rotation stays with the Gym Battle it was made for, whichever is picked", () => {

@@ -1,4 +1,4 @@
-// Whether the attempts of a battle, one after the other, clear it: under them in the battle plan and in the chain builder. The moves and
+// Whether the attempts of a battle, one after the other, clear it: under them in the battle plan and in a rotation with several attacks (ChainWindow.tsx). The moves and
 // builds of one of them open in the rotation window.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
@@ -52,15 +52,15 @@ export function useChain({ attempts, slot, circuit, sources, typeCatalog, realit
   // A battle without attempts is a new empty list every time.
   const worked = attempts.length ? attempts : null;
   const jobs = useMemo((): readonly ChainJob[] => (sources && worked ? [{ key: `${slot}:${circuit}`, attempts: worked, sources, slot, circuit, players, reality }] : NO_JOBS), [worked, sources, slot, circuit, players, reality]);
-  const { answers, busy } = useChainResults(jobs), answer = answers.get(`${slot}:${circuit}`), isBusy = busy.size > 0;
+  const { answers, busy, current } = useChainResults(jobs), answer = answers.get(`${slot}:${circuit}`), isBusy = busy.size > 0 || !current;
   // An attempt's moves are played on what the ones before it leave, so those have to be known.
   const ready = sources !== null && !isBusy;
   const editing: ChainEditing = { options: sources?.options ?? NONE, leaderType: sources?.challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", typeCatalog, answer, busy: isBusy, onMoves: ready ? setMoves : null };
   return { editing, players, setPlayers, answer, busy: isBusy, attempts, moves, closeMoves: () => setMoves(null) };
 }
 
-export function ChainResult({ view, sources, slot, circuit, quiet = false, children }: {
-  view: ChainView; sources: ChainSources | null; slot: number; circuit: number; /** Only the buttons. */ quiet?: boolean; /** Buttons. */ children?: ReactNode;
+export function ChainResult({ view, sources, slot, circuit, quiet = false, bars = true, children }: {
+  view: ChainView; sources: ChainSources | null; slot: number; circuit: number; /** Only the buttons. */ quiet?: boolean; /** Without them where the enemies are shown already. */ bars?: boolean; /** Buttons. */ children?: ReactNode;
 }) {
   const { answer, busy, players, setPlayers } = view, result = chainOf(answer);
   const [gear, setGear] = useState(false), [kit, setKit] = useState<BattleKit | null>(null), [error, setError] = useState("");
@@ -83,9 +83,9 @@ export function ChainResult({ view, sources, slot, circuit, quiet = false, child
           {result.since && <small className="warning">It did with {result.since.join(" and ")} as saved when it was picked. A newer version was saved since.</small>}
           {notes.map((t) => <small key={t}>{t}.</small>)}
         </p>}
-      <label className="field"><span>Counted with</span>
-        <select value={players ? "1" : "0"} onChange={(e) => setPlayers(e.target.value === "1")}><option value="1">The chosen players' own builds</option><option value="0">Full investment for everyone</option></select></label>
-      {played && <HealthList health={played.health} title="Left at the end" />}
+      {(!players || view.attempts.some((a) => a.memberId)) && <label className="field"><span>Counted with</span>
+        <select value={players ? "1" : "0"} onChange={(e) => setPlayers(e.target.value === "1")}><option value="1">The chosen players' own builds</option><option value="0">Full investment for everyone</option></select></label>}
+      {played && bars && <HealthList health={played.health} title="Left at the end" />}
       {children && <div className="button-row">{children}</div>}
       {played && played.attacks.length > 0 && field && played.outcome.kind !== "unknown" && (
         <details className="stage-check" onToggle={(e) => setGear(e.currentTarget.open)}>
@@ -107,41 +107,56 @@ export function ChainBadge({ answer }: { answer: ChainAnswer | undefined }) {
   return <span className={`clear-badge ${look}`} title={result.since ? `${result.since.join(" and ")} changed since it was picked` : open ? `${count(open, "attempt")} not worked out` : "Worked out from the attempts' rotations"}>{text}</span>;
 }
 
-type WindowProps = Pick<TeamSetupProps, "members" | "access" | "isAdmin" | "onOpenBuild"> & {
+export type WindowProps = Pick<TeamSetupProps, "members" | "access" | "isAdmin" | "onOpenBuild"> & {
   challenge: GymChallenge; exported: ChallengeExport | null; templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: readonly SavedSimulation[]; circuitCount: number; readOnly: boolean; guestId: string | null; setup: RotationWindowSetup;
   members: ImportedMember[]; access: BuildAccess; catalog: PairCatalog;
   /** After a rotation was saved from here. */ onSaved: () => Promise<void>;
 };
-/** The moves of one attempt, on what the ones before it leave. */
-export function AttemptMoves({ view, chain, ...props }: { view: ChainView; chain: ChainSetup } & WindowProps) {
+/** The attempt whose moves are open, on what the ones before it leave. */
+export function useMoves(view: ChainView, chain: ChainSetup): { open: ChainMoves | null; error: string } {
   const { attempts, slot, circuit, sources } = chain, latest = useRef(chain);
   latest.current = chain;
-  const { moves, closeMoves } = view, [open, setOpen] = useState<ChainMoves | null>(null), [error, setError] = useState("");
+  const { moves } = view, [open, setOpen] = useState<ChainMoves | null>(null), [error, setError] = useState("");
   useEffect(() => {
     setOpen(null); setError("");
     if (!moves || !sources) return;
     let stale = false;
-    const index = attempts.findIndex((a) => a.id === moves.id), result = chainOf(view.answer), after = result?.played.before[moves.id] ?? null;
+    const index = attempts.findIndex((a) => a.id === moves.id), result = chainOf(view.answer), after = result?.played.before[moves.id] ?? null, was = readPlay(moves.play);
     /** The attempts may have changed while the window was open. */
     const change = (next: (had: BattleAttempt) => BattleAttempt) => { const { attempts: now, onAttempt } = latest.current, had = now.find((a) => a.id === moves.id); if (had) onAttempt?.(next(had)); };
     void (async () => {
-      const fresh = !readPlay(moves.play), attack = fresh
-        ? { recipe: emptyAttack(moves.team, moves.tickets, null), shared: null, team: null } : await attackOf(moves, sources, { slot, circuit, players: false });
+      const fresh = !was, empty = was?.own && !was.own.steps.length ? was.own : fresh ? emptyAttack(moves.team, moves.tickets, null) : null;
+      const attack = empty ? { recipe: empty, shared: null, team: sources.templates.find((t) => t.id === empty.teamId) ?? null } : await attackOf(moves, sources, { slot, circuit, players: false });
       if (stale) return;
       if (typeof attack === "string") { setError(`${attack}.`); return; }
-      const name = sources.options.find((o) => o.key === readPlay(moves.play)?.rotation)?.name;
+      const name = sources.options.find((o) => o.key === was?.rotation)?.name, cheered = Boolean(attack.recipe.enemySetup.cheer);
       setOpen({ run: attackRun(attack, circuit), after, name: name ?? moves.team.map((id) => shortLabel(sources.catalog.byId.get(id), id)).join(", ").slice(0, 80), fresh: !name, number: index + 1, locked: !chain.onAttempt || Boolean(chain.locked?.has(moves.id)),
-        onKeep: (own) => change((had) => ({ ...had, tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...(fresh ? {} : readPlay(had.play)), own, cheer: Boolean(own.enemySetup.cheer) } })),
+        onKeep: (own, same) => change((had) => {
+          const { play: now, ...rest } = had, is = readPlay(now), cheer = Boolean(own.enemySetup.cheer);
+          // Changed back: it is the rotation again, unless that was saved in between.
+          if (same && (fresh || (is?.rotation === was.rotation && is?.version === was.version))) return { ...rest, tickets: moves.tickets, team: moves.team, ...(was ? { play: { ...was, ...(cheer === cheered ? {} : { cheer }) } } : {}) };
+          return { ...rest, tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...is, own, cheer } };
+        }),
         onRotation: (id) => change((had) => ({ ...had, play: { rotation: `saved:${id}`, version: id, ...(readPlay(had.play)?.before ? { before: readPlay(had.play)!.before } : {}) } })) });
     })().catch((e) => { if (!stale) setError(message(e)); });
     return () => { stale = true; };
   }, [moves]);
+  return { open: open && moves ? open : null, error };
+}
+
+/** The moves of one attempt of the battle plan. */
+export function AttemptMoves({ view, chain, ...props }: { view: ChainView; chain: ChainSetup } & WindowProps) {
+  const { open, error } = useMoves(view, chain);
   if (error) return <p className="warning" role="alert">{error}</p>;
   if (!open || !props.exported) return null;
+  return <MovesWindow open={open} slot={chain.slot} circuit={chain.circuit} onClose={view.closeMoves} {...props} />;
+}
+/** The rotation window on one attempt. */
+export function MovesWindow({ open, slot, circuit, onClose, ...props }: { open: ChainMoves; slot: number; circuit: number; onClose: () => void } & WindowProps) {
   return (
     <Suspense fallback={null}>
       <RotationWindow open={{ line: null, slot, teamId: null }} entry={null} chain={open} base={() => undefined} startWithoutSetup={false} circuit={circuit} onSelectBattle={() => {}} folders={null} reports={null}
-        onLine={() => {}} onDelete={async () => {}} onClose={closeMoves} {...props} onSaved={props.onSaved} />
+        onLine={() => {}} onDelete={async () => {}} onClose={onClose} {...props} />
     </Suspense>
   );
 }

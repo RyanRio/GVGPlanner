@@ -22,6 +22,8 @@ import { stepOf } from "./lib/battle-screen";
 import { copyName, enemiesDealt, rotationReference } from "./lib/rotation-record";
 import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge, type NextAttack, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
 import { followRows, moveStep, rowsInBattle, type Place } from "./lib/rotation-rows";
+import type { AttemptPlay } from "./lib/attempt-play";
+import type { BattleAttempt } from "./lib/battle-plan";
 import { rotationText } from "./lib/rotation-text";
 import { openAttacks, planAfter, recipeOfAttacks, recordOfAttacks, stepsLeftOver, viewOf, withoutSetup, type AttackView } from "./lib/rotation-work";
 import { useDeveloperMode } from "./lib/settings";
@@ -62,23 +64,36 @@ export interface RotationWork {
   /** A battle file: it can't be started again with other builds. */
   imported: boolean;
 }
-type Tab = "timeline" | "edit" | "players";
+export type Tab = "timeline" | "edit" | "players";
 /** What is open: a saved rotation by the run looked at, or a new one. */
 export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean };
 export interface RotationWindowSetup extends Pick<TeamSetupProps, "onBuildsChanged" | "onRosterChanged"> { cells: CellSummary[]; earlier: EarlierDamage[]; calculated: CalculatedEstimate[]; onEstimatesChanged: () => Promise<void> }
 
+/** Leaves the attack that is open, with what was changed in it, and then does `then`. */
+export type Leave = (then: () => void) => void;
+/** The rotation that the attack is one of (ChainWindow.tsx), shown around it. */
+export interface WholeRotation {
+  name: string; onName: (name: string) => void; /** Next to the name. */ facts: ReactNode; title: string;
+  /** Stays when another attack opens. */ tab: { current: Tab }; /** Damage of the attacks before the open one. */ earlier: number;
+  changed: boolean; /** null: nothing to save, or it isn't theirs. */ onSave: (() => Promise<void>) | null; onCopy: (() => Promise<void>) | null; isNew: boolean;
+  /** Its attacks, to go to another one. */ attacks: (leave: Leave) => ReactNode; settings: (leave: Leave) => ReactNode; result: (leave: Leave) => ReactNode; footer: (leave: Leave) => ReactNode;
+}
 /** One attempt of a chain (ChainResult.tsx) instead of a rotation: it starts from what the ones before leave, and what is changed belongs to the chain. */
 export interface ChainMoves {
   run: RotationRunSource; after: BattleSession | null; name: string; /** Moves made from nothing, not from a rotation. */ fresh: boolean; /** Of the attempt, from 1. */ number: number;
   /** Only to look at. */ locked: boolean;
-  onKeep: (own: NextAttack) => void; /** It was saved as a rotation with this id. */ onRotation: (id: string) => void;
+  /** `same` = as it was opened, but for the cheer. */ onKeep: (own: NextAttack, same: boolean) => void; /** It was saved as a rotation with this id. */ onRotation: (id: string) => void;
+  whole?: WholeRotation;
 }
+/** Attacks to start a rotation with several from. */
+export type FirstAttack = Pick<BattleAttempt, "tickets" | "team"> & { play: AttemptPlay };
 
 const UNDO_STEPS = 50;
 
-export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chainBlocked = "", base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
+export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
-  /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** Opens the chain builder with these runs as its attempts. */ onChain?: (runs: readonly RotationRunSource[]) => void; /** Why that isn't possible. */ chainBlocked?: string;
+  /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
+  /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: readonly SavedSimulation[];
@@ -101,7 +116,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   const [work, setWork] = useState<RotationWork | null>(null);
   const [changed, setChanged] = useState(false);
   const [past, setPast] = useState<{ work: RotationWork; changed: boolean }[]>([]);
-  const [tab, setTab] = useState<Tab>("timeline");
+  const [tab, setTab] = useState<Tab>(chain?.whole?.tab.current ?? "timeline");
+  useEffect(() => { if (chain?.whole) chain.whole.tab.current = tab; }, [tab]);
   const [selected, setSelected] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   /** Gear needed is open next to the moves. */
@@ -129,14 +145,23 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   /** Keeps unsaved changes in this browser. */
   function persist() {
     const { work: w, changed: is, home, loaded } = now.current;
-    if (chain) { if (w && is && !chain.locked) { now.current.changed = false; chain.onKeep(recipeAsAttack(w)); } return; }
+    if (chain) {
+      if (!w || chain.locked || !(is || kept.current.last)) return;
+      const own = recipeAsAttack(w), text = JSON.stringify(own);
+      if (text === kept.current.last) return;
+      kept.current.last = text;
+      chain.onKeep(own, sameMoves(own, kept.current.opened ? recipeAsAttack(kept.current.opened) : null));
+      return;
+    }
     if (!w || !is || w.imported) return;
     const { recipe } = recipeOfAttacks(w.kit, w.attacks, { found: w.found, shared: w.shared }), [first] = w.attacks;
     keepDraft(challenge.id, home, { name: w.name, slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: loaded.id, asNew: w.asNew });
   }
+  /** For an attempt: as it was opened, and what its chain was told last. */
+  const kept = useRef<{ opened: RotationWork | null; last: string }>({ opened: null, last: "" });
   const persistNow = useRef(persist);
   persistNow.current = persist;
-  useEffect(() => { if (!changed || chain) return; const timer = window.setTimeout(() => persistNow.current(), 400); return () => window.clearTimeout(timer); }, [work, changed]);
+  useEffect(() => { if (chain ? !chain.whole || !work : !changed) return; const timer = window.setTimeout(() => persistNow.current(), 400); return () => window.clearTimeout(timer); }, [work, changed]);
   useEffect(() => {
     const keep = () => persistNow.current();
     window.addEventListener("pagehide", keep);
@@ -170,7 +195,9 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
       } catch (e) { if (!runs.length) throw e; setNotice("Your unsaved changes couldn't be opened, so this is the saved version."); }
       if (chain) {
         const { kit, attacks, found } = await openAttacks([chain.run], { ...contextOn(circuit), after: chain.after });
-        begin({ kit, attacks: attacks.map((a) => ({ ...a, after: chain.after })), found, at: 0, circuit, name: chain.name, asNew: true, shared: chain.run.shared, imported: false }, false);
+        const opened: RotationWork = { kit, attacks: attacks.map((a) => ({ ...a, after: chain.after })), found, at: 0, circuit, name: chain.name, asNew: true, shared: chain.run.shared, imported: false };
+        if (!kept.current.last) kept.current.opened = opened;
+        begin(opened, false);
         if (!attacks[0]!.plan.length) setTab("edit");
         return;
       }
@@ -392,6 +419,18 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   /** One new rotation is kept at a time. */
   const start = (next: RotationWork) => { if (!readDraft(challenge.id, null) || window.confirm("You have a new rotation that isn't saved yet. Start another one and lose it?")) { dropDraft(challenge.id, null); begin(next); } };
 
+  const { whole } = chain ?? {};
+  /** After what is typed in a grid and what was changed last is in the whole rotation. */
+  const saveWhole = (how: "onSave" | "onCopy") => void run(async () => { setError(""); if (!(await live.flush())) throw new Error(live.problems.join(" ")); persist(); await whole![how]!(); });
+  /** One more attack after what is open, saved or not. */
+  const goOn = () => leave(() => {
+    const w = now.current.work!, unsaved = now.current.changed || !line;
+    const attacksNow = unsaved ? [recipeAsAttack(w)].map((own): FirstAttack => ({ tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...(line && !w.asNew ? { rotation: line, version: saved!.id } : {}), own, cheer: Boolean(own.enemySetup.cheer) } }))
+      : runs.map((r): FirstAttack => ({ tickets: r.tickets, team: [...r.pairIds], play: { rotation: r.key, version: r.saved.id } }));
+    if (unsaved) { now.current.changed = false; dropDraft(challenge.id, now.current.home); }
+    onAttacks!(w.name, w.circuit, attacksNow);
+  });
+
   /* ---------- the Timeline ---------- */
   const view = useMemo(() => (kit && current && tab === "timeline" ? viewOf(kit, current) : null), [kit, current, tab]);
   /** The same steps on enemies nobody attacked before; only for a single attack that is made for prepared ones. */
@@ -447,11 +486,14 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   };
 
   const phone = usePhone();
+  const nameInput = (w: RotationWork, title?: string) => <input aria-label="Rotation name" value={whole ? whole.name : w.name} placeholder={whole?.title} maxLength={80} title={title}
+    onChange={(e) => (whole ? whole.onName(e.target.value) : put({ ...w, name: e.target.value }, { typing: true, view: Boolean(chain) }))} />;
   const canSave = !readOnly && !unfinished && live.problems.length === 0;
   /** Parts that the page and the phone's battle screen both have. */
   const pieces = work && kit && session && current && rotation ? (() => {
     const settings = (
       <div className="damage-controls">
+        {whole?.settings(leave)}
         {!chain && <label className="field"><span>Circuit</span>
           <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>}
         <label className="field"><span>Tickets</span>
@@ -468,7 +510,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
         <Verdict entry={entry} result={base} />
       </div>
     );
-    const list = attacks.length > 1 && (
+    const list = whole ? whole.attacks(leave) : attacks.length > 1 && (
       <ol className="chain" aria-label="Attacks">
         {attacks.map((a, i) => (
           <li key={i}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { if (i !== at) leave(() => { put({ ...now.current.work!, at: i }, { view: true }); setGridOf(null); }); }}>
@@ -479,12 +521,13 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
         ))}
       </ol>
     );
-    const stage = tab !== "players" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
+    const stage = whole ? tab !== "players" && whole.result(leave) : tab !== "players" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
       <section className={`stage-outcome ${repeated ? "" : outcome.kind}`} aria-label="Does the stage fall?">
         {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
           : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
         <div className="button-row">
-          {onChain && line && playable && (attacks.length === 1 || chained) && <button className="ghost-button" type="button" disabled={busy || changed || Boolean(chainBlocked)} title={chainBlocked || (changed ? "Save your changes first" : "")} onClick={() => leave(() => onChain(runs))}>{chained ? "Open in the chain builder" : "Use in a chain"}</button>}
+          {onAttacks && playable && !repeated && (attacks.length === 1 ? <button className="ghost-button" type="button" disabled={busy || unfinished} onClick={goOn}>Add an attack after it</button>
+            : chained && <button className="ghost-button" type="button" disabled={busy || changed} title={changed ? "Save your changes first" : "Makes a new rotation of them, where each can be swapped, reordered or given to a player"} onClick={goOn}>Rebuild with separate attacks</button>)}
           {attacks.length > 1 && last && playable && outcome.kind !== "falls" && !adding && <button className="ghost-button" type="button" disabled={busy || !session.history.length || undecided.length > 0} title={undecided.length ? "First say how to count the enemy that may be down" : ""} onClick={() => leave(() => setAdding(true))}>Next attack</button>}
           {at > 0 && tab === "edit" && <button className="ghost-button" type="button" disabled={busy} onClick={removeAttack}>Remove attack {at + 1}</button>}
         </div>
@@ -522,7 +565,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
         <div className="button-row">
           {current.plan.length > 0 && editable && <button className="ghost-button" type="button" onClick={() => copyOut("text")}>{copied === "text" ? "Text copied" : "Copy as text"}</button>}
           {saved && <button className="ghost-button" type="button" title={changed ? "Opens the saved version, without your changes" : ""} onClick={() => copyOut("link")}>{copied === "link" ? "Link copied" : "Copy link"}</button>}
-          {changed && <button className="ghost-button" type="button" disabled={busy} onClick={discard}>Discard changes</button>}
+          {changed && !whole && <button className="ghost-button" type="button" disabled={busy} onClick={discard}>Discard changes</button>}
           {developer && attacks.length === 1 && <button className="ghost-button" type="button" onClick={download}>Export battle file</button>}
           {source && isAdmin && source.versions.length > 1 && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
             if (window.confirm(`Delete the newest version of "${source.saved.name || entry!.name}"? The one before it comes back.`)) void run(() => onDelete([source.saved], false));
@@ -532,9 +575,10 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
             void run(async () => { now.current.changed = false; dropDraft(challenge.id, now.current.home); await onDelete(source.versions, true); });
           }}>Delete</button>}
         </div>
+        {whole?.footer(leave)}
         {folders}
         {reports}
-        {(developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
+        {!chain && (developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
           <details className="rot-more">
             <summary>Recorded damage</summary>
             <RecordedVsCalculated tickets={current.tickets} recorded={recorded} calculated={calculated} />
@@ -570,45 +614,47 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   if (phone && tab === "edit" && work && kit && session && current && pieces) return (
     <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={work.name || "New rotation"} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
       <BattleScreen key={`${line}${at}`} session={session} kit={kit} catalog={catalog} label={label} busy={busy} fixed={!editable} rows={current.rows} start={jump?.to === "edit" ? jump.step : null}
-        title={work.name || "New rotation"} facts={[leader?.leaderName, `C${work.circuit}`, count(current.tickets, "ticket"), attacks.length > 1 ? `attack ${at + 1} of ${attacks.length}` : "", changed ? "unsaved" : ""].filter(Boolean).join(" · ")}
-        earlier={attacks.slice(0, at).reduce((s, a) => s + damageOfAttack(a.session), 0)} question={undecided.length ? pieces.question : null} notice={pieces.over || notice} error={error || (live.problems.length ? `Not counted yet: ${live.problems.join(" ")}` : "")}
+        title={whole?.title ?? (work.name || "New rotation")} facts={[leader?.leaderName, `C${work.circuit}`, count(current.tickets, "ticket"), whole ? `attack ${chain!.number}` : attacks.length > 1 ? `attack ${at + 1} of ${attacks.length}` : "", (whole ? whole.changed : changed) ? "unsaved" : ""].filter(Boolean).join(" · ")}
+        earlier={whole?.earlier ?? attacks.slice(0, at).reduce((s, a) => s + damageOfAttack(a.session), 0)} question={undecided.length ? pieces.question : null} notice={pieces.over || notice} error={error || (live.problems.length ? `Not counted yet: ${live.problems.join(" ")}` : "")}
         onPlay={playAt} onChance={(step, selected) => { edit(steps.map((s, i) => (i === step && s.kind === "action" ? { ...s, selected } : s)), null); }} onCut={(from) => { edit(steps.slice(0, from), null); }} onEvent={event}
         onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })}
-        onUndo={past.length || live.changed ? undo : null} onClose={close} save={canSave && !chain && canReplace && (changed || !line) ? { label: "Save", act: () => save(false) } : null}
+        onUndo={past.length || live.changed ? undo : null} onClose={close} save={whole ? whole.onSave && canSave ? { label: "Save", act: () => saveWhole("onSave") } : null : canSave && !chain && canReplace && (changed || !line) ? { label: "Save", act: () => save(false) } : null}
         pairKit={(pairId, openPanel) => <PairKit live={live} pairId={pairId} open={false} onOpen={() => { setGridOf(pairId); openPanel("gear"); }} />}
         panels={[
           { id: "steps", label: "Steps", hint: steps.length ? String(steps.length) : "Find a rotation", body: pieces.stepList },
           { id: "gear", label: "Gear, lucky skills and sync grids", body: <><TeamGear live={live} />{session.builds.map(({ pair: { trackerPairId: id } }) => <div key={id} className="bs-kit"><strong>{label(id)}</strong><PairKit live={live} pairId={id} open={gridOf === id} onOpen={() => setGridOf(gridOf === id ? null : id)} /></div>)}{pieces.grid}</> },
           { id: "battle", label: "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
-          { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span><input value={work.name} maxLength={80} onChange={(e) => put({ ...work, name: e.target.value }, { typing: true, view: Boolean(chain) })} /></label>{pieces.footer}</> },
+          { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span>{nameInput(work)}</label>{pieces.footer}</> },
         ]}
         actions={[
           { label: "Timeline", act: () => leave(() => { setTab("timeline"); setJump(null); }) }, { label: "Compare players", act: () => leave(() => { setTab("players"); setJump(null); }) },
-          ...(canSave && !chain && line && !work.asNew ? [{ label: "Save as copy", act: () => save(true) }] : []), ...(canSave && chain ? [{ label: "Save as a rotation", act: saveApart }] : []),
+          ...(canSave && !chain && line && !work.asNew ? [{ label: "Save as copy", act: () => save(true) }] : []), ...(canSave && chain && !whole ? [{ label: "Save as a rotation", act: saveApart }] : []), ...(canSave && whole?.onCopy ? [{ label: "Save as copy", act: () => saveWhole("onCopy") }] : []),
         ]} />
     </dialog>
   );
   return (
-    <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={work?.name || "New rotation"} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
+    <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={whole?.title ?? (work?.name || "New rotation")} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
       <header className="rotation-window-head" data-window-head>
         {work && rotation ? (
           <>
             <TeamPreview team={rotation.pairIds} catalog={catalog} />
             <div className="rot-title">
-              <input aria-label="Rotation name" value={work.name} maxLength={80} title={chain ? "Its name if you save it as a rotation" : undefined} onChange={(e) => put({ ...work, name: e.target.value }, { typing: true, view: Boolean(chain) })} />
-              <span>{leader?.leaderName} · {formatDamage(looksPrepared || tab !== "timeline" ? total : unprepared!.total)} in all{" "}
+              {nameInput(work, chain && !whole ? "Its name if you save it as a rotation" : undefined)}
+              {whole ? <span>{whole.facts}</span> : <span>{leader?.leaderName} · {formatDamage(looksPrepared || tab !== "timeline" ? total : unprepared!.total)} in all{" "}
                 {chain && <>· <strong>Attempt {chain.number} on C{work.circuit}</strong></>}{" "}
                 {Math.abs(more) >= 0.0005 && <strong className={more > 0 ? "ok-text" : "rot-bad"}>{more > 0 ? "+" : "−"}{Math.abs(more * 100).toFixed(1)}% vs. saved</strong>}
-                {" "}{changed && <span className="badge unsaved">{chain ? "Changed for this battle" : "Unsaved changes"}</span>} <GuestBadge name={source?.guestName ?? null} /> {entry && <NeutralNote entry={entry} leaderType={leader?.weaknessType ?? ""} />}</span>
+                {" "}{changed && <span className="badge unsaved">{chain ? "Changed for this battle" : "Unsaved changes"}</span>} <GuestBadge name={source?.guestName ?? null} /> {entry && <NeutralNote entry={entry} leaderType={leader?.weaknessType ?? ""} />}</span>}
             </div>
           </>
-        ) : <h3 className="rot-title">{entry?.name ?? "New rotation"}</h3>}
+        ) : <h3 className="rot-title">{whole?.title ?? entry?.name ?? "New rotation"}</h3>}
         <div className="button-row">
           {work && <button className="ghost-button" type="button" disabled={busy || (!past.length && !live.changed)} onClick={undo}>Undo</button>}
-          {work && chain && !readOnly && <button className="ghost-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={saveApart}>Save as a rotation</button>}
+          {work && whole?.onSave && <button className="primary-button" type="button" disabled={busy || !canSave} onClick={() => saveWhole("onSave")}>{whole.isNew ? "Save as new" : "Save"}</button>}
+          {work && whole?.onCopy && <button className={whole.onSave || !whole.changed ? "ghost-button" : "primary-button"} type="button" disabled={busy || !canSave} onClick={() => saveWhole("onCopy")}>Save as copy</button>}
+          {work && chain && !whole && !readOnly && <button className="ghost-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={saveApart}>Save as a rotation</button>}
           {work && !chain && !readOnly && canReplace && (changed || !line) && <button className="primary-button" type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(false)}>{work.asNew ? "Save as new" : "Save"}</button>}
           {work && !readOnly && line && !work.asNew && <button className={canReplace || !changed ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(true)}>Save as copy</button>}
-          <button className={chain && changed ? "primary-button" : "ghost-button"} type="button" onClick={close}>{chain && changed ? "Keep changes" : "Close"}</button>
+          <button className={chain && !whole && changed ? "primary-button" : "ghost-button"} type="button" onClick={close}>{chain && !whole && changed ? "Keep changes" : "Close"}</button>
         </div>
         {work && <div className="tab-row" role="tablist">{tabButton("timeline", "Timeline")}{tabButton("edit", "Edit")}{tabButton("players", "Compare players")}</div>}
       </header>
@@ -649,7 +695,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
                   {!unprepared && notes.needs.map((n) => <li key={n}>{n}.</li>)}
                   {notes.luck && <li>{notes.luck}.</li>}
                   {usedIn.length > 0 && <li>Used in the battle plan: {usedIn.join(", ")}. Saving a change changes it there too.</li>}
-                  {chain && chain.number > 1 && <li>Starts from what the attempts before it leave.</li>}
+                  {partOf.length > 0 && <li>This shows the attack on its own. It is played in {partOf.map(({ name, open: go }, i) => <span key={name + i}>{i > 0 && ", "}<button type="button" className="link-button" onClick={() => leave(go)}>{name}</button></span>)}.</li>}
+                  {chain && chain.number > 1 && <li>Starts from the HP, stat drops, rebuffs and conditions that the {whole ? "attacks" : "attempts"} before it leave.</li>}
                   {at > 0 && <li>Starts from the damage, stat drops, rebuffs and conditions that attack {at} leaves.</li>}
                   {unneeded(looked) > 0 && <li>Every enemy is down before the last {count(unneeded(looked), "step")}, so {unneeded(looked) === 1 ? "it isn't" : "they aren't"} counted.</li>}
                   {work.found && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(looked), "action")}.</li>}
@@ -696,4 +743,9 @@ export function RotationWindow({ open, entry, chain, usedIn = [], onChain, chain
   );
 }
 
+/** Whether an attack is still what it was; a cheer comes from another player. */
+function sameMoves(a: NextAttack, b: NextAttack | null) {
+  const plain = ({ enemySetup: { cheer: _, ...setup }, ...rest }: NextAttack) => JSON.stringify({ ...rest, setup });
+  return b !== null && plain(a) === plain(b);
+}
 const lostSteps = (kit: BattleKit, attack: ChainAttack) => Math.max(0, attack.plan.length - attack.session.history.length - stepsLeftOver(kit, attack).length);

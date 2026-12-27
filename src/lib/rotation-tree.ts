@@ -45,9 +45,8 @@ export function battlesOfRotations(saved: readonly SavedSimulation[], challenges
 }
 
 /** `battles` in the order they are listed; `homes` = battlesOfRotations; `types` = rotation id → type (rotationTypes). */
-export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">[], homes: ReadonlyMap<string, string | null>, types: ReadonlyMap<string, string>, own: readonly OwnFolder[],
-  /** Saved chains by their name in a folder → their Gym Battle. They are only in folders somebody put them in. */ chains: ReadonlyMap<string, string> = new Map()): TreeFolder[] {
-  const homeOf = (id: string) => (homes.has(id) ? homes.get(id) : chains.get(id));
+export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">[], homes: ReadonlyMap<string, string | null>, types: ReadonlyMap<string, string>, own: readonly OwnFolder[]): TreeFolder[] {
+  const homeOf = (id: string) => homes.get(id);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   const top = (key: string, name: string, battle: string | null): TreeFolder => {
     const rotations = [...homes].filter(([, home]) => home === battle).map(([id]) => id), byType = new Map<string, string[]>();

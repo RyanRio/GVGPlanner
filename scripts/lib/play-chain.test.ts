@@ -181,7 +181,7 @@ test("an attack nobody planned, then a rotation that finishes it off", { skip },
   // With what it left filled in, the rotation does more.
   const filled = { ...hit, play: { ...ONE, before: { defenseRank: -6 } } }, more = await run([filled], sources([HUGE]), 1, real([filled], [report("extra", big)]));
   assert.ok(more.steps[1]!.damage! > stands.steps[1]!.damage! * 1.2);
-  // The same in the chain builder, where what was played starts the copy.
+  // The same when changes are tried without the plan: what was played starts the copy.
   const copy = endsOf(leaveOn(more.real!, { defenseRank: -6 }))!, built = await run([attempt({ ends: copy }), attempt(ONE)], sources([HUGE]));
   assert.equal(copy.defenseRank, -6);
   assert.ok(Math.abs(built.steps[1]!.damage! - more.steps[1]!.damage!) < 2);

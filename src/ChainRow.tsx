@@ -1,8 +1,8 @@
-// A saved chain in the list of rotations (Rotations.tsx), when somebody put it in a folder: like a rotation with several attacks, but
-// each attack is still the rotation it points to, so a better version of that one shows here too.
+// A rotation with several attacks in the list (Rotations.tsx). Each attack is still the rotation it points to, so a better version of
+// that one shows here too.
 import { luckNote, outcomeText, stageOutcome } from "./lib/attack-chain";
 import type { AttackChain } from "./lib/attack-chains-data";
-import { readPlay } from "./lib/attempt-play";
+import { attemptPattern, readPlay } from "./lib/attempt-play";
 import { parameterName } from "./lib/battle-parameters";
 import { endsText } from "./lib/chain-ends";
 import { chainOf, type ChainAnswer, type ChainResult } from "./lib/chain-results";
@@ -31,14 +31,14 @@ function split(steps: readonly PlayedStep[], i: number): [number, number, number
   return [center, sides.reduce((s, d) => s + d, 0), sides.length];
 }
 
-export function ChainRow({ chain, answer, damage, most, leader, simulations, catalog, folders }: {
+export function ChainRow({ unsaved, chain, answer, damage, most, leader, simulations, catalog, folders }: {
   chain: AttackChain; answer: ChainAnswer | undefined; damage: number | null | undefined; most: number; leader: GymChallengeLeader | undefined; simulations: readonly SavedSimulation[]; catalog: PairCatalog;
-  /** The other folders of the gym it is in. */ folders: readonly string[];
+  /** The other folders of the gym it is in. */ folders: readonly string[]; /** Has changes that are only in this browser. */ unsaved: boolean;
 }) {
   const result = chainOf(answer), played = result?.played;
   return (
     <>
-      <span className="rotation-title"><strong>{chain.name}</strong><span className="badge">Chain</span><GuestBadge name={chain.guestName} /><small>{leader?.leaderName} C{chain.circuit} · {leader?.weaknessType} weak</small>
+      <span className="rotation-title"><strong>{chain.name}</strong><span className="badge" title="Tickets of each attack">{attemptPattern(chain.attempts)}</span>{unsaved && <span className="badge unsaved">Unsaved changes</span>}<GuestBadge name={chain.guestName} /><small>{leader?.leaderName} C{chain.circuit} · {leader?.weaknessType} weak</small>
         {played && <span className={`clear-badge verdict-${{ falls: "clears", maybe: "maybe", stands: "short", unknown: "none" }[played.outcome.kind]}`}>{outcomeText(played.outcome, played.steps.filter((s) => !s.open && !s.over).length)}</span>}
         {folders.map((f) => <span key={f} className="badge">{f}</span>)}</span>
       <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket</small></span>

@@ -221,6 +221,15 @@ export function createBackend(config) {
       if (error) throw new Error("Rotation folders unavailable.");
       return data.map((f) => ({ id: f.id, name: f.name, firstCircuit: f.first_circuit, lastCircuit: f.last_circuit, rotations: f.gym_rotation_folder_entries.map((e) => e.rotation) }));
     },
+    /** Rotations with several attacks for this Gym Battle (gym_attack_chains). None before their migrations: then the attacks are listed one by one. */
+    async attackChains(challengeId) {
+      if (!challengeId) return [];
+      const { data, error } = await client.from("gym_attack_chains").select("id,name,leader_slot,circuit,attempts,guest_name,updated_at")
+        .eq("gym_id", config.gymId).eq("challenge_id", challengeId).order("updated_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error?.code === "PGRST205" || error?.code === "42501") return [];
+      if (error) throw new Error("Saved rotations unavailable.");
+      return data.map((c) => ({ id: c.id, name: c.name, guestName: c.guest_name, slot: c.leader_slot, circuit: c.circuit, attempts: c.attempts, updatedAt: c.updated_at }));
+    },
     /** "Takes too long" about a version, or the move of its step (null: all of it). Answers the move's name. */
     reportRotationTime: (actor, { simulationId, step, seconds, note, actorName }) =>
       rpc("report_discord_rotation_time", { ...actor, p_simulation_id: simulationId, p_step: step, p_seconds: seconds, p_note: note, p_actor_name: actorName }),

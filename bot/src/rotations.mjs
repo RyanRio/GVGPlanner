@@ -3,7 +3,8 @@
 import { nameWithGuest } from "../../shared/guest-tag.mjs";
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, SlashCommandBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
-import { rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
+import { leavesText } from "../../shared/attempt-play-text.mjs";
+import { OTHER_TYPES, partLines, rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { lineOf, rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { tidy } from "./card-kit.mjs";
@@ -22,10 +23,12 @@ export const rotationCommand = new SlashCommandBuilder()
   .setDescription("Pick one of the gym's saved rotations to read it as text or post it here")
   .setDMPermission(false);
 
-/** The folders that have something to pick, each with its rotations in the order of `entries`. */
-export function filledFolders(entries, saved, own, catalog, leaders = []) {
+/** The folders that have something to pick, each with its rotations in the order of `entries`. Attacks that are only a part of one of `chains` are listed there. */
+export function filledFolders(entries, saved, own, catalog, leaders = [], chains = []) {
   const typeOf = new Map(catalog.map((p) => [p.id, p.type])), weaknessOf = new Map(leaders.map((l) => [l.slot, l.weakness]));
   const types = rotationTypes(saved, { typeOf: (id) => typeOf.get(id), weaknessOf: (slot) => weaknessOf.get(slot) });
+  for (const line of partLines(chains)) types.delete(line);
+  for (const c of chains) types.set(chainId(c), weaknessOf.get(c.slot) || OTHER_TYPES);
   return rotationFolders(types, own).filter((f) => f.rotations.length).map((f) => ({ ...f, entries: entries.filter((e) => f.rotations.includes(e.id)) }));
 }
 
@@ -59,6 +62,29 @@ export function rotationEntries(saved, leaders = []) {
   return [...entries.values()].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
 }
 
+const chainId = (chain) => `chain:${chain.id}`;
+/**
+ * The runs that a planned attack (src/lib/attempt-play.ts) is played with, the last one being the attack itself; "<line>#2" is the second
+ * attack of a rotation saved with several, and goes on from the one before it. null: its rotation was deleted.
+ */
+function runsOf(play, entries, weakness) {
+  const find = (line, attack) => { const entry = entries.find((e) => e.runs.some((r) => lineOf(r) === line)); return entry && { entry, runs: entry.runs.filter((r) => lineOf(r) === line).slice(0, attack) }; };
+  const [, line, attack] = play.rotation?.match(/^(.*)#(\d+)$/) ?? [], found = play.rotation ? find(play.rotation, 1) ?? (line ? find(line, Number(attack)) : null) : null;
+  if (!play.own) return found ? { entry: found.entry, runs: found.runs } : null;
+  return { entry: found?.entry ?? null, runs: [{ pairIds: play.own.builds.map((b) => b.pairId), tickets: play.own.tickets, shared: found?.runs.at(-1).shared ?? null, recipe: play.own, weakness }] };
+}
+/** Rotations with several attacks that point to other rotations, as entries. `write` = what is played for each attack's text. */
+export function chainEntries(chains, entries, leaders = []) {
+  return chains.map((c) => {
+    const leader = leaders.find((l) => l.slot === c.slot);
+    return { id: chainId(c), name: nameWithGuest(c), slot: c.slot, target: `${leader?.name ?? `Leader ${c.slot}`} C${c.circuit}`, ids: new Set([c.id]), updatedAt: c.updatedAt, runs: c.attempts.map(({ play, tickets, team }, attack) => {
+      const played = play && !play.ends ? runsOf(play, entries, leader?.weakness)?.runs ?? null : null, moves = played?.at(-1).recipe?.steps?.length || played?.at(-1).attack;
+      return { id: c.id, attack, tickets, pairIds: played?.at(-1).pairIds ?? team ?? [], write: moves ? played : [],
+        note: moves ? "" : play?.ends ? `Leaves ${leavesText(play.ends, leader?.weakness ?? "") || "nothing"}` : !play ? "Only the team is planned" : played ? "Its moves aren't filled in yet" : "Its rotation was deleted" };
+    }) };
+  });
+}
+
 const isChain = (entry) => entry.runs.some((r) => r.attack > 0);
 const labelOf = (run) => (run.attack === undefined ? runLabel(run.shared) : `Attack ${run.attack + 1}`);
 /** "2 tickets", or "1-2 tickets" for a chain. */
@@ -78,6 +104,8 @@ function folderRow(folders, open, page) {
 
 /** Under a rotation, posted ones too. It names the version shown, so a report is about what the player read. */
 const slowButton = (entry) => new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}slow:0:${entry.runs[0].id}`).setLabel("Takes too long").setStyle(ButtonStyle.Secondary);
+
+const slowButtons = (entry) => (entry.runs[0].write ? [] : [slowButton(entry)]);
 
 /** What a report can be about: the whole rotation, or one of its moves, each once. Values are `<version>:<step>`. */
 export function slowMenu(runs) {
@@ -123,7 +151,8 @@ export function rotationMenu(folders, catalog, { folder = null, folderPage = nul
       label: e.name.slice(0, 100), description: `${e.target} · ${ticketsOf(e)} · ${pairsOf(e.runs[0], catalog)}`.slice(0, 100), value: e.runs[0].id, default: e === shown,
     })))));
   const buttons = [];
-  if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary), slowButton(shown));
+  // A time report is about one saved rotation.
+  if (shown) buttons.push(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}post:${at}:${shown.runs[0].id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary), ...slowButtons(shown));
   if (pages > 1) buttons.push(
     new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at - 1}:${key}`).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(at === 0),
     new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}page:${at + 1}:${key}`).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1));
@@ -160,8 +189,10 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
 
   async function load(context) {
     const [saved, catalog, own] = await Promise.all([backend.rotations(context.challenge?.id ?? null), backend.pairCatalog(), backend.rotationFolders()]);
-    const leaders = context.challenge?.leaders ?? [], entries = rotationEntries(saved, leaders);
-    return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders) };
+    const chains = await backend.attackChains?.(context.challenge?.id ?? null) ?? [];
+    const leaders = context.challenge?.leaders ?? [], single = rotationEntries(saved, leaders);
+    const entries = [...single, ...chainEntries(chains, single, leaders)].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
+    return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders, chains) };
   }
   async function textsOf(runs, catalog) {
     const pairIds = [...new Set(runs.flatMap((r) => r.pairIds))];
@@ -170,10 +201,12 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     return queued(() => write({ runs: asked, builds, names: Object.fromEntries(pairIds.map((id) => [id, trainer(catalog, id)])) }));
   }
   async function messagesOf(entry, catalog) {
-    const key = entry.runs.map((r) => r.id).join();
+    const key = [entry.id, entry.updatedAt, ...entry.runs.flatMap((r) => r.write ?? r).map((r) => r.id)].join();
     for (const [k, { at }] of written) if (now() - at > KEEP_MS) written.delete(k);
     if (!written.has(key)) {
-      const texts = await textsOf(entry.runs, catalog);
+      const plays = entry.runs.map((r) => r.write ?? [r]), all = plays.some((p) => p.length) ? await textsOf(plays.flat(), catalog) : [];
+      let done = 0;
+      const texts = plays.map((p, i) => { done += p.length; return p.length ? all[done - 1] : entry.runs[i].note; });
       written.set(key, { at: now(), texts });
     }
     return rotationMessages(entry, written.get(key).texts, catalog);
@@ -190,16 +223,15 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
      */
     async moves(context, { play, weakness, title }) {
       const { entries, catalog } = await load(context);
-      const find = (line, attack) => { const entry = entries.find((e) => e.runs.some((r) => lineOf(r) === line)); return entry && { entry, runs: entry.runs.filter((r) => lineOf(r) === line).slice(0, attack) }; };
-      const [, line, attack] = play.rotation?.match(/^(.*)#(\d+)$/) ?? [], found = play.rotation ? find(play.rotation, 1) ?? (line ? find(line, Number(attack)) : null) : null;
-      if (!play.own && !found) throw new Error("That rotation was deleted. Ask an officer what to play.");
-      const runs = play.own ? [{ pairIds: play.own.builds.map((b) => b.pairId), tickets: play.own.tickets, shared: found?.runs.at(-1).shared ?? null, recipe: play.own, weakness }] : found.runs;
+      const found = runsOf(play, entries.filter((e) => !e.runs[0]?.write), weakness);
+      if (!found) throw new Error("That rotation was deleted. Ask an officer what to play.");
+      const { runs, entry } = found;
       if (!runs.at(-1).recipe?.steps?.length && !runs.at(-1).attack) throw new Error("Its moves aren't filled in yet. Ask an officer what to play.");
       // An attack in a row goes on from the ones before it, so those are played too.
       const text = (await textsOf(runs, catalog)).at(-1), run = runs.at(-1);
-      const name = found ? `${found.entry.name}${labelOf(run) ? ` · ${labelOf(run).toLowerCase()}` : ""}${play.own ? " (changed for this battle)" : ""}` : "Moves made for this battle";
+      const name = entry ? `${entry.name}${!play.own && labelOf(run) ? ` · ${labelOf(run).toLowerCase()}` : ""}${play.own ? " (changed for this battle)" : ""}` : "Moves made for this battle";
       const messages = splitLines([`**${escapeMarkdown(title)}** · ${escapeMarkdown(name)} · ${count(run.tickets, "ticket")}`, escapeMarkdown(pairsOf(run, catalog)), "", ...escapeMarkdown(text).split("\n")]);
-      return { messages, components: found && !play.own ? [new ActionRowBuilder().addComponents(slowButton(found.entry))] : [] };
+      return { messages, components: entry && !play.own ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [] };
     },
     async command(interaction, context) {
       const { folders, catalog } = await load(context);
@@ -243,7 +275,7 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       const messages = await messagesOf(entry, catalog);
       if (action === "post") {
         for (const [i, content] of messages.entries())
-          await interaction.followUp({ content, components: i === messages.length - 1 ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [], flags: 0, allowedMentions: { parse: [] } });
+          await interaction.followUp({ content, components: i === messages.length - 1 && slowButtons(entry).length ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [], flags: 0, allowedMentions: { parse: [] } });
         return;
       }
       const from = folder?.entries.includes(entry) ? folder : folders.find((f) => f.entries.includes(entry));
