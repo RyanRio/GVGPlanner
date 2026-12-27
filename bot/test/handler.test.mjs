@@ -232,6 +232,13 @@ test("plan previews privately by default without mentions", async () => {
   assert.match(said(i.responses[1]), /Attack · Pab · 2t/);
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
 });
+test("a private plan isn't shown to someone who isn't in the gym", async () => {
+  const context = planContext(false);
+  const handler = createHandler(config, { context: async () => ({ ...context, actor: { memberId: null, officer: false, planPrivate: true }, workspace: { ...context.workspace, cells: [] } }) });
+  const i = planInteraction([{ name: "day", value: 2 }]);
+  await handler(i);
+  assert.match(said(i.responses.at(-1)), /private to gym members/);
+});
 test("plan leader: only that leader's battles, by name", async () => {
   const context = planContext(true);
   context.challenge.leaders.push({ slot: 2, name: "Misty", weakness: "Electric" });

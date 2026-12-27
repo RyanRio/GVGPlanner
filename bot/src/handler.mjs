@@ -218,7 +218,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const cell = mapWorkspace(context.workspace).cells.find((c) => c.leader_slot === slot && c.circuit === circuit), attempt = cell?.attempts.find((a) => a.id === attemptId);
     if (!attempt?.play || attempt.play.ends) throw new Error("The plan changed. Open /gvg next again.");
     const weakness = context.challenge.leaders.find((l) => l.slot === slot)?.weakness;
-    const { messages, components } = await rotations.moves(context, { play: attempt.play, weakness, title: `${leaderName(context, slot)} C${circuit} ${attempt.purpose}` });
+    const { messages, components } = await rotations.moves(context, { actor: actorArguments(interaction), play: attempt.play, weakness, title: `${leaderName(context, slot)} C${circuit} ${attempt.purpose}` });
     for (const [i, content] of messages.entries()) {
       const message = { content, components: i === messages.length - 1 ? components : [], allowedMentions: { parse: [] } };
       await (i ? interaction.followUp({ ...message, flags: MessageFlags.Ephemeral }) : interaction.editReply(message));
@@ -631,7 +631,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         return;
       }
       if (interaction.commandName === ROTATION_COMMAND) {
-        await rotations.command(interaction, context);
+        await rotations.command(interaction, context, actor);
         return;
       }
       const sub = interaction.options.getSubcommand();
@@ -746,6 +746,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const memberId = resolveMember(context, interaction.user.id, options.player);
           reply = ticketsText(context, workspace, schedule, memberId, viewDay(workspace, options.day));
         } else if (sub === "plan") {
+          if (context.actor.planPrivate) throw new Error("The plan is private to gym members. If you are one, ask an officer to link you with /gvg link.");
           // A circuit range without a day shows every day (e.g. the C1–C3 opening lineup).
           const ranged = options.from != null || options.to != null;
           const from = options.from ?? 1;

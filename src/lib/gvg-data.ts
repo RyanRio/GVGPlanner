@@ -294,6 +294,7 @@ function mapChallenge(record: {
   name: string;
   notes: string | null;
   is_current: boolean;
+  guests_see_plan: boolean;
   created_at: string;
   updated_at: string;
   gym_challenge_leaders: Array<{
@@ -543,6 +544,7 @@ function mapChallenge(record: {
     name: record.name,
     notes: record.notes ?? "",
     isCurrent: record.is_current,
+    guestsSeePlan: record.guests_see_plan,
     createdAt: record.created_at,
     updatedAt: record.updated_at,
     leaders: (record.gym_challenge_leaders ?? [])
@@ -610,6 +612,7 @@ const challengeSelect = `
   name,
   notes,
   is_current,
+  guests_see_plan,
   created_at,
   updated_at,
     gym_challenge_leaders (
@@ -757,6 +760,13 @@ export async function setCurrentChallenge(challengeId: string) {
     p_challenge_id: challengeId
   });
 
+  if (error) throw error;
+}
+
+/** Admins only: releases a Gym Battle's plan, reports, discussion and rotations to guests, or makes them private again. */
+export async function setGuestsSeePlan(challengeId: string, visible: boolean) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.rpc("set_guests_see_plan", { p_challenge_id: challengeId, p_visible: visible });
   if (error) throw error;
 }
 

@@ -28,7 +28,8 @@ begin
     (v_gym, 'zv', 'Zv'), (v_gym, 'zvlonger', 'Zvlonger');
   insert into public.gym_battle_comments (challenge_id, leader_slot, circuit, author_profile, author_name, body)
     values (v_challenge, 1, 1, v_admin, 'Zqalpha', 'ZqSECRET comment');
-  update public.gym_challenges set notes = 'ZqSECRET challenge note' where id = v_challenge;
+  -- Released: private-plans.integration.sql tests what a private one shows.
+  update public.gym_challenges set notes = 'ZqSECRET challenge note', guests_see_plan = true where id = v_challenge;
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, notes)
     values (v_gym, 'Zqalpha ZqSECRET team', 'Fire', array['Fire'], 'attack',
       jsonb_build_array(jsonb_build_object('pairId', v_pair, 'alternates', '[]'::jsonb)), 'ZqSECRET team note');

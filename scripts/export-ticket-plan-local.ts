@@ -56,6 +56,7 @@ try {
     datamine: c.datamine,
     notes: "",
     isCurrent: true,
+    guestsSeePlan: false,
     createdAt: "",
     updatedAt: "",
     leaders: c.gym_challenge_leaders.map((l) => ({

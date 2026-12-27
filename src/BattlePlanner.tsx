@@ -138,6 +138,8 @@ export default function BattlePlanner({
   visible: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  /** The database gives a guest nothing of a private plan (20261228020000_private_plans.sql). */
+  const planPrivate = (isGuest || guestId !== null) && !challenge.guestsSeePlan;
   const [plan, setPlan] = useState<BattlePlan>(emptyBattlePlan);
   const [saved, setSaved] = useState<BattlePlan>(emptyBattlePlan);
   const [reports, setReports] = useState<BattleReport[]>([]);
@@ -266,7 +268,7 @@ export default function BattlePlanner({
       editing: dirty || Boolean(report),
     },
     handleLiveChange,
-    !isGuest,
+    !isGuest && !planPrivate,
   );
   const otherViewers = live.viewers.filter((v) => !v.self);
   const counts = useMemo(() => commentCounts(comments), [comments]);
@@ -545,6 +547,14 @@ export default function BattlePlanner({
             Retry
           </button>
         )}
+      </section>
+    );
+  if (planPrivate && view !== "teams" && view !== "tools")
+    return (
+      <section className="panel">
+        <p className="section-kicker">{challenge.name}</p>
+        <h2>The gym keeps this plan private</h2>
+        <div className="button-row"><button className="ghost-button" type="button" onClick={() => onView("tools")}>Open Builds & Damage</button></div>
       </section>
     );
   const shownLeaders = challenge.leaders.filter(
