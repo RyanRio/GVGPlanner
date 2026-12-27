@@ -7,6 +7,8 @@ import type { BattleAttempt } from "./battle-plan";
 import type { ChainHow, ChainSources, PlayedAttempts, ReadyChain } from "./play-chain";
 import type { PlayChainReply } from "./play-chain-worker";
 
+/** Also for attempts with only teams and tickets, where something is known about them. */
+export const anythingKnown = ({ attempts, reality }: Pick<ChainJob, "attempts" | "reality">) => attempts.some((a) => a.play || reality?.known[a.id]) || Boolean(reality?.reported.length);
 export interface ChainJob extends ChainHow { key: string; attempts: readonly BattleAttempt[]; sources: ChainSources }
 export interface ChainResult {
   played: PlayedAttempts;
@@ -70,7 +72,7 @@ export function useChainResults(jobs: readonly ChainJob[]): { answers: ReadonlyM
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const latest = useRef(answers);
   useEffect(() => {
-    const worth = jobs.filter((j) => j.attempts.some((a) => a.play)), open = new Set(worth.map((j) => j.key)), now = new Map([...latest.current].filter(([key]) => open.has(key)));
+    const worth = jobs.filter(anythingKnown), open = new Set(worth.map((j) => j.key)), now = new Map([...latest.current].filter(([key]) => open.has(key)));
     const show = () => { latest.current = new Map(now); setAnswers(latest.current); setBusy(new Set(open)); };
     show();
     if (!worth.length) return;

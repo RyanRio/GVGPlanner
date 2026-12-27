@@ -15,6 +15,8 @@ export interface AttemptPlay {
   own?: NextAttack;
   /** Nobody plays it through: only what it leaves. */
   ends?: ChainEnds;
+  /** What the enemies already have when it starts, on top of what is known, such as after a reported attack that nobody planned. */
+  before?: ChainEnds;
   /** Left out: as the rotation has it. */
   cheer?: boolean;
 }
@@ -25,10 +27,10 @@ export const hasMoves = (attempt: Pick<BattleAttempt, "play">) => ["rotation", "
 
 export function readPlay(raw: unknown): AttemptPlay | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const p = raw as Record<string, unknown>, ends = readEnds(p.ends), own = readAttack(p.own), text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const p = raw as Record<string, unknown>, ends = readEnds(p.ends), before = readEnds(p.before), own = readAttack(p.own), text = (v: unknown) => (typeof v === "string" && v ? v : null);
   const cheer = typeof p.cheer === "boolean" ? { cheer: p.cheer } : {}, rotation = text(p.rotation), version = text(p.version);
   if (ends) return { ends };
-  return rotation || own ? { ...(rotation ? { rotation } : {}), ...(rotation && version ? { version } : {}), ...(own ? { own } : {}), ...cheer } : undefined;
+  return rotation || own ? { ...(rotation ? { rotation } : {}), ...(rotation && version ? { version } : {}), ...(own ? { own } : {}), ...(before ? { before } : {}), ...cheer } : undefined;
 }
 
 export interface RotationOption { key: string; name: string; tickets: 1 | 2 | 3; pairIds: readonly string[]; run: RotationRunSource }
@@ -52,7 +54,7 @@ export function changedAttempt(attempt: BattleAttempt, patch: Partial<BattleAtte
 }
 /** With a rotation its team and tickets come along. */
 export const withRotation = (attempt: BattleAttempt, option: RotationOption): BattleAttempt => ({
-  ...attempt, tickets: option.tickets, team: [...option.pairIds], play: { rotation: option.key, version: option.run.saved.id, ...(attempt.play?.cheer ? { cheer: true } : {}) },
+  ...attempt, tickets: option.tickets, team: [...option.pairIds], play: { rotation: option.key, version: option.run.saved.id, ...(attempt.play?.before ? { before: attempt.play.before } : {}), ...(attempt.play?.cheer ? { cheer: true } : {}) },
 });
 /** An attack without moves yet, with the gym's builds. */
 export const emptyAttack = (pairIds: readonly string[], tickets: number, teamId: string | null): NextAttack => ({

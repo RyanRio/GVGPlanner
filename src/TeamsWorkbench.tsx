@@ -47,6 +47,7 @@ import type { PlanChain } from "./ChainBuilder";
 import type { ChainPick } from "./lib/attack-chains-data";
 import { withRotation } from "./lib/attempt-play";
 import { newAttempt } from "./lib/battle-plan";
+import type { ClearChecker } from "./lib/clear-check";
 import type { OpenRotation } from "./RotationWindow";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -79,7 +80,7 @@ const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null,
 let lastTool: Tool = "damage";
 
 export function TeamsWorkbench({
-  page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged, profileId, chainPick, onChainPicked, onPlanChain,
+  page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged, profileId, chainPick, onChainPicked, onPlanChain, checker,
 }: {
   profileId: string;
   /** Attempts of the battle plan to open in the chain builder. */
@@ -87,6 +88,8 @@ export function TeamsWorkbench({
   onChainPicked: () => void;
   /** null: the plan isn't theirs to change. */
   onPlanChain: PlanChain | null;
+  /** What teams without a rotation are expected to do; null until it is loaded. */
+  checker: ClearChecker | null;
   /** The team library, or the build and damage tools that work across it. One component, so a team or build opened on one page is there on the other. */
   page: "teams" | "tools";
   onPage: (page: "teams" | "tools") => void;
@@ -458,7 +461,7 @@ export function TeamsWorkbench({
           {allSimulations === null || (buildAccess === NO_BUILDS && !loadError) ? <p className="empty-state">Loading rotations…</p> : (
             <ChainBuilder key={challenge.id} challenge={challenge} exported={exported} slot={slot} circuit={circuit} circuitCount={plan.circuitCount} onSelectBattle={onSelectBattle} templates={templates} typeCatalog={typeCatalog} simulations={simulations ?? []}
               members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} profileId={profileId} pick={chainPick ?? chainStart} onPicked={() => { setChainStart(null); onChainPicked(); }}
-              onPlanChain={onPlanChain} onChanged={reloadSimulations} windowSetup={windowSetup} onOpenBuild={openBuild} />
+              checker={checker} onPlanChain={onPlanChain} onChanged={reloadSimulations} windowSetup={windowSetup} onOpenBuild={openBuild} />
           )}
         </Suspense>
       )}

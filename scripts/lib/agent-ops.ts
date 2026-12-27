@@ -204,7 +204,7 @@ export function fielders(team: TeamTemplate, members: ImportedMember[]) {
 /** How it is played, for the diff: its rotation, or what it is said to leave. */
 function playText({ play }: BattleAttempt) {
   if (!play) return "";
-  return play.ends ? ` · leaves ${endsText(play.ends, "type") || "nothing"}` : ` · ${play.rotation ?? "own moves"}${play.rotation && play.own ? " (changed here)" : ""}${play.cheer === undefined ? "" : play.cheer ? ", cheered" : ", no cheer"}`;
+  return play.ends ? ` · leaves ${endsText(play.ends, "type") || "nothing"}` : ` · ${play.rotation ?? "own moves"}${play.rotation && play.own ? " (changed here)" : ""}${play.before ? `, on enemies with ${endsText(play.before, "type") || "nothing"}` : ""}${play.cheer === undefined ? "" : play.cheer ? ", cheered" : ", no cheer"}`;
 }
 
 export function describeAttempt(ctx: Pick<Ctx, "members" | "catalog">, a: BattleAttempt, reported = false, schedule?: Schedule) {

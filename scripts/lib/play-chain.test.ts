@@ -7,9 +7,11 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { changedAttempt, readPlay, rotationOptions, withRotation, type AttemptPlay } from "../../src/lib/attempt-play";
 import { damageOfAttack, fieldIn } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
-import type { BattleAttempt } from "../../src/lib/battle-plan";
+import type { BattleAttempt, BattleReport } from "../../src/lib/battle-plan";
+import { knownDamage, reportedRuns, type ChainReality } from "../../src/lib/chain-reality";
+import type { ClearRun } from "../../src/lib/clear-check";
 import { gearAttacks, stageWith } from "../../src/lib/chain-gear";
-import { endsText, leaveOn, mergeEnds, readEnds, untouched, type ChainEnds } from "../../src/lib/chain-ends";
+import { endsOf, endsText, leaveOn, mergeEnds, readEnds, untouched, type ChainEnds } from "../../src/lib/chain-ends";
 import { healthAtEnd, startHealth, takeDamage } from "../../src/lib/enemy-health";
 import { playChain, readyChain, type ChainSources } from "../../src/lib/play-chain";
 import { atLevel } from "../../src/lib/rotation-compare";
@@ -143,4 +145,57 @@ test("stated damage beyond one hit's cap is taken off whole", { skip }, () => {
   const field = fieldIn(exportedWith([HUGE]), 1, 1)!, health = takeDamage(startHealth(untouched(field)), [35_000_000, 0, 0]);
   assert.ok(Math.abs(health[0]!.left!.mean - 365_000_000) < 2);
   assert.ok(healthAtEnd(leaveOn(untouched(field), { damage: { center: 4e8, side: 0 } }))[0]!.down);
+});
+
+const report = (attemptId: string, hp: BattleReport["hp"], extra: Partial<BattleReport> = {}): BattleReport => ({ id: `r-${attemptId}`, revision: 1, attemptId, leaderSlot: 1, circuit: 1, memberId: "", purpose: "attack", tickets: 1, day: 1, team: [], status: "completed", cleared: false, hp, notes: "", ...extra });
+const real = (attempts: BattleAttempt[], reports: BattleReport[], known: ChainReality["known"] = {}) => ({ reality: { known, reported: reportedRuns(attempts, reports) } });
+const near = (a: number[], b: number[]) => assert.ok(a.every((v, i) => Math.abs(v - b[i]!) <= 2), `${a} / ${b}`);
+
+test("only teams and tickets: they count with what the team did before, or with nothing", { skip }, async () => {
+  const [a, b] = [attempt(), attempt()], known = knownDamage([{ id: a.id, damage: { center: 5e6, side: 2e6, source: "measured", samples: 2 }, calculated: null }, { id: b.id, damage: null, calculated: null }] as unknown as ClearRun[]);
+  const played = await run([a, b, attempt(ONE)], sources([HUGE]), 1, { reality: { known, reported: [] } });
+  near(left(played.steps[1]!.health), [395e6, 198e6, 198e6]);
+  assert.deepEqual([played.steps[0]!.by, played.steps[1]!.open, played.steps[2]!.damage! > 0], ["By 2 recorded runs of this team", true, true]);
+});
+
+test("a reported attempt counts with its real HP and its planned effects, and the rest goes on from there", { skip }, async () => {
+  const setup = attempt({ ends: { defenseRank: -6, damage: { center: 1e6, side: 1e6 } } }), hit = attempt(ONE), hp = { center: 350e6, left: 199e6, right: 150e6 };
+  const played = await run([setup, hit], sources([HUGE]), 1, real([setup, hit], [report(setup.id, hp)])), planned = await run([setup, hit], sources([HUGE]));
+  near(left(played.steps[0]!.health), [350e6, 199e6, 150e6]);
+  assert.equal(Math.round(played.steps[1]!.damage!), Math.round(planned.steps[1]!.damage!));
+  // A rotation that was played leaves what it leaves, with the HP that was reported.
+  const again = attempt(ONE), after = await run([hit, again], sources([HUGE]), 1, real([hit, again], [report(hit.id, hp)])), calculated = await run([hit, again], sources([HUGE]));
+  near(left(after.steps[0]!.health), [350e6, 199e6, 150e6]);
+  assert.equal(Math.round(after.steps[1]!.damage!), Math.round(calculated.steps[1]!.damage!));
+  assert.equal(after.attacks.length, 1);
+  // Another team was reported: only the HP is known.
+  const other = await run([setup, hit], sources([HUGE]), 1, real([setup, hit], [report(setup.id, hp, { tickets: 2 })]));
+  assert.ok(other.steps[0]!.blind && other.steps[1]!.damage! < played.steps[1]!.damage!);
+});
+
+test("an attack nobody planned, then a rotation that finishes it off", { skip }, async () => {
+  const once = await run([attempt(ONE)], sources([HUGE])), did = once.health.map((e) => e.maxHp! - e.left!.mean), hit = attempt(ONE);
+  const small = { center: Math.round(did[0]! * 0.8), left: Math.round(did[1]! * 0.7), right: Math.round(did[2]! * 0.7) }, big = { center: 3e8, left: 1.5e8, right: 1e8 };
+  const [falls, stands] = [await run([hit], sources([HUGE]), 1, real([hit], [report("extra", small)])), await run([hit], sources([HUGE]), 1, real([hit], [report("extra", big)]))];
+  assert.deepEqual([falls.steps[0]!.reported, falls.steps[0]!.blind, falls.outcome.kind, stands.outcome.kind], [true, true, "falls", "stands"]);
+  // With what it left filled in, the rotation does more.
+  const filled = { ...hit, play: { ...ONE, before: { defenseRank: -6 } } }, more = await run([filled], sources([HUGE]), 1, real([filled], [report("extra", big)]));
+  assert.ok(more.steps[1]!.damage! > stands.steps[1]!.damage! * 1.2);
+  // The same in the chain builder, where what was played starts the copy.
+  const copy = endsOf(leaveOn(more.real!, { defenseRank: -6 }))!, built = await run([attempt({ ends: copy }), attempt(ONE)], sources([HUGE]));
+  assert.equal(copy.defenseRank, -6);
+  assert.ok(Math.abs(built.steps[1]!.damage! - more.steps[1]!.damage!) < 2);
+});
+
+test("reports: a clear is a clear, whoever is reported alive is back, a run that only started isn't known", { skip }, async () => {
+  const [a, b] = [attempt({ ends: { damage: { center: 4e8, side: 2e8 } } }), attempt(ONE)], none = { center: null, left: null, right: null };
+  const cleared = await run([a, b], sources([HUGE]), 1, real([a, b], [report(a.id, none, { cleared: true })]));
+  assert.deepEqual([cleared.outcome.kind, cleared.steps[1]!.over], ["falls", true]);
+  const alive = await run([a, b], sources([HUGE]), 1, real([a, b], [report(a.id, { center: 5e7, left: 0, right: 1e7 })]));
+  assert.deepEqual(alive.steps[0]!.health.map((e) => e.down), [false, true, false]);
+  assert.ok(alive.steps[1]!.damage! > 0);
+  assert.equal(reportedRuns([a, b], [report(a.id, none, { status: "in_progress" }), report(b.id, none, { status: "void" })]).length, 0);
+  // A later attempt was played first, and one was skipped.
+  const order = await run([a, b], sources([HUGE]), 1, real([a, b], [report(b.id, { center: 3e8, left: 1e8, right: 1e8 }), report(a.id, none, { status: "skipped" })]));
+  near(left(order.health), [3e8, 1e8, 1e8]);
 });

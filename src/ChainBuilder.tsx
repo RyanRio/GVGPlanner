@@ -10,6 +10,8 @@ import { deleteAttackChain, fetchAttackChains, keepOpenChain, readOpenChain, sav
 import { attemptPattern } from "./lib/attempt-play";
 import type { OpenBuild } from "./lib/battle-builds";
 import { battleRule, battleRuleKey, newAttempt, type BattleAttempt } from "./lib/battle-plan";
+import { knownDamage, type ChainReality } from "./lib/chain-reality";
+import type { ClearChecker } from "./lib/clear-check";
 import { useChainResults, worthPlaying, type ChainJob } from "./lib/chain-results";
 import type { BuildAccess } from "./lib/member-builds-data";
 import type { SavedSimulation } from "./lib/simulations-data";
@@ -23,11 +25,12 @@ import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 /** Puts attempts in the plan; says why when it can't. */
 export type PlanChain = (slot: number, circuit: number, attempts: BattleAttempt[]) => string | null;
 
-export default function ChainBuilder({ challenge, exported, slot, circuit, circuitCount, onSelectBattle, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, pick, onPicked, onPlanChain, onChanged, windowSetup, onOpenBuild }: {
+export default function ChainBuilder({ challenge, exported, slot, circuit, circuitCount, onSelectBattle, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, pick, onPicked, checker, onPlanChain, onChanged, windowSetup, onOpenBuild }: {
   challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
   templates: TeamTemplate[]; typeCatalog: TypePairEntry[]; simulations: SavedSimulation[]; /** With linked guests. */ members: ImportedMember[]; catalog: PairCatalog; access: BuildAccess;
   isAdmin: boolean; /** The shared guest login: nothing can be saved. */ readOnly: boolean; guestId: string | null; /** Whoever looks at it. */ profileId: string;
   /** To open instead of what was open last. */ pick: ChainPick | null; onPicked: () => void;
+  /** What teams without a rotation are expected to do; null until it is loaded. */ checker: ClearChecker | null;
   /** null: not theirs to change. */ onPlanChain: PlanChain | null;
   /** After a rotation was saved. */ onChanged: () => Promise<void>; windowSetup: RotationWindowSetup; onOpenBuild?: OpenBuild;
 }) {
@@ -63,13 +66,17 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
   /** One per leader, made when it is needed. */
   const sources = useMemo(() => new Map<number, ReturnType<typeof chainSources>>(), [base]);
   const sourcesOf = (s: number) => { if (!base) return null; if (!sources.has(s)) sources.set(s, chainSources(s, base)); return sources.get(s)!; };
+  /** A team without a rotation counts with what it did before. */
+  const realityOf = (s: number, c: number, attempts: readonly BattleAttempt[]): ChainReality => ({ known: checker ? knownDamage(checker.project(s, c, [...attempts]).runs) : {}, reported: [] });
+  const reality = useMemo(() => realityOf(chain.slot, chain.circuit, chain.attempts), [checker, chain.slot, chain.circuit, chain.attempts]);
   const setup: ChainSetup = {
+    reality,
     attempts: chain.attempts, slot: chain.slot, circuit: chain.circuit, sources: exported && fieldIn(exported, chain.slot, chain.circuit) ? sourcesOf(chain.slot) : null, typeCatalog,
     onAttempt: (next) => put({ attempts: latest.current.attempts.map((a) => (a.id === next.id ? next : a)) }),
   };
   const view = useChain(setup);
   const listJobs = useMemo((): ChainJob[] => (exported ? (saved ?? []).flatMap((c) => (worthPlaying(c.attempts) && fieldIn(exported, c.slot, c.circuit)
-    ? [{ key: c.id, attempts: c.attempts, sources: sourcesOf(c.slot)!, slot: c.slot, circuit: c.circuit, players: true, brief: true }] : [])) : []), [saved, sources, exported]);
+    ? [{ key: c.id, attempts: c.attempts, sources: sourcesOf(c.slot)!, slot: c.slot, circuit: c.circuit, players: true, brief: true, reality: realityOf(c.slot, c.circuit, c.attempts) }] : [])) : []), [saved, sources, exported, checker]);
   const { answers } = useChainResults(listJobs);
   const teams = useMemo(() => {
     const all = teamsForLeader(templates, challenge, chain.slot), rule = battleRuleKey(challenge, chain.circuit, chain.slot);
@@ -93,7 +100,7 @@ export default function ChainBuilder({ challenge, exported, slot, circuit, circu
   const canKeep = !readOnly && saved !== null;
   return (
     <div className="step-body chain-builder">
-      <p className="helper">Pick a battle and add attempts in the order they are played. Each one uses a saved rotation or only says what it leaves, and starts from what the one before left. {onPlanChain ? "Nothing here changes the battle plan until you put it there." : "Nothing here changes the battle plan."}</p>
+      <p className="helper">Pick a battle and add attempts in the order they are played. Each one uses a saved rotation, only says what it leaves, or is just a team and its tickets, and starts from what the one before left. {onPlanChain ? "Nothing here changes the battle plan until you put it there." : "Nothing here changes the battle plan."}</p>
       {error && <p className="warning" role="alert">{error}</p>}
       {notice && <p className="helper" role="status">{notice}</p>}
       <section className="chain-open" aria-label="The open chain">

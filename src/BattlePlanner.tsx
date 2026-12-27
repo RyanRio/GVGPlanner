@@ -57,6 +57,8 @@ import { TeamsWorkbench } from "./TeamsWorkbench";
 import { cheerPairIds, damageProfile, teamFitsBattle, teamsForLeader, gymTeams, type EarlierDamage, type TeamTemplate } from "./lib/team-planning";
 import { fetchCalculatedEstimates, fetchSimulations, type CalculatedEstimate, type SavedSimulation } from "./lib/simulations-data";
 import { fetchEarlierDamage } from "./lib/damage-history-data";
+import { endsOf } from "./lib/chain-ends";
+import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-reality";
 import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
@@ -68,7 +70,7 @@ import { fetchTypePairCatalog } from "./lib/type-pair-data";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { buildPlanPost } from "../shared/discord-plan-post.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
-import { formatDamage, startingHp, summarizeCell, summarizeChallenge, type RunScore } from "./lib/damage-log";
+import { formatDamage, orderedCellReports, startingHp, summarizeCell, summarizeChallenge, type RunScore } from "./lib/damage-log";
 import {
   addBattleComment,
   commentCounts,
@@ -444,12 +446,20 @@ export default function BattlePlanner({
   const sources = useMemo(() => (rotations && builds && exported && teamsReady
     ? new Map(challenge.leaders.map((l) => [l.slotNumber, chainSources(l.slotNumber, { exported, challenge, templates: teamLibrary.all, access: builds, catalog, members, simulations: rotations })])) : null),
     [rotations, builds, exported, teamsReady, challenge, teamLibrary, catalog, members]);
+  /** Reports count instead of what was planned, and a team without a rotation with what it did before. */
+  const realityOf = (leaderSlot: number, c: number, attempts: readonly BattleAttempt[]): ChainReality => ({
+    known: checker ? knownDamage(checker.project(leaderSlot, c, [...attempts]).runs) : {}, reported: reportedRuns(attempts, orderedCellReports(plan, reports, leaderSlot, c)),
+  });
   const boardJobs = useMemo((): ChainJob[] => (sources && view === "battle-plan" ? plan.cells.flatMap(({ leaderSlot, circuit: c, attempts }) => (worthPlaying(attempts) && sources.has(leaderSlot) && fieldIn(exported!, leaderSlot, c)
     && !cellReports(reports, leaderSlot, c).some((r) => r.cleared && r.status === "completed")
-    ? [{ key: `${leaderSlot}:${c}`, attempts, sources: sources.get(leaderSlot)!, slot: leaderSlot, circuit: c, players: true, brief: true }] : [])) : []), [sources, exported, plan.cells, reports, view]);
+    ? [{ key: `${leaderSlot}:${c}`, attempts, sources: sources.get(leaderSlot)!, slot: leaderSlot, circuit: c, players: true, brief: true, reality: realityOf(leaderSlot, c, attempts) }] : [])) : []), [sources, exported, plan.cells, reports, view, checker]);
   const { answers: boardChains } = useChainResults(boardJobs);
   const noLonger = boardJobs.filter((j) => chainOf(boardChains.get(j.key))?.since);
+  const reality = useMemo(() => realityOf(slot, circuit, selected.attempts), [slot, circuit, plan.cells, reports, checker]);
+  /** Without any, the clear check says it all. */
+  const calculates = selected.attempts.some((a) => a.play);
   const chain: ChainSetup = {
+    reality,
     attempts: selected.attempts, slot, circuit, sources: view === "battle-plan" && exported && fieldIn(exported, slot, circuit) ? sources?.get(slot) ?? null : null, typeCatalog: teamLibrary.typeCatalog,
     onAttempt: isAdmin && !busy ? (next) => change(replaceCell(plan, { ...selected, overridden: true, attempts: selected.attempts.map((a) => (a.id === next.id ? next : a)) })) : null,
     locked: new Set(reports.filter((r) => r.status !== "void").map((r) => r.attemptId)),
@@ -889,6 +899,7 @@ export default function BattlePlanner({
           onRosterChanged={onRosterChanged}
           profileId={viewer.profileId}
           chainPick={chainPick}
+          checker={checker}
           onChainPicked={() => setChainPick(null)}
           onPlanChain={!isAdmin || busy ? null : (toSlot, toCircuit, attempts) => {
             const cell = getCell(plan, toSlot, toCircuit), own = new Set(cell.attempts.map((a) => a.id));
@@ -1493,7 +1504,7 @@ export default function BattlePlanner({
           />
         </label>
         {/* Without recorded damage there is only the calculation. */}
-        {clearChecks?.get(`${slot}:${circuit}`) && !(clearChecks.get(`${slot}:${circuit}`)!.status === "unknown" && chainOf(chainView.answer)) && <ClearCheckPanel check={clearChecks.get(`${slot}:${circuit}`)!} memberName={memberName} />}
+        {clearChecks?.get(`${slot}:${circuit}`) && !(clearChecks.get(`${slot}:${circuit}`)!.status === "unknown" && calculates && chainOf(chainView.answer)) && <ClearCheckPanel check={clearChecks.get(`${slot}:${circuit}`)!} memberName={memberName} />}
         <AttemptEditor
           schedule={schedule}
           teamOptions={battleTeams}
@@ -1517,9 +1528,11 @@ export default function BattlePlanner({
           }}
         />
         {chain.sources && (
-          <ChainResult view={chainView} sources={chain.sources} slot={slot} circuit={circuit} reported={unsavedReports.length > 0}>
+          <ChainResult view={chainView} sources={chain.sources} slot={slot} circuit={circuit} quiet={!calculates}>
             <button className="ghost-button" type="button" onClick={() => {
-              setChainPick({ name: `${leader.leaderName} C${circuit}`, slot, circuit, attempts: selected.attempts });
+              // What was already played starts the copy, as what it left.
+              const real = chainOf(chainView.answer)?.played.real, left = real && endsOf(real), done = new Set(reality.reported.map((r) => r.attemptId));
+              setChainPick({ name: `${leader.leaderName} C${circuit}`, slot, circuit, attempts: left ? [{ ...newAttempt(), tickets: 1, notes: "Already played", play: { ends: left } }, ...selected.attempts.filter((a) => !done.has(a.id))] : selected.attempts });
               onView("tools");
             }}>{selected.attempts.length ? "Try changes in the chain builder" : "Try a chain in the chain builder"}</button>
           </ChainResult>

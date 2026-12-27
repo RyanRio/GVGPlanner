@@ -9,6 +9,7 @@ import { fieldIn, leftText, luckNote, outcomeText, percent } from "./lib/attack-
 import { emptyAttack, readPlay, rotationOptions, type RotationOption } from "./lib/attempt-play";
 import { loadBattleKit, type BattleKit } from "./lib/battle-engine";
 import type { BattleAttempt } from "./lib/battle-plan";
+import type { ChainReality } from "./lib/chain-reality";
 import { chainOf, useChainResults, type ChainAnswer, type ChainJob } from "./lib/chain-results";
 import { formatDamage } from "./lib/damage-log";
 import { shortLabel } from "./lib/pair-label";
@@ -38,36 +39,40 @@ export interface ChainSetup {
   typeCatalog: readonly TypePairEntry[];
   /** Replaces an attempt whose moves were changed; null when nothing can be changed. */
   onAttempt: ((attempt: BattleAttempt) => void) | null;
+  /** What was reported and what the teams did before; keeps its identity while nothing changed. */
+  reality?: ChainReality;
   /** Attempts that can't be changed any more, by id. */
   locked?: ReadonlySet<string>;
 }
-export interface ChainView { editing: ChainEditing; players: boolean; setPlayers: (on: boolean) => void; answer: ChainAnswer | undefined; busy: boolean; moves: BattleAttempt | null; closeMoves: () => void }
+export interface ChainView { editing: ChainEditing; players: boolean; setPlayers: (on: boolean) => void; answer: ChainAnswer | undefined; busy: boolean; attempts: readonly BattleAttempt[]; moves: BattleAttempt | null; closeMoves: () => void }
 
 /** One battle's attempts worked out while they are edited. */
-export function useChain({ attempts, slot, circuit, sources, typeCatalog }: ChainSetup): ChainView {
+export function useChain({ attempts, slot, circuit, sources, typeCatalog, reality }: ChainSetup): ChainView {
   const [players, setPlayers] = useState(true), [moves, setMoves] = useState<BattleAttempt | null>(null);
   // A battle without attempts is a new empty list every time.
   const worked = attempts.length ? attempts : null;
-  const jobs = useMemo((): readonly ChainJob[] => (sources && worked ? [{ key: `${slot}:${circuit}`, attempts: worked, sources, slot, circuit, players }] : NO_JOBS), [worked, sources, slot, circuit, players]);
+  const jobs = useMemo((): readonly ChainJob[] => (sources && worked ? [{ key: `${slot}:${circuit}`, attempts: worked, sources, slot, circuit, players, reality }] : NO_JOBS), [worked, sources, slot, circuit, players, reality]);
   const { answers, busy } = useChainResults(jobs), answer = answers.get(`${slot}:${circuit}`), isBusy = busy.size > 0;
   // An attempt's moves are played on what the ones before it leave, so those have to be known.
   const ready = sources !== null && !isBusy;
   const editing: ChainEditing = { options: sources?.options ?? NONE, leaderType: sources?.challenge.leaders.find((l) => l.slotNumber === slot)?.weaknessType ?? "", typeCatalog, answer, busy: isBusy, onMoves: ready ? setMoves : null };
-  return { editing, players, setPlayers, answer, busy: isBusy, moves, closeMoves: () => setMoves(null) };
+  return { editing, players, setPlayers, answer, busy: isBusy, attempts, moves, closeMoves: () => setMoves(null) };
 }
 
-export function ChainResult({ view, sources, slot, circuit, reported = false, children }: {
-  view: ChainView; sources: ChainSources | null; slot: number; circuit: number; /** Some of it was already played in game. */ reported?: boolean; /** Buttons. */ children?: ReactNode;
+export function ChainResult({ view, sources, slot, circuit, quiet = false, children }: {
+  view: ChainView; sources: ChainSources | null; slot: number; circuit: number; /** Only the buttons. */ quiet?: boolean; /** Buttons. */ children?: ReactNode;
 }) {
   const { answer, busy, players, setPlayers } = view, result = chainOf(answer);
   const [gear, setGear] = useState(false), [kit, setKit] = useState<BattleKit | null>(null), [error, setError] = useState("");
   useEffect(() => { if (gear && !kit) loadBattleKit().then(setKit, (e) => setError(message(e))); }, [gear, kit]);
   const field = useMemo(() => (sources ? fieldIn(sources.exported, slot, circuit) : null), [sources, slot, circuit]);
-  if (!answer && !busy) return children ? <div className="button-row">{children}</div> : null;
-  const played = result?.played, open = played?.steps.flatMap((s, i) => (s.open ? [`Attempt ${i + 1} counts as nothing. ${s.notes[0]}`] : [])) ?? [];
+  if (quiet || (!answer && !busy)) return children ? <div className="button-row">{children}</div> : null;
+  const played = result?.played, placeOf = (id: string) => view.attempts.findIndex((a) => a.id === id) + 1;
+  // A report that nobody planned has no row of its own.
+  const open = played?.steps.flatMap((s) => (s.open ? [`Attempt ${placeOf(s.id)} counts as nothing. ${s.notes[0]}`] : placeOf(s.id) ? [] : s.notes)) ?? [], real = played?.steps.filter((s) => s.reported).at(-1);
   const notes = played ? [
     played.outcome.kind === "stands" ? leftText(played.health) : "", luckNote(played.outcome), ...open,
-    ...(reported ? ["Worked out from full HP, without the damage that was already reported"] : []),
+    ...(real ? [`Goes on from the reported HP: ${real.health.map((e) => (e.down ? "down" : e.left ? formatDamage(e.left.mean) : "?")).join(" · ")}`] : []),
   ].filter(Boolean) : [];
   return (
     <section className={`stage-outcome chain-result ${played?.outcome.kind ?? ""}`} aria-label="Do these attempts clear it?" aria-busy={busy}>
@@ -127,7 +132,7 @@ export function AttemptMoves({ view, chain, ...props }: { view: ChainView; chain
       const name = sources.options.find((o) => o.key === readPlay(moves.play)?.rotation)?.name;
       setOpen({ run: attackRun(attack, circuit), after, name: name ?? moves.team.map((id) => shortLabel(sources.catalog.byId.get(id), id)).join(", ").slice(0, 80), fresh: !name, number: index + 1, locked: !chain.onAttempt || Boolean(chain.locked?.has(moves.id)),
         onKeep: (own) => change((had) => ({ ...had, tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...(fresh ? {} : readPlay(had.play)), own, cheer: Boolean(own.enemySetup.cheer) } })),
-        onRotation: (id) => change((had) => ({ ...had, play: { rotation: `saved:${id}`, version: id } })) });
+        onRotation: (id) => change((had) => ({ ...had, play: { rotation: `saved:${id}`, version: id, ...(readPlay(had.play)?.before ? { before: readPlay(had.play)!.before } : {}) } })) });
     })().catch((e) => { if (!stale) setError(message(e)); });
     return () => { stale = true; };
   }, [moves]);

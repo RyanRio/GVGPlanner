@@ -55,7 +55,7 @@ export function PlayPicker({ attempt, index, owner, locked, chain, catalog, onCh
       <div className="attempt-play-row">
         <label className="field"><span>How it is played</span>
           <select aria-label={`How attempt ${index + 1} is played`} disabled={locked} value={value} onChange={(e) => pick(e.target.value)}>
-            <option value="none">Not worked out</option>
+            <option value="none">Only the team and tickets</option>
             <option value="ends">No moves, only what it leaves</option>
             {kind === "own" && <option value="own">Moves made for this battle</option>}
             {!locked && chain.onMoves && attempt.team.length === 3 && <option value="new">New moves with this team…</option>}
@@ -74,12 +74,16 @@ export function PlayPicker({ attempt, index, owner, locked, chain, catalog, onCh
       </div>
       {kind === "rotation" && own && <p className="helper">The moves or builds were changed for this battle only.{" "}
         {!locked && option && <button type="button" className="link-button" onClick={() => { const { own: _, ...rest } = play!; put({ ...rest, version: option.run.saved.id }); }}>Use the rotation as it is saved</button>}</p>}
+      {hasMoves({ play }) && (play!.before || chainOf(chain.answer)?.played.steps.some((s) => s.blind)) && (play!.before
+        ? <><EndsEditor title="Before it, every enemy already has" ends={play!.before} leaderType={leaderType} disabled={locked} onChange={(before) => put({ ...play, before })} />
+          {!locked && <button type="button" className="link-button" onClick={() => { const { before: _, ...rest } = play!; put(rest); }}>Leave that out</button>}</>
+        : !locked && <p className="helper">Reports only say the HP. <button type="button" className="link-button" onClick={() => put({ ...play, before: {} })}>Add the stat drops and rebuffs the enemies already have</button></p>)}
       {kind === "ends" && <EndsEditor ends={play!.ends!} leaderType={leaderType} disabled={locked} onChange={(ends) => put({ ends })} />}
     </div>
   );
 }
 
-function EndsEditor({ ends, leaderType, disabled, onChange }: { ends: ChainEnds; leaderType: string; disabled: boolean; onChange: (ends: ChainEnds) => void }) {
+function EndsEditor({ title, ends, leaderType, disabled, onChange }: { /** Instead of after it; without damage. */ title?: string; ends: ChainEnds; leaderType: string; disabled: boolean; onChange: (ends: ChainEnds) => void }) {
   const conditions = ends.conditions ?? [], status = conditions.find((c) => STATUSES.includes(c)) ?? "";
   const rank = (text: string, value: number | undefined, key: "defenseRank" | "specialDefenseRank") => (
     <label className="field"><span>{text}</span><select disabled={disabled} value={value ?? 0} onChange={(e) => onChange({ ...ends, [key]: Number(e.target.value) })}>{RANKS.map((r) => <option key={r} value={r}>{r ? `−${-r}` : "as it was"}</option>)}</select></label>);
@@ -87,13 +91,16 @@ function EndsEditor({ ends, leaderType, disabled, onChange }: { ends: ChainEnds;
     <label className="field"><span>{text}</span><Millions disabled={disabled} value={ends.damage?.[key] ?? 0} onChange={(n) => { const next = { center: 0, side: 0, ...ends.damage, [key]: n }; onChange({ ...ends, damage: next.center || next.side ? next : undefined }); }} /></label>);
   return (
     <fieldset className="attempt-ends">
-      <legend>After it, every enemy has</legend>
+      <legend>{title ?? "After it, every enemy has"}</legend>
       {rank("Def", ends.defenseRank, "defenseRank")}
       {rank("Sp. Def", ends.specialDefenseRank, "specialDefenseRank")}
       <label className="field"><span>{leaderType} rebuff</span><select disabled={disabled} value={ends.rebuffRanks ?? 0} onChange={(e) => onChange({ ...ends, rebuffRanks: Number(e.target.value) })}>{[0, 1, 2, 3].map((r) => <option key={r} value={r}>{r ? `−${r}` : "as it was"}</option>)}</select></label>
       <label className="field"><span>Status</span><select disabled={disabled} value={status} onChange={(e) => onChange({ ...ends, conditions: [...(e.target.value ? [e.target.value] : []), ...conditions.filter((c) => c !== status)] })}><option value="">as it was</option>{STATUSES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-      {damage("Center damage (M)", "center")}
-      {damage("Each side (M)", "side")}
+      {!title && (ends.hp ? (["center", "left", "right"] as const).map((key) => <label className="field" key={key}><span>{key === "center" ? "Center" : key === "left" ? "Left side" : "Right side"} HP left (M)</span>
+        <Millions disabled={disabled} value={ends.hp![key]} onChange={(n) => onChange({ ...ends, hp: { ...ends.hp!, [key]: n } })} /></label>) : <>
+        {damage("Center damage (M)", "center")}
+        {damage("Each side (M)", "side")}
+      </>)}
       <div className="attempt-ends-more">{INTERFERENCES.map((c) => <label key={c} className="inline-check"><input type="checkbox" disabled={disabled} checked={conditions.includes(c)} onChange={(e) => onChange({ ...ends, conditions: e.target.checked ? [...conditions, c] : conditions.filter((x) => x !== c) })} />{c}</label>)}</div>
     </fieldset>
   );
@@ -109,13 +116,13 @@ function Millions({ value, disabled, onChange }: { value: number; disabled: bool
 /** What it does, and what the enemies have left after it. */
 export function PlayResult({ attempt, chain }: { attempt: BattleAttempt; chain: ChainEditing }) {
   const play = readPlay(attempt.play), kind = playKind(play), step = chainOf(chain.answer)?.played.steps.find((s) => s.id === attempt.id);
-  if (kind === "none") return null;
-  const option = chain.options.find((o) => o.key === play!.rotation), name = kind === "ends" ? `Leaves ${endsText(play!.ends!, chain.leaderType) || "nothing"}` : kind === "own" ? "Moves made for this battle" : option?.name ?? "Deleted rotation";
+  if (kind === "none" && !step) return null;
+  const option = chain.options.find((o) => o.key === play?.rotation), name = kind === "none" ? step!.by ?? "" : kind === "ends" ? `Leaves ${endsText(play!.ends!, chain.leaderType) || "nothing"}` : kind === "own" ? "Moves made for this battle" : option?.name ?? "Deleted rotation";
   return (
     <span className={`attempt-result ${chain.busy ? "busy" : ""}`}>
       <span className="attempt-result-name">{name}{kind === "rotation" && play!.own ? " (changed here)" : ""}</span>
-      {!step ? chain.busy && <span>Working it out…</span> : step.over ? <strong>Not needed, every enemy is down</strong> : <>
-        {step.damage !== null && <strong>{formatDamage(step.damage)}</strong>}
+      {!step ? chain.busy && <span>Working it out…</span> : step.over ? <strong>Not needed, every enemy is down</strong> : !step.open && <>
+        {step.damage !== null && <strong>{step.reported ? `Reported: ${formatDamage(step.damage)}` : formatDamage(step.damage)}</strong>}
         <span>{step.health.every((e) => e.down) ? "All down" : `Left: ${step.health.map((e) => (e.down ? "down" : e.left ? formatDamage(e.left.mean) : "?")).join(" · ")}`}</span>
       </>}
       {step?.notes.map((n) => <small key={n} className="warning">{n}.</small>)}
