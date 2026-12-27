@@ -1,0 +1,149 @@
+// Gets the planner (gym-plan.ts) what it needs from the battle plan, runs it with a few workers, and puts the outcome into the plan.
+import { stepsForCell } from "../../shared/opening-lineup.mjs";
+import { attackLimit, EVENT_DAYS, EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
+import { fieldIn, type ChainField } from "./attack-chain";
+import { withRotation } from "./attempt-play";
+import { getCell, newAttempt, pendingBattleAttempts, planTicketRules, replaceCell, cellReports, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
+import { battleKey, MOST_TICKETS, type ClearPlayer, type ClearPool, type ClearSettings } from "./clear-table";
+import { clearPool } from "./clear-table-runs";
+import { gymPlan, strongestFor, type GymPlan, type Oracle, type PlanAttack, type PlanBattle, type PlannedBattle, type PlanPlayer } from "./gym-plan";
+import { lineupOf, type PlanAnswer, type PlanQuestion } from "./gym-plan-engine";
+import type { GymPlanAsk, GymPlanReply } from "./gym-plan-worker";
+import type { ChainSources } from "./play-chain";
+import type { ReportedDamage } from "./reported-rotations";
+
+const MOST_WORKERS = 6;
+export interface GymPlanChoice {
+  settings: ClearSettings;
+  /** Last circuit to fill. */
+  through: number;
+  /** Also fill battles that have attempts, unless they were changed by hand or have reports. */
+  replace: boolean;
+}
+export interface GymPlanSetup {
+  /** By leader. */ sources: ReadonlyMap<number, ChainSources>;
+  plan: BattlePlan;
+  reports: BattleReport[];
+  /** By leader: what members did with teams whose moves nobody saved. */ reported: ReadonlyMap<number, readonly ReportedDamage[]>;
+  /** Days each member can play; not listed = every day. */ availableDays?: ReadonlyMap<string, number[]>;
+  fromDay: number;
+}
+export type Ask = <Q extends PlanQuestion>(question: Q) => Promise<PlanAnswer<Q>>;
+
+/** Battles to fill in circuit order, and the tickets and attacks everyone has for them. */
+export function toFill({ sources, plan, reports, availableDays, fromDay }: Omit<GymPlanSetup, "reported">, { through, replace }: Pick<GymPlanChoice, "through" | "replace">) {
+  const battles: PlanBattle[] = [], emptied = new Set<string>();
+  for (let circuit = 1; circuit <= Math.min(through, plan.circuitCount); circuit++) for (const [slot, { exported }] of [...sources].sort((a, b) => a[0] - b[0])) {
+    const cell = getCell(plan, slot, circuit);
+    if (cellReports(reports, slot, circuit).length || stepsForCell(plan.strategy?.opening ?? [], slot, circuit).length || !fieldIn(exported, slot, circuit)?.center.hp) continue;
+    if (cell.attempts.length && (!replace || cell.overridden)) continue;
+    battles.push({ slot, circuit });
+    emptied.add(`${slot}:${circuit}`);
+  }
+  const rules = planTicketRules(plan), used = new Map<string, { tickets: number; attacks: number }>();
+  const add = (id: string, tickets: number, attacks: number) => { const u = used.get(id) ?? { tickets: 0, attacks: 0 }; used.set(id, { tickets: u.tickets + tickets, attacks: u.attacks + attacks }); };
+  for (const r of reports) if (r.status === "completed" || r.status === "in_progress") add(r.memberId, r.tickets, r.day >= fromDay ? 1 : 0);
+  for (const { cell, attempt } of pendingBattleAttempts(plan, reports)) if (!emptied.has(`${cell.leaderSlot}:${cell.circuit}`)) add(attempt.memberId, attempt.tickets, 1);
+  const left = (id: string): Pick<PlanPlayer, "tickets" | "attacks"> => {
+    const days = availableDays?.get(id)?.filter((d) => d >= fromDay).length ?? EVENT_DAYS - fromDay + 1, u = used.get(id) ?? { tickets: 0, attacks: 0 }, limit = attackLimit(rules, id);
+    return { tickets: Math.max(0, EVENT_TICKETS - u.tickets), attacks: Math.max(0, (limit === null ? (days ? EVENT_TICKETS : 0) : days * limit) - u.attacks) };
+  };
+  return { battles, left };
+}
+
+export interface GymPlanResult { plan: GymPlan; battles: PlanBattle[]; pools: ReadonlyMap<number, ClearPool>; players: PlanPlayer[] }
+/** `ask` starts once the pools are known. */
+export async function makeGymPlan(setup: GymPlanSetup, choice: GymPlanChoice, start: (pools: [number, ClearPool][], players: ClearPlayer[]) => Ask, onProgress: (text: string) => void = () => {}, onPlan: (result: GymPlanResult) => void = () => {}): Promise<GymPlanResult> {
+  const { battles, left } = toFill(setup, choice), slots = [...new Set(battles.map((b) => b.slot))].sort((a, b) => a - b), { sources } = setup;
+  const pools = new Map(await Promise.all(slots.map(async (slot) => [slot, await clearPool(sources.get(slot)!, slot, choice.settings, setup.reported.get(slot) ?? [])] as const)));
+  const ids = new Set([...pools.values()].flatMap((p) => p.pairs.map(([id]) => id))), { members, access } = [...sources.values()][0]!;
+  const roster = members.map(({ id, pairs }): ClearPlayer => ({ id, pairs: pairs.filter((p) => ids.has(p.pairId)), builds: access.builds.filter((b) => b.memberSlug === id && ids.has(b.pairId)) }));
+  const byId = new Map(roster.map((p) => [p.id, p])), ask = start([...pools], roster);
+  const fields = new Map(battles.map((b) => [`${b.slot}:${b.circuit}`, fieldIn(sources.get(b.slot)!.exported, b.slot, b.circuit)!])), fieldOf = (b: PlanBattle): ChainField => fields.get(`${b.slot}:${b.circuit}`)!;
+  const lineups = new Map<string, string | null>(), lineup = (slot: number, attack: number, id: string) => {
+    const key = `${slot}|${attack}|${id}`;
+    if (!lineups.has(key)) lineups.set(key, lineupOf(pools.get(slot)!.attacks[attack]!, byId.get(id)!));
+    return lineups.get(key)!;
+  };
+
+  onProgress("Comparing players…");
+  const attacks = new Map<number, PlanAttack[]>(), worth = new Map<string, number>();
+  await Promise.all(slots.map(async (slot) => {
+    const field = fieldOf(battles.filter((b) => b.slot === slot).at(-1)!);
+    attacks.set(slot, await Promise.all(pools.get(slot)!.attacks.map(async ({ tickets, reported }, attack): Promise<PlanAttack> => {
+      const known = new Map<string, Promise<number>>();
+      const found = await Promise.all(roster.map(async ({ id }) => {
+        const key = lineup(slot, attack, id);
+        if (key === null) return [];
+        if (reported) return [{ id, power: 1 }];
+        if (!known.has(key)) known.set(key, ask({ kind: "power", slot, field, attack, player: id }));
+        const power = await known.get(key)!;
+        worth.set(id, Math.max(worth.get(id) ?? 0, power / tickets));
+        return [{ id, power }];
+      }));
+      return { tickets, players: found.flat() };
+    })));
+  }));
+  const players = roster.map(({ id }): PlanPlayer => ({ id, ...left(id), worth: worth.get(id) ?? 0 }));
+
+  // The same enemies, rule and builds always give the same, also when the planner starts over.
+  const known = new Map<string, Promise<unknown>>();
+  const once = <Q extends PlanQuestion>(key: unknown, question: Q) => { const k = JSON.stringify(key); if (!known.has(k)) known.set(k, ask(question)); return known.get(k) as Promise<PlanAnswer<Q>>; };
+  const keys = new Map(battles.map((b) => [b, battleKey(fieldOf(b).battle)])), keyOf = (b: PlanBattle) => keys.get(b) ?? battleKey(fieldOf(b).battle);
+  const oracle: Oracle = {
+    ways: async (b, from, left) => {
+      // More than a battle takes is the same as plenty.
+      const has = left && [...new Set(from.map((p) => p.player))].map((id): [string, { tickets: number; attacks: number }] => [id, { tickets: Math.min(MOST_TICKETS, left.get(id)!.tickets), attacks: Math.min(MOST_TICKETS, left.get(id)!.attacks) }]);
+      const ways = await once(["ways", b.slot, keyOf(b), from.map((p) => [p.attack, lineup(b.slot, p.attack, p.player), has && p.player]), has], { kind: "ways", slot: b.slot, field: fieldOf(b), from: [...from], left: has });
+      return ways.map((way) => way.map((i) => from[i]!));
+    },
+    chance: (b, picks) => once(["chance", b.slot, keyOf(b), picks.map((p) => [p.attack, lineup(b.slot, p.attack, p.player)])], { kind: "chance", slot: b.slot, field: fieldOf(b), picks: [...picks] }),
+  };
+  // The slow part mostly stays the same until someone runs out of tickets, so workers with nothing else to do start on it.
+  const everyone = new Map(players.map((p) => [p.id, p]));
+  for (const b of battles) oracle.ways(b, strongestFor(attacks.get(b.slot)!, everyone)).catch(() => {});
+  const plan = await gymPlan({ battles, attacks, players }, oracle, { onPlan: (plan) => onPlan({ plan, battles, pools, players }), onProgress: ({ round, battle }) => onProgress(`${round ? "Trying to get further, " : ""}C${battles[battle]!.circuit} of C${battles.at(-1)!.circuit}…`) });
+  return { plan, battles, pools, players };
+}
+
+/** Runs it in workers until `signal` stops it. `onPlan` = each plan that is better than the last, since the first one can already be used. */
+export async function runGymPlan(setup: GymPlanSetup, choice: GymPlanChoice, signal: AbortSignal, onProgress: (text: string) => void, onPlan: (result: GymPlanResult) => void): Promise<GymPlanResult> {
+  const workers: Worker[] = [];
+  const stop = () => workers.forEach((w) => w.terminate());
+  try {
+    return await new Promise<GymPlanResult>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Stopped", "AbortError")));
+      const start = (pools: [number, ClearPool][], players: ClearPlayer[]): Ask => {
+        const waiting: { question: PlanQuestion; done: (answer: number | number[][]) => void; failed: (e: Error) => void }[] = [], idle: (() => void)[] = [];
+        for (let w = 0; w < Math.min(MOST_WORKERS, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)); w++) {
+          const worker = new Worker(new URL("./gym-plan-worker.ts", import.meta.url), { type: "module" });
+          workers.push(worker);
+          worker.postMessage({ pools, players } satisfies GymPlanAsk);
+          let at: (typeof waiting)[number] | undefined;
+          const next = () => { at = waiting.shift(); if (at) worker.postMessage({ id: w, question: at.question } satisfies GymPlanAsk); else idle.push(next); };
+          worker.onerror = (e) => reject(new Error(e.message || "The damage engine could not be started."));
+          worker.onmessage = ({ data }: MessageEvent<GymPlanReply>) => { const was = at!; next(); if ("error" in data) was.failed(new Error(data.error)); else was.done(data.answer); };
+          next();
+        }
+        return ((question: PlanQuestion) => new Promise<number | number[][]>((done, failed) => { waiting[question.kind === "chance" ? "unshift" : "push"]({ question, done, failed }); idle.shift()?.(); })) as unknown as Ask;
+      };
+      makeGymPlan(setup, choice, start, onProgress, onPlan).then(resolve, reject);
+    });
+  } finally { stop(); }
+}
+
+/** The attempts of a planned battle, as they go into the plan. */
+export function plannedAttempts({ slot, picks }: PlannedBattle, { pools, sources, settings }: { pools: GymPlanResult["pools"]; sources: GymPlanSetup["sources"]; settings: ClearSettings }): BattleAttempt[] {
+  return picks.flatMap(({ attack, player }, n): BattleAttempt[] => {
+    const of = pools.get(slot)!.attacks[attack]!, cheer = settings.cheers === "all" || (settings.cheers === "last" && n === picks.length - 1), fresh = { ...newAttempt(), memberId: player };
+    if (of.reported) return [{ ...fresh, tickets: of.tickets, team: [...of.pairIds], play: { ends: { defenseRank: 0, specialDefenseRank: 0, rebuffRanks: 0, damage: of.reported.damage }, reported: true } }];
+    const option = sources.get(slot)!.options.find((o) => o.key === of.key);
+    if (!option) return [];
+    const attempt = withRotation(fresh, option);
+    return [{ ...attempt, play: { ...attempt.play, cheer } }];
+  });
+}
+/** Puts the planned battles into the plan; those it could fill but found nothing for stay as they are. */
+export function withGymPlan(plan: BattlePlan, result: GymPlanResult, how: Pick<GymPlanSetup, "sources"> & { settings: ClearSettings }): BattlePlan {
+  return result.plan.battles.reduce((next, b) => replaceCell(next, { ...getCell(next, b.slot, b.circuit), overridden: false, attempts: plannedAttempts(b, { ...how, pools: result.pools }) }), plan);
+}
