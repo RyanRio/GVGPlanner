@@ -2,6 +2,7 @@
 // own one before left. For the rotation window (ChainCheck.tsx), for members and guests alike.
 import type { ImportedMember, PairCatalog } from "../types";
 import type { ChainAttack, ChainField } from "./attack-chain";
+import { leaveOn } from "./chain-ends";
 import { prepareTeam, startPreparedSimulation, type BattleKit } from "./battle-engine";
 import type { BuildAccess } from "./member-builds-data";
 import { shortLabel } from "./pair-label";
@@ -29,7 +30,7 @@ export async function playedBy(member: ImportedMember, attacks: readonly ChainAt
     const rotation = rotationOf(session, (id) => catalog.byId.get(id)?.label ?? id);
     const own = playerTeam(rotation, member, "own", access.builds);
     const prepared = await prepareTeam(own.slots, playerGear(member, teams.find((t) => t.id === teamId) ?? null, own, leaderType, access, catalog), kit);
-    const { battle } = rotationBattle(kit, rotation, { ...field, opponentCount: session.context.opponentCount, tickets, after: out.at(-1)?.session ?? null }, enemySetup);
+    const { battle } = rotationBattle(kit, rotation, { ...field, opponentCount: session.context.opponentCount, tickets, after: out.length ? leaveOn(out.at(-1)!.session, attack.ends) : attack.after ?? null }, enemySetup);
     const { session: start, setup: _setup, ...details } = startPreparedSimulation(prepared, battle);
     const replay = replayRotation(kit.engine, start, plan, { delaySync: true });
     out.push({ ...attack, session: replay.session, details, enemySetup: battle.setup });

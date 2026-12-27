@@ -53,7 +53,7 @@ export async function withBuilds(kit: BattleKit, attacks: readonly ChainAttack[]
   if (at > 0) return relink(kit, list, at - 1, field).attacks;
   const labels = builds.map((b) => b.pair.displayName), { opponentCount } = session.context, { tickets } = attack;
   // Rotations from before the setup was saved: worked out from their start, as for the comparison.
-  const { battle } = rotationBattle(kit, rotationOf(session, (id) => id), { ...field, opponentCount, tickets }, attack.enemySetup);
+  const { battle } = rotationBattle(kit, rotationOf(session, (id) => id), { ...field, opponentCount, tickets, after: attack.after }, attack.enemySetup);
   const { session: start } = startPreparedSimulation({ kit, builds: builds as unknown as GearedBuild[], labels, assumptions: [], gridProblems: [] }, battle);
   list[0] = { ...changed, enemySetup: battle.setup, session: replayRotation(kit.engine, start, attack.plan, { delaySync: true }).session };
   return relink(kit, list, 0, field).attacks;

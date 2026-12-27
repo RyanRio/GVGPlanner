@@ -7,10 +7,11 @@
 // full HP); their % still counts here with the default set's conditions, and the answer says so. Every attack has the same gear %, and the Atk and Sp. Atk of the gear it counts with now.
 import type { BattleSession, EngineResolvedGear } from "@battleplanner/engine";
 import { gymGearSet, gymGearTypeId } from "../../shared/gear-sets.mjs";
+import { leaveOn, type ChainEnds } from "./chain-ends";
 import { percent, startAfter, type ChainAttack, type ChainField } from "./attack-chain";
 import type { BattleKit, EnginePair } from "./battle-engine";
 import { formatDamage } from "./damage-log";
-import { healthOf, isGamble } from "./enemy-health";
+import { healthAtEnd, healthOf, isGamble } from "./enemy-health";
 import { replayRotation, rewindSession } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
@@ -34,11 +35,13 @@ export interface ChainGear {
   most: (GearSplit & { chance: number; left: { label: string; mean: number }[] }) | null;
 }
 /** One attack from its start, with what its pairs get from the gym's default sets for its type. */
-export interface GearAttack { session: BattleSession; plan: ChainAttack["plan"]; tickets: TicketCount; enemySetup: ChainAttack["enemySetup"]; moves: EngineResolvedGear[]; syncs: EngineResolvedGear[] }
+export interface GearAttack { /** ChainAttack.ends */ ends?: ChainEnds | null; session: BattleSession; plan: ChainAttack["plan"]; tickets: TicketCount; enemySetup: ChainAttack["enemySetup"]; moves: EngineResolvedGear[]; syncs: EngineResolvedGear[] }
 export interface ChainGearQuery {
   attacks: GearAttack[]; field: ChainField;
   /** A sync move that isn't ready is used as soon as it is, instead of being left out. It has to be as the attacks themselves were played. */
   delaySync: boolean;
+  /** Described after the last attack. */
+  ends?: ChainEnds | null;
 }
 export type ChainGearReply = { gear: ChainGear } | { error: string };
 
@@ -54,7 +57,7 @@ export async function gearAttacks(kit: BattleKit, attacks: readonly ChainAttack[
     const [moves, syncs] = (["moves", "sync"] as const).map((kind) => typeId === null ? null : gymGearSet(typeId, kind));
     if (!moves || !syncs) return null;
     const resolved = (slots: Parameters<typeof kit.engine.resolvePairGear>[1]) => session.builds.map((b) => kit.engine.resolvePairGear(catalog, slots, b.pair as unknown as EnginePair, { attackTypeId: typeId }));
-    out.push({ session: rewindSession(session), plan, tickets, enemySetup, moves: resolved(moves.slots), syncs: resolved(syncs.slots) });
+    out.push({ session: rewindSession(session), plan, tickets, enemySetup, ends: attack.ends, moves: resolved(moves.slots), syncs: resolved(syncs.slots) });
   }
   return out;
 }
@@ -70,17 +73,17 @@ function withGear({ session, moves, syncs }: GearAttack, { move, sync }: GearSpl
 }
 
 /** Every attack with this much gear %: how likely the stage falls by the rolls, and what is left on average. */
-export function stageWith(kit: BattleKit, { attacks, field, delaySync }: ChainGearQuery, split: GearSplit): { chance: number; left: { label: string; mean: number }[] } {
+export function stageWith(kit: BattleKit, { attacks, field, delaySync, ends }: ChainGearQuery, split: GearSplit): { chance: number; left: { label: string; mean: number }[] } {
   let last: BattleSession | null = null, gambles = 1;
   for (const attack of attacks) {
     const builds = withGear(attack, split), { session, tickets, enemySetup } = attack;
-    const start: BattleSession = last ? startAfter(kit, builds, builds.map((b) => b.pair.displayName), field, { tickets, setup: enemySetup ?? {} }, last).session
+    const start: BattleSession = last ? startAfter(kit, builds, builds.map((b) => b.pair.displayName), field, { tickets, setup: enemySetup ?? {} }, leaveOn(last, attack.ends)).session
       : { ...session, builds, context: { ...session.context, builds } };
     last = replayRotation(kit.engine, start, attack.plan, { delaySync }).session;
     // The rotation goes on as if these had fallen, so all of them have to.
     gambles *= healthOf(last).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
   }
-  const health = healthOf(last!).at(-1)?.health ?? [];
+  const health = healthAtEnd(leaveOn(last!, ends));
   return {
     chance: health.length ? health.reduce((p, e) => p * (e.down ? 1 : e.gone), gambles) : 0,
     left: health.filter((e) => e.left && !e.down).map((e) => ({ label: e.label, mean: e.left!.mean })),

@@ -6,7 +6,7 @@
 // The choice is kept among the action's picked outcomes ("faint:<enemy id>:down" or ":up"), so it is saved and played again with it.
 // An enemy without a known HP never goes down by itself. Pure: no engine needed.
 import type { BattleSession, SessionTurn } from "@battleplanner/engine";
-import { hitRolls } from "./damage-distribution";
+import { HIT_CAP, hitRolls } from "./damage-distribution";
 
 /** A chance below this, or as close to certain, isn't worth a decision. */
 export const FAINT_CERTAIN = 0.01;
@@ -116,6 +116,18 @@ const rule = (chance: number, picks: readonly string[], id: string): Pick<FaintC
   const pick = certain ? null : picks.includes(faintPick(id, true)) ? true : picks.includes(faintPick(id, false)) ? false : null;
   return { certain, picked: pick !== null, down: pick ?? chance >= 0.5 };
 };
+
+/** After damage that somebody stated instead of playing it: the same for every enemy's rolls, in the order of `health`. */
+export function takeDamage(health: readonly EnemyHealth[], damage: readonly number[]): EnemyHealth[] {
+  let now = [...health];
+  // One hit does no more than the cap, so more is taken off in several.
+  for (let left = damage.map((d) => Math.max(0, d)); left.some((d) => d > 0); left = left.map((d) => Math.max(0, d - HIT_CAP))) {
+    const perEnemy = now.flatMap((e, i) => { const hit = Math.min(HIT_CAP, left[i] ?? 0); return hit > 0 && !e.down ? [{ targetId: e.id, range: [hit, hit] as [number, number], rolls: [{ roll: 1, damage: hit }] }] : []; });
+    if (!perEnemy.length) break;
+    now = afterTurn(now, { perEnemy }, (id, chance) => rule(chance, [], id)).health;
+  }
+  return now;
+}
 
 /** Health after each turn of a battle as it was recorded: whoever the battle has as fainted is down. */
 export function healthOf(session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): TurnHealth[] {

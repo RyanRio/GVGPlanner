@@ -1,0 +1,58 @@
+// A step of a chain that nobody played through: somebody only says what it leaves on the enemies, such as a 1-ticket setup run that
+// ends with Def −6 and a −3 rebuff. The next attack starts from that. Pure.
+import type { BattleSession, SessionEnemy } from "@battleplanner/engine";
+import { enemyFromUnit, readConditions, type EnemySetupState } from "./battle-engine-bridge";
+import type { ChainField } from "./attack-chain";
+import { faintEnemies, healthAtEnd, startHealth, takeDamage, type Carried } from "./enemy-health";
+import { setupParts } from "./rotation-list";
+import { formatDamage } from "./damage-log";
+
+/** On every enemy, on top of what was there before. Damage is the average, to the center and to each side. */
+export interface ChainEnds extends Pick<EnemySetupState, "defenseRank" | "specialDefenseRank" | "rebuffRanks" | "conditions"> { damage?: { center: number; side: number } }
+
+const between = (v: unknown, low: number, high: number) => (Number.isInteger(v) && (v as number) >= low && (v as number) <= high ? (v as number) : 0);
+const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+export function readEnds(raw: unknown): ChainEnds | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, any>, conditions = readConditions(e.conditions), damage = { center: amount(e.damage?.center), side: amount(e.damage?.side) };
+  return { defenseRank: between(e.defenseRank, -6, 0), specialDefenseRank: between(e.specialDefenseRank, -6, 0), rebuffRanks: between(e.rebuffRanks, 0, 3),
+    ...(conditions.length ? { conditions } : {}), ...(damage.center || damage.side ? { damage } : {}) };
+}
+
+/** "Def −6, Sp. Def −6, Fairy rebuff −3, 2.0M damage to the center" */
+export function endsText({ damage, ...left }: ChainEnds, leaderType: string): string {
+  return [...setupParts(left, leaderType).map((p) => (/^(Def|Sp|.* rebuff)/.test(p) ? p : p.toLowerCase())),
+    ...(damage?.center ? [`${formatDamage(damage.center)} damage to the center`] : []), ...(damage?.side ? [`${formatDamage(damage.side)} damage to each side`] : [])].join(", ");
+}
+
+/** Two descriptions in a row as one. */
+export function mergeEnds(a: ChainEnds | null | undefined, b: ChainEnds): ChainEnds {
+  if (!a) return b;
+  const conditions = readConditions([...(a.conditions ?? []), ...(b.conditions ?? [])]);
+  return { defenseRank: Math.min(a.defenseRank ?? 0, b.defenseRank ?? 0), specialDefenseRank: Math.min(a.specialDefenseRank ?? 0, b.specialDefenseRank ?? 0), rebuffRanks: Math.max(a.rebuffRanks ?? 0, b.rebuffRanks ?? 0),
+    ...(conditions.length ? { conditions } : {}), ...(a.damage || b.damage ? { damage: { center: (a.damage?.center ?? 0) + (b.damage?.center ?? 0), side: (a.damage?.side ?? 0) + (b.damage?.side ?? 0) } } : {}) };
+}
+
+const IDS = ["enemy", "enemy-2", "enemy-3"], LABELS = ["Center", "Left side", "Right side"];
+/** The enemies of a battle nobody attacked yet, in the shape of an attack that just ended. Only what the next attack reads of one is there. */
+export function untouched({ center, side, battle }: ChainField): BattleSession {
+  const enemies = [center, ...(side ? [side, side] : [])].map((unit, i) => {
+    const { enemy, weaknessTypeId } = enemyFromUnit(unit, {}, battle);
+    return { ...enemy, id: IDS[i]!, label: LABELS[i]!, maxHp: unit.hp ?? 0, conditions: [...(enemy.conditions ?? [])], attackRank: 0, specialAttackRank: 0, weaknessTypeId } as unknown as SessionEnemy & { weaknessTypeId: number };
+  });
+  return { enemies, initialEnemies: structuredClone(enemies), history: [], battle: { opponentsOnField: enemies.length }, target: enemies[0]!.id, context: { opponentCount: enemies.length, weaknessTypeId: enemies[0]!.weaknessTypeId } } as unknown as BattleSession;
+}
+
+/** The enemies of an attack that ended, with what was described after it. */
+export function leaveOn(after: BattleSession & Carried, ends: ChainEnds | null | undefined): BattleSession {
+  if (!ends) return after;
+  const type = after.context.weaknessTypeId;
+  const enemies = after.enemies.map((e): SessionEnemy => (e.fainted ? e : {
+    ...e, defenseRank: Math.min(e.defenseRank, ends.defenseRank || e.defenseRank), specialDefenseRank: Math.min(e.specialDefenseRank, ends.specialDefenseRank || e.specialDefenseRank),
+    typeRebuffRanks: ends.rebuffRanks ? { ...e.typeRebuffRanks, [type]: Math.min(e.typeRebuffRanks[type] ?? 0, -ends.rebuffRanks) } : e.typeRebuffRanks,
+    conditions: readConditions([...e.conditions, ...(ends.conditions ?? [])]),
+  }));
+  const before = healthAtEnd(after), { center = 0, side = 0 } = ends.damage ?? {}, carried = takeDamage(before, before.map((_, i) => (i ? side : center)));
+  const left = { ...after, enemies, initialEnemies: enemies, history: [], carried } as BattleSession & Carried;
+  return { ...faintEnemies(left, startHealth(left).filter((e) => e.down).map((e) => e.id)) };
+}
