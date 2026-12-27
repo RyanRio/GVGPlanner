@@ -9,16 +9,17 @@ import { chainOf } from "./lib/chain-results";
 import { formatDamage, formatFloor, type CellSummary, type RunScore } from "./lib/damage-log";
 import type { ChainSources } from "./lib/play-chain";
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
-import { comparable, MARK_TEXT, markOf, otherCauses, reportedAttacks, reportedRotations, startKey, type ReportedAttack, type ReportedRotation, type ReportMark, type RunVerdict } from "./lib/reported-rotations";
+import { comparable, MARK_TEXT, markOf, otherCauses, reportedAttacks, reportedRotations, startKey, type Expected, type ReportedAttack, type ReportedRotation, type ReportMark, type RunVerdict } from "./lib/reported-rotations";
 import type { StoredDraft } from "./lib/rotation-drafts";
 import type { RotationOption } from "./lib/attempt-play";
+import { shortLabel } from "./lib/pair-label";
 import { teamHasPairs } from "./lib/rotation-list";
 import type { TeamTemplate, TicketCount } from "./lib/team-planning";
 import { count } from "./RotationNotes";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
-export const ReportBadge = ({ mark }: { mark: ReportMark }) => <span className={`clear-badge ${mark === "review" ? "tight" : "short"}`}>{MARK_TEXT[mark]}</span>;
+export const ReportBadge = ({ mark }: { mark: ReportMark }) => <span className={`clear-badge ${mark === "review" ? "tight" : mark === "levels" ? "" : "short"}`}>{MARK_TEXT[mark]}</span>;
 const real = ({ real, atLeast }: RunVerdict) => formatFloor(real, atLeast);
 /** "23.4M, calculated 20.1M (up to 21.0M) with Fairy opener" */
 export const verdictText = (v: RunVerdict): string => (v.closest ? `${real(v)}, calculated ${formatDamage(v.closest.mean)} (up to ${formatDamage(v.closest.best)}) with ${v.closest.option.name}` : `${real(v)}${v.busy ? ", working out its rotation…" : ""}`);
@@ -44,8 +45,8 @@ export function ReportedRotations({ challenge, cells, plan, slot, options, sourc
   if (!attacks.length) return null;
   const leaderOf = (s: number) => challenge.leaders.find((l) => l.slotNumber === s), nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? id, label = (id: string) => catalog.byId.get(id)?.label ?? id;
   const mark = (run: ReportedAttack) => markOf(run, verdicts.get(run.entry.report.id) ?? null, reviewed);
-  const rows = rotations.map((r) => { const marks = r.runs.map(mark); return { ...r, mark: marks.find((m) => m === "review") ?? (marks.every((m) => m === "rotation") ? "rotation" as const : null) }; });
-  const marked = rows.filter((r) => r.mark), fine = rows.filter((r) => !r.mark), missing = marked.filter((r) => r.mark === "rotation").length, over = marked.length - missing;
+  const rows = rotations.map((r) => { const marks = r.runs.map(mark); return { ...r, mark: marks.find((m) => m === "review") ?? marks.find((m) => m === "levels") ?? (marks.every((m) => m === "rotation") ? "rotation" as const : null) }; });
+  const marked = rows.filter((r) => r.mark && r.mark !== "levels"), levels = rows.filter((r) => r.mark === "levels"), fine = rows.filter((r) => !r.mark), missing = marked.filter((r) => r.mark === "rotation").length, over = marked.length - missing;
 
   function make(r: ReportedRotation) {
     const run = strongest(r), { report } = run.entry, team = templates.find((t) => !t.guestId && teamHasPairs(t, r.pairIds)) ?? null, pairIds = team?.slots.map((s) => s.pairId) ?? r.pairIds;
@@ -60,18 +61,25 @@ export function ReportedRotations({ challenge, cells, plan, slot, options, sourc
     onMake({ name: team?.name ?? pairIds.map(label).join(", ").slice(0, 80), slot: r.slot, circuit: report.circuit, tickets: tickets as TicketCount, teamId, at: 0, opponentCount: 3, base: null, asNew: true,
       recipe: { ...attack, enemySetup: { ...weakened, ...(cheer ? { cheer } : {}) }, found: false, line: null } }, `${notes.join(". ")}.`);
   }
+  /** "At 5/5 it does up to 26.6M. Known here: Bea 1/5, Victor 1/5" */
+  const levelsText = ({ entry: { report } }: ReportedAttack, full: Expected) => {
+    const owned = members.find((m) => m.id === report.memberId)?.pairs ?? [], low = report.team.flatMap((id) => { const pair = owned.find((p) => p.pairId === id); return pair && pair.syncLevel >= 5 ? [] : [`${shortLabel(catalog.byId.get(id), id)} ${pair ? `${pair.syncLevel}/5` : "missing"}`]; });
+    return `At 5/5 it does up to ${formatDamage(full.best)}. ${low.length ? `In the roster: ${low.join(", ")}` : "The roster says 5/5, so check the gear and builds"}.`;
+  };
   const runLine = (run: ReportedAttack, buttons?: ReactNode): ReactNode => {
     const { report } = run.entry, verdict = verdicts.get(report.id)!, m = mark(run);
     return (
       <li key={report.id}>
         <div>
           <strong>{nameOf(report.memberId)}</strong><span>{leaderOf(report.leaderSlot)?.leaderName} C{report.circuit}{isTeamless(report) && `, ${count(report.tickets, "ticket")}`}</span><span>{comparable(run) ? verdictText(verdict) : "No HP reported"}</span>
-          {m === "review" && <ReportBadge mark={m} />}
+          {(m === "review" || m === "levels") && <ReportBadge mark={m} />}
           {report.rotationText && <small>“{report.rotationText}”</small>}
           {m === "review" && <small>Before changing the rotation: {otherCauses(run, scores.has(report.id)).map((c) => c[0]!.toLowerCase() + c.slice(1)).join("; ")}.</small>}
+          {m === "levels" && <small>{levelsText(run, verdict.levels!)}</small>}
         </div>
         <div className="button-row">
           {m === "review" && isAdmin && <button type="button" className="ghost-button" onClick={() => void review([report])}>The rotation is fine</button>}
+          {m === "levels" && isAdmin && <button type="button" className="ghost-button" onClick={() => void review([report])}>The levels are right</button>}
           {onReport && <button type="button" className="ghost-button" onClick={() => onReport(report)}>{m === "team" ? "Add the team" : "Correct report"}</button>}
           {buttons}
         </div>
@@ -101,11 +109,12 @@ export function ReportedRotations({ challenge, cells, plan, slot, options, sourc
   };
   return (
     <details className="rotation-reports reported-rotations" onToggle={(e) => { if (e.target === e.currentTarget) setShown(e.currentTarget.open); }}>
-      <summary>From reports ({[missing && `${missing} ${missing === 1 ? "needs" : "need"} a rotation`, over && `${over} to review`, withoutTeam.length && `${withoutTeam.length} ${withoutTeam.length === 1 ? "needs" : "need"} a team`].filter(Boolean).join(", ") || count(rotations.length, "team")})</summary>
+      <summary>From reports ({[missing && `${missing} ${missing === 1 ? "needs" : "need"} a rotation`, over && `${over} to review`, levels.length && `${levels.length} with levels to check`, withoutTeam.length && `${withoutTeam.length} ${withoutTeam.length === 1 ? "needs" : "need"} a team`].filter(Boolean).join(", ") || count(rotations.length, "team")})</summary>
       {error && <p className="warning" role="alert">{error}</p>}
       {busy > 0 && <p className="helper" role="status">Comparing with the saved rotations, {busy} left…</p>}
       {marked.length > 0 && <ul>{(all ? marked : marked.slice(0, FIRST)).map(row)}</ul>}
       {marked.length > FIRST && !all && <button type="button" className="ghost-button" onClick={() => setAll(true)}>Show {marked.length - FIRST} more</button>}
+      {levels.length > 0 && <details><summary>{MARK_TEXT.levels} ({levels.length})</summary><ul>{levels.map(row)}</ul></details>}
       {withoutTeam.length > 0 && <details><summary>{MARK_TEXT.team} ({withoutTeam.length})</summary><ul>{withoutTeam.map((x) => runLine(x))}</ul></details>}
       {fine.length > 0 && <details><summary>Have a saved rotation ({fine.length})</summary><ul>{fine.map(row)}</ul></details>}
     </details>

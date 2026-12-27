@@ -7,7 +7,7 @@ import type { ChainAnswer } from "../../src/lib/chain-results";
 import { summarizeChallenge } from "../../src/lib/damage-log";
 import type { ChainSources } from "../../src/lib/play-chain";
 import { withSavedMoves, type RotationOption } from "../../src/lib/attempt-play";
-import { averageDamage, expectedJobs, jobKey, markOf, otherCauses, playedAttempts, playedRotation, realClears, reportedAttacks, reportedDamage, reportedRotations, startJobs, verdictOf } from "../../src/lib/reported-rotations";
+import { averageDamage, expectedJobs, jobKey, markOf, otherCauses, playedAttempts, playedRotation, realClears, reportedAttacks, reportedDamage, reportedRotations, startJobs, overOwn, verdictOf } from "../../src/lib/reported-rotations";
 
 const TEAM = ["a", "b", "c"], OTHER = ["a", "b", "d"];
 const challenge = { roundStats: [{ roundNumber: 1, points: 0, middleHp: 100_000_000, sideHp: 50_000_000 }] };
@@ -19,6 +19,9 @@ const plan = (attempts: BattleAttempt[] = []): BattlePlan => ({ ...emptyBattlePl
 const attacks = (reports: BattleReport[], options: RotationOption[] = [], p = plan()) => reportedAttacks(summarizeChallenge(challenge, p, reports), p, () => options);
 const answer = (id: string, left: [number, number][]): ChainAnswer => ({ since: null, played: { steps: [{ id, damage: 1, health: left.map(([mean, low]) => ({ left: { mean, low, high: mean } })) }] } }) as unknown as ChainAnswer;
 
+/** The player is at full investment already. */
+const both = (run: Parameters<typeof verdictOf>[0], answers: Parameters<typeof verdictOf>[1]) => verdictOf(run, answers, answers);
+
 test("the same pairs with the same tickets are one, in any order, the most used first", () => {
   const { rotations, withoutTeam } = reportedRotations(attacks([report({ team: OTHER }), report(), report({ team: ["c", "a", "b"], circuit: 1 }), report({ tickets: 2 }), report({ team: [] }), report({ uncertain: true }), report({ purpose: "setup" }), report({ status: "void" })]));
   assert.deepEqual(rotations.map((r) => [r.pairIds, r.tickets, r.runs.length]), [[TEAM, 1, 2], [OTHER, 1, 1], [TEAM, 2, 1]]);
@@ -29,7 +32,7 @@ test("marks: no team, no rotation, more than its best rolls; an admin's look cou
   const one = option("one"), r = report(), [run] = attacks([r], [one]), quiet = new Map<string, number>();
   assert.equal(markOf(attacks([report({ team: [] })])[0]!, null, quiet), "team");
   assert.equal(markOf(attacks([report()], [option("x", OTHER), option("y", TEAM, 2)])[0]!, null, quiet), "rotation");
-  const against = (best: number) => verdictOf(run!, new Map([[jobKey(run!, one), answer(r.attemptId, [[90_000_000, 100_000_000 - best], [50_000_000, 50_000_000], [50_000_000, 50_000_000]])]]));
+  const against = (best: number) => both(run!, new Map([[jobKey(run!, one), answer(r.attemptId, [[90_000_000, 100_000_000 - best], [50_000_000, 50_000_000], [50_000_000, 50_000_000]])]]));
   // 20M was reported.
   assert.deepEqual([against(19_000_000).over, against(17_000_000).over, against(17_000_000).closest!.best, against(17_000_000).closest!.mean], [false, true, 17_000_000, 10_000_000]);
   const over = against(17_000_000);
@@ -42,19 +45,32 @@ test("marks: no team, no rotation, more than its best rolls; an admin's look cou
 test("it only needs a look when it did more than every rotation of the team, so a better order saved for it ends that", () => {
   const list = [option("weak"), option("better")], r = report(), [run] = attacks([r], list);
   const answers = new Map([[jobKey(run!, list[0]!), answer(r.attemptId, [[90e6, 88e6], [50e6, 50e6], [50e6, 50e6]])]]);
-  assert.deepEqual([verdictOf(run!, answers).busy, verdictOf(run!, answers).over], [true, false]);
+  assert.deepEqual([both(run!, answers).busy, both(run!, answers).over], [true, false]);
   answers.set(jobKey(run!, list[1]!), answer(r.attemptId, [[81e6, 79e6], [50e6, 50e6], [50e6, 50e6]]));
-  const v = verdictOf(run!, answers);
+  const v = both(run!, answers);
   assert.deepEqual([v.busy, v.over, v.closest!.option.key], [false, false, "better"]);
   // One that can't be worked out says nothing.
-  assert.equal(verdictOf(run!, new Map(list.map((o): [string, ChainAnswer] => [jobKey(run!, o), { error: "x" }]))).over, false);
+  assert.equal(both(run!, new Map(list.map((o): [string, ChainAnswer] => [jobKey(run!, o), { error: "x" }]))).over, false);
+});
+
+test("more than with the player's own levels, but not at 5/5, is about their levels", () => {
+  const one = option("one"), r = report(), [run] = attacks([r], [one]), quiet = new Map<string, number>();
+  const at = (best: number) => new Map([[jobKey(run!, one), answer(r.attemptId, [[90e6, 100e6 - best], [50e6, 50e6], [50e6, 50e6]])]]), own = at(5e6);
+  // 20M was reported.
+  assert.deepEqual([overOwn([run!], own).length, overOwn([run!], at(19e6)).length, overOwn([run!], new Map()).length], [1, 0, 0]);
+  const waiting = verdictOf(run!, own, new Map());
+  assert.deepEqual([waiting.busy, markOf(run!, waiting, quiet)], [true, null]);
+  const levels = verdictOf(run!, own, at(25e6));
+  assert.deepEqual([levels.over, levels.levels!.best, levels.closest!.best, markOf(run!, levels, quiet), markOf(run!, levels, new Map([[r.id, 1]]))], [false, 25e6, 5e6, "levels", null]);
+  assert.equal(markOf(run!, verdictOf(run!, own, at(15e6)), quiet), "review");
+  assert.equal(expectedJobs([run!], () => [], () => ({ options: [one] }) as unknown as ChainSources, false)[0]!.players, false);
 });
 
 test("only enemies whose HP was reported are compared", () => {
   const one = option("one"), r = report({ hp: { center: 80_000_000, left: null, right: null } }), [run] = attacks([r], [one]);
-  const v = verdictOf(run!, new Map([[jobKey(run!, one), answer(r.attemptId, [[85e6, 82e6], [10e6, 5e6], [10e6, 5e6]])]]));
+  const v = both(run!, new Map([[jobKey(run!, one), answer(r.attemptId, [[85e6, 82e6], [10e6, 5e6], [10e6, 5e6]])]]));
   assert.deepEqual([v.real, v.closest!.mean, v.closest!.best, v.over], [20e6, 15e6, 18e6, true]);
-  assert.equal(verdictOf(attacks([report({ hp: { center: null, left: null, right: null } })], [one])[0]!, new Map()).busy, false);
+  assert.equal(both(attacks([report({ hp: { center: null, left: null, right: null } })], [one])[0]!, new Map()).busy, false);
 });
 
 test("a run is played by its member on what was reported before it, with a cheer only if one was reported", () => {
