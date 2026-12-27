@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIELD_DR_FRACTION, buildPairCrosswalk, engineBuild, enemyFromUnit, mapBattleRule, mapEnemyPassive, needsAffectedTarget, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
+import { buildPairCrosswalk, engineBuild, enemyFromUnit, mapBattleRule, mapEnemyPassive, needsAffectedTarget, startingSyncBuffs, type BuildSettings, type EnginePairRef, type EngineGridCell } from "./battle-engine-bridge.ts";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
 
 const pair = (id: string, trackerPairId: string, extra: Partial<EnginePairRef> = {}): EnginePairRef & { grid: EngineGridCell[] } => ({
@@ -62,9 +62,7 @@ test("enemy passives: only unambiguous texts are modelled; the rest keep their t
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 3")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.3, scope: "move" }] });
   assert.deepEqual(mapEnemyPassive("Sterner Stuff 9")?.enemy, { damageReductions: [{ category: "physical", fraction: 0.7, scope: "move" }] });
   assert.equal(mapEnemyPassive("Survivor Mentality"), null); // only while in a pinch: conditional
-  assert.deepEqual(mapEnemyPassive("Debut: Continuous Physical DR on Field")?.enemy, { damageReductions: [{ category: "physical", fraction: FIELD_DR_FRACTION, source: "field" }] });
-  assert.deepEqual(mapEnemyPassive("Debut: Continuous Special DR on Field")?.enemy, { damageReductions: [{ category: "special", fraction: FIELD_DR_FRACTION, source: "field" }] });
-  assert.equal(FIELD_DR_FRACTION, 0.5); // user-confirmed
+  assert.equal(mapEnemyPassive("Debut: Continuous Physical DR on Field"), null); // left out until it is known how long it lasts
   assert.equal(mapEnemyPassive("Debut: Continuous Ghost Zone"), null);
   assert.deepEqual(mapEnemyPassive("Debut: Continuous Sun")?.field, { kind: "weather", id: "Sun", side: "opponents", remainingActions: null });
   const r = enemyFromUnit({ ...unit, passives: ["Sterner Stuff 2", "Debut: Endure", "Debut: Continuous Sandstorm", "Chase Down 5"], adjustments: [], damageReduction: "All Enemy - Level 4" });
@@ -129,10 +127,12 @@ test("the center's field effects reach the sides once; its own passives do not",
   const side: ExportUnit = { ...unit, position: "sides", passives: ["Flameproof"], adjustments: [] };
   const battle = { rule: null, units: [center, side] };
   const s = enemyFromUnit(side, {}, battle);
-  assert.deepEqual(s.enemy.damageReductions, [{ category: "physical", fraction: FIELD_DR_FRACTION, source: "field" }]);
+  assert.equal(s.enemy.damageReductions, undefined);
   assert.deepEqual(s.fields.map((f) => f.id), ["Sun"]);
   assert.deepEqual(s.enemy.conditionImmunities, ["burned"]);
-  assert.equal(enemyFromUnit(center, {}, battle).enemy.damageReductions?.length, 2);
+  const c = enemyFromUnit(center, {}, battle);
+  assert.equal(c.enemy.damageReductions?.length, 1);
+  assert.ok(c.unmodelled.includes("passive: Debut: Continuous Physical DR on Field"));
 });
 
 test("Sunscreen 5 and Trained Mind 3 use the confirmed amounts; other ranks stay unmodelled", () => {

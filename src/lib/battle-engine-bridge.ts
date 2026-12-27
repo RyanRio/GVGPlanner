@@ -197,12 +197,6 @@ export type ProtectionKey = "critical-protection" | "damage-reduction-passives" 
 export interface MappedEffect { text: string; modelled: string; protection?: ProtectionKey }
 
 /**
- * Strength of the Physical / Special Damage Reduction field effect: 50% (user-confirmed 2026-12-22; neither the game
- * text nor PoMaTools states it).
- */
-export const FIELD_DR_FRACTION = 0.5;
-
-/**
  * Share of a lowered Def (Trained Body) or Sp. Def (Trained Mind) that is undone, by passive rank. Ranks 3 and 5 are
  * user-confirmed (2026-12-22); other ranks stay unmodelled.
  */
@@ -275,12 +269,8 @@ export function mapEnemyPassive(text: string): { enemy?: Partial<BridgedEnemy>; 
     return { enemy: { damageReductions: [{ category: "physical", fraction, scope: "move" }] },
       effect: { text: t, modelled: `physical move damage taken −${Math.round(fraction * 100)}% (not sync moves)`, protection: "damage-reduction-passives" } };
   }
-  const fieldDr = t.match(/^Debut: Continuous (Physical|Special) DR on Field$/i);
-  if (fieldDr) {
-    const category = fieldDr[1]!.toLowerCase() as "physical" | "special";
-    return { enemy: { damageReductions: [{ category, fraction: FIELD_DR_FRACTION, source: "field" }] },
-      effect: { text: t, modelled: `${category} damage taken −${Math.round(FIELD_DR_FRACTION * 100)}% for every enemy, for the whole battle`, protection: "damage-reduction-fields" } };
-  }
+  // "Debut: Continuous Physical/Special DR on Field" (No. 5 Sabrina) is left out for now: at 50% (confirmed 2026-12-22) for the whole battle, teams came out at half of
+  // what they really did, and how long it lasts isn't known (Ryan, 2026-12-27). It is listed as not modelled.
   // Only the ranks the user confirmed (2026-12-22); other ranks stay unmodelled.
   if (/^Sunscreen 5$/i.test(t)) return { enemy: { damageReductions: [{ category: "all", fraction: 0.5, scope: "move", weather: "sun" }] },
     effect: { text: t, modelled: "move damage taken −50% while sunny (not sync moves)", protection: "damage-reduction-passives" } };
@@ -340,9 +330,8 @@ export function enemyFromUnit(unit: ExportUnit, setup: EnemySetupState = {}, bat
   const unmodelled: string[] = [];
   const setupNotes: string[] = [];
   // A field is there once, however many enemies set it.
-  const fieldWide = (mapped: NonNullable<ReturnType<typeof mapEnemyPassive>>) => Boolean(mapped.field) || Boolean(mapped.enemy?.damageReductions?.some((r) => r.source === "field"));
   const others = (battle?.units ?? []).filter((other) => other.position !== unit.position).flatMap((other) => other.passives)
-    .filter((passive) => { const mapped = mapEnemyPassive(passive); return mapped && fieldWide(mapped) && !unit.passives.includes(passive); });
+    .filter((passive) => { const mapped = mapEnemyPassive(passive); return mapped?.field && !unit.passives.includes(passive); });
   // Adjustments are passives the circuit adds ("Trained Mind 3") or takes away ("Trained Body (Remove)").
   // The battle's default level comes first, minus what an adjustment replaces.
   const family = (name: string) => name.replace(/ (\d+|\(Remove\))$/i, "").toLowerCase();
