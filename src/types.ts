@@ -118,6 +118,8 @@ export interface GymChallenge {
   name: string;
   notes: string;
   isCurrent: boolean;
+  /** An admin released the plan, reports and rotations to guests. */
+  guestsSeePlan: boolean;
   leaders: GymChallengeLeader[];
   modifiers: GymChallengeModifiers;
   roundStats: GymChallengeRoundStat[];

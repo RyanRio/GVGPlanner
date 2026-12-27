@@ -20,6 +20,7 @@ import {
   fetchCurrentChallenge,
   fetchImportedMembers,
   saveGymChallenge,
+  setGuestsSeePlan,
   setCurrentChallenge
 } from "./lib/gvg-data";
 import { exportGymChallengeWorkbook } from "./lib/export-workbook";
@@ -533,6 +534,23 @@ function App() {
     }
   }
 
+  async function handleGuestsSeePlan({ id, name, guestsSeePlan }: GymChallenge) {
+    if (!guestsSeePlan && !window.confirm(`Show the plan, reports, discussion and rotations of ${name} to all guests?`)) return;
+    setIsSettingCurrentChallenge(true);
+    setError("");
+    try {
+      await setGuestsSeePlan(id, !guestsSeePlan);
+      const set = (c: GymChallenge) => (c.id === id ? { ...c, guestsSeePlan: !guestsSeePlan } : c);
+      setChallengeList((list) => list.map(set));
+      setCurrentChallengeState((c) => c && set(c));
+      setStatus(guestsSeePlan ? `${name} is private to the gym.` : `Guests now see the plan of ${name}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Changing who sees the plan failed.");
+    } finally {
+      setIsSettingCurrentChallenge(false);
+    }
+  }
+
   const leaderRecommendations = useMemo(
     () => buildLeaderRecommendations(currentChallenge, players),
     [currentChallenge, players]
@@ -765,6 +783,7 @@ function App() {
                       <div>
                         <h3>{challenge.name}</h3>
                         {challenge.isCurrent && <p>Current challenge</p>}
+                        <p>{challenge.guestsSeePlan ? "Guests see its plan and rotations" : "Plan private to the gym"}</p>
                       </div>
                       <div className="button-row">
                         <button className="ghost-button" onClick={() => handleSelectChallenge(challenge.id)} type="button">
@@ -777,6 +796,9 @@ function App() {
                           type="button"
                         >
                           {challenge.isCurrent ? "Current" : "Set current"}
+                        </button>
+                        <button className="ghost-button" onClick={() => handleGuestsSeePlan(challenge)} disabled={isSettingCurrentChallenge} type="button">
+                          {challenge.guestsSeePlan ? "Hide from guests" : "Show to guests"}
                         </button>
                       </div>
                     </article>

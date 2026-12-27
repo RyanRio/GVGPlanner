@@ -187,9 +187,11 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
   /** Newest version ids → { at, texts }: posting right after reading doesn't play it again. */
   const written = new Map();
 
-  async function load(context) {
-    const [saved, catalog, own] = await Promise.all([backend.rotations(context.challenge?.id ?? null), backend.pairCatalog(), backend.rotationFolders()]);
-    const chains = await backend.attackChains?.(context.challenge?.id ?? null) ?? [];
+  /** `actor`: who looks. What is private to the gym's players is left out for everyone else. */
+  async function load(context, actor) {
+    const id = context.challenge?.id ?? null;
+    const [every, catalog, own, everyChain, hidden] = await Promise.all([backend.rotations(id), backend.pairCatalog(), backend.rotationFolders(), backend.attackChains?.(id) ?? [], backend.privateRotations(actor)]);
+    const saved = every.filter((r) => !hidden.rotations.includes(r.id)), chains = everyChain.filter((c) => !hidden.chains.includes(c.id));
     const leaders = context.challenge?.leaders ?? [], single = rotationEntries(saved, leaders);
     const entries = [...single, ...chainEntries(chains, single, leaders)].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
     return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders, chains) };
@@ -221,8 +223,8 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
      * The moves of a planned attempt as messages: its rotation's, or its own. `play` is the plan's (src/lib/attempt-play.ts), where
      * "<line>#2" is the second attack of a rotation saved with several.
      */
-    async moves(context, { play, weakness, title }) {
-      const { entries, catalog } = await load(context);
+    async moves(context, { actor, play, weakness, title }) {
+      const { entries, catalog } = await load(context, actor);
       const found = runsOf(play, entries.filter((e) => !e.runs[0]?.write), weakness);
       if (!found) throw new Error("That rotation was deleted. Ask an officer what to play.");
       const { runs, entry } = found;
@@ -233,8 +235,8 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       const messages = splitLines([`**${escapeMarkdown(title)}** · ${escapeMarkdown(name)} · ${count(run.tickets, "ticket")}`, escapeMarkdown(pairsOf(run, catalog)), "", ...escapeMarkdown(text).split("\n")]);
       return { messages, components: entry && !play.own ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [] };
     },
-    async command(interaction, context) {
-      const { folders, catalog } = await load(context);
+    async command(interaction, context, actor) {
+      const { folders, catalog } = await load(context, actor);
       await interaction.editReply(menu(folders, catalog));
     },
     async component(interaction, { actor, context }) {
@@ -255,7 +257,7 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
         return;
       }
       await interaction.deferUpdate();
-      const { saved, entries, folders, catalog } = await load(await context());
+      const { saved, entries, folders, catalog } = await load(await context(), actor);
       const value = interaction.values?.[0];
       // Gone when it was deleted or emptied meanwhile, or never there in a menu from before folders: then the folders are shown again.
       const folder = folders.find((f) => f.key === (action === "folder" ? value : id));

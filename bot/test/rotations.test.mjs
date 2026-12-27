@@ -52,7 +52,7 @@ test("the gym's folders come first, then one per type, and a rotation can be in 
 });
 test("more folders than a menu takes are paged, and ids stay within Discord's 100", async () => {
   const many = Array.from({ length: 30 }, (_, i) => ({ ...cheap, id: `${cheap.id.slice(0, -2)}${i + 10}`, name: `F${i + 10}`, rotations: ["shared:Grass conga"] }));
-  const flow = createRotationFlow({ rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => many, buildsFor: async () => [] }, { write: async ({ runs }) => runs.map(() => "x") });
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => many, buildsFor: async () => [] }, { write: async ({ runs }) => runs.map(() => "x") });
   const next = interaction("gvgr1:folder", ["more:1"]);
   await flow.component(next, { context });
   const second = options(next.sent[0].edit.components[0]);
@@ -70,7 +70,7 @@ test("a long rotation is split between lines", () => {
 });
 test("picking shows it privately, the button posts it, and it is written once", async () => {
   let writes = 0;
-  const flow = createRotationFlow({ rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => [cheap], buildsFor: async () => [] }, { write: async ({ runs }) => { writes++; return runs.map(() => "Blue sync"); } });
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => [cheap], buildsFor: async () => [] }, { write: async ({ runs }) => { writes++; return runs.map(() => "Blue sync"); } });
   const open = interaction("gvgr1:folder", ["Electric"]);
   await flow.component(open, { context });
   assert.match(open.sent[0].edit.content, /Pick a rotation/);
@@ -93,10 +93,25 @@ test("picking shows it privately, the button posts it, and it is written once", 
   assert.match(gone.sent[0].edit.content, /Pick a folder/);
   await assert.rejects(flow.component(interaction("gvgr1:pick:0", ["gone"]), { context }), /deleted/);
 });
+test("rotations that are private to the gym's players aren't listed or opened for others", async () => {
+  const catalogs = { pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [] };
+  const flow = createRotationFlow({ ...catalogs, rotations: async () => [own("a"), own("b")], attackChains: async () => [],
+    privateRotations: async (who) => ({ rotations: who.p_actor_id === "guest" ? ["a"] : [], chains: [] }) }, { write: async ({ runs }) => runs.map(() => "x") });
+  const listed = async (p_actor_id) => {
+    const i = interaction(""), actor = { p_actor_id };
+    await flow.command(i, await context(), actor);
+    const menu = i.sent[0].edit;
+    return JSON.stringify(menu.components.map((r) => r.toJSON()));
+  };
+  assert.ok((await listed("player")).includes('"value":"a"'));
+  const seen = await listed("guest");
+  assert.ok(!seen.includes('"value":"a"') && seen.includes('"value":"b"'));
+  await assert.rejects(flow.component(interaction("gvgr1:post:0:a"), { actor: { p_actor_id: "guest" }, context }), /was deleted/);
+});
 test("a move that takes too long is reported about the version that was read", async () => {
   const saved = [], edit = { ...starters[2], id: "edit", createdAt: "2026-12-24T03:00:00Z", recipe: { ...starters[2].recipe, steps: starters[2].recipe.steps.slice(0, 1) } };
   const actor = { p_actor_id: "3" };
-  const flow = createRotationFlow({ rotations: async () => [...starters, edit], pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [],
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => [...starters, edit], pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [],
     reportRotationTime: async (who, report) => { saved.push([who, report]); return report.step === null ? null : "Meteor Quick Attack"; } }, { write: async ({ runs }) => runs.map(() => "x") });
   const post = interaction("gvgr1:post:0:edit");
   await flow.component(post, { actor, context });
@@ -129,7 +144,7 @@ test("a move that takes too long is reported about the version that was read", a
   for (const bad of ["0", "601", "-3", "1:30"]) assert.throws(() => readSeconds(bad));
 });
 test("/rotation opens the menu privately, in approved channels only", async () => {
-  const backend = { context, rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => [] };
+  const backend = { context, privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => [] };
   const run = async (channelId) => {
     const i = { ...interaction(""), commandName: "rotation", channelId, options: { data: [], getSubcommand: () => null }, isChatInputCommand: () => true, isAutocomplete: () => false, isButton: () => false,
       async deferReply(p) { this.deferred = true; this.flags = p.flags; }, async reply(p) { this.sent.push({ edit: p }); } };
@@ -159,7 +174,7 @@ test("the worker writes it as the site does", { skip: findBattlePlannerRoot() ? 
 test("the moves of a planned attempt: a saved rotation, its second attack, or the attempt's own", { skip: findBattlePlannerRoot() ? false : "needs a BattlePlanner checkout" }, async () => {
   const { shared: _, ...first } = starters[0].recipe, { shared: __, ...second } = starters[1].recipe, next = [{ ...second, tickets: 1 }];
   const saved = [own("a", { name: "Bolts", pairIds: starters[0].pairIds, recipe: { ...first, line: null } }), own("c", { name: "Two hits", pairIds: starters[0].pairIds, recipe: { ...first, line: null, next } })];
-  const flow = createRotationFlow({ rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [] });
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [] });
   const moves = async (play) => { const { messages, components } = await flow.moves({ challenge: { id: "c", leaders } }, { play, weakness: "Electric", title: "Misty C4 attack" }); return [messages.join("\n"), components.length]; };
   const [[one, slow], [two], [mine, none]] = await Promise.all([moves({ rotation: "saved:a" }), moves({ rotation: "saved:c#2" }), moves({ own: { ...first, tickets: 2, teamId: null } })]);
   assert.match(one, /^\*\*Misty C4 attack\*\* · Bolts · 2 tickets\nRed, Hilbert, Blue\n\nBlue Discharge/);
@@ -174,7 +189,7 @@ test("a rotation with several attacks is one entry, and what is only a part of i
   const saved = [own("a", { recipe, tickets: 1 }), own("b", { recipe }), own("c", { recipe: { ...recipe, next: [{ tickets: 1, steps: step, builds: [{ pairId: "084|0025|2" }] }] } })];
   const attempts = [{ tickets: 1, team: [], play: { ends: { defenseRank: -6 } } }, { tickets: 1, team: [], play: { rotation: "saved:a" } }, { tickets: 2, team: [], play: { rotation: "saved:b", part: true } }, { tickets: 1, team: [], play: { rotation: "saved:c#2" } }, { tickets: 1, team: [], play: { rotation: "saved:gone" } }];
   const chains = [{ id, name: "One two", guestName: null, slot: 2, circuit: 9, attempts, updatedAt: "x" }], asked = [];
-  const flow = createRotationFlow({ rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [{ ...cheap, rotations: [`chain:${id}`, "saved:b"] }], buildsFor: async () => [], attackChains: async () => chains },
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => saved, pairCatalog: async () => catalog, rotationFolders: async () => [{ ...cheap, rotations: [`chain:${id}`, "saved:b"] }], buildsFor: async () => [], attackChains: async () => chains },
     { write: async ({ runs }) => { asked.push(...runs.map((r) => [r.pairIds[0], r.attack])); return runs.map((_, i) => `text ${i}`); } });
   const menu = interaction("");
   await flow.command(menu, await context());

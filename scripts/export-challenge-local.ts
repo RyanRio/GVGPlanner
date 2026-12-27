@@ -200,6 +200,7 @@ function mapChallenge(record: {
     name: record.name,
     notes: record.notes ?? "",
     isCurrent: record.is_current,
+    guestsSeePlan: false,
     createdAt: record.created_at,
     updatedAt: record.updated_at,
     leaders: (record.gym_challenge_leaders ?? [])

@@ -230,6 +230,16 @@ export function createBackend(config) {
       if (error) throw new Error("Saved rotations unavailable.");
       return data.map((c) => ({ id: c.id, name: c.name, guestName: c.guest_name, slot: c.leader_slot, circuit: c.circuit, attempts: c.attempts, updatedAt: c.updated_at }));
     },
+    /** Ids of the saved rotations and attack chains that this person doesn't get to see: { rotations, chains }. None for players and officers. */
+    async privateRotations(actor) {
+      try {
+        return await rpc("read_discord_private_rotations", actor);
+      } catch (error) {
+        // A database from before its migration keeps nothing private.
+        if (error.code === "PGRST202") return { rotations: [], chains: [] };
+        throw error;
+      }
+    },
     /** "Takes too long" about a version, or the move of its step (null: all of it). Answers the move's name. */
     reportRotationTime: (actor, { simulationId, step, seconds, note, actorName }) =>
       rpc("report_discord_rotation_time", { ...actor, p_simulation_id: simulationId, p_step: step, p_seconds: seconds, p_note: note, p_actor_name: actorName }),
