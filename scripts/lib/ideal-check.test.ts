@@ -210,7 +210,7 @@ test("a move's uses: its MP plus what the pair certainly gets back around its ow
   assert.equal((await uses("084|0025|2", 5))["Glorious Thunder"], 1);
   const red = await kit!.loadPair(kit!.crosswalk(["084|0025|2"]).byGvgId.get("084|0025|2")!) as any;
   const named = (name: string) => red.grid.filter((c: any) => kit!.passiveTexts.get(kit!.mechanics.gridAbilities.get(c.abilityId)?.passiveSkillId)?.name === name).map((c: any) => c.cellId);
-  assert.equal((await uses("084|0025|2", 5, named("1st Move: Restore MP 1")))["Glorious Thunder"], 2);
+  assert.equal((await uses("084|0025|2", 5, named("1st Move: Restore MP 1")))["Glorious Thunder"], 1, "that cell is for I Better Go!");
 });
 test("a one-use move counts once in the ranking and the next best move fills in: Arc Suit Brock at 3/5", { skip }, async () => {
   const ids = ["002|0095|2", "198|0272", "093|0205"], input = teamAgainst(ids, "Rock");

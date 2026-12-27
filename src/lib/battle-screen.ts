@@ -29,6 +29,12 @@ export function moveSlots(session: BattleSession, pairId: string, hasMove: Engin
   return { moves, sync };
 }
 
+/** The moves a pair has now in the same places, as one list: a move that takes another one's place stands where that one was. */
+export function movesOf(session: BattleSession, pairId: string, hasMove: Engine["hasMove"]): SessionAction[] {
+  const { moves, sync } = moveSlots(session, pairId, hasMove);
+  return [...moves, sync].flatMap((slot) => slot?.actions ?? []);
+}
+
 /** The battle after its first `at` steps. */
 export function sessionAt(engine: Pick<Engine, "undo">, session: BattleSession, at: number): BattleSession {
   let past = session;
