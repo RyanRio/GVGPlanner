@@ -312,7 +312,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       {table ? <ClearTable sources={tableSources} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
         onOpen={(attempts, c) => {
           const [only] = attempts;
-          if (attempts.length > 1) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
+          if (attempts.length > 1 || only?.memberId) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
           if (only?.play?.rotation) { onSelectBattle(slot, c); setOpen({ line: only.play.rotation, slot }); }
         }} /> : <>
       {unsavedNew.map(({ battle, draft }) => (
