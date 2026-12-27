@@ -77,7 +77,7 @@ const NO_BUILDS: BuildAccess = { builds: [], memberIds: new Map(), mySlug: null,
 let lastTool: Tool = "damage";
 
 export function TeamsWorkbench({
-  page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged, profileId, chainPick, onChainPicked, onPlanChain, checker,
+  page, onPage, challenge, challenges, plan, reports, members, everyone, guestId, catalog, isAdmin, slot, circuit, onSelectBattle, onRosterChanged, profileId, chainPick, onChainPicked, onPlanChain, onReport, checker,
 }: {
   profileId: string;
   /** Attempts of the battle plan to open as a rotation with several attacks. */
@@ -85,6 +85,8 @@ export function TeamsWorkbench({
   onChainPicked: () => void;
   /** null: the plan isn't theirs to change. */
   onPlanChain: PlanChain | null;
+  /** Opens a battle report to correct it; null: not theirs to change. */
+  onReport: ((report: BattleReport) => void) | null;
   /** What teams without a rotation are expected to do; null until it is loaded. */
   checker: ClearChecker | null;
   /** The team library, or the build and damage tools that work across it. One component, so a team or build opened on one page is there on the other. */
@@ -445,7 +447,7 @@ export function TeamsWorkbench({
               simulations={allSimulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               windowSetup={windowSetup}
               usedIn={(line) => plan.cells.filter((c) => c.attempts.some((a) => a.play?.rotation === line || a.play?.rotation?.startsWith(`${line}#`))).map((c) => `${challenge.leaders.find((l) => l.slotNumber === c.leaderSlot)?.leaderName} C${c.circuit}`)}
-              profileId={profileId} chainPick={chainPick} onChainPicked={onChainPicked} onPlanChain={onPlanChain} checker={checker} />
+              profileId={profileId} chainPick={chainPick} onChainPicked={onChainPicked} onPlanChain={onPlanChain} checker={checker} plan={plan} scores={scores} onReport={onReport} />
           )}
         </Suspense>
       )}

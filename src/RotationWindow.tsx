@@ -67,7 +67,7 @@ export interface RotationWork {
 }
 export type Tab = "timeline" | "edit" | "players";
 /** What is open: a saved rotation by the run looked at, or a new one. */
-export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean };
+export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean; /** Said above it, such as what it is made from. */ note?: string };
 export interface RotationWindowSetup extends Pick<TeamSetupProps, "onBuildsChanged" | "onRosterChanged"> { cells: CellSummary[]; earlier: EarlierDamage[]; calculated: CalculatedEstimate[]; onEstimatesChanged: () => Promise<void> }
 
 /** Leaves the attack that is open, with what was changed in it, and then does `then`. */
@@ -191,7 +191,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         const on = line ? circuit : draft.circuit;
         const { kit, attacks, found } = await openAttacks(draftRuns(draft, templates), contextOn(on, draft.opponentCount));
         begin({ kit, attacks, found, at: draft.at, circuit: on, name: draft.name, asNew: draft.asNew || !line, shared: draft.recipe.shared ?? null, imported: false }, true,
-          draft.base && draft.base !== saved?.id ? "Somebody saved a newer version after you started changing this one. Save would replace it, so discard your changes to see it, or save them as a copy." : "These are your unsaved changes, kept in this browser.");
+          draft.base && draft.base !== saved?.id ? "Somebody saved a newer version after you started changing this one. Save would replace it, so discard your changes to see it, or save them as a copy." : (!line && open.line === null && open.note) || "These are your unsaved changes, kept in this browser.");
         return;
       } catch (e) { if (!runs.length) throw e; setNotice("Your unsaved changes couldn't be opened, so this is the saved version."); }
       if (chain) {
