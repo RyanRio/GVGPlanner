@@ -218,7 +218,7 @@ export function StepRows({ health, session, steps, rows, catalog, selected, edit
   const dropClass = (row: number, others: number) => (target?.row === row && target.at >= others ? "drop-end" : "");
   return (
     <>
-      {steps.length > 1 && editable && <p className="helper">Each row is what fits before an enemy attack. Drag moves between rows, for example when the enemies still can't move.{" "}
+      {steps.length > 1 && editable && <p className="helper">Each row is what fits before an enemy attack. Drag to move.{" "}
         {rows && <button type="button" className="link-button" onClick={() => onRows(null)}>Use the usual rows</button>}</p>}
       <ol className={`step-rows ${drag ? "dragging" : ""}`} ref={list}>
         {ranges.map(([from, to], r) => {

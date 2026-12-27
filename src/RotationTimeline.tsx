@@ -60,8 +60,8 @@ export function RotationTimeline({ run, catalog, developer, shown = null, onRows
   return (
     <section className="timeline" aria-label="Timeline">
       <div className="tl-bar">
-        <p className="helper">{editing ? "Drag a move to the row it happens in, for example when the enemies still can't move. The moves between come along, so the order and the damage stay the same."
-          : `Each row is what fits before an enemy attack. ${run.rows ? "These rows were set by hand." : "Our rule: a sync, then one move per pair. Flinching costs the enemies an attack, so the row goes on."}`}</p>
+        <p className="helper">{editing ? "Drag a move to the row it happens in. The order and the damage stay the same."
+          : `Each row is what fits before an enemy attack.${run.rows ? " Set by hand." : developer ? " Our rule: a sync, then one move per pair. Flinching costs the enemies an attack, so the row goes on." : ""}`}</p>
         <div className="button-row">
           {editing && run.rows && <button type="button" className="ghost-button" onClick={() => onRows?.(null)}>Use the rule</button>}
           {onRows && <button type="button" className={editing ? "primary-button" : "ghost-button"} aria-pressed={editing} onClick={() => { setEditing(!editing); setOpen(null); }}>{editing ? "Done" : "Edit rows"}</button>}

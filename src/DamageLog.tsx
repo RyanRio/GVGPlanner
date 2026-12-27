@@ -1,3 +1,4 @@
+import { DevNote } from "./DevNote";
 import { useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRule } from "./lib/battle-plan";
@@ -71,12 +72,11 @@ export function DamageLog({
       <section className="panel">
         <div className="panel-header">
           <div>
-            <p className="section-kicker">From reported HP</p>
             <h2>Damage per ticket</h2>
-            <p className="helper">
+            <DevNote>
               Damage is the drop in remaining HP between consecutive reports in a battle (a clear counts as zero left).
               Attempts with unknown HP are excluded from rates rather than guessed.
-            </p>
+            </DevNote>
           </div>
         </div>
         {players.length ? (
@@ -130,13 +130,12 @@ export function DamageLog({
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="section-kicker">From reported HP</p>
               <h2>Damage per team</h2>
-              <p className="helper">
+              <DevNote>
                 Attempts grouped by the saved team they match (alternates included), or by their exact pairs when no saved team matches.
                 Rates count each enemy only in runs where it survived; ≥ marks a minimum from runs that killed it.
                 Tentative runs are counted but left out of the rates. Click a team to filter the log below.
-              </p>
+              </DevNote>
             </div>
           </div>
           <div className="catalog-table-wrap">
@@ -193,9 +192,8 @@ export function DamageLog({
 
       {open.length > 0 && (
         <section className="panel">
-          <p className="section-kicker">Open battles</p>
           <h2>Tickets still needed</h2>
-          <p className="helper">Estimate = remaining HP ÷ this battle's observed attack damage per ticket. It ignores setup turns and rule changes.</p>
+          <DevNote>Estimate = remaining HP ÷ this battle's observed attack damage per ticket. It ignores setup turns and rule changes.</DevNote>
           <div className="projection-grid">
             {open.map((c) => (
               <button
@@ -243,7 +241,6 @@ export function DamageLog({
       <section className="panel">
         <div className="panel-header">
           <div>
-            <p className="section-kicker">Every reported attempt</p>
             <h2>Damage log</h2>
           </div>
           <div className="button-row">
@@ -282,12 +279,13 @@ export function DamageLog({
             </label>
           </div>
         </div>
-        <p className="helper">
+        <p className="helper">≥ 💀 died in that run, so its damage is a minimum · ~ estimated points · tentative runs don't count for a team's damage</p>
+        <DevNote>
           Damage and HP left are per unit (center, left, right). Points come from the results screenshot when one was submitted;
           ~ marks an estimate from damage ÷ the circuit's full HP × its points. ≥ 💀 marks an enemy killed in that run: its damage
           is a minimum (overkill is lost), while the enemies that survived show exact damage. Tentative runs (unplanned, or the
           score and HP drop disagree by more than 5% of full HP) are shown but left out of team damage.
-        </p>
+        </DevNote>
         {entries.length ? (
           <div className="catalog-table-wrap">
             <table className="catalog-table data-table damage-table">

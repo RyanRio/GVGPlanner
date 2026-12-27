@@ -1,4 +1,5 @@
 // Clear check on the plan board: is each planned rotation expected to clear its battle? (src/lib/clear-check.ts)
+import { DevNote } from "./DevNote";
 import { clearLabel, clearStatusLabels, type ClearCheck, type ClearStatus } from "./lib/clear-check";
 import { formatDamage, formatFloor, positions } from "./lib/damage-log";
 import { damageValueText, damageValueTitle } from "./lib/team-planning";
@@ -41,7 +42,7 @@ export function ClearSummary({ checks, leaderName, onSelect }: {
           </div>
         </details>
       )}
-      <p className="helper">Expected damage of the runs still to come against the HP each enemy has left. Recorded damage first, then the team's manual estimate; averages, so a run can do more or less.</p>
+      <DevNote>Expected damage of the runs still to come against the HP each enemy has left. Recorded damage first, then the team's manual estimate; averages, so a run can do more or less.</DevNote>
     </div>
   );
 }

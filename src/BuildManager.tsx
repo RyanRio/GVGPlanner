@@ -47,7 +47,7 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
   return (
     <div className="step-body build-manager">
       <p className="helper">
-        Click a pair to see all its builds: the gym's, the players' and those in rotations. A gym build applies to everyone who hasn't saved their own; a rotation keeps its own copy, which you change in the rotation.
+        Pick a pair to see its builds.
         {!me && !isAdmin && " Sign in with Discord to save your own builds; this login can only read them."}
       </p>
       <div className="build-toolbar">
@@ -91,7 +91,7 @@ export default function BuildManager({ leaderType, leaderTypes, teams, typeCatal
           </ul>
         </section>
       ))}
-      {groups.length ? <p className="helper"><b className="pair-tile-gym">Gym</b> has a gym build · <b className="pair-tile-count">2</b> number of member builds · <b className="pair-tile-rotation">Rotation</b> has builds in rotations</p>
+      {groups.length ? <p className="helper"><b className="pair-tile-gym">Gym</b> gym build · <b className="pair-tile-count">2</b> players' builds · <b className="pair-tile-rotation">Rotation</b> used in rotations</p>
         : <p className="empty-state">No pairs match.</p>}
     </div>
   );

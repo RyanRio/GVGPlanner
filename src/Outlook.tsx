@@ -64,7 +64,6 @@ export function Outlook({
       <section className="panel outlook-head">
         <div>
           <h3>{openLeft.length ? `Finish ${openLeft.length} C${gate} ${openLeft.length === 1 ? "leader" : "leaders"}, then ${next ? `C${next} opens everywhere` : "the event is done"}` : `C${gate} is clear`}</h3>
-          <p className="helper">No leader's C{gate + 1} opens until all {challenge.leaders.length} C{gate} battles are beaten. Updates live as reports and plan saves arrive.</p>
         </div>
         <div className="outlook-figures">
           <div><strong>{outlook.ticketsLeft}</strong><span>tickets left across the gym</span></div>
@@ -127,7 +126,7 @@ export function Outlook({
                 );
               })}
             </div>
-            <p className="helper outlook-key"><i className="setup" /> setup <i className="attack" /> attack · block width = tickets, in rotation order · faded = already reported</p>
+            <p className="helper outlook-key"><i className="setup" /> setup <i className="attack" /> attack · width = tickets · faded = reported</p>
           </section>
         </>
       )}
@@ -136,7 +135,7 @@ export function Outlook({
         {next && (
           <section className="panel">
             <h3>C{next} tickets against past pace</h3>
-            <p className="helper">Bar: planned tickets. Tick: tickets the same rule took on its latest cleared circuit, scaled by HP. Assumes damage per ticket holds.</p>
+            <p className="helper">Bar: planned tickets. Tick: what the last cleared circuit with the same rule suggests.</p>
             <div className="outlook-pace">
               {outlook.lanes.map((lane) => {
                 const l = leaderOf(lane.leaderSlot);

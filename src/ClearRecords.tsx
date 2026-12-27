@@ -85,9 +85,8 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin, r
       <section className="panel">
         <div className="panel-header">
           <div>
-            <p className="section-kicker">Ours and other gyms'</p>
             <h2>Records</h2>
-            <p className="helper">The fewest tickets anyone on record needed to clear each battle. Choose a battle to see the teams.</p>
+            <p className="helper">Fewest tickets on record for each battle, ours and other gyms'. Pick one to see the teams.</p>
           </div>
           {!readOnly && <button type="button" className="primary-button" disabled={!challenge} onClick={() => start(selected)}>Add a record</button>}
         </div>

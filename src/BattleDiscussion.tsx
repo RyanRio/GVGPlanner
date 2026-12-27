@@ -70,7 +70,7 @@ export function BattleDiscussion({
           ))}
         </ol>
       ) : (
-        <p className="helper">No messages yet.{onSend && " Use this thread for strategy, handoffs and HP updates."}</p>
+        <p className="helper">No messages yet.</p>
       )}
       {onSend && <div className="comment-composer">
         <label className="field comment-name">

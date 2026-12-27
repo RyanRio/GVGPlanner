@@ -283,9 +283,7 @@ export function TeamsWorkbench({
     <section className="panel teams-workbench">
       <div className="panel-header">
         <div>
-          <p className="section-kicker">{page === "teams" ? "Teams" : "Builds & Damage"}</p>
           <h2>{page === "teams" ? "Team library" : toolTitles[tool]}</h2>
-          {page === "teams" && <p className="helper">Save the teams your gym can run, and see who owns them. Rotations are built in Battle Plan.</p>}
         </div>
         {/* A player's teams cover every leader at once; builds and gear belong to pairs and players. */}
         {step !== "player" && step !== "builds" && step !== "gear" && step !== "rotations" && step !== "chains" && <label className="field">
@@ -348,7 +346,7 @@ export function TeamsWorkbench({
               </table>
             </div>
           ) : (
-            <p className="empty-state">No pairs yet for {leader.leaderName}. Add {leader.weaknessType} and generalist pairs in the Pair Catalog.</p>
+            <p className="empty-state">No pairs yet for {leader.leaderName}.{isAdmin && ` Add ${leader.weaknessType} and generalist pairs in the Pair Catalog.`}</p>
           )}
         </div>
       )}
@@ -418,7 +416,7 @@ export function TeamsWorkbench({
                   ))}
                 </div>
               ) : (
-                <p className="empty-state">{offTypeCount > 0 ? `Only off-type teams for ${leader.leaderName} so far.` : `No teams for ${leader.leaderName} yet.`} Teams for {leader.weaknessType} or all types are reused across GVGs.</p>
+                <p className="empty-state">{offTypeCount > 0 ? `Only off-type teams for ${leader.leaderName} so far.` : `No teams for ${leader.leaderName} yet.`}</p>
               )}
             </>
           )}
@@ -430,7 +428,7 @@ export function TeamsWorkbench({
       {step === "player" && <PlayerTeams templates={templates} members={everyone} catalog={catalog} challenge={challenge} memberId={playerId ?? buildAccess.mySlug} onMember={setPlayerId} />}
 
       {step === "damage" && (
-        <Suspense fallback={<p className="helper">Loading the damage check…</p>}>
+        <Suspense fallback={<p className="helper">Loading…</p>}>
           <DamageCheck key={`${slot}-${damageTeamId ?? ""}-${damageMemberId ?? ""}`} challenge={challenge} slot={slot} {...setupProps} teams={leaderTeams}
             members={everyone} catalog={catalog} access={buildAccess} cells={cells} earlier={earlier} calculated={calculated} initialTeamId={damageTeamId} initialMemberId={damageMemberId}
             isAdmin={isAdmin} onOpenBuild={openBuild} />
@@ -438,7 +436,7 @@ export function TeamsWorkbench({
       )}
 
       {step === "grid" && (
-        <Suspense fallback={<p className="helper">Loading the damage engine…</p>}>
+        <Suspense fallback={<p className="helper">Loading…</p>}>
           <TeamPlayerGrid challenge={challenge} slot={slot} circuit={circuit} onCircuit={setupProps.onCircuit} circuitCount={plan.circuitCount} teams={leaderTeams} members={members} catalog={catalog}
             access={buildAccess} onOpen={(teamId, memberId) => { setDamageTeamId(teamId); setDamageMemberId(memberId); setStep("damage"); }} />
         </Suspense>
@@ -558,9 +556,9 @@ function TeamCard({
         })}
       </div>
       <dl className="team-stats">
-        <div><dt>3-ticket run</dt><dd className={v3?.source ?? ""} title={damageValueTitle(v3)}>
-          {v3 ? damageValueText(v3, formatDamage) : "no estimate"}
-          {v3?.from && <small className="from-badge" title={`No qualifying run in ${challenge.name} yet; measured in ${v3.from}`}>from {v3.from}</small>}</dd></div>
+        {v3 && <div><dt>3-ticket run</dt><dd className={v3.source} title={damageValueTitle(v3)}>
+          {damageValueText(v3, formatDamage)}
+          {v3.from && <small className="from-badge" title={`No qualifying run in ${challenge.name} yet; measured in ${v3.from}`}>from {v3.from}</small>}</dd></div>}
         {calculated.length > 0 && (() => {
           const latest = [...calculated].sort((a, b) => b.circuit - a.circuit || b.tickets - a.tickets)[0]!;
           return <div><dt>Calculated</dt><dd className="calculated" title="From a saved simulation (average of the damage rolls); shown apart from recorded damage">
@@ -571,13 +569,13 @@ function TeamCard({
       </dl>
       {rotations.length > 0 && (
         <div className="team-rotations">
-          <small>Rotations: C{circuit} damage per ticket at full investment</small>
+          <small>Rotations: damage per ticket on C{circuit}, full investment</small>
           {[...rotations].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1)).map((r) => (
             <button key={r.id} type="button" onClick={() => onRotation(r.id)}><span>{r.name}{r.withSetup && <small> · setup ticket counted</small>}</span><strong>{r.damage === undefined ? "…" : r.damage === null ? "?" : formatDamage(r.damage)}</strong></button>
           ))}
         </div>
       )}
-      {profile.unknown && team.purpose === "attack" && <p className="warning team-notes">Damage kind unknown: mark its attacker physical or special in the Pair Catalog so physical-/special-only circuits are checked.</p>}
+      {profile.unknown && isAdmin && team.purpose === "attack" && <p className="warning team-notes">Mark its attacker physical or special in the Pair Catalog.</p>}
       {blocked.length > 0 && <p className="helper team-notes">Not on {blocked.map((b) => `C${b.circuits.join(",")} (${b.reason})`).join("; ")}</p>}
       {team.notes && <p className="helper team-notes">{team.notes}</p>}
       {editingDamage && (
@@ -588,7 +586,7 @@ function TeamCard({
             const c = Number(center) * 1e6, s = Number(side) * 1e6;
             void onSaveEstimates(c > 0 || s > 0 ? linearEstimates({ center: c / 3, side: s / 3 }) : {}).then(() => setEditingDamage(false));
           }}>Save</button>
-          <small>Expected damage from a 3-ticket run, as reported. 1- and 2-ticket runs scale from this. Damage Log results replace it.</small>
+          <small>1- and 2-ticket runs scale from this. Recorded runs replace it.</small>
         </div>
       )}
       <div className="button-row">
@@ -642,7 +640,7 @@ function FieldingMatrix({ teams, offTypeToggle, members, catalog, builds, onPlay
           </tbody>
         </table>
       </div>
-      <p className="helper">✓ owns all three pairs (builds shown, e.g. 5EXR; ★ = saved build in Builds) · ½ missing one pair · highlighted teams have two or fewer owners.</p>
+      <p className="helper">✓ owns all three pairs · ½ missing one · ★ has a saved build</p>
     </div>
   );
 }

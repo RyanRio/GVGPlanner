@@ -1,4 +1,5 @@
 // Builds & Damage › Team by player: one leader's attack teams against every player, colored by prepared damage.
+import { DevNote } from "./DevNote";
 import { GuestBadge } from "./GuestBadge";
 import { useMemo, useState } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
@@ -46,7 +47,7 @@ export default function TeamPlayerGrid({ challenge, slot, circuit, onCircuit, ci
         <label className="field"><span>Sync buffs</span>
           <select value={syncBuffs} onChange={(e) => setSyncBuffs(Number(e.target.value))}>{Array.from({ length: 21 }, (_, n) => <option key={n} value={n}>{n}</option>)}</select></label>
       </div>
-      {battle?.rule && <p className="helper">Battle rule: {battle.rule}.</p>}
+      {battle?.rule && !/^no rules?$/i.test(battle.rule) && <p className="helper">Battle rule: {battle.rule}.</p>}
       <div className="catalog-table-wrap">
         <table className="data-table compact heat-table">
           <thead><tr><th>Team</th>{columns.map((m) => <th key={m.id}>{m.displayName}{m.id === access.mySlug ? " (you)" : ""}</th>)}</tr></thead>
@@ -72,7 +73,8 @@ export default function TeamPlayerGrid({ challenge, slot, circuit, onCircuit, ci
           </tbody>
         </table>
       </div>
-      <p className="helper">Prepared damage: {SCORE_TEXT}. Levels are below it, and each player's best team is outlined. Pick a cell to open it.</p>
+      <p className="helper">Each player's best team is outlined. Pick a cell to open it.</p>
+      <DevNote>Prepared damage: {SCORE_TEXT}.</DevNote>
     </div>
   );
 }

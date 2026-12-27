@@ -319,9 +319,7 @@ function App() {
         setManualAssignments({});
       }
 
-      const rosterStatus = currentMembers.length ? `Loaded ${currentMembers.length} saved rosters` : "No saved rosters yet";
-      const challengeStatus = nextCurrentChallenge ? `Current challenge: ${nextCurrentChallenge.name}` : "No current challenge selected";
-      setStatus(`${rosterStatus} | ${challengeStatus}`);
+      setStatus("");
       if (guestViewError.current) setError(guestViewError.current);
       guestViewError.current = "";
     } catch (loadError) {
@@ -646,13 +644,11 @@ function App() {
       <main className="layout">
         <section className="panel compact-panel">
           <div className="panel-header compact-header">
-            <div>
-              <p className="section-kicker">Pasio Gym Battle planner</p>
-              <h1>GVGPlanner</h1>
-            </div>
+            <h1>GVGPlanner</h1>
             <div className="header-actions">
-              <span className={`status-pill ${error ? "error" : "ready"}`}>{error || status}</span>
+              {(error || status) && <span className={`status-pill ${error ? "error" : "ready"}`} role="status">{error || status}</span>}
               <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
+              <button className="ghost-button" onClick={handleLogout} type="button">Sign out</button>
             </div>
           </div>
 
@@ -702,37 +698,22 @@ function App() {
             </div>
           )}
 
-          {activeView === "roster" ? (
-            <div className="import-card">
-              {isGuest && <p className="helper">Guest view: read-only, with member names and discussion hidden.</p>}
-              <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
-                Sign out
-              </button>
-            </div>
-          ) : (
-            <div className="admin-toolbar">
-              {activeView === "challenge-admin" && <>
-                <button className="ghost-button" onClick={handleCreateNewChallenge} type="button">New challenge</button>
-                <button className="ghost-button" onClick={handleExportWorkbook} type="button" disabled={!currentChallenge}>Export .xlsx</button>
-              </>}
-              <button className="ghost-button compact-signout" onClick={handleLogout} type="button">
-                Sign out
-              </button>
+          {activeView === "challenge-admin" && isAdmin && (
+            <div className="button-row">
+              <button className="ghost-button" onClick={handleCreateNewChallenge} type="button">New challenge</button>
+              <button className="ghost-button" onClick={handleExportWorkbook} type="button" disabled={!currentChallenge}>Export .xlsx</button>
             </div>
           )}
         </section>
 
         {isBattleView(activeView) ? (
-          planningChallenge ? null : <section className="panel"><h2>No current challenge</h2><p>Select a current challenge in Challenge Admin to start planning.</p></section>
+          planningChallenge ? null : <section className="panel"><h2>No current Gym Battle</h2>{isAdmin && <p>Set one in Challenge Admin to start planning.</p>}</section>
         ) : activeView === "roster" ? (
           <>
             {catalog && <RosterEditor members={members} catalog={catalog} isAdmin={isAdmin} isGuest={isGuest} edits={rosterEdits} onEdits={setRosterEdits} onRosterChanged={reloadMembers} />}
-            <section className="panel">
+            {isAdmin && <section className="panel">
               <div className="panel-header">
-                <div>
-                  <p className="section-kicker">Roster members</p>
-                  <h2>Current snapshots</h2>
-                </div>
+                <h2>Members</h2>
               </div>
 
               <div className="member-list">
@@ -744,20 +725,18 @@ function App() {
                       <article className="member-card" key={member.id}>
                         <div>
                           <h3>{member.displayName}</h3>
-                          <p>{member.pairs.length} matched pairs</p>
+                          <p>{member.pairs.length} pairs</p>
                         </div>
-                        {isAdmin ? (
-                          <button className="ghost-button" onClick={() => handleDeleteMember(member.id)} type="button">
-                            Remove
-                          </button>
-                        ) : null}
+                        <button className="ghost-button" onClick={() => handleDeleteMember(member.id)} type="button">
+                          Remove
+                        </button>
                       </article>
                     ))
                 ) : (
-                  <div className="empty-state">No members imported yet.</div>
+                  <div className="empty-state">No members yet.</div>
                 )}
               </div>
-            </section>
+            </section>}
             {catalog && players.length > 0 && <CheerTeams members={players} catalog={catalog} typeCatalog={typeEntries} isAdmin={isAdmin} challenge={currentChallenge} />}
           </>
         ) : activeView === "gauntlet" ? (
@@ -775,7 +754,6 @@ function App() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <p className="section-kicker">Stored challenges</p>
                   <h2>Challenge library</h2>
                 </div>
               </div>
@@ -786,7 +764,7 @@ function App() {
                     <article className="challenge-list-item" key={challenge.id}>
                       <div>
                         <h3>{challenge.name}</h3>
-                        <p>{challenge.isCurrent ? "Current challenge" : "Saved challenge"}</p>
+                        {challenge.isCurrent && <p>Current challenge</p>}
                       </div>
                       <div className="button-row">
                         <button className="ghost-button" onClick={() => handleSelectChallenge(challenge.id)} type="button">
@@ -812,13 +790,12 @@ function App() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <p className="section-kicker">Challenge editor</p>
                   <h2>{challengeDraft.id ? "Edit challenge" : "New challenge"}</h2>
                 </div>
               </div>
 
               <form className="challenge-form" onSubmit={handleSaveChallenge} noValidate>
-                {challengeIssues.length > 0 && <div className="warning challenge-validation" role="alert" id="challenge-validation"><strong>Complete the required challenge fields:</strong><ul>{challengeIssues.map((issue) => <li key={issue.field}><a href={`#${issue.field}`}>{issue.message}</a></li>)}</ul><p>Your draft is kept. Nothing has been submitted.</p></div>}
+                {challengeIssues.length > 0 && <div className="warning challenge-validation" role="alert" id="challenge-validation"><strong>Complete the required challenge fields:</strong><ul>{challengeIssues.map((issue) => <li key={issue.field}><a href={`#${issue.field}`}>{issue.message}</a></li>)}</ul></div>}
                 <datalist id="sync-pair-options">
                   {Array.from(catalog.byId.values()).map((pair) => (
                     <option key={pair.pairId} value={pair.label} />
@@ -846,7 +823,7 @@ function App() {
                   />
                 </label>
 
-                <p className="helper">Pairs come from the <button className="inline-link" type="button" onClick={() => setActiveView("type-catalog")}>Pair Catalog</button>: each leader uses its weakness type's section plus the generalist sections (breaks, support, off-type, cheer).</p>
+                <p className="helper">Pairs come from the <button className="inline-link" type="button" onClick={() => setActiveView("type-catalog")}>Pair Catalog</button>.</p>
                 <div className="leaders-grid" id="challenge-leaders">
                   {challengeDraft.leaders.map((leader) => (
                     <article className="leader-editor" key={leader.slotNumber}>

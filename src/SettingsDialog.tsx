@@ -25,7 +25,7 @@ export function SettingsButton({ canViewAsGuest = false, guestViewBlocked = fals
           <ThemeChoice />
           <label className="settings-row">
             <input type="checkbox" checked={settings.developerMode} onChange={(e) => updateSettings({ developerMode: e.target.checked })} />
-            <span><strong>Developer mode</strong><small>Show how damage was calculated: assumptions, calculation steps, data versions and file import and export.</small></span>
+            <span><strong>Developer mode</strong><small>Show how numbers are worked out: assumptions, calculation steps, rules behind suggestions, data versions and file import and export.</small></span>
           </label>
           {canViewAsGuest && (
             <label className="settings-row">

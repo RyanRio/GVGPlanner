@@ -1,5 +1,6 @@
 // What stands next to a rotation's damage: what it needs beforehand, what it counts on, whether it clears, and what its setup run is
 // for. Used by the list (Rotations.tsx) and the rotation window (RotationWindow.tsx).
+import { useDeveloperMode } from "./lib/settings";
 import { useMemo } from "react";
 import { outcomeText, stageOutcome } from "./lib/attack-chain";
 import { parameterName } from "./lib/battle-parameters";
@@ -59,6 +60,7 @@ export function runNotes(run: Pick<AttackView, "steps" | "total"> & { enemySetup
 export function SetupChoice({ made, fresh, on, onChange, leaderType, teams, catalog, typeCatalog }: {
   made: Pick<AttackView, "total" | "figures"> & { enemySetup: EnemySetupState }; fresh: Pick<AttackView, "total" | "figures">; on: boolean; onChange: (on: boolean) => void; leaderType: string; teams: TeamTemplate[]; catalog: PairCatalog; typeCatalog: TypePairEntry[];
 }) {
+  const developer = useDeveloperMode();
   const [best, ...others] = useMemo(() => suggestSetupTeams(teams, made.enemySetup, leaderType, catalog.byId, typeCatalog), [teams, made.enemySetup, leaderType, catalog, typeCatalog]);
   const use = setupUse(made.total ? fresh.total / made.total : 0);
   const name = (id: string) => catalog.byId.get(id)?.trainerName ?? id;
@@ -79,7 +81,7 @@ export function SetupChoice({ made, fresh, on, onChange, leaderType, teams, cata
             {best.missing.length > 0 && <small>Its pairs have no tag for {list.format(best.missing)}, so check that part.</small>}
             {best.otherStatus.length > 0 && <small>Keep {list.format(best.otherStatus.map((p) => `${name(p.pairId)} from causing ${new Intl.ListFormat("en-US", { type: "disjunction" }).format(p.statuses.map((s) => s.toLowerCase()))}`))}: an enemy keeps its first status.</small>}
             {others.length > 0 && <small>Or: {others.slice(0, 2).map((o) => o.team.name).join("; ")}</small>}
-            <small>Picked from the gym's setup teams by their pairs' tags. How much one run leaves isn't calculated.</small></div>
+            {developer && <small>Picked from the gym's setup teams by their pairs' tags. How much one run leaves isn't calculated.</small>}</div>
         </div>
       ) : <p className="helper">None of the gym's setup teams for {leaderType} can leave this. Add one on the Teams page to see it here.</p>}
     </section>

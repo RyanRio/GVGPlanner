@@ -1,4 +1,5 @@
 // "Suggest an attack" for the selected battle (src/lib/attack-suggestions.ts). Advice only: Add puts the attack in the draft.
+import { DevNote } from "./DevNote";
 import { useMemo, useState } from "react";
 import type { PairCatalog } from "./types";
 import { formatDamage } from "./lib/damage-log";
@@ -58,12 +59,12 @@ export function AttackSuggestionsPanel({ input, slot, circuit, catalog, memberNa
         <p className="helper">{result.state === "cleared" ? "This battle is cleared." : "The planned attacks are already likely to clear this battle."}</p>
       )}
       {result?.state === "open" && (<>
-        <p className="helper">
+        <DevNote>
           Each member's best saved team for what this battle still needs. Damage is a rough average, so close figures count as equal and the
           member with more unplanned tickets comes first. Players move up where their role fits and down elsewhere. For players without one, weaker rosters move up on
           early circuits and stronger ones on late circuits (roster 1 is the strongest).
-          {copies.length > 0 && ` Filling later circuits would copy this battle to C${copies.join(", C")}.`}
-        </p>
+        </DevNote>
+        {copies.length > 0 && <p className="helper">Filling later circuits would copy this battle to C{copies.join(", C")}.</p>}
         {!result.members.length && !result.unknown.length && <p className="helper">No member with tickets left can field a saved attack team that fits this battle.</p>}
         <div className="suggestion-list">
           {(all ? result.members : result.members.slice(0, TOP)).map((m) => (

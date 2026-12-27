@@ -69,7 +69,7 @@ export function FillForwardPanel({
       <summary>Fill later circuits from C{cell.circuit}</summary>
       <p className="helper">
         Copies this battle's {cell.attempts.length} attempt{cell.attempts.length === 1 ? "" : "s"} and notes to later circuits.
-        Battles with reports are never touched. Fill again from a later circuit after adding an attack there.
+        Battles with reports are never touched.
       </p>
       <div className="battle-controls">
         <label className="field">
