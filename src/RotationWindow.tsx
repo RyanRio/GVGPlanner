@@ -22,7 +22,7 @@ import { isChain, isPrepared, type RotationEntry, type RotationRunSource } from 
 import { stepOf } from "./lib/battle-screen";
 import { copyName, enemiesDealt, rotationReference } from "./lib/rotation-record";
 import { readRecipe, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge, type NextAttack, type RotationStep, type SharedRotation } from "./lib/rotation-replay";
-import { followRows, moveStep, rowsInBattle, type Place } from "./lib/rotation-rows";
+import { followRows, moveStep, rowsInBattle, weatherSet, type Place } from "./lib/rotation-rows";
 import type { AttemptPlay } from "./lib/attempt-play";
 import type { BattleAttempt } from "./lib/battle-plan";
 import { rotationText } from "./lib/rotation-text";
@@ -256,8 +256,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     put({ ...w, attacks: await replayAll(w, w.attacks.map(edit), w.circuit), name: name ?? w.name });
   });
   const withSetup = (patch: Partial<EnemySetupState>) => (a: ChainAttack): ChainAttack => {
-    const { cheer, parameter, breakOver, ...rest } = { ...a.enemySetup, ...patch } as EnemySetupState;
-    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}) } };
+    const { cheer, parameter, breakOver, weatherOff, ...rest } = { ...a.enemySetup, ...patch } as EnemySetupState;
+    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) } };
   };
 
   /* ---------- builds and gear ---------- */
@@ -347,7 +347,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   /** One more attack on what the last one left; `teamId` null = the same team with the same builds. */
   const addAttack = ({ teamId, tickets, cheer, builds }: NewAttack) => run(async () => {
     const w = now.current.work!, last = w.attacks.at(-1)!, on = fieldOn(w.circuit), { opponentCount } = last.session.context;
-    const { cheer: _, breakOver: _over, ...lasting } = onlyLasting(w.attacks[0]!.enemySetup ?? {}), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
+    const { cheer: _, breakOver: _over, weatherOff: _weather, ...lasting } = onlyLasting(w.attacks[0]!.enemySetup ?? {}), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
     const team = teamId ? templates.find((t) => t.id === teamId) : null;
     let started: Pick<ChainAttack, "session" | "details">;
     if (team) {
@@ -438,6 +438,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const [fresh, setFresh] = useState<{ of: ChainAttack; view: AttackView } | null>(null);
   /** The Move Breaks somebody still has when the open attack ends. */
   const breaksLeft = session ? MOVE_BREAKS.filter((b) => session.enemies.some((e) => !e.fainted && breaksOn(session, e.id).includes(b))).map(breakName).join(" and ") : "";
+  /** Weather a pair puts up in the open attack; it can be there only to end the boss's own. */
+  const ownWeather = session?.history.some((t) => weatherSet(t)) ?? false;
   const repeated = work?.shared?.run === "next", prepared = Boolean(current?.enemySetup && attacks.length === 1 && playable && !repeated && isPrepared(current.enemySetup));
   useEffect(() => {
     if (!prepared || tab !== "timeline" || !kit || !current || !field || fresh?.of === current) return;
@@ -507,6 +509,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
           <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
         {!repeated && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
           <select title="What the next attack starts with. The calculator has no enemy turns, so it can't tell whether the Break ran out" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays</option><option value="over">Has run out</option></select></label>}
+        {!repeated && (ownWeather || current.enemySetup?.weatherOff) && <label className="field"><span>Weather</span>
+          <select title="Weather that is only there to end the boss's own doesn't count for damage. The hits have to wait until it is gone" value={current.enemySetup?.weatherOff ? "off" : "counts"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ weatherOff: e.target.value === "off" || undefined })(a) : a))}><option value="counts">Counts</option><option value="off">Wears off</option></select></label>}
       </div>
     );
     const runTabs = entry && entry.runs.length > 1 && !chained && (

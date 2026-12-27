@@ -106,7 +106,7 @@ export function EnemyBars({ health, session, kit, dealt, developer, onTarget, on
         <span><small>Sync in</small><strong>{battle.syncCountdown || "Ready"}</strong></span>
         <span><small>Sync buffs</small><strong>{battle.syncBuffRanks}</strong></span>
         <span><small>Gauge</small><strong>{battle.moveGauge}/6</strong></span>
-        {battle.fields.filter((f) => f.remainingActions === null || f.remainingActions > 0).map((f) => <span key={f.kind + f.id} className="badge muted-badge">{f.id}</span>)}
+        {battle.fields.filter((f) => f.remainingActions === null || f.remainingActions > 0).map((f) => <span key={f.kind + f.id} className="badge muted-badge">{f.id}{f.kind === "weather" && battle.weatherWearsOff ? " (wears off)" : ""}</span>)}
       </div>
     </div>
   );

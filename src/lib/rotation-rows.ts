@@ -159,6 +159,10 @@ export function enemyEffects(battle: SessionBattle, enemy: SessionEnemy): Effect
   ];
 }
 
+/** The weather an action put up ("sun"), if it did. */
+export const weatherSet = ({ before, after }: Pick<SessionTurn, "before" | "after">) =>
+  (after.fieldApplications ?? []).slice(before.fieldApplications?.length ?? 0).filter((f) => f.kind === "weather").at(-1)?.id ?? null;
+
 /** Terrain, weather and zone, then circles, then what protects the team. The three kinds of one circle are one entry. */
 export function fieldEffects(battle: SessionBattle): Effect[] {
   const circles = new Map<string, string[]>();
@@ -168,7 +172,8 @@ export function fieldEffects(battle: SessionBattle): Effect[] {
     if (circle) circles.set(circle[1]!, [...(circles.get(circle[1]!) ?? []), circle[2]!]);
     else if (["terrain", "weather", "zone"].includes(f.kind)) {
       const name = f.variant === "ex" ? `EX ${f.id}` : f.id;
-      ground!.push(...flag(`${f.kind}:${name}`, name, name, true, "field"));
+      const off = f.kind === "weather" && battle.weatherWearsOff;
+      ground!.push(...flag(`${f.kind}:${name}`, off ? `${name} (wears off)` : name, off ? `${name}, has to wear off before the hits: no damage counts it` : name, true, "field"));
     } else other!.push(...flag(`${f.side}:${f.id}`, `${f.side === "allies" ? "" : "Enemy "}${f.id.replace("Damage Reduction", "DR")}`, `${f.id} for ${f.side === "allies" ? "the team" : "the enemies"}`, true, "reduction"));
   }
   return [...ground!, ...[...circles].flatMap(([name, kinds]) => {

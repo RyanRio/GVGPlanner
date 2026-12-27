@@ -159,5 +159,5 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
       notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
     };
   };
-  return play(setup, !source.before && isPrepared(setup) && source.shared?.run !== "next" ? await play({ ...(setup.cheer ? { cheer: true } : {}), ...(setup.parameter ? { parameter: setup.parameter } : {}) }, null) : null);
+  return play(setup, !source.before && isPrepared(setup) && source.shared?.run !== "next" ? await play({ ...(setup.cheer ? { cheer: true } : {}), ...(setup.parameter ? { parameter: setup.parameter } : {}), ...(setup.weatherOff ? { weatherOff: true } : {}) }, null) : null);
 }

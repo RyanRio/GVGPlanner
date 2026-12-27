@@ -351,7 +351,7 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
-export const onlyLasting = ({ affected, cheer, parameter, breakOver }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}) });
+export const onlyLasting = ({ affected, cheer, parameter, breakOver, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) });
 const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break counts until the attack ends, because the engine has no enemy turns. Flinching is over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({
@@ -409,10 +409,11 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
     builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
     enemyOverrides: [undefined, sideOverrides, sideOverrides].map((own, i) => (after?.enemies[i] ? { ...own, ...leftOn(after.enemies[i]) } : own)),
     opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
-    initialFields: fields,
+    initialFields: fields, ...(enemySetup.weatherOff ? { weatherWearsOff: true } : {}),
   };
   const fresh = startFrom(kit.engine, setup), breaks = readBreaks(enemySetup.breaks), broken = breaks.length ? addBreaks(fresh, freshBreaks(fresh.enemies.map((e) => e.id), breaks)) : fresh;
   if (breaks.length) assumptions.push(`${breaks.map(breakName).join(" and ")} on every enemy from the start, as entered.`);
+  if (enemySetup.weatherOff) assumptions.push("No damage counts the weather: it is meant to wear off before the hits, as entered.");
   const started = after ? goOn(fresh, after) : broken === fresh ? fresh : { ...broken, initialBattle: structuredClone(broken.battle) };
   const session: BattleSession & BreakOver = enemySetup.breakOver ? { ...started, breakOver: true } : started;
   const byPair = kit.engine.mechanicsByTeam(builds, kit.mechanics);
