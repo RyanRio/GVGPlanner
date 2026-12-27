@@ -506,7 +506,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         <label className="field"><span>Parameter</span>
           <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
         {!repeated && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
-          <select title="What the next attack starts with. The calculator has no enemy turns, so it can't tell whether the Break ran out" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays for the next attack</option><option value="over">Has run out</option></select></label>}
+          <select title="What the next attack starts with. The calculator has no enemy turns, so it can't tell whether the Break ran out" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays</option><option value="over">Has run out</option></select></label>}
       </div>
     );
     const runTabs = entry && entry.runs.length > 1 && !chained && (
