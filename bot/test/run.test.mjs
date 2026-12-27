@@ -1,6 +1,8 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHandler, runCard } from "../src/handler.mjs";
+import { createHandler } from "../src/handler.mjs";
+import { runCard } from "../src/run-cards.mjs";
 import { comparisonLines, createDraftStore, draftRun, finalizeRun, leaderChoices, matchMemberName, resolveLeaderSlot } from "../src/run.mjs";
 import { mapWorkspace } from "../src/domain.mjs";
 
@@ -74,9 +76,9 @@ test("screenshot → confirm card → nothing saved until Confirm → report + e
   });
   await handler(cmd);
   const card = cmd.responses.at(-1);
-  assert.match(card.content, /not saved yet/);
-  assert.match(card.content, /Falkner · C15 · 3t · HP left 41% \/ 23% \/ 33%/);
-  assert.match(card.content, /Completes: Falkner C15 Planned #1/);
+  assert.match(said(card), /Nothing is saved yet/);
+  assert.match(said(card), /Falkner C15\nPab · 3 tickets · day 3 .*\nHP left\n.*\*\*41%\*\* Center\n.*\*\*23%\*\* Left side\n.*\*\*33%\*\* Right side/);
+  assert.match(said(card), /The planned attack/);
   assert.equal(saved.length, 0);
   const confirmId = card.components.at(-1).components[0].data.custom_id;
   const click = fakeInteraction({ customId: confirmId, isButton: () => true });
@@ -88,12 +90,12 @@ test("screenshot → confirm card → nothing saved until Confirm → report + e
   assert.equal(revision, 0);
   assert.equal(report.attemptId, "a-planned");
   assert.equal(evidence[0][3].screenshotFile, "c1/2026-12-01/a.png");
-  assert.match(click.responses.at(-1).content, /✅ Saved for \*\*Pab\*\*/);
+  assert.match(said(click.responses.at(-1)), /✅ Saved[\s\S]*Pab · attack · 3 tickets/);
   // A second click finds no draft and saves nothing.
   const again = fakeInteraction({ customId: confirmId, isButton: () => true });
   await handler(again);
   assert.equal(saved.length, 1);
-  assert.match(again.responses.at(-1).content, /expired/);
+  assert.match(said(again.responses.at(-1)), /expired/);
 });
 
 test("quick text run uses the in-progress attempt and typed HP %", async () => {
@@ -105,7 +107,7 @@ test("quick text run uses the in-progress attempt and typed HP %", async () => {
     options: { getSubcommand: () => "run", data: [{ options: [{ name: "hp", value: "50/0/10" }, { name: "score", value: 100000 }] }] } });
   await handler(cmd);
   const card = cmd.responses.at(-1);
-  assert.match(card.content, /In progress/);
+  assert.match(said(card), /The planned attack you have in progress/);
   await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
   const [, , , id, revision, report] = saved[0];
   assert.equal(id, "rp");
@@ -123,10 +125,10 @@ test("someone else can't confirm your card; Cancel saves nothing", async () => {
   const [confirm, cancel] = cmd.responses.at(-1).components.at(-1).components.map((b) => b.data.custom_id);
   const intruder = fakeInteraction({ customId: confirm, isButton: () => true, user: { id: "444444444444444444" } });
   await handler(intruder);
-  assert.match(intruder.responses.at(-1).content, /Only the person/);
+  assert.match(said(intruder.responses.at(-1)), /Only the person/);
   const c = fakeInteraction({ customId: cancel, isButton: () => true });
   await handler(c);
-  assert.match(c.responses.at(-1).content, /Nothing was saved/);
+  assert.match(said(c.responses.at(-1)), /Nothing was saved/);
   assert.equal(saved.length, 0);
 });
 
@@ -136,7 +138,7 @@ test("right-click on a non-screenshot or a bot message is refused before reading
   const i = fakeInteraction({ commandName: "Report GVG run", isMessageContextMenuCommand: () => true,
     targetMessage: { author: { id: USER }, attachments: new Map([["1", { url: "https://cdn.discordapp.com/a.txt", contentType: "text/plain" }]]) } });
   await handler(i);
-  assert.match(i.responses.at(-1).content, /no screenshot/);
+  assert.match(said(i.responses.at(-1)), /no screenshot/);
   assert.equal(reads, 0);
 });
 
@@ -180,7 +182,7 @@ async function quickRun(options) {
 
 test("/gvg run leader:<name> hp:… fills in the open circuit, your planned attempt and its tickets", async () => {
   const { card, saved, handler } = await quickRun([{ name: "leader", value: "1" }, { name: "hp", value: "50/0/10" }]);
-  assert.match(card.content, /Planned #1/);
+  assert.match(said(card), /The planned attack/);
   await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
   const report = saved[0].at(-1);
   assert.equal(report.attemptId, "a-planned");
@@ -191,29 +193,29 @@ test("/gvg run leader:<name> hp:… fills in the open circuit, your planned atte
 
 test("/gvg run without leader uses your one open run; a typed name works too", async () => {
   const none = await quickRun([{ name: "cleared", value: true }]);
-  assert.match(none.card.content, /Planned #1/);
+  assert.match(said(none.card), /The planned attack/);
   const typed = await quickRun([{ name: "leader", value: "falkner" }, { name: "hp", value: "10/10/10" }]);
-  assert.match(typed.card.content, /Planned #1/);
+  assert.match(said(typed.card), /The planned attack/);
   const wrong = await quickRun([{ name: "leader", value: "Brock" }, { name: "hp", value: "10/10/10" }]);
-  assert.match(wrong.card.content, /No leader "Brock"/);
+  assert.match(said(wrong.card), /No leader "Brock"/);
 });
 
 test("/gvg run skipped:true frees a planned run's tickets; nothing planned → error", async () => {
   const { card, saved, handler } = await quickRun([{ name: "leader", value: "1" }, { name: "skipped", value: true }]);
-  assert.match(card.content, /SKIPPED \(0 tickets\)/);
-  assert.match(card.content, /Skips: Falkner C15 Planned #1/);
+  assert.match(said(card), /skipped, 0 tickets/);
+  assert.match(said(card), /Skips the planned attack/);
   await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
   const report = saved[0].at(-1);
   assert.equal(report.status, "skipped");
   assert.equal(report.tickets, 0);
   assert.equal(report.cleared, false);
   const none = await quickRun([{ name: "leader", value: "2" }, { name: "skipped", value: true }]);
-  assert.match(none.card.content, /nothing planned on Bugsy C1 to skip/);
+  assert.match(said(none.card), /nothing planned on Bugsy C1 to skip/);
 });
 
 test("/gvg run purpose:setup with nothing planned saves an unplanned setup run", async () => {
   const { card, saved, handler } = await quickRun([{ name: "leader", value: "Bugsy" }, { name: "hp", value: "90/90/90" }, { name: "purpose", value: "setup" }, { name: "tickets", value: 1 }]);
-  assert.match(card.content, /unplanned setup/);
+  assert.match(said(card), /An unplanned setup/);
   await handler(fakeInteraction({ customId: card.components.at(-1).components[0].data.custom_id, isButton: () => true }));
   const report = saved[0].at(-1);
   assert.equal(report.purpose, "setup");
@@ -228,7 +230,7 @@ test("/gvg run takes day: when the plan has no event start", async () => {
   const run = async (options) => {
     const cmd = fakeInteraction({ commandName: "gvg", isChatInputCommand: () => true, options: { getSubcommand: () => "run", data: [{ options }] } });
     await handler(cmd);
-    return cmd.responses.at(-1).content;
+    return said(cmd.responses.at(-1));
   };
   assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }]), /Choose an event day/);
   assert.match(await run([{ name: "leader", value: "1" }, { name: "hp", value: "1/1/1" }, { name: "day", value: 4 }]), /day 4/);
@@ -275,8 +277,8 @@ test("compare: unplanned runs are tentative; a team new here falls back to an ea
   const lines = comparisonLines(draft, ctx, workspace, [], { scores: {}, earlier: [no5] }).join("\n");
   assert.match(lines, /this lineup has no Falkner runs yet; from No\. 5: \*\*400K\/ticket\*\* \(1 run\)/);
   // An unplanned run says so on the confirm card even without compare:.
-  const card = runCard({ ...draft, attemptId: null }, ctx).content;
-  assert.match(card, /⚠ Tentative \(unplanned run\): saved and shown, but not used for team damage\./);
+  const card = said(runCard({ ...draft, attemptId: null }, ctx));
+  assert.match(card, /Saved, but not used for team damage: unplanned run\./);
 });
 
 test("run context: setup before from the report chain (overridable), cheer pair, optional rotation", async () => {
@@ -298,31 +300,28 @@ test("run context: setup before from the report chain (overridable), cheer pair,
   await handler(cmd);
   let card = cmd.responses.at(-1);
   assert.deepEqual(asked, ["mek"]);
-  assert.match(card.content, /Setup before this run: \*\*yes\*\* \(from this battle's reports\)/);
-  assert.match(card.content, /Cheer: Mekanixx · pick the pair below/);
-  assert.match(card.content, /Rotation: not given/);
+  assert.match(said(card), /Cheered by Mekanixx, pick the pair below/);
+  assert.doesNotMatch(said(card), /Setup run|Rotation/, "what nobody has to answer stays in the details");
   const ids = card.components.flatMap((row) => row.components.map((c) => c.data.custom_id));
-  const pick = ids.find((id) => id.includes(":cheerpair:"));
-  const setup = ids.find((id) => id.includes(":setup:"));
-  const rotation = ids.find((id) => id.includes(":rotation:"));
-  await handler(fakeInteraction({ customId: pick, isStringSelectMenu: () => true, values: ["c2"] }));
-  const toggle = fakeInteraction({ customId: setup, isButton: () => true });
-  await handler(toggle);
-  card = toggle.responses.at(-1);
-  assert.match(card.content, /Setup before this run: \*\*no\*\* \(set by you\)/);
-  assert.match(card.content, /Cheer: Mekanixx · Cheer Two/);
+  await handler(fakeInteraction({ customId: ids.find((id) => id.includes(":cheerpair:")), isStringSelectMenu: () => true, values: ["c2"] }));
   let modal = null;
-  await handler(fakeInteraction({ customId: rotation, isButton: () => true, async showModal(m) { modal = m; } }));
-  assert.ok(modal.data.custom_id.includes(":rotationtext:"));
-  const submit = fakeInteraction({ customId: modal.data.custom_id, isModalSubmit: () => true, fields: { getTextInputValue: () => "  Sync, then S-move x2  " } });
-  await handler(submit);
-  assert.match(submit.responses.at(-1).content, /Rotation: Sync, then S-move x2/);
+  await handler(fakeInteraction({ customId: ids.find((id) => id.includes(":details:")), isButton: () => true, async showModal(m) { modal = m.toJSON(); } }));
+  // A setup was reported before, so the form starts with yes.
+  assert.equal(modal.components.map((r) => r.components[0]).find((f) => f.custom_id === "setup").value, "yes");
+  const submit = (values) => fakeInteraction({ customId: modal.custom_id, isModalSubmit: () => true, fields: { getTextInputValue: (id) => values[id] ?? "" } });
+  const wrong = submit({ setup: "maybe" });
+  await handler(wrong);
+  assert.match(said(wrong.responses.at(-1)), /Type yes or no/);
+  const good = submit({ setup: "No", rotation: "  Sync, then S-move x2  ", note: " Def only −4 " });
+  await handler(good);
+  assert.match(said(good.responses.at(-1)), /Cheered by Mekanixx with Cheer Two\nSetup run before it: no\nRotation: Sync, then S-move x2\nNote: Def only −4/);
   await handler(fakeInteraction({ customId: ids.find((id) => id.includes(":confirm:")), isButton: () => true }));
   const report = saved[0].at(-1);
   assert.equal(report.setupBefore, false);
   assert.equal(report.cheerMemberId, "mek");
   assert.equal(report.cheerPairId, "c2");
   assert.equal(report.rotationText, "Sync, then S-move x2");
+  assert.match(report.notes, /^Def only −4 · Cheer: Mekanixx/);
 });
 
 test("run context: no setup reported → no; slash options set cheer, setup and rotation; skipped runs carry none", () => {

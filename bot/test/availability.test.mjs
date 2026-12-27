@@ -1,3 +1,4 @@
+import { said } from "./said.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHandler } from "../src/handler.mjs";
@@ -75,7 +76,7 @@ const run = async (sub, options, context = baseContext(), extra = {}) => {
   };
   const i = interaction(sub, options);
   await createHandler(config, backend)(i);
-  return { reply: i.responses.at(-1).content, calls };
+  return { reply: said(i.responses.at(-1)), calls };
 };
 
 test("online groups available, maybe, coming soon and missing timezones", () => {

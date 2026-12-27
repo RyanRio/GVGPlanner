@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { MessageFlags } from "discord.js";
 import {
   correctReport,
   dayFor,
@@ -13,9 +13,10 @@ import {
   workspaceSchedule,
 } from "./domain.mjs";
 import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
-import { cheerChoices, comparisonLines, createDraftStore, draftRun, draftSetupBefore, draftTentative, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot, setCheerPairs } from "./run.mjs";
+import { cheerChoices, createDraftStore, draftRun, draftTentative, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot, setCheerPairs } from "./run.mjs";
+import { hpFromPercent, unitMaxHp } from "../../shared/run-result.mjs";
 import { describeUnfit } from "../../shared/attempt-schedule.mjs";
-import { describeRun } from "../../shared/run-result.mjs";
+import { EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
 import { categoryNameFor, channelName, describeSync, ensurePlanChannel, syncLeaderChannels } from "./channels.mjs";
 import { buildPlanPost } from "../../shared/discord-plan-post.mjs";
 import { draftKnownRule, roundParameter, shortRuleLabel } from "../../shared/battle-rule.mjs";
@@ -34,7 +35,10 @@ import { eventDayEnd, planPings } from "./pings.mjs";
 import { memberListChoices, resolveMembers } from "./purpose.mjs";
 import { createBattleData } from "./battle-data.mjs";
 import { createBuildFlow } from "./builds.mjs";
-import { createJobsFlow, JOBS_PREFIX, jobsButton, teamNoteFor } from "./jobs.mjs";
+import { createJobsFlow, jobButtons, JOBS_PREFIX, jobsButton, teamNoteFor } from "./jobs.mjs";
+import { hpPercents, jobState, rotationNames, whatToDo } from "./battle-state.mjs";
+import { card, COLORS, planMessages, textCard } from "./embeds.mjs";
+import { applyDetails, detailsModal, fixModal, readHpModal, removeCard, REPORT_ACTIONS, reportCard, RUN_PREFIX, runCard, runsCard } from "./run-cards.mjs";
 import { createTeamFlow } from "./teams.mjs";
 import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
@@ -79,102 +83,6 @@ function requireGuildChannel(interaction, config) {
   )
     throw new Error("Use /gvg in an approved gym reporting channel.");
 }
-const RUN_PREFIX = "gvgrun:";
-
-/** Confirm card for a run draft: summary, which attempt it completes, warnings, buttons. */
-export function runCard(draft, context) {
-  const leader = context.challenge.leaders.find((l) => l.slot === draft.run.leaderSlot);
-  const choice = draft.choices.find((c) => c.id === draft.attemptId);
-  const tentative = draftTentative(draft, mapWorkspace(context.workspace), context.challenge.roundStats ?? []);
-  const lines = [
-    "**Check this run — not saved yet**",
-    `${playerName(context, draft.memberId)} · day ${draft.day}`,
-    draft.skipped
-      ? `${leader?.name ?? "Leader"} · C${draft.run.circuit} · SKIPPED (0 tickets)`
-      : describeRun(draft.run, leader?.name) + (draft.cheer ? ` · cheered by ${draft.cheer}` : ""),
-    choice
-      ? `${draft.skipped ? "Skips" : "Completes"}: ${leader?.name ?? "Leader"} C${draft.run.circuit} ${choice.label}`
-      : draft.lineup
-        ? `Opening lineup (${draft.lineup}): saves as group work and counts toward your planned lineup runs.`
-        : `No matching planned attempt: saves as an unplanned ${draft.purpose ?? "attack"}.`,
-    ...(draft.skipped ? [] : runContextLines(draft, context)),
-    ...draft.run.warnings.map((w) => `⚠ ${w}`),
-    // With compare:, the comparison lines carry the tentative note.
-    ...(!draft.compare && tentative ? [`⚠ Tentative (${tentative.text}): saved and shown, but not used for team damage.`] : []),
-    ...(draft.compare ? comparisonLines(draft, context, mapWorkspace(context.workspace), draft.compare.templates, draft.compare.history) : []),
-  ];
-  if (draft.screenshotPath) lines.push("Screenshot saved on the bot host with this report.");
-  const rows = [];
-  if (draft.choices.length) {
-    const select = new StringSelectMenuBuilder()
-      .setCustomId(`${RUN_PREFIX}attempt:${draft.token}`)
-      .setPlaceholder("Which attempt was this?")
-      .addOptions([
-        ...draft.choices.slice(0, 24).map((c) => ({ label: c.label.slice(0, 100), value: c.id, default: c.id === draft.attemptId })),
-        ...(draft.skipped ? [] : [{ label: `Unplanned ${draft.purpose ?? "attack"}`, value: "unplanned", default: !draft.attemptId }]),
-      ]);
-    rows.push(new ActionRowBuilder().addComponents(select));
-  }
-  if (!draft.skipped && draft.cheerPairs?.length > 1)
-    rows.push(
-      new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId(`${RUN_PREFIX}cheerpair:${draft.token}`)
-          .setPlaceholder("Which pair cheered?")
-          .addOptions([
-            ...draft.cheerPairs.map((p) => ({ label: String(p.label ?? p.pairId).slice(0, 100), value: p.pairId, default: p.pairId === draft.cheerPairId })),
-            { label: "Pair unknown", value: "unknown", default: !draft.cheerPairId },
-          ]),
-      ),
-    );
-  const buttons = [
-    new ButtonBuilder().setCustomId(`${RUN_PREFIX}confirm:${draft.token}`).setLabel("Confirm & save").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`${RUN_PREFIX}cancel:${draft.token}`).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
-  ];
-  if (!draft.skipped)
-    buttons.push(
-      new ButtonBuilder()
-        .setCustomId(`${RUN_PREFIX}setup:${draft.token}`)
-        .setLabel(draftSetupBefore(draft, mapWorkspace(context.workspace)) ? "Setup before: yes" : "Setup before: no")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`${RUN_PREFIX}rotation:${draft.token}`).setLabel(draft.rotationText ? "Edit rotation" : "Add rotation").setStyle(ButtonStyle.Secondary),
-    );
-  rows.push(new ActionRowBuilder().addComponents(...buttons));
-  return { content: truncate(lines.join("\n")), components: rows, allowedMentions: { parse: [] } };
-}
-
-/** Card lines for the run context saved with the report: setup before, cheer, rotation. */
-function runContextLines(draft, context) {
-  const setup = draftSetupBefore(draft, mapWorkspace(context.workspace));
-  const how = draft.setupOverride === null || draft.setupOverride === undefined ? " (from this battle's reports)" : " (set by you)";
-  const lines = [`Setup before this run: **${setup ? "yes" : "no"}**${how}`];
-  if (draft.cheerMemberId) {
-    const pair = draft.cheerPairs?.find((p) => p.pairId === draft.cheerPairId);
-    lines.push(`Cheer: ${playerName(context, draft.cheerMemberId)} · ${pair ? pair.label ?? pair.pairId : draft.cheerPairs?.length ? "pick the pair below" : "pair unknown"}`);
-  }
-  const rotation = draft.rotationText && draft.rotationText.length > 200 ? `${draft.rotationText.slice(0, 199)}…` : draft.rotationText;
-  lines.push(rotation ? `Rotation: ${rotation}` : "Rotation: not given (optional)");
-  return lines;
-}
-
-/** Modal for the optional rotation text. */
-export function rotationModal(draft) {
-  return new ModalBuilder()
-    .setCustomId(`${RUN_PREFIX}rotationtext:${draft.token}`)
-    .setTitle("Rotation used (optional)")
-    .addComponents(
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId("rotation")
-          .setLabel("Moves in order, or the saved rotation's name")
-          .setStyle(TextInputStyle.Paragraph)
-          .setRequired(false)
-          .setMaxLength(500)
-          .setValue(draft.rotationText ?? ""),
-      ),
-    );
-}
-
 /** Card components of /gvg build, /gvg team, /gvg gear, /gvg next and /rotation: `gvgb<version>:`, `gvgt…`, `gvgg…`, `gvgj…`, `gvgr…` custom ids. */
 const CARD_ID = /^gvg[btgjr]\d+:/;
 const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
@@ -183,10 +91,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   const gear = createGearFlow({ backend, battle });
   const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
   const teams = createTeamFlow({ backend, gear, battle });
-  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs });
-  const datamine = createDatamineFlow({ backend, config });
+    const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
   const rotations = createRotationFlow(backend);
+  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, report: reportJob });
 
   /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
   async function cardComponent(interaction) {
@@ -236,12 +144,30 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     return `Linked **${name}** as a guest. They can now use **Sign in with Discord** on the planner to see it and to make their own builds, gear, teams and rotations.`;
   }
 
+  /** "**Ann · day 1**" and what is left of the tickets. */
   function ticketsText(context, workspace, schedule, memberId, day) {
     const budget = ticketBudget(workspace, memberId, day, schedule);
-    let reply = `**${playerName(context, memberId)} — day ${day}**\nReceived ${budget.received} · spent ${budget.spent} · available ${budget.available}\nPending by this day ${budget.scheduled} · unscheduled ${budget.unscheduled} · event committed ${budget.total}/30`;
-    if (budget.available - budget.scheduled < 0) reply += "\n⚠ Scheduled work exceeds available tickets.";
-    if (budget.total > 30) reply += "\n⚠ Event commitments exceed 30 tickets.";
-    return reply;
+    const planned = pendingAttempts(workspace, memberId).reduce((sum, { attempt }) => sum + attempt.tickets, 0);
+    const lines = [`**${playerName(context, memberId)} · day ${day}**`,
+      `🎟️ **${budget.available} of ${budget.received} tickets left** · ${planned ? `${planned} planned for open jobs` : "none planned"}`];
+    if (budget.available - budget.scheduled < 0) lines.push(`⚠ The jobs up to day ${day} need ${budget.scheduled - budget.available} more tickets than that.`);
+    if (budget.total > EVENT_TICKETS) lines.push(`⚠ The plan uses ${budget.total} tickets for the whole event, more than the 30 there are.`);
+    return lines.join("\n");
+  }
+
+  /** /gvg status: who you are here, and which command does what. */
+  function statusText(context) {
+    const { memberId, officer } = context.actor;
+    return [`**${context.challenge?.name ?? "No Gym Battle chosen yet"}**`,
+      memberId ? `You are **${playerName(context, memberId)}**${officer ? ", an officer" : ""}.` : "You aren't linked to a player yet. Ask an officer to use /gvg link for you.", "",
+      "`/gvg next` your jobs: whose turn it is, what to play, your builds, and buttons to report", "`/gvg run` report a run, from a screenshot or typed", "`/gvg plan` everyone's jobs today",
+      "`/rotation` the gym's rotations, move by move", "`/gvg build` and `/gvg gear` your builds and gear", "`/compare` how much damage pairs can do", "`/gvg free`, `/gvg busy` and `/gvg online` when you and others can play"].join("\n");
+  }
+
+  /** Names of the rotations the plan uses, or null when they can't be read; nothing is asked when it uses none. */
+  async function playNames(context, workspace) {
+    if (!backend.rotationTitles || !workspace.cells.some((c) => c.attempts.some((a) => a.play?.rotation))) return null;
+    return backend.rotationTitles(context.challenge.id).then(rotationNames).catch((error) => { console.warn(`Rotation names unavailable: ${error?.message ?? error}`); return null; });
   }
 
   /** /gvg next, and the "My jobs & builds" button on posted plans: tickets, attacks in progress, and the open jobs with builds. */
@@ -252,7 +178,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const memberId = resolveMember(context, interaction.user.id, options.player);
     const day = viewDay(workspace, options.day);
     let head = ticketsText(context, workspace, schedule, memberId, day);
-    const timeZone = timeZoneOf(context, memberId);
+    const own = memberId === context.actor.memberId, timeZone = own ? null : timeZoneOf(context, memberId);
     if (timeZone) {
       const now = Date.now();
       const s = memberStatus({ timezone: timeZone }, entriesOf(context, memberId), now);
@@ -261,6 +187,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     }
     const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
     if (running.length) head += `\n**In progress**\n${running.map((r) => `${leaderName(context, r.leader_slot)} C${r.circuit} · ${r.tickets}t`).join("\n")}`;
+    // A job without a day only "doesn't fit" when the player's own jobs need too many tickets; otherwise it waits behind someone else's.
+    const overBudget = ticketBudget(workspace, memberId, day, schedule).total > EVENT_TICKETS;
+    const names = await playNames(context, workspace), open = new Set(pendingAttempts(workspace).map((p) => p.attempt.id));
     const teamNames = new Set((context.challenge.teamNames ?? []).map((n) => n.trim().toLowerCase()));
     const list = pendingAttempts(workspace, memberId)
       .sort((a, b) => a.cell.circuit - b.cell.circuit || a.cell.leader_slot - b.cell.leader_slot || a.index - b.index)
@@ -268,16 +197,39 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         const planned = schedule.days.get(attempt.id);
         const onDay = scheduledDay(schedule, attempt);
         return {
-          attempt, leader: leaderName(context, cell.leader_slot), weakness: context.challenge.leaders?.find((l) => l.slot === cell.leader_slot)?.weakness ?? "",
+          ...jobState(context, workspace, { cell, attempt, index }, open), play: whatToDo(context, cell.leader_slot, attempt, names), hasMoves: Boolean(attempt.play && !attempt.play.ends),
+          slot: cell.leader_slot, attempt, leader: leaderName(context, cell.leader_slot), weakness: context.challenge.leaders?.find((l) => l.slot === cell.leader_slot)?.weakness ?? "",
           circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [],
           rule: battleRuleText(context.challenge, cell.circuit, cell.leader_slot),
-          when: onDay ? `day ${onDay}${planned?.away ? " ⚠ not available that day" : ""}` : describeUnfit(planned),
-          warn: !onDay || Boolean(planned?.away),
+          when: onDay ? `day ${onDay}${planned?.away ? " ⚠ not available that day" : ""}` : planned?.reason || overBudget ? describeUnfit(planned) : "no day yet",
+          warn: onDay ? Boolean(planned?.away) : Boolean(planned?.reason) || overBudget,
           // A note that only repeats the team's name says nothing the pairs don't.
           notes: [cell.notes, attempt.notes].map((n) => String(n ?? "").replace(/\s+/g, " ").trim()).filter((n) => n && !teamNames.has(n.toLowerCase())),
         };
-      });
-    await jobs.reply(interaction, { head, memberSlug: memberId, name: playerName(context, memberId), day, jobs: list });
+      })
+      // What can be played now comes first; otherwise the plan's order stays.
+      .sort((a, b) => Number(b.ready) - Number(a.ready));
+    await jobs.reply(interaction, { head, memberSlug: memberId, name: playerName(context, memberId), day, jobs: list, mine: own });
+  }
+
+  /** The moves of one of the presser's jobs. */
+  async function showMoves(interaction, context, { slot, circuit, attemptId }) {
+    const cell = mapWorkspace(context.workspace).cells.find((c) => c.leader_slot === slot && c.circuit === circuit), attempt = cell?.attempts.find((a) => a.id === attemptId);
+    if (!attempt?.play || attempt.play.ends) throw new Error("The plan changed. Open /gvg next again.");
+    const weakness = context.challenge.leaders.find((l) => l.slot === slot)?.weakness;
+    const { messages, components } = await rotations.moves(context, { play: attempt.play, weakness, title: `${leaderName(context, slot)} C${circuit} ${attempt.purpose}` });
+    for (const [i, content] of messages.entries()) {
+      const message = { content, components: i === messages.length - 1 ? components : [], allowedMentions: { parse: [] } };
+      await (i ? interaction.followUp({ ...message, flags: MessageFlags.Ephemeral }) : interaction.editReply(message));
+    }
+  }
+  /** A job reported with the form under /gvg next: from here it is a run like any other. */
+  async function reportJob(interaction, context, { slot, circuit, attemptId, percent, tickets, note }) {
+    await startRun(interaction, context, { options: { leader: String(slot), circuit, attemptId, tickets, notes: note, hp: `${percent.center}/${percent.left}/${percent.right}` } });
+  }
+  async function showRuns(interaction, context) {
+    if (!context.challenge || !context.workspace) throw new Error("Choose a current challenge in the planner first.");
+    await interaction.editReply(runsCard(context, resolveMember(context, interaction.user.id)));
   }
 
   /** /gvg online | timezone | free | busy | tentative | schedule */
@@ -346,8 +298,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       if (!extraction?.isResultScreen)
         throw new Error("That doesn't look like a Gym Battle results screen (the one with Score Details and the carried-over HP bars).");
     } else {
-      if (!options.hp && options.score === undefined && !options.cleared && !options.skipped)
-        throw new Error("Attach a screenshot, or give hp:41/23/33 (center/left/right %), cleared:true or skipped:true.");
+      if (!options.hp && options.score === undefined && !options.cleared && !options.skipped) {
+        await askForRun(interaction, context, workspace, resolveMember(context, interaction.user.id, forUserId), options.leader);
+        return;
+      }
       const memberId = resolveMember(context, interaction.user.id, forUserId);
       const running = workspace.reports.filter((r) => r.memberId === memberId && r.status === "in_progress");
       // No leader given: the one attack in progress, else the one leader where your plan has a run on the open circuit.
@@ -384,11 +338,76 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     await interaction.editReply(runCard(draft, context));
   }
 
+  /** /gvg run without a result: the battles the player can play now as buttons, each with the form for its HP. */
+  async function askForRun(interaction, context, workspace, memberId, slot = null) {
+    const open = memberId !== context.actor.memberId ? [] : openLeadersFor(context, workspace, memberId).filter((o) => !slot || o.slot === slot)
+      .flatMap((o) => o.attempts.map(({ cell, attempt, index }) => ({ ...jobState(context, workspace, { cell, attempt, index }), attempt, slot: o.slot, circuit: o.circuit, leader: leaderName(context, o.slot), purpose: attempt.purpose, tickets: attempt.tickets })))
+      .sort((a, b) => Number(b.ready) - Number(a.ready)).slice(0, 5);
+    const body = [open.length ? "Press the battle you played and fill in the HP that is left." : "", `${open.length ? "Or" : "To report a run,"} use \`/gvg run\` with one of these:`,
+      "- `screenshot`: the results screen, and everything is read from it", "- `leader` and `hp`: % left of center, left and right, such as `41/23/33`", "- `leader` and `cleared` when every enemy is down",
+      "", "You can also right-click (or hold) a posted screenshot, then **Apps** and **Report GVG run**."].filter((l, i) => l || i).join("\n");
+    await interaction.editReply({ content: "", embeds: [card({ title: "Report a run", body })], components: jobButtons(open), allowedMentions: { parse: [] } });
+  }
+
+  /** Buttons under a saved report. They work after a restart, because everything is read again. */
+  async function reportComponent(interaction, action, reportId, revision) {
+    requireGuildChannel(interaction, config);
+    const actor = actorArguments(interaction);
+    const find = (context) => {
+      const r = mapWorkspace(context.workspace).reports.find((x) => x.id === reportId);
+      if (!r) throw new Error("That report isn't in the current Gym Battle any more.");
+      if (!context.actor.officer && r.memberId !== context.actor.memberId) throw new Error("Only officers may change another player's report.");
+      return r;
+    };
+    // Discord only takes a form as the first answer, within 3 seconds.
+    if (action === "fix") {
+      const context = await backend.context(actor, { timeoutMs: 2300 });
+      await interaction.showModal(fixModal(context, find(context)));
+      return;
+    }
+    if (action === "share") {
+      await interaction.deferReply();
+      const context = await backend.context(actor);
+      find(context);
+      await interaction.editReply(reportCard(context, reportId, { shared: true }));
+      return;
+    }
+    await interaction.deferUpdate();
+    const context = await backend.context(actor);
+    if (action === "open") reportId = interaction.values?.[0] ?? reportId;
+    const r = find(context), change = async (options) => {
+      const saved = correctReport(context, mapWorkspace(context.workspace), interaction.user.id, { report: r.id, ...options });
+      const next = await backend.report(actor, interaction.id, context.challenge.id, saved.id, saved.revision, saved.report);
+      return withReport(context, saved.id, next, saved.report);
+    };
+    if (action === "open") await interaction.editReply(reportCard(context, r.id));
+    else if (action === "remove") await interaction.editReply(removeCard(context, r));
+    else if (action === "removeok") await interaction.editReply(reportCard(await change({ revision: r.revision, status: "void" }), r.id, { notice: "Removed. It no longer counts." }));
+    else {
+      const typed = readHpModal(interaction.fields), stats = context.challenge.roundStats ?? [], was = hpPercents(r.hp, stats, r.circuit), exact = hpFromPercent(typed.percent, unitMaxHp(stats, r.circuit));
+      // An enemy nobody touched in the form keeps its exact HP; the form only shows it rounded.
+      const hp = Object.fromEntries(["center", "left", "right"].map((k) => [k, typed.percent[k] === was[k] ? r.hp[k] : exact[k]]));
+      const changed = await change({ revision: Number(revision), ...hp, cleared: Object.values(typed.percent).every((p) => p === 0), tickets: typed.tickets, notes: typed.note });
+      await interaction.editReply(reportCard(changed, r.id, { notice: "✅ Fixed." }));
+    }
+  }
+  /** The context with a report as it was just saved, so its card needn't ask again. */
+  function withReport(context, id, revision, report) {
+    const old = (context.workspace.reports ?? []).filter((r) => r.id !== id);
+    const saved = { id, revision, attempt_id: report.attemptId, member_slug: report.memberId, leader_slot: report.leaderSlot, circuit: report.circuit, purpose: report.purpose, tickets: report.tickets, event_day: report.day,
+      team: report.team, status: report.status, cleared: report.cleared, hp: report.hp, notes: report.notes, updated_at: new Date().toISOString() };
+    return { ...context, workspace: { ...context.workspace, reports: [...old, saved] } };
+  }
+
   async function runComponent(interaction) {
-    const [, action, token] = interaction.customId.split(":");
+    const [, action, token, revision] = interaction.customId.split(":");
+    if (REPORT_ACTIONS.includes(action)) {
+      await reportComponent(interaction, action, token, revision);
+      return;
+    }
     const draft = drafts.get(token);
     if (!draft) {
-      await interaction.update({ content: "This run card expired. Submit the run again.", components: [] });
+      await interaction.update({ content: "This card expired and nothing was saved. Report the run again.", embeds: [], components: [] });
       return;
     }
     if (draft.actorUserId !== interaction.user.id) {
@@ -399,14 +418,14 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const actor = actorArguments(interaction);
     if (action === "cancel") {
       drafts.take(token);
-      await interaction.update({ content: "Cancelled. Nothing was saved.", components: [] });
+      await interaction.update({ content: "Cancelled. Nothing was saved.", embeds: [], components: [] });
       return;
     }
-    if (action === "rotation") {
-      await interaction.showModal(rotationModal(draft));
+    const context = await backend.context(actor, action === "details" ? { timeoutMs: 2300 } : undefined);
+    if (action === "details") {
+      await interaction.showModal(detailsModal(draft, mapWorkspace(context.workspace)));
       return;
     }
-    const context = await backend.context(actor);
     if (action === "attempt") {
       const value = interaction.values?.[0];
       draft.attemptId = value === "unplanned" ? null : value;
@@ -419,14 +438,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       await interaction.update(runCard(draft, context));
       return;
     }
-    if (action === "setup") {
-      draft.setupOverride = !draftSetupBefore(draft, mapWorkspace(context.workspace));
-      await interaction.update(runCard(draft, context));
-      return;
-    }
-    if (action === "rotationtext") {
-      const text = String(interaction.fields?.getTextInputValue?.("rotation") ?? "").trim();
-      draft.rotationText = text ? text.slice(0, 500) : null;
+    if (action === "detailed") {
+      applyDetails(draft, mapWorkspace(context.workspace), (id) => String(interaction.fields?.getTextInputValue?.(id) ?? ""));
       await interaction.update(runCard(draft, context));
       return;
     }
@@ -440,16 +453,11 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       try {
         await backend.evidence(actor, draft.interactionId, saved.id, saved.evidence);
       } catch {
-        evidenceNote = "\n(Report saved; the screenshot details couldn't be attached.)";
+        evidenceNote = " The screenshot's details couldn't be attached.";
       }
-      const leader = context.challenge.leaders.find((l) => l.slot === saved.report.leaderSlot);
       const tentative = draftTentative(draft, mapWorkspace(context.workspace), context.challenge.roundStats ?? []);
-      const tentativeNote = tentative ? `\n⚠ Tentative (${tentative.text}): shown in the log, but not used for team damage.` : "";
-      await interaction.editReply({
-        content: truncate(`✅ Saved for **${playerName(context, saved.report.memberId)}**: ${describeRun({ ...draft.run, tickets: saved.report.tickets }, leader?.name)}\nReport \`${saved.id}\` · revision **${revision}**. Use /gvg correct to fix it.${tentativeNote}${evidenceNote}`),
-        components: [],
-        allowedMentions: { parse: [] },
-      });
+      const note = tentative ? ` It isn't used for team damage: ${tentative.text}.` : "";
+      await interaction.editReply(reportCard(withReport(context, saved.id, revision, saved.report), saved.id, { notice: `✅ Saved.${note}${evidenceNote}` }));
     } catch (error) {
       drafts.put(draft);
       throw error;
@@ -494,9 +502,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       try {
         await runComponent(interaction);
       } catch (error) {
-        const content = truncate(error.code === "PT409" ? "The plan/report changed. Submit the run again." : error.message || "Saving the run failed.");
+        const content = truncate(error.code === "PT409" ? "This report or the plan changed meanwhile. Open it again and retry." : error.message || "Saving the run failed.");
         try {
-          if (interaction.deferred || interaction.replied) await interaction.editReply({ content, allowedMentions: { parse: [] } });
+          if (interaction.deferred || interaction.replied) await interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
           else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         } catch {}
       }
@@ -676,7 +684,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       }
       let reply;
       if (sub === "status")
-        reply = `Rampardos is connected to **${context.challenge?.name ?? "no current challenge"}**.\nYour roster: **${context.actor.memberId ? playerName(context, context.actor.memberId) : "not linked"}**.\nAccess: ${context.actor.officer ? "gym officer" : "member"}. Planner replies are private; /gvg ping posts publicly.`;
+        reply = statusText(context);
       else if (sub === "link" || sub === "unlink") {
         if (!context.actor.officer)
           throw new Error(
@@ -727,6 +735,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const onlyLeader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
           const now = Date.now();
+          const names = await playNames(context, workspace);
           const postFor = (memberLabel, memberIds, leaderSlots = onlyLeader === null ? undefined : [onlyLeader], teamNotes = undefined) => buildPlanPost({
             challengeName: context.challenge.name,
             day,
@@ -739,6 +748,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
             teamNames: context.challenge.teamNames ?? [],
             teamNotes,
+            playOf: (a, cell) => whatToDo(context, cell.leaderSlot, a, names),
             memberIds,
             leaderSlots,
             memberLabel,
@@ -753,15 +763,18 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           // With leader_pings the main post names players; the mentions go to the leader channels.
           const plan = postFor(leaderPings ? plain : mention, mine);
           if (!publish) {
-            reply = plan.chunks[0] + (plan.chunks.length > 1 ? `\n…preview shows part 1 of ${plan.chunks.length}.` : "");
+            const shown = planMessages(plan);
             // Attempts availability keeps off every day never show in a day's plan, so name them here.
             const noDay = pendingAttempts(workspace)
               .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.reason === "availability" && (!mine || mine.includes(a.memberId)) && (onlyLeader === null || cell.leader_slot === onlyLeader))
               .map(({ cell, attempt: a }) => `${plain(a.memberId)} (${leaderName(context, cell.leader_slot)} C${cell.circuit})`);
-            if (noDay.length) reply = `⚠ No available day for: ${truncate(noDay.join(", "), 300)}\n${reply}`;
+            await interaction.editReply({ content: [noDay.length ? `⚠ No available day for: ${truncate(noDay.join(", "), 300)}` : "", shown.length > 1 ? `This is part 1 of ${shown.length}. Pick a day, leader or circuits to see less.` : ""].filter(Boolean).join("\n"),
+              embeds: shown[0].embeds, components: context.actor.memberId ? jobsButton(config, interaction.channelId) : [], allowedMentions: { parse: [] } });
+            return;
           } else {
             const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
             const users = leaderPings ? [] : linkedUsers([...pingNow]);
+            const messages = planMessages(plan, { users });
             await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
             // Leader channel posts add each attempt's saved-team notes (order, sync timing…).
             // Without the team library the posts still go out, just without team notes.
@@ -781,12 +794,12 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             if (target) {
               const category = categoryNameFor(context.challenge);
               const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
-              for (const [i, content] of plan.chunks.entries()) await channel.send({ content, ...jobsRow(channel.id, i === plan.chunks.length - 1), allowedMentions: { parse: [], users } });
+              for (const [i, message] of messages.entries()) await channel.send({ ...message, ...jobsRow(channel.id, i === messages.length - 1), allowedMentions: { parse: [], users } });
               where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
               postedIn = channel.id;
             } else if (post)
-              for (const [i, content] of plan.chunks.entries())
-                await interaction.followUp({ content, ...jobsRow(interaction.channelId, i === plan.chunks.length - 1), flags: 0, allowedMentions: { parse: [], users } });
+              for (const [i, message] of messages.entries())
+                await interaction.followUp({ ...message, ...jobsRow(interaction.channelId, i === messages.length - 1), flags: 0, allowedMentions: { parse: [], users } });
             // Each leader channel gets that leader's assignments, mentioning its players.
             const leaderPosts = [];
             for (const l of sync?.leaders ?? []) {
@@ -794,10 +807,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
               const lp = postFor(mention, mine, [l.slot], noteOf);
               if (!lp.attemptCount && !lp.stalledCount) continue;
               const pinged = linkedUsers(lp.memberIds);
-              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with /gvg run`;
-              const [first, ...rest] = lp.chunks;
-              const messages = `${intro}\n${first}`.length <= 2000 ? [`${intro}\n${first}`, ...rest] : [intro, ...lp.chunks];
-              for (const [i, content] of messages.entries()) await l.channel.send({ content, ...jobsRow(l.channel.id, i === messages.length - 1), allowedMentions: { parse: [], users: pinged } });
+              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with the button or /gvg run`;
+              const messages = planMessages(lp, { intro: truncate(intro) });
+              for (const [i, message] of messages.entries()) await l.channel.send({ ...message, ...jobsRow(l.channel.id, i === messages.length - 1), allowedMentions: { parse: [], users: pinged } });
               leaderPosts.push({ slot: l.slot, channelId: l.channel.id, pinged: pinged.length });
             }
             let queued = "";
@@ -814,7 +826,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
                   member_slug: memberId,
                   discord_user_id: userFor.get(memberId),
                   due_at: new Date(at).toISOString(),
-                  content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now — your attempts:\n${own.chunks.join("\n")}`),
+                  content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now. Your jobs:\n${own.chunks.join("\n")}`),
                   attempt_ids: own.attemptIds,
                   created_by: interaction.user.id,
                 }));
@@ -857,14 +869,14 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             submission.revision,
             submission.report,
           );
-          const r = submission.report;
-          reply = `Saved **${playerName(context, r.memberId)}** · ${leaderName(context, r.leaderSlot)} C${r.circuit} · ${r.purpose} · **${r.tickets} tickets**, day ${r.day} · ${r.status.replaceAll("_", " ")}${r.cleared ? " · CLEARED" : ""}.\nRemaining HP: center ${r.hp.center ?? "unknown"}, left ${r.hp.left ?? "unknown"}, right ${r.hp.right ?? "unknown"}.\nReport \`${submission.id}\` · revision **${revision}**.\nUse /gvg correct with this ID and revision to make a correction.`;
+          await interaction.editReply(reportCard(withReport(context, submission.id, revision, submission.report), submission.id, { notice: `✅ Saved as revision ${revision}.` }));
+          return;
         }
       }
-      await interaction.editReply({
-        content: truncate(reply),
-        allowedMentions: { parse: [] },
-      });
+      // Answers to read are cards; a line that something was done stays a plain message.
+      const reads = ["status", "tickets", "next", ...AVAILABILITY_COMMANDS].includes(sub);
+      const components = sub === "status" && context.actor.memberId && context.challenge ? jobsButton(config, interaction.channelId) : [];
+      await interaction.editReply(reads ? { ...textCard(reply, COLORS.info), components } : { content: truncate(reply), allowedMentions: { parse: [] } });
     } catch (error) {
       const message =
         error.code === "PT409"

@@ -204,6 +204,15 @@ export function createBackend(config) {
       if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
       return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
     },
+    /** The same rotations without their moves, for their names (battle-state.mjs). `attacks`: how many one has in a row. */
+    async rotationTitles(challengeId) {
+      const { data, error } = await client.from("gym_battle_simulations")
+        .select("id,name,created_at,line:reference->gvgplanner->>line,shared:reference->gvgplanner->shared,second:reference->gvgplanner->next->0->tickets,third:reference->gvgplanner->next->1->tickets,fourth:reference->gvgplanner->next->2->tickets")
+        .eq("gym_id", config.gymId).or(challengeId ? `challenge_id.eq.${challengeId},challenge_id.is.null` : "challenge_id.is.null")
+        .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Saved rotations unavailable.");
+      return data.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, recipe: { line: r.line, shared: r.shared }, attacks: 1 + [r.second, r.third, r.fourth].filter(Boolean).length }));
+    },
     /** The folders the gym made for them. None before their migration: the folders per type don't need it. */
     async rotationFolders() {
       const { data, error } = await client.from("gym_rotation_folders").select("id,name,first_circuit,last_circuit,gym_rotation_folder_entries(rotation)")

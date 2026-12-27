@@ -118,7 +118,7 @@ test("stalled battles (runs reported, not cleared, nothing left planned) show on
   const post = buildPlanPost({ ...base, day: 2, circuits: { from: 5, to: 5 } });
   const text = post.chunks.join("\n");
   assert.match(text, /\*\*Koga\*\* \(Poison weak\)\n⚠️ _Not cleared — 1 run reported, no attempts left planned\. Needs another attack\._/);
-  assert.match(text, /1 attempt · 1 tickets\. 1 battle needs another attack\./);
+  assert.match(text, /1 attempt · 1 ticket\. 1 battle needs another attack\./);
   assert.equal(post.stalledCount, 1);
   assert.equal(post.attemptCount, 1);
   const mine = buildPlanPost({ ...base, day: 2, memberIds: ["pab"] });

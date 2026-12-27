@@ -136,6 +136,9 @@ export function rotationMessages(entry, texts, catalog) {
   const parts = entry.runs.flatMap((run, i) => [
     ...(entry.runs.length > 1 ? [`__${labelOf(run)}__ · ${escapeMarkdown(pairsOf(run, catalog))}`] : []), ...escapeMarkdown(texts[i]).split("\n"), ""]);
   const lines = [`**${escapeMarkdown(entry.name)}** · ${entry.target} · ${ticketsOf(entry)}${isChain(entry) ? "" : entry.runs.length > 1 ? " per run" : ` · ${escapeMarkdown(pairsOf(entry.runs[0], catalog))}`}`, ...parts];
+  return splitLines(lines);
+}
+function splitLines(lines) {
   const messages = [""];
   for (const line of lines) {
     if (messages.at(-1).length + line.length + 1 > LIMIT) messages.push("");
@@ -160,14 +163,17 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     const leaders = context.challenge?.leaders ?? [], entries = rotationEntries(saved, leaders);
     return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders) };
   }
+  async function textsOf(runs, catalog) {
+    const pairIds = [...new Set(runs.flatMap((r) => r.pairIds))];
+    const builds = await backend.buildsFor(null, pairIds);
+    const asked = runs.map(({ pairIds: ids, tickets, shared, recipe, weakness, attack = 0 }) => ({ pairIds: ids, tickets, shared, recipe, weakness: weakness || "Normal", attack }));
+    return queued(() => write({ runs: asked, builds, names: Object.fromEntries(pairIds.map((id) => [id, trainer(catalog, id)])) }));
+  }
   async function messagesOf(entry, catalog) {
     const key = entry.runs.map((r) => r.id).join();
     for (const [k, { at }] of written) if (now() - at > KEEP_MS) written.delete(k);
     if (!written.has(key)) {
-      const pairIds = [...new Set(entry.runs.flatMap((r) => r.pairIds))];
-      const builds = await backend.buildsFor(null, pairIds);
-      const runs = entry.runs.map(({ pairIds: ids, tickets, shared, recipe, weakness, attack = 0 }) => ({ pairIds: ids, tickets, shared, recipe, weakness: weakness || "Normal", attack }));
-      const texts = await queued(() => write({ runs, builds, names: Object.fromEntries(pairIds.map((id) => [id, trainer(catalog, id)])) }));
+      const texts = await textsOf(entry.runs, catalog);
       written.set(key, { at: now(), texts });
     }
     return rotationMessages(entry, written.get(key).texts, catalog);
@@ -178,6 +184,23 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     : { content: "The gym has no saved rotations yet. Save one on the site, under Builds & Damage.", components: [], allowedMentions: { parse: [] } });
 
   return {
+    /**
+     * The moves of a planned attempt as messages: its rotation's, or its own. `play` is the plan's (src/lib/attempt-play.ts), where
+     * "<line>#2" is the second attack of a rotation saved with several.
+     */
+    async moves(context, { play, weakness, title }) {
+      const { entries, catalog } = await load(context);
+      const find = (line, attack) => { const entry = entries.find((e) => e.runs.some((r) => lineOf(r) === line)); return entry && { entry, runs: entry.runs.filter((r) => lineOf(r) === line).slice(0, attack) }; };
+      const [, line, attack] = play.rotation?.match(/^(.*)#(\d+)$/) ?? [], found = play.rotation ? find(play.rotation, 1) ?? (line ? find(line, Number(attack)) : null) : null;
+      if (!play.own && !found) throw new Error("That rotation was deleted. Ask an officer what to play.");
+      const runs = play.own ? [{ pairIds: play.own.builds.map((b) => b.pairId), tickets: play.own.tickets, shared: found?.runs.at(-1).shared ?? null, recipe: play.own, weakness }] : found.runs;
+      if (!runs.at(-1).recipe?.steps?.length && !runs.at(-1).attack) throw new Error("Its moves aren't filled in yet. Ask an officer what to play.");
+      // An attack in a row goes on from the ones before it, so those are played too.
+      const text = (await textsOf(runs, catalog)).at(-1), run = runs.at(-1);
+      const name = found ? `${found.entry.name}${labelOf(run) ? ` · ${labelOf(run).toLowerCase()}` : ""}${play.own ? " (changed for this battle)" : ""}` : "Moves made for this battle";
+      const messages = splitLines([`**${escapeMarkdown(title)}** · ${escapeMarkdown(name)} · ${count(run.tickets, "ticket")}`, escapeMarkdown(pairsOf(run, catalog)), "", ...escapeMarkdown(text).split("\n")]);
+      return { messages, components: found && !play.own ? [new ActionRowBuilder().addComponents(slowButton(found.entry))] : [] };
+    },
     async command(interaction, context) {
       const { folders, catalog } = await load(context);
       await interaction.editReply(menu(folders, catalog));
