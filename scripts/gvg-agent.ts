@@ -32,7 +32,8 @@ READ
                                          or all types; --member: only teams M can field)
   coverage --leader L [--from C]         per rule: attack teams that fit and members who field them,
                                          then the setup/cheer teams for that leader
-  challenge-export [--out file]          write the current challenge (battles per circuit × leader with
+  challenge-export [--out file] [--challenge "No. 6"]
+                                         write the current challenge, or the one named (battles per circuit × leader with
                                          enemy HP/stats/passives/rules, tickets, flagged pairs; no member
                                          data) for BattlePlanner. Default file: exports/gvg-challenge.json
                                          (--json prints it instead)
@@ -43,6 +44,15 @@ NEXT BATTLE  (preview; add --apply to save)
                                          are named by weakness ("Ice-Weak") and HP is assumed from the battle in
                                          statsFrom until the datamine is imported. The current challenge stays
                                          current.
+
+ROTATIONS  (preview; add --apply to save)
+  rotation-save <file.json> [--challenge "No. 6"]
+                                         play a rotation with one or more attacks as the site does, say what it does
+                                         to the stage, and save it as a new entry (docs/SAVE-ROTATIONS.md). Never
+                                         changes a saved rotation. A move that isn't possible stops it.
+  rotation-save <file.json> --battles <challenge-export.json> [--sql out.sql --by <profile id>]
+                                         the same without a sign-in: only the check, or also one SQL statement that saves
+                                         it, for a cloud session that reaches the database another way
 
 OTHER GYMS' RECORDS  (preview; add --apply to save)
   records-import <file.json>             other gyms' clears (docs/CLEAR-RECORDS.md). A battle the same gym already has
@@ -127,6 +137,41 @@ const num = (k: string) => {
 
 if (command === "help" || has("help")) {
   console.log(HELP);
+  process.exit(0);
+}
+
+/* ---------- rotations ---------- */
+/** Reads and plays the file, and prints how it goes. Throws when it can't be saved. */
+async function checkedRotation(sourcesOf: (kit: import("../src/lib/battle-engine").BattleKit) => Promise<import("./lib/rotation-save").SaveSources>) {
+  const file = positional[0];
+  if (!file) throw new Error("Usage: rotation-save <file.json> [--apply]. See docs/SAVE-ROTATIONS.md.");
+  const lib = await import("./lib/rotation-save");
+  const rotation = lib.parseRotationFile(JSON.parse(await readFile(path.resolve(file), "utf8")));
+  const { skip, testKit } = await import("./lib/engine-test-kit");
+  if (skip) throw new Error(`Playing a rotation ${skip}.`);
+  const kit = await testKit();
+  const sources = await sourcesOf(kit);
+  const checked = await lib.checkRotation(kit, rotation, sources);
+  const leader = sources.exported.leaders.find((l) => l.slot === checked.slot)!;
+  console.log(`${rotation.name}\n${sources.exported.challenge.name} · ${leader.name} C${rotation.circuit}${rotation.tried ? "" : " · marked as calculated"}${rotation.folder ? ` · folder ${rotation.folder}` : ""}\n\n${checked.lines.join("\n")}`);
+  for (const w of checked.warnings) console.log(`! ${w}`);
+  if (checked.problems.length) throw new Error(`Not saved:\n${checked.problems.map((p) => `  ${p}`).join("\n")}`);
+  return { lib, rotation, checked, exported: sources.exported };
+}
+
+if (command === "rotation-save" && has("battles")) {
+  if (has("apply") || has("remote")) throw new Error("--battles works without a sign-in, so it can't save. Leave it out to save with --apply, or use --sql.");
+  const by = has("sql") ? need("by") : "", out = has("sql") ? need("sql") : "";
+  const exported = JSON.parse(await readFile(path.resolve(need("battles")), "utf8")) as import("../shared/challenge-export.mjs").ChallengeExport;
+  if (exported.schema !== "gvgplanner.challenge.v1") throw new Error("--battles needs a file written by challenge-export.");
+  const { lib, rotation, checked } = await checkedRotation(async (kit) => (await import("./lib/rotation-save")).plainSources(kit, exported));
+  if (out) {
+    const { randomUUID } = await import("node:crypto");
+    const { writeFile } = await import("node:fs/promises");
+    const ids = rotation.attacks.map(() => randomUUID()), chainId = randomUUID();
+    await writeFile(path.resolve(out), lib.insertSql(rotation, checked, { challengeId: exported.challenge.id, by, ids, chainId }), "utf8");
+    console.log(`\nNOTHING SAVED YET. Wrote ${out}: run it once, after an OK to save. Its answer has to say "saved".`);
+  } else console.log("\nCHECK ONLY. Nothing was saved.");
   process.exit(0);
 }
 
@@ -230,7 +275,8 @@ function json() {
 }
 
 try {
-  const current = await data.fetchCurrentChallenge();
+  if (has("challenge") && !["rotation-save", "challenge-export"].includes(command)) throw new Error("--challenge only works with rotation-save and challenge-export.");
+  const current = has("challenge") ? ops.pickChallenge(await data.fetchChallengeList(), need("challenge")) : await data.fetchCurrentChallenge();
   if (!current) throw new Error("No current challenge.");
   const challenge = current;
   const catalogRequest = data.fetchCatalog();
@@ -431,6 +477,39 @@ try {
       const slot = leaderArg();
       const rows = Array.from({ length: plan.circuitCount }, (_, i) => ({ circuit: i + 1, key: bp.battleRuleKey(challenge, i + 1, slot), label: bp.battleRule(challenge, i + 1, slot) }));
       out(rows, () => rows.map((r) => `C${r.circuit}: ${r.label}${r.key ? `   [key: ${r.key}]` : ""}`).join("\n"));
+      break;
+    }
+    case "rotation-save": {
+      const [{ buildChallengeExport }, sims, chains, folders, { fetchBuildAccess }] = await Promise.all([import("../shared/challenge-export.mjs"), import("../src/lib/simulations-data"),
+        import("../src/lib/attack-chains-data"), import("../src/lib/rotation-folders-data"), import("../src/lib/member-builds-data")]);
+      const { lib, rotation, checked, exported } = await checkedRotation(async () => {
+        const doc = buildChallengeExport({ challenge, circuitCount: Math.max(plan.circuitCount, 30), exportedAt: new Date().toISOString(), source: remote ? "hosted" : "local" });
+        return { exported: doc, access: await fetchBuildAccess(), catalog: catalogFull, templates };
+      });
+      const [saved, savedChains, ownFolders] = await Promise.all([sims.fetchSimulations(challenge.id), chains.fetchAttackChains(challenge.id), folders.fetchRotationFolders()]);
+      const several = rotation.attacks.length > 1, wanted = [rotation.name, ...rotation.attacks.map((a) => a.name)];
+      const taken = [...saved.filter((s) => s.challengeId === challenge.id), ...(savedChains ?? [])].find((s) => wanted.includes(s.name));
+      if (taken) throw new Error(`"${taken.name}" is already saved. Choose another name; this never changes a saved rotation.`);
+      if (several && !savedChains) throw new Error("This database can't keep rotations with several attacks yet. Apply its migrations first.");
+      const folder = rotation.folder ? ownFolders?.find((f) => f.name.toLowerCase() === rotation.folder!.toLowerCase()) : null;
+      if (rotation.folder && !folder) throw new Error(`No folder "${rotation.folder}". Folders: ${ownFolders?.map((f) => f.name).join(", ") || "none"}`);
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      const ids: string[] = [];
+      let chainId: string | null = null;
+      try {
+        for (const [i, a] of rotation.attacks.entries()) ids.push(await sims.saveSimulation({ challengeId: challenge.id, leaderSlot: checked.slot, circuit: rotation.circuit, teamId: null, memberId: null, pairIds: a.team.map((b) => b.pairId),
+          tickets: a.tickets, name: a.name, perEnemy: [], totalMax: 0, battlePlannerCommit: null, dataVersion: lib.STEPS_ONLY, reference: lib.referenceOf(checked.recipes[i]!) }));
+        if (several) chainId = (await chains.saveAttackChain(challenge.id, { name: rotation.name, slot: checked.slot, circuit: rotation.circuit, attempts: lib.attemptsFor(rotation, ids) }, null)).id;
+      } catch (e) {
+        // Only what was saved just now: half a rotation is of no use.
+        for (const id of ids) await sims.deleteSimulation(id);
+        throw e;
+      }
+      console.log(`\nSaved to ${target}: ${chainId ?? ids[0]}${several ? ` (attacks ${ids.join(", ")})` : ""}, under ${leaderName(checked.slot)} in ${exported.challenge.name}.`);
+      if (folder) await folders.fileRotation(folder.id, lib.folderKey(ids, chainId), true);
       break;
     }
     case "challenge-export": {
