@@ -13,7 +13,7 @@ import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation"
 import { damageOf, rankedRun, setupPays } from "../../src/lib/max-runs";
 import { pairsInRotations, rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
 import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
-import { circuitOf, isMeantFor, shownOn } from "../../src/lib/rotation-circuits";
+import { circuitOf, circuitRanges, isGeneral, isMeantFor, shownOn } from "../../src/lib/rotation-circuits";
 import { rotationRecord } from "../../src/lib/rotation-record";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
@@ -305,6 +305,9 @@ test("a rotation is meant for the circuit it was saved on and those of its folde
   assert.equal(circuitOf(entry!), 7);
   const folders = [{ firstCircuit: 4, lastCircuit: 6, rotations: [entry!.id] }, { firstCircuit: 9, lastCircuit: 9, rotations: ["other"] }, { firstCircuit: null, lastCircuit: null, rotations: [entry!.id] }];
   assert.deepEqual([1, 3, 4, 5, 6, 7, 8, 9].filter((c) => isMeantFor(entry!.id, 7, c, folders)), [4, 5, 6, 7]);
+  assert.equal(isGeneral(entry!), false);
+  assert.deepEqual([4, 7].filter((c) => isMeantFor(entry!.id, null, c, folders)), [4], "a general one only counts for its folders' circuits");
+  assert.equal(circuitRanges([1, 2, 3, 4, 5, 6, 9]), "C1 to C6, C9");
 });
 
 test("damage is shown on the rotation's own circuit unless the filter or folder is for another", () => {
@@ -315,4 +318,10 @@ test("damage is shown on the rotation's own circuit unless the filter or folder 
   assert.equal(shownOn(5, { ...all, folder: { firstCircuit: 4, lastCircuit: 6 } }), 5);
   assert.equal(shownOn(15, { ...all, hasStats: (c) => c <= 10 }), 10, "the nearest one with enemy stats");
   assert.equal(shownOn(3, { ...all, hasStats: () => false }), 3);
+});
+
+test("a rotation for every Gym Battle is general", () => {
+  const recipe = { shared: { chain: "Grass, searched", run: "only", leaderType: "Grass", attackType: "Grass", note: "" } } as SavedSimulation["recipe"];
+  const [entry] = rotationsForLeader(challenge, 1, [], [saved({ id: "x", circuit: 7, challengeId: null, leaderSlot: null, recipe })]);
+  assert.equal(isGeneral(entry!), true);
 });
