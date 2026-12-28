@@ -513,8 +513,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         {!repeated && (ownWeather || current.enemySetup?.weatherOff) && <label className="field"><span>Weather</span>
           <select title="Weather that is only there to end the boss's own doesn't count for damage. The hits have to wait until it is gone" value={current.enemySetup?.weatherOff ? "off" : "counts"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ weatherOff: e.target.value === "off" || undefined })(a) : a))}><option value="counts">Counts</option><option value="off">Wears off</option></select></label>}
       </div>
-      {madeFor !== null && <p className="helper">{changed ? `Made for C${madeFor}. Save makes it one for C${work.circuit}.` : `Made for C${madeFor}, only looked at on C${work.circuit}.`}{" "}
-        {!changed && !readOnly && canReplace && <button type="button" className="ghost-button" disabled={busy || !playable} onClick={() => put({ ...work, name: work.name.replace(` · C${madeFor}`, ` · C${work.circuit}`) })}>Make it one for C{work.circuit}</button>}</p>}
+      {madeFor !== null && <p className="helper">{work.shared ? `For any circuit, listed with its damage on C${madeFor}.${changed ? ` Save lists it with C${work.circuit}.` : ""}` : changed ? `Made for C${madeFor}. Save makes it one for C${work.circuit}.` : `Made for C${madeFor}, only looked at on C${work.circuit}.`}{" "}
+        {!work.shared && !changed && !readOnly && canReplace && <button type="button" className="ghost-button" disabled={busy || !playable} onClick={() => put({ ...work, name: work.name.replace(` · C${madeFor}`, ` · C${work.circuit}`) })}>Make it one for C{work.circuit}</button>}</p>}
     </>);
     const runTabs = entry && entry.runs.length > 1 && !chained && (
       <div className="tab-row" role="tablist" aria-label="Run">
