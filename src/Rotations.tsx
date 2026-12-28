@@ -18,6 +18,7 @@ import type { EnemySetupState } from "./lib/battle-engine-bridge";
 import { FINDER_ACTIONS, startGridFinder, usualActions } from "./lib/rotation-finder";
 import { isChain, lineOf, onePerRotation, rotationsForLeader, teamHasPairs, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
 import { draftLines, dropDraft, keepDraft, readDraft, type StoredDraft } from "./lib/rotation-drafts";
+import { circuitOf, isMeantFor, shownOn } from "./lib/rotation-circuits";
 import { rotationRecord } from "./lib/rotation-record";
 import { replayRotation } from "./lib/rotation-replay";
 import { deleteRotationReport, fetchRotationReports, type RotationTimeReport } from "./lib/rotation-reports-data";
@@ -44,13 +45,13 @@ import { ReportedRotations } from "./ReportedRotations";
 import { RotationReports } from "./RotationReports";
 import { RotationWindow, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
 import { TeamPreview } from "./TeamPreview";
-import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
+import type { GymChallenge, GymChallengeLeader, ImportedMember, PairCatalog } from "./types";
 
 const sideShare = (run: MaxRun) => (run.enemies.length > 1 ? run.sides / (run.enemies.length - 1) : 0);
 
 const NO_CELLS: readonly CellSummary[] = [];
 /** What was looked at last, which stays when another tab is opened in between. */
-interface View { pickedId: string; leader: number | "all"; tickets: TicketCount | "any"; folderKey: string }
+interface View { pickedId: string; leader: number | "all"; tickets: TicketCount | "any"; meantFor: number | "any"; folderKey: string }
 let lastView: View | null = null;
 
 /** A Gym Battle and what is looked at in it. */
@@ -76,15 +77,17 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   /** What the rotation window needs besides. */ windowSetup: RotationWindowSetup;
   onOpenBuild?: OpenBuild;
 }) {
-  const [view] = useState(() => (lastView && lastView.pickedId !== picked.challenge.id ? { ...lastView, leader: "all" as const } : lastView));
+  const [view] = useState(() => (lastView && lastView.pickedId !== picked.challenge.id ? { ...lastView, leader: "all" as const, meantFor: "any" as const } : lastView));
   const [leader, setLeader] = useState<number | "all">(view?.leader ?? "all");
   const [tickets, setTickets] = useState<TicketCount | "any">(view?.tickets ?? "any");
+  /** Only rotations made for this circuit. Not the circuit of the battle that is open. */
+  const [meantFor, setMeantFor] = useState<number | "any">(view?.meantFor ?? "any");
   const [cheer, setCheer] = useState(false);
   /** Every rotation is looked at without the setup run it is made for. */
   const [noSetup, setNoSetup] = useState(false);
   /** "" = all; else a folder's key. */
   const [folderKey, setFolderKey] = useState(view?.folderKey ?? "");
-  useEffect(() => { lastView = { pickedId: picked.challenge.id, leader, tickets, folderKey }; }, [picked.challenge.id, leader, tickets, folderKey]);
+  useEffect(() => { lastView = { pickedId: picked.challenge.id, leader, tickets, meantFor, folderKey }; }, [picked.challenge.id, leader, tickets, meantFor, folderKey]);
 
   /* ---------- every rotation in its folder, and the Gym Battle of the open one ---------- */
   const challenges = useMemo(() => (known.some((c) => c.id === picked.challenge.id) ? known.map((c) => (c.id === picked.challenge.id ? picked.challenge : c)) : [picked.challenge]), [known, picked.challenge]);
@@ -167,18 +170,17 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const [error, setError] = useState("");
   const [linked] = useState(linkedRotation);
 
-  /** Opens a rotation in its own Gym Battle, wherever the list is; one for any of them in the picked one. */
-  function openSaved(sim: SavedSimulation, onCircuit?: number) {
+  /** Opens a rotation in its own Gym Battle and on its own circuit, wherever the list is; one for any of them in the picked one. */
+  function openSaved(sim: SavedSimulation) {
     const line = lineOf(sim), shared = sharedOf(rotationVersions(allSimulations).get(line) ?? [sim]), id = savedHomes.get(rotationId(line, shared)) ?? picked.challenge.id;
     const at = challenges.find((c) => c.id === id)!, s = sim.leaderSlot ?? at.leaders.find((l) => l.weaknessType === shared?.leaderType)?.slotNumber ?? (id === picked.challenge.id ? picked.slot : at.leaders[0]?.slotNumber ?? 1);
-    setOpenIn(id); setOpen({ line, slot: s });
-    if (onCircuit) select(id, s, onCircuit); else if (id !== challenge.id) select(id, s, circuit);
+    setOpenIn(id); setOpen({ line, slot: s }); select(id, s, sim.circuit);
   }
   useEffect(() => {
     if (pick) onPicked();
     else if (linked) {
       const sim = allSimulations.find((s) => s.id === linked);
-      if (sim) openSaved(sim, sim.circuit); else setError("The linked rotation was deleted.");
+      if (sim) openSaved(sim); else setError("The linked rotation was deleted.");
     }
   }, []);
 
@@ -189,8 +191,12 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   };
 
   const byLeader = useMemo(() => new Map(challenge.leaders.map((l) => [l.slotNumber, rotationsForLeader(challenge, l.slotNumber, templates, simulations)])), [challenge, templates, simulations]);
-  const entries = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? [])
-    .filter((e) => !parts.has(e.id) && (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (homes.get(e.id) ?? challenge.id) === challenge.id && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, tickets, folder, homes, parts, challenge.id]);
+  /** By folder id, so a rotation that the gym put in a folder for C4 to C6 is meant for each of those. */
+  const isFor = (id: string, own: number, c: number) => isMeantFor(id, own, c, ownFolders ?? []);
+  /** Those in the open folder, whatever circuit and tickets are picked. */
+  const inView = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? [])
+    .filter((e) => !parts.has(e.id) && (homes.get(e.id) ?? challenge.id) === challenge.id && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, folder, homes, parts, challenge.id]);
+  const entries = useMemo(() => inView.filter((e) => (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (meantFor === "any" || isFor(e.id, circuitOf(e), meantFor))), [inView, tickets, meantFor, ownFolders]);
   /** The clear table instead of the list. */
   const [table, setTable] = useState(false);
   /** Rotations and what is needed to play them, by leader, for the reported attacks. */
@@ -209,7 +215,11 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   }
   const openEntry = open?.line ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
   const shown = useMemo(() => (openEntry ? [openEntry] : table ? [] : entries), [openEntry, entries, table]);
-  const jobs = useMemo(() => (exported ? maxJobs(shown, { exported, challenge, circuit, access, catalog, cheer: cheer && !openEntry }) : []), [shown, exported, challenge, circuit, access, catalog, cheer, openEntry]);
+  /** The circuit a listed rotation's damage is for. */
+  const playedOn = (e: RotationEntry) => shownOn(circuitOf(e), { filter: meantFor, folder: ownFolder, hasStats: (c) => Boolean(exported && fieldIn(exported, e.slot, c)) });
+  // Listed on the circuit each was made for; the open one on whichever is looked at.
+  const jobs = useMemo(() => (exported ? shown.flatMap((e) => maxJobs([e], { exported, challenge, circuit: openEntry ? circuit : playedOn(e), access, catalog, cheer: cheer && !openEntry })) : []),
+    [shown, exported, challenge, openEntry ? circuit : null, meantFor, ownFolder, access, catalog, cheer, openEntry]);
   const results = useMaxRuns(jobs);
   const madeFor = (entry: RotationEntry, run: RotationRunSource) => results.get(maxKey(entry, run));
   const resultOf = (entry: RotationEntry, run: RotationRunSource) => { const r = madeFor(entry, run); return noSetup && !isChain(entry) && isRun(r) ? r.fresh ?? r : r; };
@@ -217,10 +227,10 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 
   const ranked = entries.map((entry) => ({ entry, damage: damageOf(entry, (r) => resultOf(entry, r)) })).sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const rows = leader === "all" ? onePerRotation(ranked, (s) => leaderOf(s)?.weaknessType ?? "") : ranked;
-  const chainsHere = useMemo(() => chains.filter((c) => c.challengeId === challenge.id && (leader === "all" || c.slot === leader) && (tickets === "any" || c.attempts.some((a) => a.tickets === tickets)) && (!folder || folder.rotations.includes(chainKey(c.id)))),
-    [chains, challenge.id, leader, tickets, folder]);
+  const chainsInView = useMemo(() => chains.filter((c) => c.challengeId === challenge.id && (leader === "all" || c.slot === leader) && (!folder || folder.rotations.includes(chainKey(c.id)))), [chains, challenge.id, leader, folder]);
+  const chainsHere = useMemo(() => chainsInView.filter((c) => (tickets === "any" || c.attempts.some((a) => a.tickets === tickets)) && (meantFor === "any" || isFor(chainKey(c.id), c.circuit, meantFor))), [chainsInView, tickets, meantFor, ownFolders]);
   const tableSources = useMemo(() => (table && exported ? chainSources(slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [table, exported, slot, challenge, templates, access, catalog, members, simulations]);
-  // On the battle each was made for, whatever circuit is picked for the rotations.
+  // Always on the battle each was made for.
   const chainJobs = useMemo((): ChainJob[] => {
     if (!exported || open || chainOpen || table) return [];
     const sources = new Map<number, ReturnType<typeof chainSources>>();
@@ -233,22 +243,26 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const listed = [...rows.map(({ entry, damage }) => ({ entry, chain: null, damage })), ...chainsHere.map((chain) => ({ entry: null, chain, damage: chainDamage(chain, chainAnswers.get(chain.id)) }))].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const most = Math.max(1, ...chainsHere.map((c) => chainWidest(c, chainOf(chainAnswers.get(c.id)))), ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
 
-  /** A folder for some circuits shows its damage in one of them. */
-  const inFolder = (c: number, f: OwnFolder | null = ownFolder) => !f?.firstCircuit || (c >= f.firstCircuit && c <= f.lastCircuit!);
   const allCircuits = Array.from({ length: circuitCount }, (_, i) => i + 1);
+  /** Those with rotations made for them. The picked one stays, also when another leader has none. */
+  const circuitsInView = useMemo(() => allCircuits.filter((c) => c === meantFor || inView.some((e) => isFor(e.id, circuitOf(e), c)) || chainsInView.some((x) => isFor(chainKey(x.id), x.circuit, c))), [circuitCount, meantFor, inView, chainsInView, ownFolders]);
   function openFolder(to: TreeFolder | null) {
-    const f = to?.own ?? null;
     setFolderKey(to?.key ?? ""); setFolderForm(null);
     const at = battleIn(to);
     // Another Gym Battle has other leaders.
-    if (at !== challenge.id) setLeader("all");
-    // Not an empty folder because of the leader looked at before.
-    else if (to && leader !== "all" && !byLeader.get(leader)?.some((e) => to.rotations.includes(e.id))) setLeader("all");
-    const first = allCircuits.find((c) => inFolder(c, f));
-    if (at === challenge.id) { if (!inFolder(circuit, f) && first) onSelectBattle(slot, first); return; }
-    // The circuit stays, if the folder has it.
-    const next = challenges.find((c) => c.id === at)!;
-    select(at, at === picked.challenge.id ? picked.slot : next.leaders[0]?.slotNumber ?? 1, inFolder(circuit, f) ? circuit : first ?? circuit);
+    if (at !== challenge.id) {
+      setLeader("all"); setMeantFor("any");
+      select(at, at === picked.challenge.id ? picked.slot : challenges.find((c) => c.id === at)!.leaders[0]?.slotNumber ?? 1, circuit);
+      return;
+    }
+    if (!to) return;
+    // Not an empty folder because of the leader or circuit looked at before.
+    const fits = (c: number | "any") => (id: string, own: number) => to.rotations.includes(id) && (c === "any" || isFor(id, own, c));
+    const any = (s: number | "all", c: number | "any") => (s === "all" ? [...byLeader.values()].flat() : byLeader.get(s) ?? []).some((e) => fits(c)(e.id, circuitOf(e)))
+      || chains.some((x) => x.challengeId === challenge.id && (s === "all" || x.slot === s) && fits(c)(chainKey(x.id), x.circuit));
+    const s = any(leader, "any") ? leader : "all";
+    setLeader(s);
+    if (!any(s, meantFor)) setMeantFor("any");
   }
   /** What a guest saves is put in their folder by the database. */
   const saved = async () => { await onChanged(); if (guestId !== null) await onFoldersChanged(); };
@@ -262,8 +276,10 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
           <option value="all">All leaders</option>
           {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName} · {l.weaknessType} weak</option>)}
         </select></label>}
-      <label className="field"><span>Circuit</span>
-        <select value={circuit} onChange={(e) => onSelectBattle(slot, Number(e.target.value))}>{allCircuits.filter((c) => c === circuit || inFolder(c)).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>
+      <label className="field"><span>Made for</span>
+        <select value={meantFor} onChange={(e) => setMeantFor(e.target.value === "any" ? "any" : Number(e.target.value))}>
+          <option value="any">Any circuit</option>{circuitsInView.map((c) => <option key={c} value={c}>C{c}</option>)}
+        </select></label>
       {<label className="field"><span>Tickets per run</span>
         <select value={tickets} onChange={(e) => setTickets(e.target.value === "any" ? "any" : Number(e.target.value) as TicketCount)}>
           <option value="any">Any</option>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}
@@ -327,15 +343,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   /** At most one per Gym Battle. */
   const unsavedNew = useMemo(() => challenges.flatMap((c) => { const draft = readDraft(c.id, null); return draft ? [{ battle: c, draft }] : []; }), [unsaved, challenges]);
   const without = leader === "all" ? [] : teamsForLeader(templates, challenge, leader).filter((t) => t.purpose === "attack" && t.slots.length === 3
-    && !(byLeader.get(leader) ?? []).some((e) => e.runs.some((r) => r.team?.id === t.id || teamHasPairs(t, r.pairIds)))
-    && teamFitsBattle(t, damageProfile(t, typeCatalog, catalog.byId), battleRuleKey(challenge, circuit, leader), leaderOf(leader)?.weaknessType ?? ""));
+    && !(byLeader.get(leader) ?? []).some((e) => e.runs.some((r) => r.team?.id === t.id || teamHasPairs(t, r.pairIds))));
+  /** A new rotation is made for the circuit picked in the list, if there is one. */
+  const newOn = meantFor === "any" ? circuit : meantFor;
   return (
     <div className="step-body rotations">
       {error && <p className="warning" role="alert">{error}</p>}
       {rotationWindow}
       {chainWindow}
       <div className="button-row">
-        <button className="primary-button" type="button" disabled={!exported} onClick={() => setOpen({ line: null, slot: leader === "all" ? slot : leader, teamId: null })}>New rotation</button>
+        <button className="primary-button" type="button" disabled={!exported} onClick={() => { const s = leader === "all" ? slot : leader; onSelectBattle(s, newOn); setOpen({ line: null, slot: s, teamId: null }); }}>New rotation</button>
         <button className="ghost-button" type="button" aria-pressed={table} disabled={!exported} onClick={() => setTable(!table)}>{table ? "Back to the list" : "Clear table"}</button>
       </div>
       {table ? <ClearTable sources={tableSources} cells={isPicked ? windowSetup.cells : NO_CELLS} plan={plan} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
@@ -374,7 +391,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         </div>
       ))}
       <div className="rotation-bar">
-        <p className="helper">Average damage per ticket at full investment, with the gym's builds and gear.</p>
+        <p className="helper">Average damage per ticket on the circuit each is made for, at full investment with the gym's builds and gear.</p>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
       </div>
       {isPicked && !open && !chainOpen && <ReportedRotations key={challenge.id} challenge={challenge} cells={windowSetup.cells} plan={plan} slot={leader} options={reportedOptions} sourcesOf={reportedSources} templates={templates} members={members} catalog={catalog} scores={scores} isAdmin={isAdmin}
@@ -395,33 +412,35 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
             </li>
           ) : (
             <li key={`${entry.slot}${entry.id}`} className={canDelete(entry) ? "deletable" : ""}>
-              <button type="button" className="rotation-row" onClick={() => setOpen({ line: entry.runs[0]!.key, slot: entry.slot })}>
-                <RotationRow unsaved={entry.runs.some((r) => unsaved.has(r.key))} entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} leader={leader === "all" ? `${leaderOf(entry.slot)?.leaderName} · ${leaderOf(entry.slot)?.weaknessType} weak` : ""}
+              <button type="button" className="rotation-row" onClick={() => { const line = entry.runs[0]!.key; onSelectBattle(entry.slot, readDraft(challenge.id, line)?.circuit ?? playedOn(entry)); setOpen({ line, slot: entry.slot }); }}>
+                <RotationRow unsaved={entry.runs.some((r) => unsaved.has(r.key))} entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} circuit={playedOn(entry)} leader={leader === "all" ? leaderOf(entry.slot) : undefined}
                   leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(entry.id)).map((f) => f.name)} />
               </button>
               {canDelete(entry) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${entry.name}`} onClick={() => void deleteEntry(entry)}>{deleting === entry.id ? "Deleting…" : "Delete"}</button>}
             </li>
           ))}
         </ol>
-      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader and number of tickets.` : ownFolder?.rotations.length ? `What was in ${folder.name} was deleted.` : `${folder.name} is empty.${canFile ? " Open a rotation to put it in." : ""}`}</p>
-        : <p className="empty-state">No rotations {leader === "all" ? "yet. Pick a leader to find some for its teams, or press New rotation." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
+      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader, circuit and number of tickets.` : ownFolder?.rotations.length ? `What was in ${folder.name} was deleted.` : `${folder.name} is empty.${canFile ? " Open a rotation to put it in." : ""}`}</p>
+        : <p className="empty-state">No rotations {meantFor !== "any" ? `made for C${meantFor}${leader === "all" ? "" : ` against ${leaderOf(leader)?.leaderName}`}${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.` : leader === "all" ? "yet. Pick a leader to find some for its teams, or press New rotation." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
       {leader === "all" ? rows.length > 0 && <p className="helper">Pick a leader to find rotations for teams that have none.</p>
         : without.length > 0 && exported && (
-          <FindMissing key={`${leader}-${circuit}`} teams={without} catalog={catalog} onSaved={onChanged} find={(team, how, onCancel) => findRotation({ team, how, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
+          <FindMissing key={`${challenge.id}-${leader}-${newOn}`} teamsOn={(c) => without.filter((t) => teamFitsBattle(t, damageProfile(t, typeCatalog, catalog.byId), battleRuleKey(challenge, c, leader), leaderOf(leader)?.weaknessType ?? ""))} first={newOn}
+            circuits={allCircuits.filter((c) => fieldIn(exported, leader, c))} catalog={catalog} onSaved={onChanged} find={(team, { circuit, ...how }, onCancel) => findRotation({ team, how, slot: leader, circuit, challenge, exported, access, catalog, onCancel })} />
         )}
       </>}
     </div>
   );
 }
 
-function RotationRow({ unsaved, entry, damage, result, most, leader, leaderType, catalog, folders }: {
-  entry: RotationEntry; damage: number | null | undefined; result: (run: RotationRunSource) => MaxResult | undefined; most: number; leader: string; leaderType: string; catalog: PairCatalog;
+function RotationRow({ unsaved, entry, damage, result, most, circuit, leader, leaderType, catalog, folders }: {
+  /** The one the damage is for. */ circuit: number; /** Named when all of them are listed. */ leader: GymChallengeLeader | undefined;
+  entry: RotationEntry; damage: number | null | undefined; result: (run: RotationRunSource) => MaxResult | undefined; most: number; leaderType: string; catalog: PairCatalog;
   /** The other folders of the gym it is in. */ folders: readonly string[]; /** Has changes that are only in this browser. */ unsaved: boolean;
 }) {
   const lone = isChain(entry) ? undefined : entry.runs.map(result).find(afterSetup), setup = isRun(lone) ? rankedRun(lone, entry.runs[0]!.tickets).setup : "none";
   return (
     <>
-      <span className="rotation-title"><strong>{entry.name}</strong>{unsaved && <span className="badge unsaved">Unsaved changes</span>}<GuestBadge name={entry.runs[0]!.guestName} />{leader && <small>{leader}</small>}<NeutralNote entry={entry} leaderType={leaderType} /><Verdict entry={entry} result={result} />{folders.map((f) => <span key={f} className="badge">{f}</span>)}</span>
+      <span className="rotation-title"><strong>{entry.name}</strong>{unsaved && <span className="badge unsaved">Unsaved changes</span>}<GuestBadge name={entry.runs[0]!.guestName} /><small>{leader && `${leader.leaderName} `}C{circuitOf(entry)}{leader && ` · ${leader.weaknessType} weak`}{circuit !== circuitOf(entry) && ` · damage on C${circuit}`}</small><NeutralNote entry={entry} leaderType={leaderType} /><Verdict entry={entry} result={result} />{folders.map((f) => <span key={f} className="badge">{f}</span>)}</span>
       <span className="rotation-total"><strong>{damage === undefined ? "…" : damage === null ? "?" : formatDamage(damage)}</strong><small>per ticket{{ none: "", counted: ", setup ticket counted", skipped: ", without setup" }[setup]}</small></span>
       {entry.runs.map((source) => {
         const run = result(source);
@@ -475,9 +494,11 @@ async function findRotation({ team, how, slot, circuit, challenge, exported, acc
 }
 
 /** Teams without a rotation, and a button that finds one for each. */
-function FindMissing({ teams, catalog, find, onSaved }: {
-  teams: TeamTemplate[]; catalog: PairCatalog; find: (team: TeamTemplate, how: FindOptions, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
+function FindMissing({ teamsOn, first, circuits, catalog, find, onSaved }: {
+  /** Those a circuit's rule lets play. */ teamsOn: (circuit: number) => TeamTemplate[]; /** The circuit it starts with. */ first: number; circuits: readonly number[];
+  catalog: PairCatalog; find: (team: TeamTemplate, how: FindOptions & { circuit: number }, onCancel: (cancel: () => void) => void) => Promise<void>; onSaved: () => Promise<void>;
 }) {
+  const [circuit, setCircuit] = useState(circuits.includes(first) ? first : circuits[0] ?? first), teams = teamsOn(circuit);
   const [actions, setActions] = useState(usualActions(1));
   const [tickets, setTickets] = useState<TicketCount>(1);
   const [weakened, setWeakened] = useState(false);
@@ -494,7 +515,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
     for (const [i, team] of list.entries()) {
       setRunning({ name: team.name, at: i + 1, of: list.length });
       try {
-        await find(team, { actions, tickets, weakened }, (c) => { cancel.current = c; if (turn.current !== mine) c(); });
+        await find(team, { circuit, actions, tickets, weakened }, (c) => { cancel.current = c; if (turn.current !== mine) c(); });
         if (turn.current === mine) await onSaved();
       } catch (e) { if (turn.current === mine) setProblems((p) => [...p, `${team.name}: ${message(e)}`]); }
       if (turn.current !== mine) return;
@@ -507,6 +528,7 @@ function FindMissing({ teams, catalog, find, onSaved }: {
       <h3 className="rot-heading">Teams without a rotation</h3>
       <p className="helper">Looks for a strong order, with grids and lucky skills, and saves it for the gym. Takes a few minutes per team. A team usually gets about 9 actions per ticket.</p>
       <div className="button-row">
+        <label className="field"><span>Circuit</span><select value={circuit} disabled={running !== null} onChange={(e) => setCircuit(Number(e.target.value))}>{circuits.map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>
         <label className="field"><span>Actions</span><input type="number" min={FINDER_ACTIONS.min} max={FINDER_ACTIONS.max} value={actions} disabled={running !== null} onChange={(e) => setActions(Number(e.target.value))} /></label>
         <label className="field"><span>Tickets</span><select value={tickets} disabled={running !== null} onChange={(e) => { const chosen = Number(e.target.value) as TicketCount; setTickets(chosen); setActions(usualActions(chosen)); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label className="field"><span>Enemies</span><select value={weakened ? "1" : "0"} disabled={running !== null} onChange={(e) => setWeakened(e.target.value === "1")}>
