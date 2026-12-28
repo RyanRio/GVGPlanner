@@ -13,6 +13,7 @@ import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation"
 import { damageOf, rankedRun, setupPays } from "../../src/lib/max-runs";
 import { pairsInRotations, rotationBuildsFor, sameSetup } from "../../src/lib/rotation-builds";
 import { clearVerdict, damagePerTicket, isNeutral, latestVersions, lineOf, onePerRotation, rotationsForLeader, runNeeds, runsToClear, teamHasPairs, usesTeam, type EnemyFigure } from "../../src/lib/rotation-list";
+import { circuitOf, isMeantFor, shownOn } from "../../src/lib/rotation-circuits";
 import { rotationRecord } from "../../src/lib/rotation-record";
 import { readRecipe, recipeOf } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
@@ -297,4 +298,21 @@ test("free cells don't tell builds apart", () => {
   assert.deepEqual(rotationBuildsFor(RED, list).map((b) => b.rotations), [["A"], ["B"]]);
   assert.deepEqual(rotationBuildsFor(RED, list, [{ cellId: 9, energyCost: 0 }]).map((b) => b.rotations), [["A", "B"]]);
   assert.deepEqual([...pairsInRotations(list)], [RED]);
+});
+
+test("a rotation is meant for the circuit it was saved on and those of its folders", () => {
+  const [entry] = rotationsForLeader(challenge, 1, [], [saved({ id: "x", circuit: 7 })]);
+  assert.equal(circuitOf(entry!), 7);
+  const folders = [{ firstCircuit: 4, lastCircuit: 6, rotations: [entry!.id] }, { firstCircuit: 9, lastCircuit: 9, rotations: ["other"] }, { firstCircuit: null, lastCircuit: null, rotations: [entry!.id] }];
+  assert.deepEqual([1, 3, 4, 5, 6, 7, 8, 9].filter((c) => isMeantFor(entry!.id, 7, c, folders)), [4, 5, 6, 7]);
+});
+
+test("damage is shown on the rotation's own circuit unless the filter or folder is for another", () => {
+  const all = { filter: "any" as const, folder: null, hasStats: () => true };
+  assert.equal(shownOn(7, all), 7);
+  assert.equal(shownOn(7, { ...all, filter: 5 }), 5);
+  assert.equal(shownOn(7, { ...all, folder: { firstCircuit: 4, lastCircuit: 6 } }), 4);
+  assert.equal(shownOn(5, { ...all, folder: { firstCircuit: 4, lastCircuit: 6 } }), 5);
+  assert.equal(shownOn(15, { ...all, hasStats: (c) => c <= 10 }), 10, "the nearest one with enemy stats");
+  assert.equal(shownOn(3, { ...all, hasStats: () => false }), 3);
 });

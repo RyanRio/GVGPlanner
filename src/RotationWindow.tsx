@@ -496,7 +496,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const canSave = !readOnly && !unfinished && live.problems.length === 0;
   /** Parts that the page and the phone's battle screen both have. */
   const pieces = work && kit && session && current && rotation ? (() => {
-    const settings = (
+    const madeFor = !chain && line && !work.asNew && saved && saved.circuit !== work.circuit ? saved.circuit : null;
+    const settings = (<>
       <div className="damage-controls">
         {whole?.settings(leave)}
         {!chain && <label className="field"><span>Circuit</span>
@@ -512,7 +513,9 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         {!repeated && (ownWeather || current.enemySetup?.weatherOff) && <label className="field"><span>Weather</span>
           <select title="Weather that is only there to end the boss's own doesn't count for damage. The hits have to wait until it is gone" value={current.enemySetup?.weatherOff ? "off" : "counts"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ weatherOff: e.target.value === "off" || undefined })(a) : a))}><option value="counts">Counts</option><option value="off">Wears off</option></select></label>}
       </div>
-    );
+      {madeFor !== null && <p className="helper">{changed ? `Made for C${madeFor}. Save makes it one for C${work.circuit}.` : `Made for C${madeFor}, only looked at on C${work.circuit}.`}{" "}
+        {!changed && !readOnly && canReplace && <button type="button" className="ghost-button" disabled={busy || !playable} onClick={() => put({ ...work, name: work.name.replace(` · C${madeFor}`, ` · C${work.circuit}`) })}>Make it one for C{work.circuit}</button>}</p>}
+    </>);
     const runTabs = entry && entry.runs.length > 1 && !chained && (
       <div className="tab-row" role="tablist" aria-label="Run">
         {entry.runs.map((r) => <button key={r.key} type="button" role="tab" aria-selected={r === source} className={`tab-button ${r === source ? "active" : ""}`} onClick={() => { if (r !== source) leave(() => onLine(r.key)); }}>{r.label}</button>)}
