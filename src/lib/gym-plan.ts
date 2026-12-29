@@ -104,9 +104,8 @@ async function fill({ battles, attacks, players }: GymPlanInput, oracle: Oracle,
       const strongest = strongestFor(attacks.get(b.slot) ?? [], leftFor(b, true));
       return strongest.length ? [{ battle: b, from: strongest }] : [];
     }));
-    const everyone = strongestFor(list, byId);
     let found = await cheapest(battle, list, left(true), settling);
-    if (!found && everyone.length && (await oracle.ways(battle, everyone)).length) found = await cheapest(battle, list, left(false), settling);
+    if (!found) found = await cheapest(battle, list, left(false), settling);
     if (found) {
       out.push({ ...battle, ...found });
       for (const { attack, player } of found.picks) { spent.set(player, (spent.get(player) ?? 0) + list[attack]!.tickets); made.set(player, (made.get(player) ?? 0) + 1); }
@@ -138,8 +137,6 @@ async function cheapest(battle: PlanBattle, attacks: readonly PlanAttack[], left
   const all = strongest(() => true);
   if (!all.length) return null;
   const ways = await oracle.ways(battle, all);
-  // Not even the strongest, each as often as it helps: then nobody.
-  if (!ways.length) return null;
   let found = clears([await settled(ways)]);
   // Dear players are also left out altogether, since a way without them may be worth more tickets.
   const without = strongest((id) => !price.has(id));
