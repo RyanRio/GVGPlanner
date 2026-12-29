@@ -57,8 +57,9 @@ What guests see: [ACCESS.md](ACCESS.md).
 
 ## Working from a cloud session
 
-A cloud copy has no `.env` files, no local Supabase and none of the members' rosters. What works there:
+A cloud copy has no `.env` files, no running local Supabase and none of the members' rosters. What works there:
 
 - The build, `npm test`, and the parts of the command line tool that need no sign-in ([AGENT-CLI.md](AGENT-CLI.md), *Without a sign-in*).
 - `git submodule update --init vendor/battleplanner`. The full datamine submodule isn't needed for the build; a test that reads it is skipped or fails without it.
+- A throwaway local database: `scripts/rehearsal/local-supabase.sh` ([REHEARSAL.md](REHEARSAL.md)).
 - Reading the hosted database through the Supabase connector. Anything that writes there needs the admin's OK.

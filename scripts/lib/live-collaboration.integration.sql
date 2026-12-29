@@ -8,7 +8,7 @@ declare
   v_comment uuid;
 begin
   select id into strict v_challenge from public.gym_challenges where gym_id = public.current_gym_id() order by created_at limit 1;
-  select gm.profile_id into strict v_member from public.gym_members gm where gm.gym_id = public.current_gym_id() and gm.role <> 'admin' limit 1;
+  select gm.profile_id into strict v_member from public.gym_members gm join public.profiles p on p.id = gm.profile_id where gm.gym_id = public.current_gym_id() and p.app_role = 'member' limit 1;
   select gm.profile_id into strict v_admin from public.gym_members gm where gm.gym_id = public.current_gym_id() and gm.role = 'admin' limit 1;
 
   -- Member posts as themselves.

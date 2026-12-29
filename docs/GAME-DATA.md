@@ -54,7 +54,16 @@ npm.cmd run import:gvg-local -- --apply --into auto   # attach to the draft of t
 
 Use `datamine:sync` and not a full checkout: the datamine has file names with colons and pipes, which Windows can't write. SQL tests: `scripts/lib/gvg-datamine.integration.sql`, `scripts/lib/gvg-datamine-adopt.integration.sql`.
 
-Then make it the current Gym Battle in Challenge Admin, and write a new challenge file for BattlePlanner: `npm.cmd run agent -- challenge-export --remote`.
+By default `--apply` writes to the database in `.env.seed.local`, which is the local one. For the hosted project set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in that terminal first; the last line names the address it wrote to.
+
+Then:
+
+1. In Challenge Admin, check the start time, and take out of the notes what the draft assumed. Attaching the datamine leaves the notes as they were.
+2. Compare its HP and rules with what the draft assumed. Attacks planned or rotations calculated before may need another look.
+3. Make it the current Gym Battle.
+4. Write a new challenge file for BattlePlanner: `npm.cmd run agent -- challenge-export --remote`.
+
+To try all of this beforehand: [REHEARSAL.md](REHEARSAL.md).
 
 **Challenge Admin** edits names, weaknesses, boss types, effects, rules and notes by hand, and decides whether guests see the plan ([ACCESS.md](ACCESS.md)).
 

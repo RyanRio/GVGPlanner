@@ -67,7 +67,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
     report(21, 3, 2, "ann", { tickets: 2, cleared: false, hp: { center: 700_000, left: 0, right: 0 }, attempt_id: "extra", event_day: 2, notes: "Missed one crit" });
   }
   const context = {
-    actor: { memberId: member, officer: Boolean(who.officer), planPrivate: !member },
+    actor: { memberId: who.guest ? "guest-gus" : member, officer: Boolean(who.officer), planPrivate: !member },
     challenge: { id: "70000000-0000-4000-8000-000000000001", name: "Pasio Gym Battle No. 6", circuitCount: 17, modifiers: [], notes: "", teamNames: TEAMS.map((t) => t[0]), pairLabels: known,
       leaders: LEADERS.map(([name, weakness], i) => ({ slot: i + 1, name, weakness })), roundStats: HP.map((hp, i) => ({ roundNumber: i + 1, points: POINTS[i], middleHp: hp, sideHp: hp / 2 })) },
     members: MEMBERS.map(({ id, name, active }) => ({ id, name, active })), links: MEMBERS.filter((m) => m.id !== "hana").map((m) => ({ userId: m.userId, memberId: m.id })),
@@ -104,7 +104,11 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
   };
   const handler = createHandler({ guildId: GUILD, allowAllChannels: true, channelIds: [] }, backend, undefined, { battle });
 
-  let form = null;
+  return { context, handler, catalog, ...createHands(handler, who) };
+}
+/** What someone does in Discord, through a handler. `who` = { user, name }. */
+export function createHands(handler, who, { guild = GUILD, channel = CHANNEL } = {}) {
+  let form = null, count = 0;
   /** One interaction through the handler; answers everything it sent, the message as it ends up last. `form` is the open modal. */
   async function send(over) {
     const sent = [];
@@ -112,7 +116,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
     const no = () => false;
     form = null;
     const i = {
-      id: String(999_000_000_000_000_000n + BigInt(sent.length)), guildId: GUILD, channelId: CHANNEL, user: { id: who.user, username: who.name }, member: { roles: [], displayName: who.name }, memberPermissions: { bitfield: 0n }, client: { user: { id: "1" } },
+      id: String(999_000_000_000_000_000n + BigInt(Date.now()) * 10n + BigInt(count++ % 10)), guildId: guild, channelId: channel, user: { id: who.user, username: who.name }, member: { roles: [], displayName: who.name }, memberPermissions: { bitfield: 0n }, client: { user: { id: "1" } },
       isChatInputCommand: no, isAutocomplete: no, isButton: no, isStringSelectMenu: no, isModalSubmit: no, isUserSelectMenu: no, isMessageContextMenuCommand: no,
       async deferReply() { this.deferred = true; }, async deferUpdate() { this.deferred = true; }, async showModal(m) { form = m.toJSON(); }, async respond(p) { sent.push(p); }, editReply: answer, reply: answer, update: answer, followUp: answer, ...over,
     };
@@ -121,7 +125,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
   }
   const inputsOf = (f) => (f?.components ?? []).flatMap((r) => r.components ?? [r.component]).filter(Boolean);
   return {
-    context, handler, send, catalog,
+    send,
     /** command("gvg next", { day: 2 }) */
     command: (name, options = {}) => { const [commandName, sub] = name.split(" "), given = Object.entries(options).map(([n, v]) => (v?.url ? { name: n, attachment: v } : { name: n, value: v }));
       return send({ commandName, isChatInputCommand: () => true, options: { getSubcommand: () => sub, data: sub ? [{ options: given }] : given } }); },

@@ -51,6 +51,8 @@
     "test:ideal-damage": "tsx --test shared/ideal-damage.test.mjs scripts/lib/ideal-check.test.ts",
     "test:challenge-export": "node --test shared/challenge-export.test.mjs",
     "agent": "tsx scripts/gvg-agent.ts",
+    "rehearsal:gym": "node scripts/rehearsal/seed-gym.mjs",
+    "rehearsal:guests": "node scripts/rehearsal/guests-see.mjs",
     "test:gauntlet": "tsx --test scripts/lib/gauntlet.test.ts scripts/lib/gauntlet-sheet.test.ts",
     "gauntlet:sync": "tsx scripts/sync-gauntlet-sheet.ts",
     "test:agent": "tsx --test scripts/lib/agent-ops.test.ts scripts/lib/challenge-draft.test.ts scripts/lib/rotation-save.test.ts scripts/lib/agent-read.test.ts",

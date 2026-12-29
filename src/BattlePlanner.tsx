@@ -65,6 +65,7 @@ import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-realit
 import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
+import { sameWorkspace } from "./lib/battle-plan-mapping";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
 import { GymPlanPanel } from "./GymPlanPanel";
 import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
@@ -265,6 +266,8 @@ export default function BattlePlanner({
   }
   const editEpoch = useRef(0);
   const interaction = useRef(false);
+  const shown = useRef({ plan: saved, reports });
+  shown.current = { plan: saved, reports };
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
   useEffect(() => {
     onDirtyChange?.(dirty || Boolean(report));
@@ -334,6 +337,8 @@ export default function BattlePlanner({
       (interaction.current || startedAtEpoch !== editEpoch.current)
     )
       return;
+    // Nothing new: what was worked out from the plan stays valid, such as an open preview or a plan by tickets.
+    if (onlyIfUnchanged && sameWorkspace(shown.current, workspace)) return setRemoteNotice("");
     setPlan(workspace.plan);
     setSaved(workspace.plan);
     setReports(workspace.reports);

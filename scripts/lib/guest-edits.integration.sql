@@ -175,7 +175,7 @@ begin
   perform pg_temp.sign_in(v_shared);
   set local role authenticated;
   v_seen := public.read_guest_snapshot();
-  if v_seen::text ~ 'ZqSECRET|Ann|Zq Member|Bob' then raise exception 'A name or note leaked into the snapshot'; end if;
+  if v_seen::text ~ 'ZqSECRET|\mAnn\M|Zq Member|\mBob\M' then raise exception 'A name or note leaked into the snapshot'; end if;
   v_seen := public.read_guest_rotations(v_challenge);
   if v_seen::text ~ 'ZqSECRET|Zq |Ann''s|"Ann' then raise exception 'A name or note leaked'; end if;
   if not v_seen @> jsonb_build_array(jsonb_build_object('id', v_gym_sim)) or not v_seen @> jsonb_build_array(jsonb_build_object('id', v_shared_sim, 'name', 'Zs chain')) then raise exception 'Guests should see the gym''s rotations'; end if;

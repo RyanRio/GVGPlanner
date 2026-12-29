@@ -59,7 +59,7 @@ export function parseGvgDatamine(text, source) {
   const tickets = [...text.matchAll(/🎟️ Ticket x(\d+) \| ⏱️ (\d+):(\d+) min \| 🔄 Sync Buff \+(\d+)/g)]
     .map((m) => ({ tickets: Number(m[1]), seconds: Number(m[2]) * 60 + Number(m[3]), syncBuff: Number(m[4]) }));
   requireValue(schedule.length === 4 && tickets.length === 3, 'Missing schedule or ticket effects');
-  const restricted = tiers.filter((t) => t.leaders.some((l) => l.rules.some((r) => r.text.includes('zero damage when not super effective'))));
+  const restricted = tiers.filter((t) => t.leaders.some((l) => l.rules.some((r) => /zero damage when not super effective|supereffective only/.test(r.text))));
   const notes = 'Datamined rules vary by leader and extra battle. '
     + (restricted.length ? `Super-effective-only restrictions first appear at ${restricted[0].label}. ` : '')
     + 'See imported datamine for full rules.';

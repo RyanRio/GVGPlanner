@@ -97,3 +97,6 @@ export interface RawBattleWorkspace {
     uncertain?: boolean;
   }[];
 }
+
+/** Whether a reload brought nothing new. */
+export const sameWorkspace = (a: { plan: BattlePlan; reports: BattleReport[] }, b: { plan: BattlePlan; reports: BattleReport[] }) => JSON.stringify([a.plan, a.reports]) === JSON.stringify([b.plan, b.reports]);

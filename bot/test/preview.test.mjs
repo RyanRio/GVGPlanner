@@ -33,6 +33,7 @@ test("/help names only what this person can use", () => quiet(async () => {
   assert.doesNotMatch(textOf(ann), /Officers/);
   assert.match(textOf(officer), /Officers/);
   for (const m of [guest, stranger]) { assert.equal(m.components.length, 0); assert.doesNotMatch(textOf(m), /gvg plan|gvg next/); }
+  assert.match(textOf(guest), /You are \*\*Gus\*\*, a guest/);
   assert.match(textOf(stranger), /Ask an officer to link you/);
 }));
 
