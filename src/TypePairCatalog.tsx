@@ -178,7 +178,7 @@ export function TypePairCatalog({
                         setExtras(extraRolesOf(entry));
                       }}>Edit</button>
                       <button className="ghost-button" type="button" disabled={busy}
-                        onClick={() => void run(() => onDelete(entry), `Removed from ${section}. Challenges updated.`)}>Remove</button>
+                        onClick={() => window.confirm(`Remove this pair from ${section}? Every challenge that uses the list changes too.`) && void run(() => onDelete(entry), `Removed from ${section}. Challenges updated.`)}>Remove</button>
                     </div>
                   </td>
                 </tr>

@@ -48,8 +48,8 @@
   .phone-board-nav { position: sticky; top: 0; z-index: 4; display: flex; gap: 8px; margin: -14px -14px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; background: var(--surface); }
   .phone-board-nav select { min-width: 0; min-height: 42px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
   .phone-board-nav > select { flex: 1 1 0; }
-  .phone-stepper { display: flex; flex: 1.5 1 0; min-width: 0; }
-  .phone-stepper > select { flex: 1; border-inline: 0; border-radius: 0; text-align: center; text-align-last: center; }
+  .phone-stepper { display: flex; flex: 2 1 0; min-width: 0; }
+  .phone-board-nav .phone-stepper > select { flex: 1; padding: 0 2px; border-inline: 0; border-radius: 0; text-align: center; text-align-last: center; }
   .phone-stepper > button { flex: none; width: 44px; min-height: 42px; padding: 0; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
   .phone-stepper > button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
   .phone-stepper > button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }

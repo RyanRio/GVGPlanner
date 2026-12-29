@@ -2,7 +2,7 @@ import { validateChallengeForm } from "./lib/challenge-form";
 import { PhoneNav, type PhoneNavPage } from "./PhoneNav";
 import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
-import { mayOpen, PAGE_NAMES, pageFromUrl, pageUrl, type AppView } from "./lib/page-link";
+import { mayOpen, PAGE_NAMES, pageFromUrl, pageShown, pageUrl, type AppView } from "./lib/page-link";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { updateSettings, useSettings } from "./lib/settings";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
@@ -165,7 +165,9 @@ function App() {
   const [currentChallenge, setCurrentChallengeState] = useState<GymChallenge | null>(null);
   const [challengeList, setChallengeList] = useState<GymChallenge[]>([]);
   const [requestedView, setRequestedView] = useState<AppView>(() => pageFromUrl());
-  const activeView: AppView = !profile || mayOpen(requestedView, profile.appRole) ? requestedView : "battle-plan";
+  /** The database gives a guest nothing of a private plan, so its pages aren't offered either. */
+  const planPrivate = Boolean(profile && (profile.appRole === "guest" || profile.guestId !== null) && currentChallenge && !currentChallenge.guestsSeePlan);
+  const activeView: AppView = profile ? pageShown(requestedView, profile.appRole, planPrivate) : requestedView;
   /** Opens a page at its top, as a step the browser's Back button undoes. */
   const setActiveView = useCallback((view: AppView) => {
     if (pageFromUrl() !== view) { window.history.pushState(null, "", pageUrl(view)); window.scrollTo(0, 0); }
@@ -649,7 +651,7 @@ function App() {
   const tab = (view: AppView) => (
     <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} aria-current={activeView === view ? "page" : undefined} onClick={() => setActiveView(view)}>{PAGE_NAMES[view]}</button>
   );
-  const phonePages: PhoneNavPage[] = [...battleViews, "records" as const, ...adminViews].filter((view) => mayOpen(view, profile.appRole)).map((view) => ({ view, label: PAGE_NAMES[view], short: phoneNames[view] }));
+  const phonePages: PhoneNavPage[] = [...battleViews, "records" as const, ...adminViews].filter((view) => mayOpen(view, profile.appRole, planPrivate)).map((view) => ({ view, label: PAGE_NAMES[view], short: phoneNames[view] }));
 
   return (
     <div className="shell">
@@ -673,7 +675,7 @@ function App() {
               <button type="button" className="ghost-button" disabled={planningDirty} onClick={() => updateSettings({ viewAsGuest: false })}>Back to admin view</button></p>
           )}
           <nav className="tab-row planning-navigation" aria-label="Pages">
-            {battleViews.map(tab)}
+            {battleViews.filter((view) => mayOpen(view, profile.appRole, planPrivate)).map(tab)}
             {!isGuest && tab("records")}
             {!isAdmin && <>{tab("roster")}{tab("gauntlet")}</>}
           </nav>

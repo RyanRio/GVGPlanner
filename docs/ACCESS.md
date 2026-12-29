@@ -25,7 +25,7 @@ The database enforces all of this with row level security and functions; the web
 
 ## Private plans
 
-A Gym Battle's plan is private to the gym until an admin presses **Show to guests** in Challenge Admin › Challenge library (`gym_challenges.guests_see_plan`). New Gym Battles start private. Until then no guest gets:
+A Gym Battle's plan is private to the gym until an admin presses **Show to guests** in Challenge Admin › Challenge library (`gym_challenges.guests_see_plan`). New Gym Battles start private. Until then guests start on Builds & Damage, and the plan's pages (Battle Plan, Players & Tickets, Battle Progress, Outlook, Damage Log) aren't shown to them. No guest gets:
 
 - its plan, reports, scores or discussion;
 - a rotation that the plan or a report uses;

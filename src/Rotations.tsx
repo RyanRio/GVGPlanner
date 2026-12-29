@@ -478,7 +478,6 @@ function RotationRow({ unsaved, entry, damage, result, most, circuit, madeFor, l
                 {notes?.needs.map((n) => <small key={n}>{n}</small>)}
                 {notes?.luck && <small>{notes.luck}</small>}
                 {isEdited(source) && <small>{editedText(source.saved)}</small>}
-                {isRun(run) && run.found && <small>Not tried in game yet</small>}
                 {notes !== null && notes.skipped > 0 && <small className="rot-bad">{count(notes.skipped, "step")} not possible here</small>}
               </span>
             )}

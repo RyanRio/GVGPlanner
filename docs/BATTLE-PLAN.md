@@ -7,9 +7,10 @@ Admins edit. Members read, discuss, and report through the bot.
 ## Editing
 
 - Drag, or use Earlier / Later, to reorder attempts that aren't reported. Copy a battle into another one, save it as a preset for a leader and rule, or fill it into later circuits. Bulk changes show a preview, keep battles that were edited by hand unless told otherwise, and always skip battles with reports.
-- Changes stay a draft until **Save plan**; **Undo** goes back one step. A save on top of somebody else's newer version is refused (HTTP 409) and keeps the draft.
+- The board opens at the first circuit a leader still has to clear. Picking a battle, on the board or in a list, brings its details into view; **Back to where you were** returns to the list.
+- Changes stay a draft until **Save plan** in the bar at the bottom of the window, which also shows messages and errors on every page; **Undo** goes back one step. A save on top of somebody else's newer version is refused (HTTP 409) and keeps the draft.
 - An owned pair is never required: rosters may be out of date, so it is only a warning. The same goes for tickets, because a truthful record that is over budget has to be possible.
-- The Gym Battle picked at the top is only the one you look at. `?plan=<challenge id>` links to one. Making it the current one is done in Challenge Admin.
+- The Gym Battle picked at the top is only the one you look at. `?plan=<challenge id>` links to one, and `?page=` to a page (`src/lib/page-link.ts`), so reload and the Back button keep the page. Making it the current one is done in Challenge Admin.
 
 **How an attempt is played** (`play`, `src/lib/attempt-play.ts`) is a saved rotation, moves made for this battle only, or a description of what it leaves on the enemies. The board plays the attempts of a battle in order and says whether it falls; see *Several attacks in a row* in [ROTATIONS.md](ROTATIONS.md).
 

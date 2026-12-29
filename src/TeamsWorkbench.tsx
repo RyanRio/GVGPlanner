@@ -39,6 +39,7 @@ import { damageLabels } from "./lib/important-pairs";
 import { PlayerTeams } from "./PlayerTeams";
 import { newTeam, TeamEditor } from "./TeamEditor";
 import { shortLabel } from "./lib/pair-label";
+import { MoreMenu } from "./MoreMenu";
 import { TeamPreview } from "./TeamPreview";
 import { rotationsForLeader, usesTeam } from "./lib/rotation-list";
 import { damageOf, maxKey, maxJobs, rankedRun, useMaxRuns } from "./lib/max-runs";
@@ -594,9 +595,11 @@ function TeamCard({
         {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onDamageCheck}>Damage check</button>}
         {team.slots.length === 3 && <button className="ghost-button" type="button" onClick={onSimulate}>New rotation</button>}
         {canChange && <button className="ghost-button" type="button" onClick={onEdit}>Edit</button>}
-        {canCopy && <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>}
-        {isAdmin && <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Damage</button>}
-        {canChange && <button className="ghost-button danger" type="button" onClick={onDelete}>Delete</button>}
+        {(canCopy || canChange || isAdmin) && <MoreMenu label={`More for ${team.name}`}>
+          {canCopy && <button className="ghost-button" type="button" onClick={onDuplicate}>Duplicate</button>}
+          {isAdmin && <button className="ghost-button" type="button" onClick={() => setEditingDamage(!editingDamage)}>Set expected damage</button>}
+          {canChange && <button className="ghost-button danger" type="button" onClick={onDelete}>Delete</button>}
+        </MoreMenu>}
       </div>
     </article>
   );

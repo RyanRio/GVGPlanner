@@ -22,11 +22,18 @@ export function pageFromUrl(search = window.location.search): AppView {
   return (Object.keys(slugs) as AppView[]).find((v) => slug !== null && slugs[v] === slug) ?? "battle-plan";
 }
 
-/** Pages an account can't open: a link to one shows the Battle Plan instead. */
-export function mayOpen(view: AppView, role: "admin" | "member" | "guest"): boolean {
+const PLAN_PAGES: readonly AppView[] = ["battle-plan", "player-tickets", "battle-progress", "outlook", "damage-log"];
+
+/** Whether an account has a page. `planPrivate`: a guest, while the gym keeps its plan to itself. */
+export function mayOpen(view: AppView, role: "admin" | "member" | "guest", planPrivate = false): boolean {
+  if (planPrivate && PLAN_PAGES.includes(view)) return false;
   if (view === "challenge-admin" || view === "type-catalog") return role === "admin";
   return view !== "records" || role !== "guest";
 }
+
+/** The page shown for one that was asked for: itself, or the first one the account does have. */
+export const pageShown = (view: AppView, role: "admin" | "member" | "guest", planPrivate = false): AppView =>
+  mayOpen(view, role, planPrivate) ? view : planPrivate ? "tools" : "battle-plan";
 
 /** The address of a page. What belongs to one open tool, rotation or attack chain is left behind. */
 export function pageUrl(view: AppView, href = window.location.href): string {
