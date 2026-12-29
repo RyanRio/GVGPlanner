@@ -67,7 +67,7 @@ import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
 import { conflictKey, mergePlans, PARTS, samePlan, stillDiffers, takeTheirs, type PlanConflict } from "./lib/plan-merge";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
-import { GymPlanPanel } from "./GymPlanPanel";
+import { GymPlanPanel, useGymPlanWork } from "./GymPlanPanel";
 import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
@@ -540,6 +540,7 @@ export default function BattlePlanner({
   const realityOf = (leaderSlot: number, c: number, attempts: readonly BattleAttempt[]): ChainReality => ({
     known: checker ? knownDamage(checker.project(leaderSlot, c, [...attempts]).runs) : {}, reported: reportedRuns(attempts, orderedCellReports(plan, reports, leaderSlot, c)),
   });
+  const gymPlanWork = useGymPlanWork(challenge.id);
   const boardJobs = useMemo((): ChainJob[] => (sources && view === "battle-plan" ? plan.cells.flatMap(({ leaderSlot, circuit: c, attempts }) => (worthPlaying(attempts) && sources.has(leaderSlot) && fieldIn(exported!, leaderSlot, c)
     && !cellReports(reports, leaderSlot, c).some((r) => r.cleared && r.status === "completed")
     ? [{ key: `${leaderSlot}:${c}`, attempts, sources: sources.get(leaderSlot)!, slot: leaderSlot, circuit: c, players: true, brief: true, reality: realityOf(leaderSlot, c, attempts) }] : [])) : []), [sources, exported, plan.cells, reports, view, checker]);
@@ -1183,6 +1184,7 @@ export default function BattlePlanner({
           </p>}
           {suggestionInput && leftoverInput && (
             <GymPlanPanel
+              work={gymPlanWork}
               sources={sources}
               plan={plan}
               reports={reports}

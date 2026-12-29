@@ -33,3 +33,14 @@ npm.cmd run dev
 6. `npm.cmd run rehearsal:guests` goes through every table, every function and the live channel as somebody without an account, one that nobody linked, the shared guest, a linked guest and a player. It fails when an outsider or guest gets anything of the private plan, or anybody can change what only admins may.
 
 The SQL tests also need a gym with members and a current battle, so this database suits them: `npm.cmd run test:sql`.
+
+## Only the ticket planner
+
+*Plan battles by tickets* also runs without a database or a browser, for the same invented players. It needs the battle data (`npm.cmd run battle:data`), a challenge draft and saved rotations:
+
+```powershell
+npm.cmd run rehearsal:plan -- --challenge <draft.json> --rotations <rows.json> --through 6 --out exports/before.json
+npm.cmd run rehearsal:plan -- --challenge <draft.json> --rotations <rows.json> --through 6 --same-as exports/before.json
+```
+
+It prints the plan and what the time went on. After a change that should only make it faster, `--same-as` says whether every battle still has the same attacks, players and chance. Compare at least one plan in which the tickets run out, since that is where it starts over.
