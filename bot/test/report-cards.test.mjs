@@ -143,3 +143,14 @@ test("cards: pings stay in the message, and a long plan is split within Discord'
   const ping = pingMessage(`⏰ <@${PAB}> your jobs:\n**No. 6 plan**\nBrock`);
   assert.deepEqual([ping.content, ping.embeds[0].toJSON().title, ping.embeds[0].toJSON().description], [`⏰ <@${PAB}> your jobs:`, "No. 6 plan", "Brock"]);
 });
+
+test("a run that can't be right is questioned before it is saved: too many tickets, a cleared battle, a circuit that isn't open", async () => {
+  const { ctx, command } = chain();
+  assert.doesNotMatch(said(await command("run", { leader: "1", tickets: 3, hp: "10/0/0" })), /The event gives|already reported as cleared|opens after/);
+  assert.match(said(await command("run", { leader: "1", circuit: 1, tickets: 1, cleared: true })), /Falkner C1 is already reported as cleared/);
+  assert.match(said(await command("run", { leader: "2", circuit: 5, tickets: 1, cleared: true })), /C5 opens after C4, but C2 still has leaders standing/);
+  ctx.workspace.reports.push({ ...ctx.workspace.reports[0], id: "many", attempt_id: "many", member_slug: "pab", cleared: false, circuit: 1, tickets: 28 });
+  assert.match(said(await command("run", { leader: "1", tickets: 3, hp: "10/0/0" })), /This makes 31 tickets for Pab\. The event gives 30/);
+  ctx.workspace.reports.at(-1).tickets = 31;
+  assert.match(said(await command("tickets")), /31 tickets reported, 30 received/);
+});

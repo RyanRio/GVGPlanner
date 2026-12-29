@@ -2123,3 +2123,5 @@ button.bs-pair > small { max-width: 100%; overflow: hidden; text-overflow: ellip
 
 /* The battle's own parameter is a long name. */
 @media (min-width: 721px) { .damage-controls .parameter-field { grid-column: span 2; } }
+/* What two admins changed at the same time. */
+.plan-conflicts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; }

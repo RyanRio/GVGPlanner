@@ -161,7 +161,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const budget = ticketBudget(workspace, memberId, day, schedule);
     const planned = pendingAttempts(workspace, memberId).reduce((sum, { attempt }) => sum + attempt.tickets, 0);
     const lines = [`**${playerName(context, memberId)} · day ${day}**`,
-      `🎟️ **${budget.available} of ${budget.received} tickets left** · ${planned ? `${planned} planned for open jobs` : "none planned"}`];
+      `🎟️ **${budget.available < 0 ? `${budget.spent} tickets reported, ${budget.received} received` : `${budget.available} of ${budget.received} tickets left`}** · ${planned ? `${planned} planned for open jobs` : "none planned"}`];
     if (budget.available - budget.scheduled < 0) lines.push(`⚠ The jobs up to day ${day} need ${budget.scheduled - budget.available} more tickets than that.`);
     if (budget.total > EVENT_TICKETS) lines.push(`⚠ The plan uses ${budget.total} tickets for the whole event, more than the 30 there are.`);
     return lines.join("\n");

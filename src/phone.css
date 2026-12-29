@@ -91,6 +91,8 @@
   .rotation-panel > .panel-header .field { flex: 1; }
   .phone-save { position: fixed; z-index: 19; inset: auto 0 calc(58px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line-strong); background: var(--warn-soft); font-size: 0.9rem; }
   .phone-save > span { flex: 1; min-width: 0; }
+  .phone-save:has(> .plan-conflicts) { flex-wrap: wrap; }
+  .phone-save > .plan-conflicts { flex: 1 0 100%; margin: 0; }
   .phone-save.error { background: var(--danger-soft); }
   .battle-workspace:has(> .phone-save) { padding-bottom: 60px; }
 

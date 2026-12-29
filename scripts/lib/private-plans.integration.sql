@@ -39,6 +39,7 @@ begin
   select profile_id into strict v_admin from public.gym_members where gym_id = v_gym and role = 'admin' limit 1;
   select array_agg(id) into v_pairs from (select id from public.sync_pairs order by id limit 3) p;
   insert into public.gym_roster_members (gym_id, member_slug, display_name) values (v_gym, 'zq-member', 'Zq Member');
+  delete from public.gym_discord_report_events where guild_id in (select guild_id from public.gym_discord_integrations where gym_id = v_gym);
   delete from public.gym_discord_integrations where gym_id = v_gym;
   insert into public.gym_discord_integrations (guild_id, gym_id, reporting_profile_id, channel_ids, officer_user_ids, enabled)
     values (c_guild, v_gym, v_admin, array[c_channel], array[c_officer], true);
@@ -56,7 +57,8 @@ begin
   end loop;
 
   -- A new Gym Battle, two days before it starts. New ones are private.
-  update public.gym_challenges set is_current = false where gym_id = v_gym;
+  -- Another one that runs in this database would keep what is saved now private too.
+  update public.gym_challenges set is_current = false, guests_see_plan = true where gym_id = v_gym;
   insert into public.gym_challenges (gym_id, name, is_current) values (v_gym, 'Zq Battle', true) returning id into v_challenge;
   insert into public.gym_battle_plans (challenge_id, start_at, presets, strategy) values (v_challenge, now() + interval '2 days', '[]', '{"allocations":[],"dayOneMemberIds":["zq-member"],"notes":"","opening":[]}');
   perform pg_temp.expect((select not guests_see_plan from public.gym_challenges where id = v_challenge), 'a new Gym Battle is private');

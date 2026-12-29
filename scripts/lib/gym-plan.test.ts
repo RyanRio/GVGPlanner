@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, newAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
 import { gymPlan, type Oracle, type PlanAttack, type PlanBattle, type PlanPick, type PlanPlayer } from "../../src/lib/gym-plan";
-import { toFill, withGymPlan } from "../../src/lib/gym-plan-runs";
+import { hardest, stillFits, toFill, withGymPlan } from "../../src/lib/gym-plan-runs";
 
 /** `power` per ticket; attacks of 1 and 2 tickets, for everyone in `players`. */
 function gym(power: Record<string, number>, { tickets = 30, attacks = 100, sizes = [1, 2] }: { tickets?: number | Record<string, number>; attacks?: number; sizes?: number[] } = {}) {
@@ -116,4 +116,20 @@ test("a battle with reports goes on from them, and the attacks that were made st
   assert.deepEqual(after.map((a) => a.tickets), [1, 2]);
   assert.equal(after[0]!.id, "2a");
   assert.deepEqual(next.cells.filter((c) => c.circuit !== 2), plan.cells.filter((c) => c.circuit !== 2));
+});
+
+test("battles that were edited or reported while the plan was worked out are left out of it", () => {
+  const cell = (circuit: number, id: string) => ({ leaderSlot: 1, circuit, overridden: false, notes: "", attempts: [{ ...newAttempt(), id }] }), plan: BattlePlan = { ...emptyBattlePlan(), cells: [cell(1, "a"), cell(2, "b"), cell(3, "c")] };
+  const result = { plan: { battles: [1, 2, 3].map((circuit) => ({ slot: 1, circuit, picks: [], tickets: 1, chance: 1 })) }, attacked: new Set() } as never;
+  const now = { plan: { ...plan, version: 5, cells: [cell(1, "a"), cell(2, "other"), cell(3, "c")] }, reports: [{ id: "r", attemptId: "a", leaderSlot: 1, circuit: 1, status: "completed" }] as unknown as BattleReport[] };
+  now.plan.cells[2] = plan.cells[2]!;
+  const fits = stillFits(result, { plan, reports: [] }, now);
+  assert.deepEqual([fits.changed.map((b) => b.circuit), fits.result.plan.battles.map((b) => b.circuit), [...fits.result.attacked]], [[1, 2], [3], ["a"]]);
+});
+
+test("players are compared on the last circuit with known HP, not on the easy one that is planned", () => {
+  const battle = (circuit: number, hp: number | null, slot = 1) => ({ circuit, slot, units: [{ position: "center", hp }] }), exported = { battles: [battle(1, 5), battle(8, 900), battle(9, null), battle(8, 7, 2)], tickets: [] } as never;
+  assert.equal(hardest(exported, 1, 15)?.center.hp, 900);
+  assert.equal(hardest(exported, 1, 5)?.center.hp, 5);
+  assert.equal(hardest(exported, 3, 15), null);
 });

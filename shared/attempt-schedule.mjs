@@ -85,6 +85,7 @@ export function scheduleAttempts(input) {
       const r = reportOf.get(a.id);
       if (r) days.set(a.id, { day: r.day, source: "reported", ...(cell.circuit > goal ? { tentative: true } : {}) });
     }
+  const unfit = (reason, tentative) => ({ day: null, source: "auto", ...(reason ? { reason } : {}), ...(tentative ? { tentative: true } : {}) });
   const queueFor = (slot, from, to) => {
     const queue = [];
     for (let circuit = from; circuit <= to; circuit++) {
@@ -96,6 +97,9 @@ export function scheduleAttempts(input) {
         const reported = (cell?.attempts ?? []).some((a) => reportOf.has(a.id));
         if (!reported) {
           queue.push({ circuit, attempt: null });
+          // What is planned after the gap has to wait for a plan there. A day set by hand keeps standing.
+          for (const later of cells) if (later.leaderSlot === slot && later.circuit > circuit && later.circuit <= to)
+            for (const a of later.attempts) if (!reportOf.has(a.id) && !a.day) days.set(a.id, unfit("unplanned", circuit > goal));
           break;
         }
         continue;
@@ -104,8 +108,6 @@ export function scheduleAttempts(input) {
     }
     return queue;
   };
-
-  const unfit = (reason, tentative) => ({ day: null, source: "auto", ...(reason ? { reason } : {}), ...(tentative ? { tentative: true } : {}) });
 
   /** Another leader still has planned work on an earlier circuit. */
   const heldUp = (group, l) =>
@@ -185,10 +187,10 @@ export function scheduleAttempts(input) {
     const stretch = leaders.map((l) => {
       const finished = l.position === l.queue.length && !stuck.length;
       const queue = queueFor(l.slot, goal + 1, lastCircuit);
-      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: goalDay, lastDay: l.lastDay, blocked: !finished, goalNoDay: l.noDay || stuck.some((s) => s.noDay), waiting: finished ? [] : queue };
+      return { slot: l.slot, queue: finished ? queue : [], position: 0, startDay: goalDay, lastDay: l.lastDay, blocked: !finished, gap: l.queue.some((q) => !q.attempt), goalNoDay: l.noDay || stuck.some((s) => s.noDay), waiting: finished ? [] : queue };
     });
     tentativeTimeline = run(stretch, true);
-    for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, unfit(l.goalNoDay && "waiting", true));
+    for (const l of stretch) for (const q of l.waiting) if (q.attempt) days.set(q.attempt.id, unfit(l.goalNoDay ? "waiting" : l.gap && "unplanned", true));
   }
 
   function gateFor(next, day) {
@@ -229,6 +231,7 @@ export function describeGate(gate, memberLabel = (id) => id) {
 export function describeUnfit(scheduled) {
   if (scheduled?.reason === "availability") return "no day the player is available";
   if (scheduled?.reason === "limit") return "no day left within the daily attack limit";
+  if (scheduled?.reason === "unplanned") return "an earlier circuit of this leader has nothing planned";
   if (scheduled?.reason === "waiting") return "waits for an attempt with no available day";
   return "doesn't fit in tickets";
 }

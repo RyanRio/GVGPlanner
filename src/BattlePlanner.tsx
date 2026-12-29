@@ -65,7 +65,7 @@ import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-realit
 import { clearChecker, clearLabel } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
-import { sameWorkspace } from "./lib/battle-plan-mapping";
+import { conflictKey, mergePlans, PARTS, samePlan, stillDiffers, takeTheirs, type PlanConflict } from "./lib/plan-merge";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
 import { GymPlanPanel } from "./GymPlanPanel";
 import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
@@ -264,36 +264,33 @@ export default function BattlePlanner({
     }
     await load();
   }
-  const editEpoch = useRef(0);
-  const interaction = useRef(false);
-  const shown = useRef({ plan: saved, reports });
-  shown.current = { plan: saved, reports };
+  /** Counts loads and saves of our own: what was asked for before one of them is out of date. */
+  const loads = useRef(0);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
   useEffect(() => {
     onDirtyChange?.(dirty || Boolean(report));
     return () => onDirtyChange?.(false);
   }, [dirty, report, onDirtyChange]);
-  interaction.current = dirty || busy || Boolean(report);
+  /** What a reload that comes back later has to look at. */
+  const now = useRef({ plan, saved, reports, busy, dirty });
+  now.current = { plan, saved, reports, busy, dirty };
+  /** Somebody else recorded the attempt of the open report, or corrected it. */
+  const overtaken = report !== null && reports.some((r) => r.attemptId === report.attemptId && (r.id !== report.id || r.revision !== report.revision));
+  /** What somebody else changed while it was changed here too; saving keeps ours. */
+  const [clashes, setClashes] = useState<PlanConflict[]>([]);
+  const conflicts = dirty ? clashes.filter((c) => stillDiffers(plan, saved, c)) : [];
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function handleLiveChange(change: LiveChange) {
-    if (change.table === "gym_battle_comments") {
-      void fetchBattleComments(challenge.id).then(setComments).catch(() => {});
-      return;
-    }
-    if (interaction.current) {
-      if (change.by !== viewer.profileId || change.table !== "gym_battle_plans")
-        setRemoteNotice(
-          change.table === "gym_battle_plans"
-            ? `Someone saved plan version ${change.version ?? "?"} while you were editing. Saving your draft will be rejected; copy what you need, then Refresh.`
-            : "A new battle report arrived while you were editing. Refresh after saving or closing your draft.",
-        );
-      return;
-    }
+  useEffect(() => () => { if (reloadTimer.current) clearTimeout(reloadTimer.current); }, []);
+  function syncSoon() {
     if (reloadTimer.current) clearTimeout(reloadTimer.current);
-    reloadTimer.current = setTimeout(
-      () => void load(true).catch((e) => setError(e.message)),
-      400,
-    );
+    reloadTimer.current = setTimeout(() => {
+      if (now.current.busy) syncSoon();
+      else void sync().catch((e) => setError(e.message));
+    }, 400);
+  }
+  function handleLiveChange(change: LiveChange) {
+    if (change.table === "gym_battle_comments") void fetchBattleComments(challenge.id).then(setComments).catch(() => {});
+    else syncSoon();
   }
   const live = useLiveChallenge(
     challenge.id,
@@ -328,17 +325,11 @@ export default function BattlePlanner({
       })
       .catch(() => setAvailabilityError(true));
   useEffect(() => void loadAvailability(), [challenge.id]);
-  async function load(onlyIfUnchanged = false) {
+  /** Shows the saved plan, without the draft. */
+  async function load() {
     void loadAvailability();
-    const startedAtEpoch = editEpoch.current;
+    loads.current++;
     const workspace = await fetchBattleWorkspace(challenge);
-    if (
-      onlyIfUnchanged &&
-      (interaction.current || startedAtEpoch !== editEpoch.current)
-    )
-      return;
-    // Nothing new: what was worked out from the plan stays valid, such as an open preview or a plan by tickets.
-    if (onlyIfUnchanged && sameWorkspace(shown.current, workspace)) return setRemoteNotice("");
     setPlan(workspace.plan);
     setSaved(workspace.plan);
     setReports(workspace.reports);
@@ -346,6 +337,48 @@ export default function BattlePlanner({
     setHistory([]);
     setBulkPreview(null);
     setRemoteNotice("");
+    setClashes([]);
+  }
+  /** Fetches what others saved and puts it under the draft. Null when something of ours overtook it. */
+  async function sync() {
+    void loadAvailability();
+    const started = loads.current;
+    const workspace = await fetchBattleWorkspace(challenge);
+    const { plan: mine, saved: base, reports: old, dirty: edited } = now.current;
+    if (started !== loads.current || workspace.plan.version < base.version) return null;
+    if (JSON.stringify(old) !== JSON.stringify(workspace.reports)) setReports(workspace.reports);
+    // Nothing new: what was worked out from the plan stays valid, such as an open preview or a plan by tickets.
+    const fresh = JSON.stringify(base) !== JSON.stringify(workspace.plan);
+    const merged = mergePlans(base, mine, workspace.plan, workspace.reports);
+    if (!edited) merged.plan = workspace.plan;
+    else if (merged.plan.version === mine.version && samePlan(merged.plan, mine)) merged.plan = mine;
+    if (fresh) { setSaved(workspace.plan); setBulkPreview(null); }
+    if (merged.plan !== mine && (fresh || edited)) {
+      setPlan(merged.plan);
+      // Undo takes back our own steps only.
+      setHistory((steps) => steps.map((step) => mergePlans(base, step, workspace.plan, workspace.reports).plan));
+    }
+    if (edited && fresh) {
+      setClashes((known) => [...known.filter((c) => !merged.conflicts.some((x) => conflictKey(x) === conflictKey(c))), ...merged.conflicts]);
+      setRemoteNotice("Somebody else saved the plan. Their changes are in your draft now.");
+    }
+    // The next step of a save may come before the page is drawn again.
+    now.current = { ...now.current, plan: merged.plan, saved: workspace.plan, reports: workspace.reports };
+    return { ...merged, edited };
+  }
+  /** Saves the draft, on top of what others saved in the meantime. */
+  async function save() {
+    for (let tries = 0; ; tries++) {
+      try {
+        await saveBattlePlan(challenge.id, now.current.plan);
+        break;
+      } catch (e) {
+        const before = now.current, merged = await sync();
+        if (!merged || tries >= 3 || (merged.plan === before.plan && before.saved.version === now.current.saved.version)) throw e;
+        if (merged.conflicts.length) throw new Error("Not saved yet: somebody else changed the same thing.");
+      }
+    }
+    await load();
   }
   useEffect(() => {
     let disposed = false;
@@ -378,11 +411,11 @@ export default function BattlePlanner({
     const timer = setInterval(() => {
       setClock(Date.now());
       // Realtime pushes changes; polling is only the fallback when the channel is down.
-      if (live.status !== "live" && visible && loaded && !dirty && !busy && !report)
-        void load(true).catch((e) => setError(e.message));
+      if (live.status !== "live" && visible && loaded && !busy)
+        void sync().catch((e) => setError(e.message));
     }, 30000);
     return () => clearInterval(timer);
-  }, [visible, loaded, dirty, busy, report, challenge.id, live.status]);
+  }, [visible, loaded, busy, challenge.id, live.status]);
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirty || report) {
@@ -399,7 +432,6 @@ export default function BattlePlanner({
       setError("Save or close the open report before editing the plan.");
       return;
     }
-    editEpoch.current++;
     setHistory((old) => [...old.slice(-29), plan]);
     setPlan(next);
     setBulkPreview(null);
@@ -413,7 +445,7 @@ export default function BattlePlanner({
       await action();
       setMessage(success);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Operation failed.");
+      setError(!(e instanceof Error) ? "Operation failed." : /fetch|NetworkError|Load failed/i.test(e.message) ? "No connection. Try again in a moment." : e.message);
     } finally {
       setBusy(false);
     }
@@ -438,7 +470,6 @@ export default function BattlePlanner({
     return setupRanBefore(cell?.attempts.map((a) => a.id) ?? [], reports, r);
   }
   function openReport(attempt?: BattleAttempt) {
-    editEpoch.current++;
     const existing = attempt && reports.find((r) => r.attemptId === attempt.id);
     const attemptId = attempt?.id ?? crypto.randomUUID();
     setReport(
@@ -632,7 +663,19 @@ export default function BattlePlanner({
   const anyUnscheduled = shownBudgets.some((b) => b.unscheduled > 0);
   const anyTarget = (plan.strategy?.allocations ?? []).some((a) => !a.conditional && a.ticketBudget);
   const anyWarning = anyUnscheduled || shownBudgets.some((b) => b.breaches.length > 0 || b.eventRemaining < 0);
-  const savePlan = () => void run(async () => { await saveBattlePlan(challenge.id, plan); await load(); }, "Battle plan saved.");
+  const savePlan = () => void run(save, "Battle plan saved.");
+  const conflictName = (c: PlanConflict) => ("part" in c ? PARTS[c.part] : `${challenge.leaders.find((l) => l.slotNumber === c.slot)?.leaderName ?? `Leader ${c.slot}`} C${c.circuit}`);
+  const conflictList = conflicts.length > 0 && (
+    <div className="plan-conflicts" role="alert">
+      <span>Changed by somebody else too. Save plan keeps yours.</span>
+      {conflicts.map((c) => (
+        <span key={conflictKey(c)}>
+          {"part" in c ? <strong>{conflictName(c)}</strong> : <button className="inline-link" type="button" onClick={() => selectBattle(c.slot, c.circuit)}>{conflictName(c)}</button>}{" "}
+          <button className="ghost-button" type="button" disabled={busy || Boolean(report)} aria-label={`Use their ${conflictName(c)}`} onClick={() => change(takeTheirs(plan, saved, c))}>Use theirs</button>
+        </span>
+      ))}
+    </div>
+  );
   const undo = () => { setPlan(history.at(-1)!); setHistory(history.slice(0, -1)); setBulkPreview(null); };
   const stepLeader = (by: number) => { const next = challenge.leaders[challenge.leaders.findIndex((l) => l.slotNumber === slot) + by]; if (next) { selectBattle(next.slotNumber, circuit); window.scrollTo(0, 0); } };
   /** One battle of the board. */
@@ -789,7 +832,7 @@ export default function BattlePlanner({
               </span>
             )}
           </div>}
-          {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
+          {remoteNotice && dirty && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
           {/* The bot posts the plan for members. */}
@@ -1783,7 +1826,7 @@ export default function BattlePlanner({
           </div>
         )}
         {report && (
-          <div ref={reportBox} className="report-box"><ReportEditor
+          <div ref={reportBox} className="report-box">{overtaken && <p className="remote-notice" role="alert">Somebody else just recorded this attempt. Close this and open it again to see theirs.</p>}<ReportEditor
             report={report}
             members={members}
             catalog={catalog}
@@ -1797,7 +1840,7 @@ export default function BattlePlanner({
             onClose={() => setReport(null)}
             onSave={() =>
               void run(async () => {
-                await recordBattleReport(challenge.id, report);
+                await recordBattleReport(challenge.id, report).catch(async (e) => { await sync(); throw e; });
                 setReport(null);
                 await load();
               }, "Battle report saved.")
@@ -2157,6 +2200,7 @@ export default function BattlePlanner({
       {/* The toolbar with Save plan and its messages is out of sight on a phone. */}
       {phoneBattle.phone && (dirty || busy || message || error) && (
         <div className={`phone-save${error ? " error" : ""}`} role="status">
+          {conflictList}
           <span>{error || message || (busy ? "Saving…" : "Unsaved draft")}</span>
           {!dirty && (message || error) && <button className="ghost-button" type="button" onClick={() => { setMessage(""); setError(""); }}>OK</button>}
           {isAdmin && dirty && <button className="ghost-button" type="button" disabled={busy || !history.length} onClick={undo}>Undo</button>}
@@ -2166,6 +2210,7 @@ export default function BattlePlanner({
       {!phoneBattle.phone && (dirty || message || error) && (
         <div className="plan-bar">
           <div className="plan-bar-text">
+            {conflictList}
             {error ? <p role="alert" className="warning">{error}{dirty ? " Your draft has been kept." : ""}</p>
               : <p role="status">{message || "Unsaved changes to the plan"}</p>}
           </div>

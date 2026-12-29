@@ -10,6 +10,7 @@ The database enforces all of this with row level security and functions; the web
 | Shared guest login | a copy without names | nothing |
 
 - **Members** sign in with Discord. An officer links them with the bot's `/gvg link`, which ties a Discord ID to a roster entry; the site matches the verified ID from Supabase Auth.
+- **Remove** in the member list deletes a player and their roster. One who is in a battle plan or a report stays as an inactive entry without a roster, so that the plan can still be saved.
 - `/gvg unlink` ends access at once, also in a browser that is signed in. Private live channels can stay open until the token expires.
 - **Officers** are a Discord idea (a list, a role, or Manage Server) and only count for the bot. **Admins** are a planner idea (`profiles.app_role`) and count on the site.
 
