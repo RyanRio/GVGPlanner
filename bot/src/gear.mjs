@@ -239,7 +239,7 @@ export function gearListCard(view, notice = "") {
   if (view.canEdit) rows.push(new ActionRowBuilder().addComponents(button("new", view.memberSlug, "New set", ButtonStyle.Primary)));
   const text = view.sets.length
     ? `**${view.memberName}'s gear sets** (${view.sets.length}). ★ = default for teams without their own choice.`
-    : `${view.memberName} has no gear sets yet; damage checks use the builds' manual gear numbers, else the gym's default gear for each team.`;
+    : `${view.memberName} has no gear sets yet, so the gym's default gear for each team counts. **New set** saves the Bandana, Bracelet and Pin you really use.`;
   return { content: [notice, text].filter(Boolean).join("\n").slice(0, 1900), embeds: [], components: rows, allowedMentions: { parse: [] } };
 }
 

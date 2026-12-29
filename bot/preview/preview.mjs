@@ -29,9 +29,13 @@ await Promise.all([false, true].map(async (phone) => {
   const name = phone ? "phone" : "desktop", html = page(shown, { phone });
   writeFileSync(`${out}${name}.html`, html);
   if (!browser) return;
-  const tab = await browser.newPage({ viewport: { width: phone ? 390 : 760, height: 800 }, deviceScaleFactor: 2 });
-  await tab.setContent(html);
-  for (const { title } of shown) await tab.locator(`[id="${title.replace(/\W+/g, "-")}"]`).screenshot({ path: `${out}${title.replace(/\W+/g, "-")}.${name}.png` });
+  // A few tabs side by side: most of the time goes into the pictures.
+  const left = [...shown];
+  await Promise.all(Array.from({ length: Math.min(3, shown.length) }, async () => {
+    const tab = await browser.newPage({ viewport: { width: phone ? 390 : 760, height: 800 }, deviceScaleFactor: 2 });
+    await tab.setContent(html);
+    for (let block = left.shift(); block; block = left.shift()) await tab.locator(`[id="${block.title.replace(/\W+/g, "-")}"]`).screenshot({ path: `${out}${block.title.replace(/\W+/g, "-")}.${name}.png` });
+  }));
 }));
 await browser?.close();
 console.log(`${shown.length} answers in ${out}`);
