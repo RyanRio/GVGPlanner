@@ -2119,3 +2119,6 @@ button.bs-pair > small { max-width: 100%; overflow: hidden; text-overflow: ellip
   .open .bs-face :is(img, .pair-portrait-fallback) { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .bs-hit { animation: none; } }
+
+/* The battle's own parameter is a long name. */
+@media (min-width: 721px) { .damage-controls .parameter-field { grid-column: span 2; } }
