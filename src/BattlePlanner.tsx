@@ -790,7 +790,7 @@ export default function BattlePlanner({
           {isAdmin && (
             <>
               <button
-                className="primary-button"
+                className="primary-button not-on-phones"
                 type="button"
                 disabled={busy || !dirty}
                 onClick={savePlan}
@@ -798,7 +798,7 @@ export default function BattlePlanner({
                 Save plan
               </button>
               <button
-                className="ghost-button"
+                className="ghost-button not-on-phones"
                 type="button"
                 disabled={busy || !history.length}
                 onClick={undo}
@@ -816,7 +816,7 @@ export default function BattlePlanner({
             {dirty ? "Reload (discard draft)" : "Refresh"}
           </button>
           {(isAdmin || developer) && <button
-            className="ghost-button"
+            className="ghost-button not-on-phones"
             type="button"
             onClick={() =>
               // Fetched when needed: the spreadsheet code is as large as the rest of the site.
@@ -1147,7 +1147,7 @@ export default function BattlePlanner({
             />
           )}
           <div className="battle-table-scroll">
-            <table className="budget-table">
+            <table className="budget-table phone-cards">
               <thead>
                 <tr>
                   <th>Player</th>
@@ -1174,19 +1174,19 @@ export default function BattlePlanner({
                   .map(({ member, budget: b }) => (
                     <tr key={member.id}>
                       <th>{member.displayName}</th>
-                      <td>{b.released}</td>
-                      <td>{b.spent}</td>
-                      <td>{b.available}</td>
-                      <td>{b.scheduled}</td>
-                      <td
+                      <td data-label="Received">{b.released}</td>
+                      <td data-label="Spent">{b.spent}</td>
+                      <td data-label="Available">{b.available}</td>
+                      <td data-label={`Planned by day ${day}`}>{b.scheduled}</td>
+                      <td data-label="After that"
                         className={b.afterScheduled < 0 ? "budget-danger" : ""}
                       >
                         {b.afterScheduled}
                       </td>
-                      <td className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
+                      <td data-label="Attacks that day" className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
                         {b.attacksToday}
                       </td>
-                      <td>
+                      <td data-label="Daily limit">
                         {isAdmin ? (
                           <input
                             aria-label={`Daily attack limit for ${member.displayName}`}
@@ -1206,8 +1206,8 @@ export default function BattlePlanner({
                           />
                         ) : attackLimit(rules, member.id) ?? "None"}
                       </td>
-                      {anyUnscheduled && <td>{b.unscheduled}</td>}
-                      {anyTarget && <td>
+                      {anyUnscheduled && <td data-label="Unscheduled">{b.unscheduled}</td>}
+                      {anyTarget && <td data-label="Target">
                         {(plan.strategy?.allocations ?? [])
                           .filter(
                             (a) => a.memberId === member.id && !a.conditional,
@@ -1215,16 +1215,16 @@ export default function BattlePlanner({
                           .reduce((sum, a) => sum + (a.ticketBudget ?? 0), 0) ||
                           "–"}
                       </td>}
-                      <td>{b.totalCommitted} / 30</td>
+                      <td data-label="Committed">{b.totalCommitted} / 30</td>
                       {tentativeShown && (
-                        <td className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
+                        <td data-label="Tentative" className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
                           {b.tentativeTotal}{b.tentativeUnfit ? ` (${b.tentativeUnfit} don't fit)` : ""}
                         </td>
                       )}
                       {tentativeShown && (
-                        <td className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
+                        <td data-label="Left after" className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
                       )}
-                      {anyWarning && <td>
+                      {anyWarning && <td className="wide">
                         {b.breaches.length
                           ? `Over budget on days ${b.breaches.join(", ")}. `
                           : ""}

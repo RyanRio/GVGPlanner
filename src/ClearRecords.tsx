@@ -1,5 +1,5 @@
 // Records: the cheapest known clear of every battle in a Gym Battle, from other gyms' videos and our own reports.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { battleRule } from "./lib/battle-plan";
 import { fetchBattleWorkspace } from "./lib/battle-plan-data";
 import {
@@ -57,6 +57,8 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin, r
     return () => { live = false; };
   }, [challenge]);
 
+  // On a phone the chosen battle opens far below the table it was picked in.
+  const showChosen = useCallback((panel: HTMLElement | null) => { if (panel && window.matchMedia("(max-width: 720px)").matches) panel.scrollIntoView({ behavior: "smooth" }); }, []);
   const own = cells?.challengeId === challengeId ? cells.list : [];
   const battles = useMemo(() => bestClears((records ?? []).filter((r) => r.challengeId === challengeId), own), [records, challengeId, own]);
   if (records === undefined || !challenges) return <section className="panel"><p className="empty-state">Loading records…</p></section>;
@@ -121,7 +123,7 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin, r
       </section>
 
       {challenge && selected && current && (
-        <section className="panel" aria-label="Chosen battle">
+        <section className="panel" aria-label="Chosen battle" ref={showChosen}>
           <div className="panel-header">
             <div>
               <p className="section-kicker">{battleRule(challenge, selected.circuit, selected.slot)}</p>

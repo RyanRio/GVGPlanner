@@ -11,4 +11,5 @@ The whole site with a made-up gym instead of Supabase, for looking at pages and 
 - **zoom**: fields with text under 16 px, which make an iPhone zoom in when touched.
 
 `--only "Battle Plan|Teams"` limits the pages, `--dark` uses the dark theme and `--strict` fails on errors, wide pages and zooming fields. Widths up to 720 px are tried as a phone (touch).
+Restart the harness after `npm run build`: it recreates the battle data, which the running one no longer finds.
 Playwright isn't a dependency of this repo; the check uses the one installed on the machine.

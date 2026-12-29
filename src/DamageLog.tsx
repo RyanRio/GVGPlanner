@@ -1,5 +1,5 @@
 import { DevNote } from "./DevNote";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRule } from "./lib/battle-plan";
 import { fetchRunScores } from "./lib/battle-plan-data";
@@ -17,6 +17,10 @@ import {
 import type { TeamTemplate } from "./lib/team-planning";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 import { TeamPreview } from "./TeamPreview";
+import { usePhone } from "./usePhone";
+
+/** Runs listed at first on a phone, and how many more each time. */
+const PHONE_ENTRIES = 15, PHONE_TEAMS = 6;
 
 export function DamageLog({
   challenge,
@@ -38,6 +42,12 @@ export function DamageLog({
   const [leaderFilter, setLeaderFilter] = useState(0);
   const [playerFilter, setPlayerFilter] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
+  const phone = usePhone();
+  const [shown, setShown] = useState(PHONE_ENTRIES);
+  const [allTeams, setAllTeams] = useState(false);
+  const log = useRef<HTMLElement>(null);
+  /** The tables above filter the log, which on a phone is far below them. */
+  const toLog = () => { if (phone) log.current?.scrollIntoView({ behavior: "smooth" }); };
   const [scores, setScores] = useState<Map<string, RunScore>>(new Map());
   useEffect(() => {
     // Screenshot scores are optional: without them points are estimated from damage.
@@ -81,7 +91,7 @@ export function DamageLog({
         </div>
         {players.length ? (
           <div className="catalog-table-wrap">
-            <table className="catalog-table data-table">
+            <table className="catalog-table data-table phone-cards">
               <thead>
                 <tr>
                   <th>Player</th>
@@ -96,15 +106,15 @@ export function DamageLog({
                 {players.map((p) => (
                   <tr key={p.memberId}>
                     <td>
-                      <button type="button" className="link-button inline" onClick={() => setPlayerFilter(p.memberId === playerFilter ? "" : p.memberId)}>
+                      <button type="button" className="link-button inline" onClick={() => { setPlayerFilter(p.memberId === playerFilter ? "" : p.memberId); toLog(); }}>
                         {name(p.memberId)}
                       </button>
                     </td>
-                    <td className="num">{p.attempts}</td>
-                    <td className="num">{p.tickets}</td>
-                    <td className="num">{formatDamage(p.damage)}</td>
-                    <td className="num strong">{formatDamage(p.perTicket)}</td>
-                    <td>
+                    <td data-label="Attempts" className="num">{p.attempts}</td>
+                    <td data-label="Tickets" className="num">{p.tickets}</td>
+                    <td data-label="Damage" className="num">{formatDamage(p.damage)}</td>
+                    <td data-label="Per ticket" className="num strong">{formatDamage(p.perTicket)}</td>
+                    <td data-label="Best" className="wide">
                       {p.best ? (
                         <span className="best-attempt">
                           <TeamPreview team={p.best.report.team} catalog={catalog} />
@@ -139,7 +149,7 @@ export function DamageLog({
             </div>
           </div>
           <div className="catalog-table-wrap">
-            <table className="catalog-table data-table">
+            <table className="catalog-table data-table phone-cards">
               <thead>
                 <tr>
                   <th>Team</th>
@@ -153,27 +163,27 @@ export function DamageLog({
                 </tr>
               </thead>
               <tbody>
-                {teams.map((t) => (
+                {(phone && !allTeams ? teams.slice(0, PHONE_TEAMS) : teams).map((t) => (
                   <tr key={`${t.purpose}:${t.key}`} className={teamFilter === t.key ? "selected-row" : ""}>
                     <td>
                       <span className="pair-cell">
                         <TeamPreview team={t.pairIds} catalog={catalog} />
-                        <button type="button" className="link-button inline" onClick={() => setTeamFilter(t.key === teamFilter ? "" : t.key)}>
+                        <button type="button" className="link-button inline" onClick={() => { setTeamFilter(t.key === teamFilter ? "" : t.key); toLog(); }}>
                           {teamName(t)}
                         </button>
                       </span>
                       <small>{t.purpose}{t.team ? "" : " · not a saved team"}</small>
                     </td>
-                    <td className="num">
+                    <td data-label="Attempts" className="num">
                       {t.attempts}
                       {t.tentative > 0 && <small title="Unplanned, marked uncertain, or score and HP disagree: left out of the rates">{t.tentative} tentative</small>}
                     </td>
-                    <td className="num">{t.tickets}</td>
-                    <td className="num">{formatDamage(t.damage)}</td>
-                    <td className="num strong" title={t.perTicketAtLeast ? "Every run killed an enemy, so this is a minimum" : undefined}>{formatFloor(t.perTicket, t.perTicketAtLeast)}</td>
-                    <td className="num" title={t.centerAtLeast ? "The center died in every run, so this is a minimum" : undefined}>{formatFloor(t.centerPerTicket, t.centerAtLeast)}</td>
-                    <td>{t.players.map(name).join(", ")}</td>
-                    <td>
+                    <td data-label="Tickets" className="num">{t.tickets}</td>
+                    <td data-label="Damage" className="num">{formatDamage(t.damage)}</td>
+                    <td data-label="Per ticket" className="num strong" title={t.perTicketAtLeast ? "Every run killed an enemy, so this is a minimum" : undefined}>{formatFloor(t.perTicket, t.perTicketAtLeast)}</td>
+                    <td data-label="Center / ticket" className="num" title={t.centerAtLeast ? "The center died in every run, so this is a minimum" : undefined}>{formatFloor(t.centerPerTicket, t.centerAtLeast)}</td>
+                    <td data-label="Players" className="wide">{t.players.map(name).join(", ")}</td>
+                    <td data-label="Best" className="wide">
                       {t.best ? (
                         <small>
                           {name(t.best.report.memberId)} · {leaderName(t.best.report.leaderSlot)} C{t.best.report.circuit} · {formatDamage(t.best.perTicket)}/t
@@ -187,6 +197,7 @@ export function DamageLog({
               </tbody>
             </table>
           </div>
+          {phone && !allTeams && teams.length > PHONE_TEAMS && <button className="ghost-button show-more" type="button" onClick={() => setAllTeams(true)}>Show all {teams.length} teams</button>}
         </section>
       )}
 
@@ -238,7 +249,7 @@ export function DamageLog({
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel" ref={log}>
         <div className="panel-header">
           <div>
             <h2>Damage log</h2>
@@ -307,9 +318,9 @@ export function DamageLog({
                 </tr>
               </thead>
               <tbody>
-                {entries.map(({ cell, entry }) => (
+                {(phone ? entries.slice(0, shown) : entries).map(({ cell, entry }) => (
                   <tr key={entry.report.id} className={[entry.report.cleared ? "cleared-row" : "", entry.tentative ? "run-tentative-row" : ""].join(" ").trim()}>
-                    <td>{entry.report.day}</td>
+                    <td data-label="Day">{entry.report.day}</td>
                     <td>
                       <button type="button" className="link-button inline" onClick={() => onSelectBattle(cell.leaderSlot, cell.circuit)}>
                         {leaderName(cell.leaderSlot)} C{cell.circuit}
@@ -365,6 +376,7 @@ export function DamageLog({
         ) : (
           <p className="empty-state">No attempts match these filters.</p>
         )}
+        {phone && entries.length > shown && <button className="ghost-button show-more" type="button" onClick={() => setShown(shown + PHONE_ENTRIES)}>Show more ({entries.length - shown} left)</button>}
       </section>
     </>
   );
