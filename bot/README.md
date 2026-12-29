@@ -88,6 +88,8 @@ Get-Content -Raw bot/test/gear-sets.integration.sql | docker exec -i supabase_db
 
 Integration fixtures roll back. Tests cover income/accounting parity, report IDs, correction revisions, ambiguous/repeated assignments, impersonation rejection, private acknowledgements, guild/channel authorization, identity links, interaction idempotency, officer overrides, and both audit histories.
 
+`npm --prefix bot run preview [-- <part of a name>] [--as ann|officer|guest|stranger] [--before]` shows the bot's answers as Discord does on a computer and a phone, without Discord: the real handler with a made-up gym (`bot/preview/`). Pictures and HTML go to `exports/bot-preview/`, and anything Discord would refuse is listed. Add a new card or form to `bot/preview/scenes.mjs`; the tests check every scene against Discord's limits.
+
 `npm --prefix bot test` also covers code the bot shares with the site. The bot loads files from `shared/` and `src/lib/` with Node's own type stripping, so an import of a value there needs its `.ts` ending. Run the bot's tests, with battle data generated, after any change to those folders.
 
 ## Adding a command

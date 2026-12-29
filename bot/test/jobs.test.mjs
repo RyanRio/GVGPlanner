@@ -63,16 +63,18 @@ const interaction = (over = {}) => ({
   async editReply(p) { this.responses.push(p); }, async followUp(p) { this.responses.push(p); }, ...over,
 });
 
-test("next: a picture of the first jobs with builds, a dropdown to open them, and the rest as text", async () => {
+test("next: a card with a picture for each of the first jobs, a dropdown to open the builds, and the rest as text", async () => {
   const { handler } = setup();
   const i = interaction();
   await handler(i);
-  const { content, files, components } = i.responses.at(-1);
+  const { files, components, embeds } = i.responses.at(-1), text = said(i.responses.at(-1));
   assert.equal(files[0].attachment.subarray(1, 4).toString(), "PNG");
-  assert.match(files[0].description, /Brock C1, Attack, 3 tickets, .*Your turn: Lear & Hoopa \(gym build, 1 grid cells\); Red & Pikachu \(no build yet\)/);
-  assert.match(files[0].description, /Brock C2, Attack, 1 ticket, .*Opens when C1 is cleared, Brock to go: no team yet/);
-  assert.match(content, /\*\*After these\*\*\n\*\*Brock C4\*\* attack · 3 tickets/);
-  assert.doesNotMatch(content, /Brock C1/);
+  assert.match(files[0].description, /^Brock C1: Lear & Hoopa \(gym build, 1 grid cells\); Red & Pikachu \(no build yet\)/);
+  // C2 has no team, so no picture: everything to read is text anyway.
+  assert.deepEqual([files.length, embeds.map((e) => e.toJSON().image?.url)], [2, ["attachment://job1.png", undefined, "attachment://job3.png", undefined]]);
+  assert.match(text, /Brock C1 · attack · 3 tickets[\s\S]*Your turn[\s\S]*Team\*\* Lear, Red/);
+  assert.match(text, /Brock C2 · attack · 1 ticket[\s\S]*Opens when C1 is cleared, Brock to go[\s\S]*No team picked/);
+  assert.match(text, /After these\n\*\*Brock C4\*\* attack · 3 tickets/);
   assert.deepEqual(components.find((r) => r.toJSON().components[0].options).toJSON().components[0].options.map((o) => o.value), [HOOPA, RED]);
 });
 
@@ -84,7 +86,7 @@ test("next still answers as text when builds can't be read", async () => {
     const i = interaction();
     await handler(i);
     assert.deepEqual(i.responses.at(-1).files, []);
-    assert.match(said(i.responses.at(-1)), /\*\*Brock C1\*\* attack · 3 tickets · day 1\n   🟢 Your turn/);
+    assert.match(said(i.responses.at(-1)), /🟢 Brock C1 · attack · 3 tickets\nFighting weak · day 1\n\*\*Your turn/);
   } finally { console.error = error; }
 });
 
@@ -94,7 +96,7 @@ test("the posted plan's button answers privately with the presser's own jobs", a
   await handler(i);
   assert.equal(i.defers[0].flags, 64);
   assert.match(said(i.responses.at(-1)), /Ann · day 1/);
-  assert.equal(i.responses.at(-1).files.length, 1);
+  assert.equal(i.responses.at(-1).files.length, 2);
 });
 
 test("a gym build opens from the jobs dropdown and becomes the member's own, fitted copy", async () => {

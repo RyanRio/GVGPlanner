@@ -10,8 +10,8 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
 } from "discord.js";
 import { fieldTeam } from "../../shared/team-fielding.mjs";
-import { bold, clampText, INK, loadIcons, MUTED, renderPng, svgPage, text } from "./card-kit.mjs";
-import { buildSelect, drawTiles, loadTiles, TILE_HEIGHT, tileText } from "./pair-tiles.mjs";
+import { loadIcons, renderPng } from "./card-kit.mjs";
+import { buildSelect, loadTiles, stripSvg, tileText } from "./pair-tiles.mjs";
 import { pairLabel, resolvePairList, resolvePairRef } from "./pairs.mjs";
 import { teamGearLines } from "./gear.mjs";
 
@@ -85,11 +85,11 @@ export function teamDescription(team, { catalog, fielders, leaderName, gearLines
   const label = (id) => pairLabel(catalog, id);
   const lines = [
     `${purposeLabel(team.purpose)} · ${typesLabel(team)}${team.leaderSlot ? ` · for ${leaderName?.(team.leaderSlot) ?? `leader ${team.leaderSlot}`}` : ""}`,
-    ...team.slots.map((s, i) => `**${i + 1}.** ${label(s.pairId)}${s.alternates.length ? ` (alternates: ${s.alternates.map(label).join(", ")})` : ""}`),
+    ...team.slots.map((s, i) => `**${i + 1}.** ${label(s.pairId)}${s.alternates.length ? ` (or ${s.alternates.map(label).join(", ")})` : ""}`),
   ];
-  if (team.notes) lines.push(`Notes: ${team.notes}`);
-  lines.push(`Can field (${fielders.full.length}): ${nameList(fielders.full)}`);
-  if (fielders.partial.length) lines.push(`Missing one pair (${fielders.partial.length}): ${nameList(fielders.partial, 20)}`);
+  if (team.notes) lines.push(`> ${team.notes.replace(/\n/g, "\n> ")}`);
+  lines.push(`**Can field it (${fielders.full.length}):** ${nameList(fielders.full)}`);
+  if (fielders.partial.length) lines.push(`**One pair short (${fielders.partial.length}):** ${nameList(fielders.partial, 20)}`);
   lines.push(...gearLines);
   return lines.join("\n").slice(0, 4000);
 }
@@ -109,8 +109,7 @@ export function teamCard(team, view, notice = "") {
   tail.push(new ButtonBuilder().setCustomId(teamCustomId("show", team.id)).setLabel("Refresh").setStyle(ButtonStyle.Secondary));
   tail.push(new ButtonBuilder().setCustomId(teamCustomId("list", "0")).setLabel("All teams").setStyle(ButtonStyle.Secondary));
   rows.push(new ActionRowBuilder().addComponents(...tail));
-  const hint = view.canEdit ? "" : "\nOnly officers can edit the team library.";
-  return { content: `${notice}${hint}`.trim().slice(0, 1900), embeds: [embed], components: rows, files: view.picture ? [view.picture] : [], attachments: [], allowedMentions: { parse: [] } };
+  return { content: notice.trim().slice(0, 1900), embeds: [embed], components: rows, files: view.picture ? [view.picture] : [], attachments: [], allowedMentions: { parse: [] } };
 }
 
 /** The library, 25 teams a page, as a select plus paging buttons. */
@@ -130,7 +129,7 @@ export function teamListCard(teams, page = 0) {
       new ButtonBuilder().setCustomId(teamCustomId("list", String(p + 1))).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(p >= pages - 1),
     ));
   return {
-    content: teams.length ? `**Team library** · ${teams.length} teams${pages > 1 ? ` · page ${p + 1} of ${pages}` : ""}. Or type /gvg team team:<name>.` : "The team library is empty. Add teams in the planner (Teams tab).",
+    content: teams.length ? `**Team library** · ${teams.length} teams${pages > 1 ? ` · page ${p + 1} of ${pages}` : ""}. Pick one to see who can field it and your own builds for it.` : "The team library is empty. Officers add teams on the site, under Teams.",
     embeds: [], attachments: [], components: rows, allowedMentions: { parse: [] },
   };
 }
@@ -193,15 +192,6 @@ function noteModal(team, version) {
   );
 }
 
-/** The team as `name` would play it. */
-export function teamSvg(team, name, tiles, icons, alternates) {
-  return svgPage(1080, 116 + TILE_HEIGHT + 16, [
-    text(40, 56, 28, INK, clampText(nameWithGuest(team), 28, 1000)[0], bold),
-    text(40, 86, 18, MUTED, clampText(`${purposeLabel(team.purpose)} · ${typesLabel(team)} · with ${name}'s pairs and builds`, 18, 1000)[0]),
-    drawTiles(tiles, 40, 112, 1000, icons, alternates),
-  ]);
-}
-
 /* ---------------- Flow ---------------- */
 
 export function createTeamFlow({ backend, gear = null, battle = null, icons = loadIcons, render = renderPng, ttlMs = 15 * 60_000, now = () => Date.now() }) {
@@ -221,7 +211,8 @@ export function createTeamFlow({ backend, gear = null, battle = null, icons = lo
       const memberName = context.members?.find((m) => m.id === memberSlug)?.name ?? memberSlug;
       return teamGearLines({ tools, sets, choices, memberSlug, memberName, team, catalog });
     } catch (error) {
-      return [`Your gear: unavailable (${error.message})`];
+      console.error(`Team gear unavailable: ${error?.message ?? error}`);
+      return [`Your gear can't be shown right now.`];
     }
   }
   async function card(context, team, notice) {
@@ -229,20 +220,19 @@ export function createTeamFlow({ backend, gear = null, battle = null, icons = lo
     return teamCard(team, { ...view, ...(await pictureFor(context, team, view)), fielders: teamFielders(team, view.rosters), gearLines: await gearLinesFor(context, team, view.catalog) }, notice);
   }
   /** The clicker's version of the team as a picture with a build per pair, and a dropdown to open one. */
-  async function pictureFor(context, team, { catalog, rosters }) {
+  async function pictureFor(context, team, { rosters }) {
     const memberSlug = context.actor.memberId;
     if (!battle || !memberSlug) return {};
     try {
       const member = rosters.find((m) => m.id === memberSlug);
       const fielded = member ? fieldTeam(team, member).slots.map((s) => s.pairId) : [];
-      const picks = team.slots.map((s, i) => ({ pairId: fielded[i] ?? s.pairId, others: [s.pairId, ...s.alternates] }));
-      const tiles = await loadTiles({ backend, battle }, memberSlug, picks.map((p) => p.pairId));
-      const shown = picks.map((p) => tiles.get(p.pairId));
-      const alternates = new Map(picks.map((p) => [p.pairId, p.others.filter((id) => id !== p.pairId).map((id) => pairLabel(catalog, id)).join(", ")]));
+      const picks = team.slots.map((s, i) => fielded[i] ?? s.pairId);
+      const tiles = await loadTiles({ backend, battle }, memberSlug, picks);
+      const shown = picks.map((id) => tiles.get(id));
       const name = context.members?.find((m) => m.id === memberSlug)?.name ?? memberSlug;
       const select = buildSelect(memberSlug, shown);
       try {
-        const svg = teamSvg(team, name, shown, await icons(shown.map((t) => [t.pairId, t.image])), alternates);
+        const svg = stripSvg(shown, await icons(shown.map((t) => [t.pairId, t.image])));
         const alt = `${team.name} for ${name}: ${shown.map((t) => `${t.name} (${tileText(t)})`).join("; ")}`;
         return { select, picture: { attachment: await render(svg), name: "team.png", description: alt.slice(0, 1000) } };
       } catch (error) {

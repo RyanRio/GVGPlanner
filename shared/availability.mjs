@@ -422,15 +422,15 @@ function describeDates(e) {
   return "";
 }
 
-/** "Busy · weekdays · 9 AM–5 PM (23:00–07:00 UTC) — work" in the member's timezone. */
-export function describeEntry(entry, timeZone, now = Date.now()) {
+/** "Busy · weekdays · 9 AM–5 PM (23:00–07:00 UTC) — work" in the member's timezone. Without `utc` the part in brackets is left out. */
+export function describeEntry(entry, timeZone, now = Date.now(), { utc: showUtc = true } = {}) {
   const label = { free: "Free", busy: "Busy", tentative: "Tentative" }[entry.kind] ?? entry.kind;
   let when;
   if (isExact(entry)) {
     const s = Date.parse(entry.startAt);
     const e = Date.parse(entry.endAt);
     when = timeZone
-      ? `${formatLocal(s, timeZone)} – ${formatLocal(e, timeZone, s)} (${formatUtcClock(s)}–${formatUtcClock(e)} UTC)`
+      ? `${formatLocal(s, timeZone)} – ${formatLocal(e, timeZone, s)}${showUtc ? ` (${formatUtcClock(s)}–${formatUtcClock(e)} UTC)` : ""}`
       : `${new Date(s).toISOString().slice(0, 16).replace("T", " ")}–${formatUtcClock(e)} UTC`;
   } else {
     const s = toMinutes(entry.startTime);
@@ -440,7 +440,7 @@ export function describeEntry(entry, timeZone, now = Date.now()) {
     const single = entry.startDate && entry.startDate === entry.endDate;
     const parts = [single ? null : describeDays(entry.days), dates].filter(Boolean);
     let utc = "";
-    if (timeZone && !allDay) {
+    if (showUtc && timeZone && !allDay) {
       const ref = entry.startDate && entry.startDate > zonedParts(now, timeZone).date ? entry.startDate : zonedParts(now, timeZone).date;
       const a = localToUtc(ref, s, timeZone);
       const b = localToUtc(e > s ? ref : addDays(ref, 1), e, timeZone);

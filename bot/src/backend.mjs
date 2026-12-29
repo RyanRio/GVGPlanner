@@ -4,6 +4,7 @@ import { createSamuelStore } from "./samuel.mjs";
 import { createPurposeStore } from "./purpose.mjs";
 import { createDatamineStore, fetchSchedule } from "./datamine.mjs";
 import { withEventStart } from "./domain.mjs";
+import { withoutForm } from "./pairs.mjs";
 import { normalizeGear } from "../../shared/member-builds.mjs";
 import { normalizeGearSlots } from "../../shared/gear-sets.mjs";
 
@@ -167,7 +168,7 @@ export function createBackend(config) {
     pairCatalog: cached(60 * 60_000, async () => {
       const { data, error } = await client.from("sync_pairs").select("id,display_label,primary_image_path,type").order("display_label").limit(5000).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Pair catalog unavailable.");
-      return data.map((p) => ({ id: p.id, label: p.display_label, image: p.primary_image_path, type: p.type }));
+      return data.map((p) => ({ id: p.id, label: withoutForm(p.display_label), full: p.display_label, image: p.primary_image_path, type: p.type }));
     }),
     /** Roster players and linked guests with their current pairs [{ id (slug), name, active, guest, pairs: [{ pairId, syncLevel, isEx, rawValue }] }], cached 2 minutes. */
     rosters: cached(2 * 60_000, async () => {
