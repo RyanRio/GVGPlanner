@@ -35,7 +35,7 @@ export function useGymPlanWork(challengeId: string): GymPlanWork {
       // What was planned until then can be used, unless there is a whole plan already.
       const part = soFar.current as GymPlanResult | null;
       if (!own.signal.aborted) { if (current()) setError(e instanceof Error ? e.message : String(e)); }
-      else if (part && !whole && part.plan.battles.length) show(part, part.battles[part.plan.battles.length + part.plan.gaps.length] ?? null);
+      else if (part && !whole && part.plan.battles.length) show(part, part.battles.find((b) => ![...part.plan.battles, ...part.plan.gaps].some((x) => x.slot === b.slot && x.circuit === b.circuit)) ?? null);
     } finally { if (current()) { running.current = null; setProgress(null); } }
   }
   return { progress, error, made, run, stop, clear: () => setMade(null) };
@@ -109,6 +109,7 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
           {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
         {made?.upTo && <p className="helper">Stopped before {leader(made.upTo.slot)} C{made.upTo.circuit}. Nothing after that is planned.</p>}
         {late && <p className="warning">{count(unused.reduce((s, p) => s + p.unused, 0), "ticket")} of {count(unused.length, "player")} can't be used in time. More attacks per player per day helps (Battle Plan, Event settings).</p>}
+        {outcome.noDay > 0 && <p className="helper">Attacks planned earlier, in battles this found nothing for, take up those tickets or days.</p>}
         {away.length > 0 && <p className="warning">Too few days for all their tickets: {away.map((p) => `${memberName(p.id)} (${p.attacks * 3} of ${p.tickets} at most)`).join(", ")}.</p>}
         {outcome.behind > 0 && <p className="helper">{count(outcome.behind, "attack")} wait{outcome.behind === 1 ? "s" : ""} for an earlier circuit of the same leader that has nothing planned.</p>}
         <Gaps gaps={done.gaps} leader={leader} />

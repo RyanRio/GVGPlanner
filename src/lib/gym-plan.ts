@@ -7,6 +7,7 @@
 // - Then fewer attacks.
 // - Every attack gets a day: within everyone's days and daily limit, after the circuit before. Each circuit has its share of the days that
 //   are left, by how many attacks it takes, and only goes on longer where it can't be cleared by then.
+//   A battle that nobody is left for goes first in its circuit instead.
 // - When tickets or days run out anyway, it starts over with the tickets of the players who were missing counted as worth more, and keeps
 //   whichever plan gets further.
 //
@@ -97,12 +98,14 @@ function further(a: GymPlan, b: GymPlan) {
   return a.battles.length !== b.battles.length ? a.battles.length > b.battles.length : total(a) < total(b);
 }
 
-async function fill({ battles, attacks, players, days, work = () => 1 }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, /** How far it got before. */ reached: number, onBattle: (n: number, soFar: GymPlan) => void): Promise<GymPlan & { missing: Set<string> }> {
+async function fill({ battles: given, attacks, players, days, work = () => 1 }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, /** How far it got before. */ reached: number, onBattle: (n: number, soFar: GymPlan) => void): Promise<GymPlan & { missing: Set<string> }> {
   const byId = new Map(players.map((p) => [p.id, p])), spent = new Map<string, number>(), made = new Map<string, number>(), missing = new Set<string>();
-  const out: PlannedBattle[] = [], gaps: PlanGap[] = [], settling = { byId, price, oracle };
+  const battles = [...given], first = new Set<PlanBattle>(), out: PlannedBattle[] = [], gaps: PlanGap[] = [], settling = { byId, price, oracle };
+  const count = ({ slot, picks }: PlannedBattle, by: 1 | -1) => { for (const { attack, player } of picks) { spent.set(player, (spent.get(player) ?? 0) + by * attacks.get(slot)![attack]!.tickets); made.set(player, (made.get(player) ?? 0) + by); } };
   const until = days && sharedDays(battles.filter((b) => b.circuit <= reached), work, days);
   let stops: number | null = null;
-  for (const [n, battle] of battles.entries()) {
+  for (let n = 0; n < battles.length; n++) {
+    const battle = battles[n]!;
     if (stops !== null && battle.circuit > stops) break;
     onBattle(n, { battles: [...out], gaps: [...gaps], stops, spent: new Map(spent) });
     const list = attacks.get(battle.slot) ?? [], left: Left = new Map(players.map((p) => [p.id, { tickets: p.tickets - (spent.get(p.id) ?? 0), attacks: p.attacks - (made.get(p.id) ?? 0) }]));
@@ -111,26 +114,41 @@ async function fill({ battles, attacks, players, days, work = () => 1 }: GymPlan
       const strongest = strongestFor(attacks.get(b.slot) ?? [], left);
       return strongest.length ? [{ battle: b, from: strongest }] : [];
     }));
-    let found: Found | null = null, /** With as many days as it takes, asked once its share of them isn't enough. */ longer: Found | null = null;
-    if (days) for (let day = until!(battle.circuit), first = day; day <= days.last && !found && (day === first || longer); day++) {
-      const within = await cheapest(battle, list, least(left, days.left(out, battle, day)), settling), done = within && days.done([...out, { ...battle, ...within }], battle.circuit);
-      if (done && done <= day) found = within;
-      else if (day === first) longer = await cheapest(battle, list, new Map([...left].map(([id, l]) => [id, { ...l, attacks: Infinity }])), settling);
+    let found: Found | null, /** With as many days as it takes, asked once its share of them isn't enough. */ longer: Found | null = null;
+    if (days) {
+      const share = until!(battle.circuit), widely = { ...settling, widely: true };
+      const by = async (day: number, how: Settling) => {
+        const within = await cheapest(battle, list, least(left, days.left(out, battle, day)), how), done = within && days.done([...out, { ...battle, ...within }], battle.circuit);
+        return done && done <= day ? within : null;
+      };
+      found = await by(share, settling);
+      if (!found) longer = await cheapest(battle, list, new Map([...left].map(([id, l]) => [id, { ...l, attacks: Infinity }])), widely);
+      for (let day = share; day <= days.last && !found && longer; day++) found = await by(day, widely);
     } else found = await cheapest(battle, list, left, settling);
     if (found) {
       out.push({ ...battle, ...found });
-      for (const { attack, player } of found.picks) { spent.set(player, (spent.get(player) ?? 0) + list[attack]!.tickets); made.set(player, (made.get(player) ?? 0) + 1); }
+      count(out.at(-1)!, 1);
       continue;
     }
     // Who would do it if nobody had spent anything?
-    const fresh = longer ?? (await cheapest(battle, list, new Map(players.map((p) => [p.id, { ...p, attacks: Infinity }])), settling));
+    const fresh = longer ?? (await cheapest(battle, list, new Map(players.map((p) => [p.id, { ...p, attacks: Infinity }])), { ...settling, widely: Boolean(days) }));
+    // The rest of the circuit took who this one needs: the circuit once more, with this one first.
+    const begin = battles.findIndex((b) => b.circuit === battle.circuit);
+    if (days && fresh && stops === null && n > begin && !first.has(battle)) {
+      first.add(battle);
+      while (out.at(-1)?.circuit === battle.circuit) count(out.pop()!, -1);
+      while (gaps.at(-1)?.circuit === battle.circuit) gaps.pop();
+      battles.splice(begin, 0, ...battles.splice(n, 1));
+      n = begin - 1;
+      continue;
+    }
     gaps.push({ slot: battle.slot, circuit: battle.circuit, why: longer ? "days" : fresh ? "tickets" : "never" });
     if (!fresh) continue;
     stops = battle.circuit;
     const now = days ? least(left, days.left(out, battle, days.last)) : left;
     for (const { player } of fresh.picks) { const theirs = fresh.picks.filter((p) => p.player === player); if (now.get(player)!.attacks < theirs.length || now.get(player)!.tickets < theirs.reduce((s, p) => s + list[p.attack]!.tickets, 0)) missing.add(player); }
   }
-  return { battles: out, gaps, stops, spent, missing };
+  return { battles: out.sort((a, b) => a.circuit - b.circuit || a.slot - b.slot), gaps, stops, spent, missing };
 }
 
 /** The day by which each circuit should be done, when the days are shared out by the attacks they take. */
@@ -143,7 +161,7 @@ export type Left = ReadonlyMap<string, { tickets: number; attacks: number }>;
 const least = (a: Left, b: Left): Left => new Map([...a].map(([id, l]) => [id, { tickets: Math.min(l.tickets, b.get(id)?.tickets ?? 0), attacks: Math.min(l.attacks, b.get(id)?.attacks ?? 0) }]));
 /** Each attack with the strongest player who can still make it. */
 export const strongestFor = (attacks: readonly PlanAttack[], left: Left, allowed: (id: string) => boolean = () => true) => attacks.flatMap((a, attack): PlanPick[] => { const player = pickBest(a, (id) => allowed(id) && affords(left, id, a.tickets)); return player ? [{ attack, player }] : []; });
-interface Settling { byId: ReadonlyMap<string, PlanPlayer>; price: ReadonlyMap<string, number>; oracle: Oracle }
+interface Settling { byId: ReadonlyMap<string, PlanPlayer>; price: ReadonlyMap<string, number>; oracle: Oracle; /** Also with other players than the strongest, before it says that nobody can. */ widely?: boolean }
 type Found = Pick<PlannedBattle, "picks" | "tickets" | "chance">;
 
 /** The cheapest way for a battle with who is left; null when none clears. */
@@ -161,6 +179,8 @@ async function cheapest(battle: PlanBattle, attacks: readonly PlanAttack[], left
   if (without.length && found.length && found.every((f) => f.picks.some((p) => price.has(p.player)))) found = [...found, ...clears([await settled(await oracle.ways(battle, without))])];
   // The strongest don't have the tickets for as many attacks as that takes, and those who would stand in aren't enough: more tickets, together.
   if (!found.length) found = clears([await settled(await oracle.ways(battle, together(attacks, left), left), true)]);
+  // Who does the most alone isn't always who does the most in this battle.
+  if (!found.length && settling.widely) found = clears([await settled(await oracle.ways(battle, together(attacks, left, true), left), true)]);
   const cost = (f: Found) => f.picks.reduce((s, { attack, player }) => s + attacks[attack]!.tickets * (price.get(player) ?? 1), 0);
   const worth = (f: Found) => f.picks.reduce((s, { attack, player }) => s + attacks[attack]!.tickets * settling.byId.get(player)!.worth, 0);
   return found.sort((a, b) => cost(a) - cost(b) || near(worth(a), worth(b)) || a.picks.length - b.picks.length || b.chance - a.chance)[0] ?? null;
@@ -171,12 +191,12 @@ const affords = (left: Left, id: string, tickets: number, used: readonly number[
 const pickBest = (attack: PlanAttack, can: (id: string) => boolean) => attack.players.filter((p) => can(p.id)).sort((a, b) => b.power - a.power)[0]?.id ?? null;
 
 /** Each attack with its strongest players, until they have the tickets for a whole battle. */
-function together(attacks: readonly PlanAttack[], left: Left): PlanPick[] {
+function together(attacks: readonly PlanAttack[], left: Left, all = false): PlanPick[] {
   return attacks.flatMap((a, attack) => {
     const out: PlanPick[] = [];
     let tickets = 0;
     for (const { id } of a.players.filter((p) => affords(left, p.id, a.tickets)).sort((x, y) => y.power - x.power)) {
-      if (tickets >= MOST_TICKETS || out.length >= TOGETHER) break;
+      if ((!all && tickets >= MOST_TICKETS) || out.length >= TOGETHER) break;
       out.push({ attack, player: id });
       tickets += Math.min(left.get(id)!.tickets, left.get(id)!.attacks * a.tickets);
     }

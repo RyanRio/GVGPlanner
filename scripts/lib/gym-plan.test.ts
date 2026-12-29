@@ -121,6 +121,16 @@ test("what was attacked today and what is planned by hand takes its place", asyn
   assert.equal(made.stops, 3);
 });
 
+test("when a circuit's other battles took who one needs, that one goes first", async () => {
+  // One attack a day and one day left: the weaker one would do the first battle, but only they can do the second.
+  const players: PlanPlayer[] = [["other", 9], ["flexible", 5]].map(([id, worth]) => ({ id: id as string, worth: worth as number, tickets: 30, attacks: 30 }));
+  const lists = new Map([[1, [{ tickets: 1, players: players.map((p) => ({ id: p.id, power: 5 })) }]], [2, [{ tickets: 1, players: [{ id: "flexible", power: 5 }] }]]]), battles = circuits(1, [1, 2]);
+  const days = planDays({ plan: { ...emptyBattlePlan(), circuitCount: 1, strategy: { ticketRelease: "all", attacksPerDay: 1 } as never }, reports: [], fromDay: 7, slots: [1, 2], filling: battles, tickets: () => 1, players: ["other", "flexible"] });
+  const engines = new Map([...lists].map(([slot, list]) => [slot, engine(list, () => 5)])), oracle: Oracle = { ways: (b, ...rest) => engines.get(b.slot)!.ways(b, ...rest), chance: (b, picks) => engines.get(b.slot)!.chance(b, picks) };
+  const made = await gymPlan({ battles, attacks: lists, players, days }, oracle);
+  assert.deepEqual([made.gaps, Object.fromEntries(made.battles.map((b) => [b.slot, b.picks[0]!.player])), [...made.spent].sort()], [[], { 1: "other", 2: "flexible" }, [["flexible", 1], ["other", 1]]]);
+});
+
 test("a battle that nothing clears doesn't keep later circuits from their days", async () => {
   const { made } = await paced(gym({ a: 5 }), circuits(3, [1, 2]), ({ slot, circuit }) => (slot === 2 && circuit === 1 ? 1000 : 5));
   assert.deepEqual(made.gaps, [{ slot: 2, circuit: 1, why: "never" }]);
