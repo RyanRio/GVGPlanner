@@ -7,7 +7,8 @@ import type { ChainAnswer } from "../../src/lib/chain-results";
 import { summarizeChallenge } from "../../src/lib/damage-log";
 import type { ChainSources } from "../../src/lib/play-chain";
 import { withSavedMoves, type RotationOption } from "../../src/lib/attempt-play";
-import { averageDamage, expectedJobs, jobKey, markOf, otherCauses, playedAttempts, playedRotation, realClears, reportedAttacks, reportedDamage, reportedRotations, startJobs, overOwn, verdictOf } from "../../src/lib/reported-rotations";
+import { wasCheered } from "../../shared/report-rotations.mjs";
+import { averageDamage, expectedJobs, jobKey, markOf, otherCauses, playedAttempts, playedRotation, realClears, reportedAttacks, reportedDamage, reportedRotations, startJobs, overFull, overOwn, verdictOf } from "../../src/lib/reported-rotations";
 
 const TEAM = ["a", "b", "c"], OTHER = ["a", "b", "d"];
 const challenge = { roundStats: [{ roundNumber: 1, points: 0, middleHp: 100_000_000, sideHp: 50_000_000 }] };
@@ -63,7 +64,37 @@ test("more than with the player's own levels, but not at 5/5, is about their lev
   const levels = verdictOf(run!, own, at(25e6));
   assert.deepEqual([levels.over, levels.levels!.best, levels.closest!.best, markOf(run!, levels, quiet), markOf(run!, levels, new Map([[r.id, 1]]))], [false, 25e6, 5e6, "levels", null]);
   assert.equal(markOf(run!, verdictOf(run!, own, at(15e6)), quiet), "review");
-  assert.equal(expectedJobs([run!], () => [], () => ({ options: [one] }) as unknown as ChainSources, false)[0]!.players, false);
+  assert.equal(expectedJobs([run!], () => [], () => ({ options: [one] }) as unknown as ChainSources, "full")[0]!.players, false);
+});
+
+test("after a setup nobody described, it only needs a look when weakened enemies don't explain it either", () => {
+  const one = option("one"), setup = report({ purpose: "setup", team: OTHER, hp: { center: 100e6, left: 50e6, right: 50e6 } }), r = report(), [run] = attacks([setup, r], [one]), quiet = new Map<string, number>();
+  const at = (best: number) => new Map([[jobKey(run!, one), answer(r.attemptId, [[100e6 - best / 2, 100e6 - best], [50e6, 50e6], [50e6, 50e6]])]]), low = at(5e6);
+  assert.deepEqual(run!.unknown, [OTHER]);
+  // 20M was reported.
+  assert.deepEqual([overFull([run!], low, low).length, overFull([run!], low, new Map()).length, overFull([run!], low, at(25e6)).length], [1, 0, 0]);
+  assert.equal(markOf(run!, verdictOf(run!, low, low), quiet), null);
+  const setupDid = verdictOf(run!, low, low, at(25e6));
+  assert.deepEqual([setupDid.over, setupDid.setup!.best, markOf(run!, setupDid, quiet), markOf(run!, setupDid, new Map([[r.id, 1]]))], [false, 25e6, "setup", null]);
+  assert.equal(markOf(run!, verdictOf(run!, low, low, at(15e6)), quiet), "review");
+  // The most its pairs can leave, by their tags; a setup without a report can have left everything.
+  const tags = { a: ["Stat Drop: Defense: All Opponents"], b: ["Rebuff: Rock"], d: ["Interference: Trap"] }, byId = new Map(Object.entries(tags).map(([pairId, t]) => [pairId, { pairId, tags: t }]));
+  const sources = { options: [one], challenge: { leaders: [{ slotNumber: 1, weaknessType: "Rock" }] }, catalog: { byId } } as unknown as ChainSources, start = (x: typeof run) => expectedJobs([x!], () => [], () => sources, "weakened")[0]!.attempts.at(-1)!.play!.before;
+  assert.deepEqual(start(run), { defenseRank: -6, specialDefenseRank: 0, rebuffRanks: 3, conditions: ["Trapped"] });
+  assert.equal(start(attacks([report({ setupBefore: true })], [one])[0])!.specialDefenseRank, -6);
+  assert.equal(expectedJobs([run!], () => [], () => sources, "full")[0]!.attempts.at(-1)!.play!.before, undefined);
+  // One whose effects are planned is known.
+  const planned: BattleAttempt = { id: "p9", memberId: "m", purpose: "setup", tickets: 1, day: null, team: OTHER, notes: "", play: { ends: { defenseRank: -2, specialDefenseRank: 0, rebuffRanks: 0 } } };
+  assert.deepEqual(attacks([{ ...setup, attemptId: "p9" }, report()], [one], plan([planned]))[0]!.unknown, []);
+});
+
+test("an order that does nothing under the circuit's rule isn't the one that was played", () => {
+  const one = option("one"), r = report(), [run] = attacks([r], [one]), none = new Map([[jobKey(run!, one), answer(r.attemptId, [[100e6, 100e6], [50e6, 50e6], [50e6, 50e6]])]]), v = both(run!, none);
+  assert.deepEqual([v.over, v.idle, markOf(run!, v, new Map())], [false, true, "rotation"]);
+});
+
+test("a cheer the bot only wrote in the notes counts", () => {
+  assert.deepEqual([{ cheerPairId: "z" }, { notes: "left HP estimated (cut off in screenshot) · Cheer: Ash" }, { notes: "Cheer: Ash" }, { notes: "no Cheer: here" }, { notes: "Cheer:" }, {}].map(wasCheered), [true, true, true, false, false, false]);
 });
 
 test("only enemies whose HP was reported are compared", () => {

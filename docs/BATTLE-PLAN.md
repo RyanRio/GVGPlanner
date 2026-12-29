@@ -40,7 +40,7 @@ A report is what really happened in an attempt: tickets, HP left per enemy, team
 - Reported tickets replace the planned ones. Unknown HP stays blank, never zero.
 - Reports have revisions and a history. A reported attempt can't be edited, moved or deleted until its report is voided.
 - An attack nobody planned is recorded as unplanned.
-- The **Damage Log** works out damage from the HP between reports, in order. Unknown HP is left out rather than guessed.
+- The **Damage Log** works out damage from the HP between reports, in the plan's order, then by time. Enemies never get HP back, so where that order would make it rise, the HP left decides. Unknown HP is left out rather than guessed.
 - Reports whose rotation isn't known show under *Builds & Damage › Rotations › From reports* (`src/lib/reported-rotations.ts`).
 
 The database functions are `read_battle_workspace` and `record_battle_report`. A report id can be sent again with the same content and revision without counting twice; a correction needs the current revision. The bot goes through its own functions, which check the Discord user first ([bot/README.md](../bot/README.md)).

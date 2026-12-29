@@ -11,7 +11,7 @@
 import { readParameter } from "./battle-parameters";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
-import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, readTurn, settleTurn, type FaintCall } from "./enemy-health";
+import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, luckLine, readTurn, settleTurn, type FaintCall } from "./enemy-health";
 import { readBreaks, readConditions, type EnemySetupState } from "./battle-engine-bridge";
 import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
@@ -216,7 +216,7 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
       if (baseline) {
         const lucky = r.chance.filter((id) => step.kind === "action" && step.selected.includes(id) && !baseline.steps[i]?.chance.includes(id)).length;
         if (lucky) notes.push(`${lucky} effect${lucky > 1 ? "s are" : " is"} down to chance with this build.`);
-        notes.push(...r.calls.filter(isGamble).map((c) => `Counts on a ${faintLuck(c)}.`));
+        notes.push(...r.calls.filter(isGamble).map((c) => `${luckLine(faintLuck(c))}.`));
       }
       if (step.kind === "fainted" && step.fainted) {
         const enemy = enemies.find((e) => e.id === step.enemyId);

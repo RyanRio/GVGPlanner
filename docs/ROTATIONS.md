@@ -9,7 +9,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 - Best damage per ticket first. Each is played on the circuit it was saved on, with every pair at full investment: 5/5 EX, EX role, superawakening 5, and the rotation's own grids.
 - **Made for** keeps those meant for one circuit: saved on it, or in a folder for circuits that include it (`src/lib/rotation-circuits.ts`). Rotations for every Gym Battle stand below, under *For any circuit*.
 - **Folders** (`src/lib/rotation-tree.ts`, `shared/rotation-folders.mjs`): one per Gym Battle with a folder per type in it, and *Any Gym Battle*. Every rotation is in the folder of its type by itself. The gym can make more, and a rotation can be in several. Any member fills them; whoever made one and admins delete it, and its rotations stay.
-- **From reports**: attacks members reported that have no saved rotation, or did more than theirs.
+- **From reports**: attacks members reported that have no saved rotation, or did more than theirs. Before a rotation is doubted, the attack is played again at 5/5 ("Check levels"), then on enemies as weak as the attempts before it can have left them where nobody said what those left ("Check the setup"). A rotation that does no damage under the circuit's rule doesn't count as one.
 - **Copy link** gives `?tool=rotations&rotation=<id>`, or `&chain=<id>` for one with several attacks. **Copy as text** writes it the way players do, and the bot's `/rotation` prints the same (`src/lib/rotation-text.ts`).
 - **Reported as taking too long** lists what players said in Discord about moves that don't fit the time. The search doesn't use it yet.
 
@@ -24,7 +24,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 **Rows of the timeline.** A row is what fits between two enemy attacks. Where the enemies attack is our own rule (`src/lib/rotation-rows.ts`): at most four actions in a row, a sync move starts a new one, and when all enemies flinch their next attack is lost and the row goes on. *Edit rows* moves the breaks by hand.
 
-**Enemy health** (`src/lib/enemy-health.ts`). Every hit rolls on its own, and the whole spread is carried through. An enemy that is down leaves the field: attacks aimed at it go to the next one standing. When the rolls decide, *Edit* asks whether to go on as if it fell, and the rotation shows the chance it relies on.
+**Enemy health** (`src/lib/enemy-health.ts`). Every hit rolls on its own, and the whole spread is carried through. An enemy that is down leaves the field: attacks aimed at it go to the next one standing. When the rolls decide, *Edit* asks whether to go on as if it fell, and the step says so. Whether the stage falls doesn't hang on that choice: the attacks are also played with everyone counted as up until they surely fell, and the better of the two counts (`outcomeOf` in `src/lib/attack-chain.ts`), as in *Gear needed* and the clear table.
 
 **Chance effects** only happen when the step says so. Such a step shows its odds.
 

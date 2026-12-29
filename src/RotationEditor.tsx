@@ -5,7 +5,7 @@ import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner
 import type { damageDealt, BattleKit } from "./lib/battle-engine";
 import { breakName } from "./lib/battle-engine-bridge";
 import { movesOf } from "./lib/battle-screen";
-import { faintLuck, isGamble, type EnemyHealth, type FaintCall, type healthOf } from "./lib/enemy-health";
+import { faintLuck, isGamble, luckLine, type EnemyHealth, type FaintCall, type healthOf } from "./lib/enemy-health";
 import { formatDamage } from "./lib/damage-log";
 import { breaksOn } from "./lib/move-breaks";
 import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder";
@@ -253,7 +253,7 @@ export function StepRows({ health, session, steps, rows, catalog, selected, edit
                           <span className="rot-n">{i + 1}</span>
                           {pair ? <TeamPreview team={[pair.trackerPairId]} catalog={catalog} /> : <span />}
                           <span className="rot-step-name">{step.label}{aim && damage > 0 && <small>{aim}</small>}{step.note && <small>{step.note}</small>}
-                            {health[i]?.calls.map((c) => <small key={c.enemyId} className={isGamble(c) ? "tl-note" : ""}>{isGamble(c) ? `Counts on a ${faintLuck(c)}` : c.down && `${c.label} down`}</small>)}</span>
+                            {health[i]?.calls.map((c) => <small key={c.enemyId} className={isGamble(c) ? "tl-note" : ""}>{isGamble(c) ? luckLine(faintLuck(c)) : c.down && `${c.label} down`}</small>)}</span>
                           <span className="num">{damage > 0 ? formatDamage(damage) : ""}</span>
                         </button>
                       </div>
