@@ -7,17 +7,18 @@ import { savedTeamFor } from "../shared/damage-chain.mjs";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
 import type { GymChallenge, ImportedMember } from "./types";
 
-// Pokémon type colours for leader lanes (the type the gym attacks with). Dark text on light hues.
-const TYPE_COLOURS: Record<string, [string, boolean]> = {
-  Normal: ["#9a9a6e", false], Fire: ["#e8722a", false], Water: ["#4f7fe0", false], Electric: ["#e6b800", true],
-  Grass: ["#5fa83a", false], Ice: ["#6cc4c0", true], Fighting: ["#c22e28", false], Poison: ["#9b3e9b", false],
-  Ground: ["#c39a3c", false], Flying: ["#8c78e0", false], Psychic: ["#e8507f", false], Bug: ["#8fa312", false],
-  Rock: ["#a8932b", false], Ghost: ["#735797", false], Dragon: ["#6a3ef0", false], Dark: ["#6b5446", false],
-  Steel: ["#8d8da8", false], Fairy: ["#d4789e", false],
+// Pokémon type colours for leader lanes (the type the gym attacks with). The text on them is dark or white, whichever reads better.
+const TYPE_COLOURS: Record<string, string> = {
+  Normal: "#9a9a6e", Fire: "#e8722a", Water: "#4f7fe0", Electric: "#e6b800", Grass: "#5fa83a", Ice: "#6cc4c0",
+  Fighting: "#c22e28", Poison: "#9b3e9b", Ground: "#c39a3c", Flying: "#8c78e0", Psychic: "#e8507f", Bug: "#8fa312",
+  Rock: "#a8932b", Ghost: "#735797", Dragon: "#6a3ef0", Dark: "#6b5446", Steel: "#8d8da8", Fairy: "#d4789e",
 };
+/** WCAG relative luminance; white and near-black text are equally readable at about 0.18. */
+const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
 const typeStyle = (type: string) => {
-  const [bg, dark] = TYPE_COLOURS[type] ?? ["#7b7b7b", false];
-  return { "--type": bg, "--type-ink": dark ? "#1d1a00" : "#ffffff" } as React.CSSProperties;
+  const bg = TYPE_COLOURS[type] ?? "#7b7b7b";
+  return { "--type": bg, "--type-ink": luminance(bg) > 0.18 ? "#14120a" : "#ffffff" } as React.CSSProperties;
 };
 const ruleText = (key: string) => shortRuleLabel(key).split(";")[0].trim() || "No rule";
 

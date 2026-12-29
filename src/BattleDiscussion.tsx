@@ -58,7 +58,7 @@ export function BattleDiscussion({
                     <button
                       type="button"
                       className="link-button"
-                      onClick={() => void onDelete(c.id).catch((e) => setError(e.message))}
+                      onClick={() => window.confirm("Remove this message?") && void onDelete(c.id).catch((e) => setError(e.message))}
                     >
                       Remove
                     </button>
