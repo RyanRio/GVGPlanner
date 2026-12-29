@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import type { SessionEnemy } from "@battleplanner/engine";
+import type { SessionBattle, SessionEnemy } from "@battleplanner/engine";
 import { effectIcons } from "../../src/lib/effect-icons";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { luckOdds, luckText, readRecipe, recipeOf } from "../../src/lib/rotation-replay";
-import { effectText, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
+import { effectText, enemyEffects, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
 import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
@@ -175,9 +175,16 @@ test("effects wear the game's icons where there are some", () => {
   assert.equal(icon("reduction", "Enemy Physical DR"), own("reduction_physical"));
   assert.equal(icon("reduction", "Move Gauge Acceleration"), own("gauge_acceleration"));
   assert.equal(icon("rebuff", "Electric Rebuff", -2, 4), "images/field/rebuffd_electric.png");
+  assert.equal(icon("rebuff", "Stellar Rebuff", -3, 19), "images/field/rebuffd_stellar.png");
   assert.equal(icon("special-defense", "Sp. Def", -6), "images/stats/lower_spdef.png");
   assert.equal(icon("field", "EX Electric Terrain"), "images/field/terrain_electric.png");
   assert.equal(icon("field", "Normal Zone"), "images/field/zone_normal.png");
   assert.equal(icon("status", "Flinching"), "images/interference_flinch.png");
   assert.equal(icon("seun", "SEUN"), "");
+});
+
+test("Terapagos's Stellar rebuff, which is none of the 18 types, has its name and icon", () => {
+  const [rebuff] = enemyEffects({} as SessionBattle, { conditions: [], typeRebuffRanks: { 19: -3 } } as unknown as SessionEnemy);
+  assert.equal(rebuff!.label, "Stellar Rebuff");
+  assert.match(effectIcons(rebuff!)[0]!, /rebuffd_stellar\.png$/);
 });

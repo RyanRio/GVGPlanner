@@ -17,7 +17,9 @@ export const GEAR_STATS = [
 export const ENGINE_GEAR_STATS = ["attack", "specialAttack"];
 const STAT_LABEL = Object.fromEntries(GEAR_STATS.map((s) => [s.key, s.label]));
 export const gearStatLabel = (stat) => STAT_LABEL[stat] ?? stat;
-export const gearTypeName = (typeId) => GEAR_TYPE_NAMES[typeId - 1] ?? `type ${typeId}`;
+/** The engine's Stellar (Terapagos): it has a rebuff of its own, but no gear, so it isn't one of the names above. */
+const STELLAR_TYPE_ID = 19;
+export const gearTypeName = (typeId) => GEAR_TYPE_NAMES[typeId - 1] ?? (typeId === STELLAR_TYPE_ID ? "Stellar" : `type ${typeId}`);
 /** Engine type id (1–18) of a type name, or null. */
 export const gearTypeId = (name) => {
   const i = GEAR_TYPE_NAMES.findIndex((t) => t.toLowerCase() === String(name ?? "").trim().toLowerCase());

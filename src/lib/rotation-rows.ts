@@ -3,7 +3,7 @@
 // turns, so rows follow the rule in `usualRows`, or what a planner set by hand.
 import type { BattleSession, SessionBattle, SessionEnemy, SessionPairState, SessionTurn } from "@battleplanner/engine";
 import { healthOf, startHealth, type EnemyHealth, type TurnHealth } from "./enemy-health";
-import { GEAR_TYPE_NAMES } from "../../shared/gear-sets.mjs";
+import { gearTypeName } from "../../shared/gear-sets.mjs";
 
 /* ---------- rows ---------- */
 export interface RowStep {
@@ -152,7 +152,7 @@ export function enemyEffects(battle: SessionBattle, enemy: SessionEnemy): Effect
   return [
     ...flag("fainted", "Fainted", "Fainted", enemy.fainted, "status"),
     ...flag("break-special", "Sp. Break", "Special Break", breaks?.special, "break-special"), ...flag("break-physical", "Ph. Break", "Physical Break", breaks?.physical, "break-physical"),
-    ...Object.entries(enemy.typeRebuffRanks).flatMap(([type, n]) => rank(`rebuff:${type}`, `${GEAR_TYPE_NAMES[Number(type) - 1] ?? ""} Rebuff`.trim(), `${GEAR_TYPE_NAMES[Number(type) - 1] ?? ""} Type Rebuff`.trim(), n, "rebuff", Number(type))),
+    ...Object.entries(enemy.typeRebuffRanks).flatMap(([type, n]) => rank(`rebuff:${type}`, `${gearTypeName(Number(type))} Rebuff`, `${gearTypeName(Number(type))} Type Rebuff`, n, "rebuff", Number(type))),
     ...rank("spd", "Sp. Def", "Special Defense", enemy.specialDefenseRank, "special-defense"), ...rank("def", "Def", "Defense", enemy.defenseRank, "defense"),
     ...enemy.conditions.flatMap((c) => flag(`status:${c}`, c, c, true, "status")),
     ...rank("spa", "Sp. Atk", "Special Attack", enemy.specialAttackRank, "special-attack"), ...rank("atk", "Atk", "Attack", enemy.attackRank, "attack"),
