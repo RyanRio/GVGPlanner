@@ -92,12 +92,13 @@ import {
 } from "./lib/live";
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
-import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { ReportBadge, verdictText } from "./ReportedRotations";
 import { withReportedGear } from "./lib/reported-gear";
 import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotations";
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
+import { MyAttacks } from "./MyAttacks";
+import { usePhoneBattle } from "./usePhoneBattle";
 
 export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
 export default function BattlePlanner({
@@ -172,6 +173,7 @@ export default function BattlePlanner({
     typeof applyBulk
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
+  const phoneBattle = usePhoneBattle(visible ? view : "");
   // Saved simulator battles for the open report's leader (the rotation it used).
   const [reportSimulations, setReportSimulations] = useState<SavedSimulation[]>([]);
   const reportSlot = report?.leaderSlot ?? null;
@@ -384,6 +386,7 @@ export default function BattlePlanner({
     setSlot(nextSlot);
     setCircuit(nextCircuit);
     setBulkPreview(null);
+    if (view !== "teams" && view !== "tools") phoneBattle.show();
   }
   /** Did a setup run before this report in its battle, from the battle's reports? */
   function setupBeforeFromReports(r: Pick<BattleReport, "leaderSlot" | "circuit" | "attemptId">) {
@@ -532,6 +535,11 @@ export default function BattlePlanner({
   ].filter(Boolean);
   const [bulkRule, setBulkRule] = useState("");
   const developer = useDeveloperMode();
+  // The circuit the gym is on: the first one a leader still stands in.
+  const gymCircuit = useMemo(() => Math.min(plan.circuitCount, ...challenge.leaders.map((l) => nextCircuit(plan, reports, l.slotNumber) ?? plan.circuitCount)), [plan, reports, challenge.leaders]);
+  // Phones show one circuit at a time, so the board starts there.
+  const started = useRef(false);
+  useEffect(() => { if (loaded && !started.current) { started.current = true; if (phoneBattle.phone) setRangeStart(gymCircuit); } }, [loaded, gymCircuit, phoneBattle.phone]);
   if (!visible) return null;
   if (!loaded)
     return (
@@ -570,8 +578,115 @@ export default function BattlePlanner({
   const anyUnscheduled = shownBudgets.some((b) => b.unscheduled > 0);
   const anyTarget = (plan.strategy?.allocations ?? []).some((a) => !a.conditional && a.ticketBudget);
   const anyWarning = anyUnscheduled || shownBudgets.some((b) => b.breaches.length > 0 || b.eventRemaining < 0);
+  const savePlan = () => void run(async () => { await saveBattlePlan(challenge.id, plan); await load(); }, "Battle plan saved.");
+  const undo = () => { setPlan(history.at(-1)!); setHistory(history.slice(0, -1)); setBulkPreview(null); };
+  const stepLeader = (by: number) => { const next = challenge.leaders[challenge.leaders.findIndex((l) => l.slotNumber === slot) + by]; if (next) selectBattle(next.slotNumber, circuit); };
+  /** One battle of the board. */
+  const boardCell = (l: GymChallenge["leaders"][number], c: number) => {
+    const cell = getCell(plan, l.slotNumber, c);
+    const results = cellReports(reports, l.slotNumber, c);
+    const cleared = results.some(
+      (r) => r.cleared && r.status === "completed",
+    );
+    const inProgress = results.some(
+      (r) => r.status === "in_progress",
+    );
+    // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
+    const stalled = !cleared && isStalled(cell.attempts, results);
+    const check = clearChecks?.get(`${l.slotNumber}:${c}`);
+    const checkLabel = check ? clearLabel(check) : "";
+    const filtered = cell.attempts.filter(
+      (a) => !playerFilter || a.memberId === playerFilter,
+    );
+    // Runs reported without a planned attempt here (e.g. an extra run): shown, not added to the plan.
+    const planned = new Set(cell.attempts.map((a) => a.id));
+    const extra = results.filter(
+      (r) => !planned.has(r.attemptId) && r.status !== "void" && (!playerFilter || r.memberId === playerFilter),
+    );
+    return (
+        <button
+          className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
+          type="button"
+          aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}${checkLabel ? `, ${checkLabel}` : ""}`}
+          title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
+          onClick={() => {
+            selectBattle(l.slotNumber, c);
+          }}
+        >
+          <span className="cell-topline">
+            <span className="rule-label">
+              {shortRuleLabel(battleRuleKey(challenge, c, l.slotNumber)) ? battleRule(challenge, c, l.slotNumber).replace(/ \(zero (special|physical) damage\)/i, "") : ""}
+            </span>
+            <span className="cell-social">
+              {otherViewers
+                .filter((v) => v.leaderSlot === l.slotNumber && v.circuit === c)
+                .slice(0, 3)
+                .map((v) => (
+                  <span key={v.key} className={`avatar tiny ${v.editing ? "editing" : ""}`} title={`${v.name} is ${v.editing ? "editing" : "viewing"} this battle`}>
+                    {initials(v.name)}
+                  </span>
+                ))}
+              {(counts.get(`${l.slotNumber}:${c}`) ?? 0) > 0 && (
+                <span className="comment-count" title="Discussion messages">
+                  💬 {counts.get(`${l.slotNumber}:${c}`)}
+                </span>
+              )}
+            </span>
+          </span>
+          <strong>
+            {cleared
+              ? "Cleared"
+              : stalled
+                ? "Needs another attack"
+                : inProgress
+                ? "In progress"
+                : cell.attempts.length
+                  ? "Planned"
+                  : "Unplanned"}
+            {isAdmin && cell.overridden ? " · Override" : ""}
+          </strong>
+          {check && !(check.status === "unknown" && chainOf(boardChains.get(`${l.slotNumber}:${c}`))) && <ClearBadge check={check} />}
+          <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
+          {filtered.map((a) => {
+            const done = activeReport(reports, a.id);
+            // A report that used a different ticket count shows the actual count in red.
+            const changed = done && done.tickets !== a.tickets;
+            return (
+              <span className="cell-attempt" key={a.id}>
+                {cell.attempts.findIndex((attempt) => attempt.id === a.id) + 1}
+                . {a.purpose === "setup" ? "S" : "A"} · {memberName(a.memberId)} ·{" "}
+                {changed ? (
+                  <span className="ticket-diff" title={`Planned ${a.tickets}t, reported ${done.tickets}t`}>
+                    <s>{a.tickets}t</s> {done.status === "skipped" ? "skipped" : `${done.tickets}t`}
+                  </span>
+                ) : (
+                  `${a.tickets}t`
+                )}{" "}
+                {done ? "✓" : ""}
+                <TeamPreview team={a.team} catalog={catalog} />
+              </span>
+            );
+          })}
+          {extra.map((r) => (
+            <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
+              + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
+              {r.status === "skipped" ? "skipped" : `${r.tickets}t`} (unplanned){" "}
+              {r.status === "in_progress" ? "…" : "✓"}
+            </span>
+          ))}
+          {!filtered.length && !extra.length && (
+            <span>
+              {playerFilter
+                ? "No matching planned attempts"
+                : isAdmin ? "Add rotation" : ""}
+            </span>
+          )}
+          <CellTickets attempts={cell.attempts} reports={reports} />
+        </button>
+    );
+  };
   return (
-    <div className="battle-workspace">
+    <div className={`battle-workspace${phoneBattle.shown ? " battle-shown" : ""}`}>
       {/* The teams, build and damage pages have nothing to do with the plan; its bar stays only while there is something to save. */}
       {((view !== "tools" && view !== "teams") || dirty) && <section className="panel battle-toolbar">
         <div>
@@ -678,12 +793,7 @@ export default function BattlePlanner({
                 className="primary-button"
                 type="button"
                 disabled={busy || !dirty}
-                onClick={() =>
-                  void run(async () => {
-                    await saveBattlePlan(challenge.id, plan);
-                    await load();
-                  }, "Battle plan saved.")
-                }
+                onClick={savePlan}
               >
                 Save plan
               </button>
@@ -691,11 +801,7 @@ export default function BattlePlanner({
                 className="ghost-button"
                 type="button"
                 disabled={busy || !history.length}
-                onClick={() => {
-                  setPlan(history.at(-1)!);
-                  setHistory(history.slice(0, -1));
-                  setBulkPreview(null);
-                }}
+                onClick={undo}
               >
                 Undo
               </button>
@@ -713,7 +819,9 @@ export default function BattlePlanner({
             className="ghost-button"
             type="button"
             onClick={() =>
-              exportBattlePlan(challenge, plan, reports, members, catalog)
+              // Fetched when needed: the spreadsheet code is as large as the rest of the site.
+              void import("./lib/battle-plan-workbook").then((m) => m.exportBattlePlan(challenge, plan, reports, members, catalog))
+                .catch(() => setError("The export couldn't be loaded."))
             }
           >
             Export plan .xlsx
@@ -911,6 +1019,10 @@ export default function BattlePlanner({
           readOnly={!isAdmin || busy}
           onChange={(strategy, summary) => { change({ ...plan, strategy }); if (summary) setMessage(summary); }}
         />
+      )}
+      {phoneBattle.phone && view === "battle-plan" && builds?.mySlug && (
+        <MyAttacks mySlug={builds.mySlug} challenge={challenge} plan={plan} reports={reports} schedule={schedule} catalog={catalog} openCircuit={gymCircuit} onSelect={selectBattle}
+          onAll={() => { setPlayerFilter(builds.mySlug!); onView("player-tickets"); window.scrollTo(0, 0); }} />
       )}
       {view === "teams" || view === "tools" ? (
         <TeamsWorkbench
@@ -1151,10 +1263,7 @@ export default function BattlePlanner({
                   className="upcoming-row"
                   type="button"
                   key={a.id}
-                  onClick={() => {
-                    setSlot(cell.leaderSlot);
-                    setCircuit(cell.circuit);
-                  }}
+                  onClick={() => selectBattle(cell.leaderSlot, cell.circuit)}
                 >
                   <strong>{memberName(a.memberId)}</strong>
                   <span>
@@ -1235,6 +1344,21 @@ export default function BattlePlanner({
         </section>
       ) : (
         <section className="panel board-panel">
+          {phoneBattle.phone && (
+            <div className="phone-board-nav">
+              <select aria-label="Leader filter" value={leaderFilter} onChange={(e) => setLeaderFilter(Number(e.target.value))}>
+                <option value="0">All leaders</option>
+                {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName}</option>)}
+              </select>
+              {!leaderFilter && <span className="phone-stepper">
+                <button type="button" aria-label="Previous circuit" disabled={rangeStart <= 1} onClick={() => setRangeStart(rangeStart - 1)}>‹</button>
+                <select aria-label="Circuit" value={rangeStart} onChange={(e) => setRangeStart(Number(e.target.value))}>
+                  {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}{c === gymCircuit ? " · now" : isTentativeCircuit(plan, c) ? " · maybe" : ""}</option>)}
+                </select>
+                <button type="button" aria-label="Next circuit" disabled={rangeStart >= plan.circuitCount} onClick={() => setRangeStart(rangeStart + 1)}>›</button>
+              </span>}
+            </div>
+          )}
           <div className="board-nav">
             <label className="field">
               <span>Leader filter</span>
@@ -1304,7 +1428,19 @@ export default function BattlePlanner({
                 {challenge.leaders.find((l) => l.slotNumber === j.slot)?.leaderName} C{j.circuit}</button>)}</div>
             </div>
           )}
-          <div className="battle-table-scroll">
+          {phoneBattle.phone ? (
+            <ul className="phone-board">
+              {(leaderFilter
+                ? Array.from({ length: plan.circuitCount }, (_, i) => ({ l: shownLeaders[0]!, c: i + 1 }))
+                : shownLeaders.map((l) => ({ l, c: rangeStart }))
+              ).map(({ l, c }) => (
+                <li key={`${l.slotNumber}:${c}`}>
+                  <h3>{leaderFilter ? `Circuit ${c}` : l.leaderName}<small>{leaderFilter ? (isTentativeCircuit(plan, c) ? "Tentative" : "") : `${l.weaknessType} weak`}</small></h3>
+                  {boardCell(l, c)}
+                </li>
+              ))}
+            </ul>
+          ) : <div className="battle-table-scroll">
             <table className="battle-board">
               <thead>
                 <tr>
@@ -1330,120 +1466,35 @@ export default function BattlePlanner({
                       {l.leaderName}
                       <small>{l.weaknessType} weak</small>
                     </th>
-                    {circuits.map((c) => {
-                      const cell = getCell(plan, l.slotNumber, c);
-                      const results = cellReports(reports, l.slotNumber, c);
-                      const cleared = results.some(
-                        (r) => r.cleared && r.status === "completed",
-                      );
-                      const inProgress = results.some(
-                        (r) => r.status === "in_progress",
-                      );
-                      // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
-                      const stalled = !cleared && isStalled(cell.attempts, results);
-                      const check = clearChecks?.get(`${l.slotNumber}:${c}`);
-                      const checkLabel = check ? clearLabel(check) : "";
-                      const filtered = cell.attempts.filter(
-                        (a) => !playerFilter || a.memberId === playerFilter,
-                      );
-                      // Runs reported without a planned attempt here (e.g. an extra run): shown, not added to the plan.
-                      const planned = new Set(cell.attempts.map((a) => a.id));
-                      const extra = results.filter(
-                        (r) => !planned.has(r.attemptId) && r.status !== "void" && (!playerFilter || r.memberId === playerFilter),
-                      );
-                      return (
-                        <td key={c}>
-                          <button
-                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
-                            type="button"
-                            aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}${checkLabel ? `, ${checkLabel}` : ""}`}
-                            title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
-                            onClick={() => {
-                              selectBattle(l.slotNumber, c);
-                            }}
-                          >
-                            <span className="cell-topline">
-                              <span className="rule-label">
-                                {shortRuleLabel(battleRuleKey(challenge, c, l.slotNumber)) ? battleRule(challenge, c, l.slotNumber).replace(/ \(zero (special|physical) damage\)/i, "") : ""}
-                              </span>
-                              <span className="cell-social">
-                                {otherViewers
-                                  .filter((v) => v.leaderSlot === l.slotNumber && v.circuit === c)
-                                  .slice(0, 3)
-                                  .map((v) => (
-                                    <span key={v.key} className={`avatar tiny ${v.editing ? "editing" : ""}`} title={`${v.name} is ${v.editing ? "editing" : "viewing"} this battle`}>
-                                      {initials(v.name)}
-                                    </span>
-                                  ))}
-                                {(counts.get(`${l.slotNumber}:${c}`) ?? 0) > 0 && (
-                                  <span className="comment-count" title="Discussion messages">
-                                    💬 {counts.get(`${l.slotNumber}:${c}`)}
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                            <strong>
-                              {cleared
-                                ? "Cleared"
-                                : stalled
-                                  ? "Needs another attack"
-                                  : inProgress
-                                  ? "In progress"
-                                  : cell.attempts.length
-                                    ? "Planned"
-                                    : "Unplanned"}
-                              {isAdmin && cell.overridden ? " · Override" : ""}
-                            </strong>
-                            {check && !(check.status === "unknown" && chainOf(boardChains.get(`${l.slotNumber}:${c}`))) && <ClearBadge check={check} />}
-                            <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
-                            {filtered.map((a) => {
-                              const done = activeReport(reports, a.id);
-                              // A report that used a different ticket count shows the actual count in red.
-                              const changed = done && done.tickets !== a.tickets;
-                              return (
-                                <span className="cell-attempt" key={a.id}>
-                                  {cell.attempts.findIndex((attempt) => attempt.id === a.id) + 1}
-                                  . {a.purpose === "setup" ? "S" : "A"} · {memberName(a.memberId)} ·{" "}
-                                  {changed ? (
-                                    <span className="ticket-diff" title={`Planned ${a.tickets}t, reported ${done.tickets}t`}>
-                                      <s>{a.tickets}t</s> {done.status === "skipped" ? "skipped" : `${done.tickets}t`}
-                                    </span>
-                                  ) : (
-                                    `${a.tickets}t`
-                                  )}{" "}
-                                  {done ? "✓" : ""}
-                                  <TeamPreview team={a.team} catalog={catalog} />
-                                </span>
-                              );
-                            })}
-                            {extra.map((r) => (
-                              <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
-                                + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
-                                {r.status === "skipped" ? "skipped" : `${r.tickets}t`} (unplanned){" "}
-                                {r.status === "in_progress" ? "…" : "✓"}
-                              </span>
-                            ))}
-                            {!filtered.length && !extra.length && (
-                              <span>
-                                {playerFilter
-                                  ? "No matching planned attempts"
-                                  : isAdmin ? "Add rotation" : ""}
-                              </span>
-                            )}
-                            <CellTickets attempts={cell.attempts} reports={reports} />
-                          </button>
-                        </td>
-                      );
-                    })}
+                    {circuits.map((c) => <td key={c}>{boardCell(l, c)}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>
       )}
 
       {view !== "outlook" && view !== "tools" && view !== "teams" && (<>
+      {/* The toolbar with Save plan and its messages is out of sight on a phone. */}
+      {phoneBattle.phone && (dirty || busy || message || error) && (
+        <div className={`phone-save${error ? " error" : ""}`} role="status">
+          <span>{error || message || (busy ? "Saving…" : "Unsaved draft")}</span>
+          {!dirty && (message || error) && <button className="ghost-button" type="button" onClick={() => { setMessage(""); setError(""); }}>OK</button>}
+          {isAdmin && dirty && <button className="ghost-button" type="button" disabled={busy || !history.length} onClick={undo}>Undo</button>}
+          {isAdmin && dirty && <button className="primary-button" type="button" disabled={busy || Boolean(report)} onClick={savePlan}>Save plan</button>}
+        </div>
+      )}
+      {phoneBattle.shown && (
+        <div className="phone-battle-bar">
+          <button type="button" onClick={phoneBattle.close}>‹ Back</button>
+          <strong>{leader.leaderName} C{circuit}</strong>
+          <span className="phone-stepper">
+            <button type="button" aria-label="Previous leader" disabled={slot === challenge.leaders[0]?.slotNumber} onClick={() => stepLeader(-1)}>‹</button>
+            <button type="button" aria-label="Next leader" disabled={slot === challenge.leaders.at(-1)?.slotNumber} onClick={() => stepLeader(1)}>›</button>
+          </span>
+        </div>
+      )}
       <section className="panel rotation-panel">
         <div className="panel-header">
           <div>

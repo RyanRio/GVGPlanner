@@ -1,7 +1,8 @@
 import { validateChallengeForm } from "./lib/challenge-form";
+import { PhoneNav, type PhoneNavPage } from "./PhoneNav";
 import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
-import { toolFromUrl } from "./lib/tool-link";
+import { mayOpen, PAGE_NAMES, pageFromUrl, pageUrl, type AppView } from "./lib/page-link";
 import { TypePairCatalog } from "./TypePairCatalog";
 import { updateSettings, useSettings } from "./lib/settings";
 import { clearGuestSnapshot, isGuestPath, loadGuestSnapshot } from "./lib/guest";
@@ -11,7 +12,7 @@ import { GauntletPlanner } from "./GauntletPlanner";
 import { NO_ROSTER_EDITS, RosterEditor, type RosterEdits } from "./RosterEditor";
 import { entryRebuffs, entrySupports } from "./lib/type-pair-catalog";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
-import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchCurrentProfile, getSession, onAuthStateChange, signIn, signInWithDiscord, signOut } from "./lib/auth";
 import {
   deleteRosterMember,
@@ -23,7 +24,6 @@ import {
   setGuestsSeePlan,
   setCurrentChallenge
 } from "./lib/gvg-data";
-import { exportGymChallengeWorkbook } from "./lib/export-workbook";
 import { buildGreedyLeaderAssignments, buildLeaderRecommendations } from "./lib/recommendations";
 import type {
   AuthProfile,
@@ -37,14 +37,11 @@ import type {
 
 const RecordsPage = lazy(() => import("./RecordsPage"));
 
-type AppView = "roster" | "gauntlet" | "records" | "challenge-admin" | "type-catalog" | BattleView;
-const battleViews: readonly [BattleView, string][] = [
-  ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["tools", "Builds & Damage"], ["player-tickets", "Players & Tickets"],
-  ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"],
-];
-/** The page a shared link opens, else Battle Plan. */
-const startView = (): AppView => (toolFromUrl() ? "tools" : "battle-plan");
-const isBattleView = (view: AppView): view is BattleView => battleViews.some(([v]) => v === view);
+const battleViews: readonly BattleView[] = ["battle-plan", "teams", "tools", "player-tickets", "battle-progress", "outlook", "damage-log"];
+const adminViews: readonly AppView[] = ["roster", "gauntlet", "challenge-admin", "type-catalog"];
+const isBattleView = (view: AppView): view is BattleView => (battleViews as readonly AppView[]).includes(view);
+/** Short enough for the bar at the bottom of a phone. */
+const phoneNames: Partial<Record<AppView, string>> = { "battle-plan": "Plan", tools: "Damage", "player-tickets": "Tickets", "battle-progress": "Progress", "damage-log": "Log", "challenge-admin": "Admin", "type-catalog": "Catalog" };
 
 interface ChallengeDraft {
   id: string;
@@ -130,14 +127,6 @@ function challengeToDraft(challenge: GymChallenge): ChallengeDraft {
   };
 }
 
-
-
-
-
-
-
-
-
 function findMemberDisplayName(members: ImportedMember[], memberId: string) {
   return members.find((member) => member.id === memberId)?.displayName ?? "";
 }
@@ -153,8 +142,6 @@ function buildWorkbookManualAssignments(members: ImportedMember[], manualAssignm
     ])
   );
 }
-
-
 
 function App() {
   const [typeEntries, setTypeEntries] = useState<TypePairEntry[]>([]);
@@ -177,7 +164,19 @@ function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [currentChallenge, setCurrentChallengeState] = useState<GymChallenge | null>(null);
   const [challengeList, setChallengeList] = useState<GymChallenge[]>([]);
-  const [activeView, setActiveView] = useState<AppView>(startView);
+  const [requestedView, setRequestedView] = useState<AppView>(() => pageFromUrl());
+  const activeView: AppView = !profile || mayOpen(requestedView, profile.appRole) ? requestedView : "battle-plan";
+  /** Opens a page at its top, as a step the browser's Back button undoes. */
+  const setActiveView = useCallback((view: AppView) => {
+    if (pageFromUrl() !== view) { window.history.pushState(null, "", pageUrl(view)); window.scrollTo(0, 0); }
+    setRequestedView(view);
+  }, []);
+  useEffect(() => {
+    const back = () => setRequestedView(pageFromUrl());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  useEffect(() => { document.title = profile ? `${PAGE_NAMES[activeView]} · GVGPlanner` : "GVGPlanner"; }, [activeView, profile]);
   // Local development always offers email sign-in; elsewhere it is behind "Guest sign-in" or /guest.
   const [showEmailLogin, setShowEmailLogin] = useState(() => import.meta.env.DEV || isGuestPath(window.location.pathname));
   const [planningChallengeId, setPlanningChallengeId] = useState(() => new URLSearchParams(window.location.search).get("plan") ?? "");
@@ -230,7 +229,7 @@ function App() {
         setChallengeList([]);
         setChallengeDraft(createEmptyChallengeDraft());
         setSelectedChallengeId("");
-        setActiveView(startView());
+        setRequestedView(pageFromUrl());
         setSelectedRound(4);
         setManualAssignments({});
         setSetupDutyMemberIds([]);
@@ -316,7 +315,7 @@ function App() {
       } else {
         setSelectedChallengeId("");
         setChallengeDraft(createEmptyChallengeDraft());
-        setActiveView(startView());
+        setRequestedView(pageFromUrl());
         setManualAssignments({});
       }
 
@@ -399,7 +398,8 @@ function App() {
     }
   }
 
-  async function handleDeleteMember(memberId: string) {
+  async function handleDeleteMember(memberId: string, name: string) {
+    if (!window.confirm(`Remove ${name} and their roster? This can't be undone.`)) return;
     try {
       await deleteRosterMember(memberId);
       await loadAppData();
@@ -460,19 +460,6 @@ function App() {
     setChallengeDraft(createEmptyChallengeDraft());
     setError("");
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   async function handleSaveChallenge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -567,6 +554,8 @@ function App() {
   async function handleExportWorkbook() {
     if (!currentChallenge) return;
 
+    // The spreadsheet code is as large as the rest of the site, so it is only fetched for an export.
+    const { exportGymChallengeWorkbook } = await import("./lib/export-workbook");
     exportGymChallengeWorkbook({
       challenge: currentChallenge,
       members: players,
@@ -657,64 +646,38 @@ function App() {
   const canPickChallenge = isAdmin || (!isGuest && activeView === "tools");
   const planningChallenge = (canPickChallenge ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
+  const tab = (view: AppView) => (
+    <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} aria-current={activeView === view ? "page" : undefined} onClick={() => setActiveView(view)}>{PAGE_NAMES[view]}</button>
+  );
+  const phonePages: PhoneNavPage[] = [...battleViews, "records" as const, ...adminViews].filter((view) => mayOpen(view, profile.appRole)).map((view) => ({ view, label: PAGE_NAMES[view], short: phoneNames[view] }));
+
   return (
     <div className="shell">
       <main className="layout">
-        <section className="panel compact-panel">
+        <section className="panel compact-panel site-header">
           <div className="panel-header compact-header">
             <h1>GVGPlanner</h1>
+            {canPickChallenge && <label className="field planning-challenge-picker header-challenge"><span>{isAdmin ? "Planning challenge" : "Gym Battle"}</span><select aria-label={isAdmin ? "Planning challenge" : "Gym Battle"} value={planningChallenge?.id ?? ""} onChange={(event) => {
+              if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
+              setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
+            }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
             <div className="header-actions">
               {(error || status) && <span className={`status-pill ${error ? "error" : "ready"}`} role="status">{error || status}</span>}
               <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
-              <button className="ghost-button" onClick={handleLogout} type="button">Sign out</button>
+              <button className="ghost-button sign-out" onClick={handleLogout} type="button">Sign out</button>
             </div>
           </div>
 
-          {canPickChallenge && <label className="field planning-challenge-picker"><span>{isAdmin ? "Planning challenge" : "Gym Battle"}</span><select aria-label={isAdmin ? "Planning challenge" : "Gym Battle"} value={planningChallenge?.id ?? ""} onChange={(event) => {
-            if (planningDirty) { setError("Save the current plan or close its report before choosing another challenge."); return; }
-            setPlanningChallengeId(event.target.value); setError(""); const url = new URL(window.location.href); url.searchParams.set("plan",event.target.value); window.history.replaceState(null,"",url);
-          }}><option value="" disabled>Select a challenge</option>{challengeList.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isCurrent ? " (current event)" : ""}</option>)}</select></label>}
           {isGuest && isAdminLogin && (
             <p className="guest-view-bar" role="status">You're viewing the site as a guest.
               <button type="button" className="ghost-button" disabled={planningDirty} onClick={() => updateSettings({ viewAsGuest: false })}>Back to admin view</button></p>
           )}
-          <div className="tab-row planning-navigation">
-            {battleViews.map(([view, label]) => (
-              <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} onClick={() => setActiveView(view)}>{label}</button>
-            ))}
-            {!isGuest && <button type="button" className={`tab-button ${activeView === "records" ? "active" : ""}`} onClick={() => setActiveView("records")}>Records</button>}
-          </div>
-          {isAdmin ? (
-            <div className="tab-row secondary-navigation">
-              <button
-                className={`tab-button ${activeView === "roster" ? "active" : ""}`}
-                onClick={() => setActiveView("roster")}
-                type="button"
-              >
-                Roster
-              </button>
-              <button className={`tab-button ${activeView === "gauntlet" ? "active" : ""}`} onClick={() => setActiveView("gauntlet")} type="button">Gauntlet</button>
-              <button
-                className={`tab-button ${activeView === "challenge-admin" ? "active" : ""}`}
-                onClick={() => setActiveView("challenge-admin")}
-                type="button"
-              >
-                Challenge Admin
-              </button>
-              <button className={`tab-button ${activeView === "type-catalog" ? "active" : ""}`} onClick={() => setActiveView("type-catalog")} type="button">Pair Catalog</button>
-            </div>
-          ) : (
-            <div className="tab-row">
-              <button
-                className={`tab-button ${activeView === "roster" ? "active" : ""}`}
-                onClick={() => setActiveView("roster")}
-                type="button"
-              >
-                Roster
-              </button>
-              <button className={`tab-button ${activeView === "gauntlet" ? "active" : ""}`} onClick={() => setActiveView("gauntlet")} type="button">Gauntlet</button>
-            </div>
-          )}
+          <nav className="tab-row planning-navigation" aria-label="Pages">
+            {battleViews.map(tab)}
+            {!isGuest && tab("records")}
+            {!isAdmin && <>{tab("roster")}{tab("gauntlet")}</>}
+          </nav>
+          {isAdmin && <nav className="tab-row secondary-navigation" aria-label="Rosters and administration">{adminViews.map(tab)}</nav>}
 
           {activeView === "challenge-admin" && isAdmin && (
             <div className="button-row">
@@ -745,7 +708,7 @@ function App() {
                           <h3>{member.displayName}</h3>
                           <p>{member.pairs.length} pairs</p>
                         </div>
-                        <button className="ghost-button" onClick={() => handleDeleteMember(member.id)} type="button">
+                        <button className="ghost-button" onClick={() => handleDeleteMember(member.id, member.displayName)} type="button">
                           Remove
                         </button>
                       </article>
@@ -977,6 +940,7 @@ function App() {
             setActiveView(view);
           }} />}
       </main>
+      <PhoneNav pages={phonePages} active={activeView} onView={(view) => setActiveView(view as AppView)} onSignOut={handleLogout} />
     </div>
   );
 }

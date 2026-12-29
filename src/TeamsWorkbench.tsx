@@ -25,7 +25,7 @@ import {
 import { deleteTeamTemplate, fetchTeamTemplates, saveTeamTemplate, setTeamDefaultGear } from "./lib/team-templates-data";
 import type { BuildRequest, OpenBuild } from "./lib/battle-builds";
 import { makeDefaultBuilds, pairsNeedingBuild } from "./lib/default-builds";
-import { showRotationInUrl, showToolInUrl, toolFromUrl, TOOLS, type Tool } from "./lib/tool-link";
+import { showRotationInUrl, pushToolInUrl, showToolInUrl, toolFromUrl, TOOLS, type Tool } from "./lib/tool-link";
 import { fetchBuildAccess, saveMemberBuild, type BuildAccess } from "./lib/member-builds-data";
 import { supabaseGearStore } from "./lib/gear-sets-data";
 import type { OwnFolder } from "../shared/rotation-folders.mjs";
@@ -116,9 +116,16 @@ export function TeamsWorkbench({
     const isTool = (TOOLS as readonly string[]).includes(next);
     // The address names the rotation open on this view; the next view would take it for a shared link.
     if (next !== step) showRotationInUrl(null);
+    // Another tool on the same page is a step the Back button undoes; another page is App's to put in the history.
+    if (isTool && page === "tools" && next !== step) pushToolInUrl(next as Tool);
     if (isTool) setTool(next as Tool); else setTeamStep(next as Step);
     if (isTool !== (page === "tools")) onPage(isTool ? "tools" : "teams");
   };
+  useEffect(() => {
+    const back = () => { const given = toolFromUrl(); if (given) setTool(given); };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   useEffect(() => {
     lastTool = tool;
     showToolInUrl(page === "tools" ? tool : null);
