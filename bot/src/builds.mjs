@@ -20,8 +20,8 @@ import { pairChoices, pairLabel, resolvePairRef } from "./pairs.mjs";
 import { buildGearLines } from "./gear.mjs";
 import { launchGridEditor, OPEN_GRID_EDITOR_LABEL } from "./activity-entry.mjs";
 import { renderPng } from "./card-kit.mjs";
-import { gridSvg } from "./grid-card.mjs";
-import { playedGrid } from "./pair-tiles.mjs";
+import { gridFields, gridProblems, gridSvg } from "./grid-card.mjs";
+import { playedGrid, progressText } from "./pair-tiles.mjs";
 import { fitGrid, playedMoveLevel, readyBuild } from "./ready-build.mjs";
 
 export const BUILD_PREFIX = "gvgb1:";
@@ -110,6 +110,8 @@ function progressParts(build, roster) {
   const p = roster ? rosterProgress(roster) : null;
   const part = (saved, fromRoster, fmt) =>
     saved !== null && saved !== undefined ? fmt(saved) : p ? `${fmt(fromRoster)} (roster)` : "not set";
+  // Mostly everything follows the roster: say so once.
+  if (p && [build.moveLevel, build.isEx, build.exRoleUnlocked, build.superawakening].every((v) => v === null || v === undefined)) return [`${progressText(roster)} (from the roster)`];
   return [
     `Move level ${part(build.moveLevel, p?.moveLevel, (v) => `${v}/5`)}`,
     `EX ${part(build.isEx, p?.isEx, (v) => yesNo(v, "yes", "no"))}`,
@@ -132,9 +134,9 @@ const isUrl = (s) => /^https?:\/\/\S+$/i.test(String(s ?? ""));
 function gridLine(build, grid) {
   const n = build.gridCellIds.length;
   let line = !n ? "Grid: no cells selected" : `Grid: ${n} cell${n === 1 ? "" : "s"}`;
-  if (n && grid?.unavailable) line += ` (not checked: ${grid.unavailable})`;
-  else if (n && grid) line += ` · ${grid.energy}/${grid.limit} energy at move level ${grid.moveLevel}${grid.valid ? " ✓" : ` ⚠ ${grid.errors.slice(0, 3).join(" ")}`}`;
-  if (build.gridLink) line += isUrl(build.gridLink) && build.gridLink.length <= MAX_LINK_BUTTON ? " · PoMaTools link below" : " · PoMaTools link saved";
+  if (n && grid?.unavailable) line += " (not checked right now)";
+  else if (n && grid) line += ` · ${grid.energy}/${grid.limit} energy at move level ${grid.moveLevel}${grid.valid ? " ✓" : ` ⚠ ${gridProblems(grid.errors)}`}`;
+  if (build.gridLink) line += isUrl(build.gridLink) && build.gridLink.length <= MAX_LINK_BUTTON ? "" : " · PoMaTools link saved";
   return line;
 }
 
@@ -195,6 +197,7 @@ export function buildCard(view, notice = "") {
   const ref = slotRef(view.memberSlug, view.pairId);
   const b = view.build;
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(view.pairLabel.slice(0, 256)).setDescription([b ? buildDescription(view) : emptyDescription(view), view.gym ? gymDescription(view) : ""].filter(Boolean).join("\n\n").slice(0, 4000));
+  if (view.gridFields?.length) embed.addFields(view.gridFields);
   if (view.picture) embed.setImage("attachment://grid.png");
   const rows = [];
   if (view.builds.length > 1) {
@@ -236,6 +239,7 @@ export function buildCard(view, notice = "") {
 /** Public card for Share: the build only, no controls. */
 export function shareCard(view, userId) {
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(view.pairLabel.slice(0, 256)).setDescription(buildDescription({ ...view, isMe: false }).slice(0, 4000));
+  if (view.gridFields?.length) embed.addFields(view.gridFields);
   if (view.picture) embed.setImage("attachment://grid.png");
   const link = linkButton(view.link ?? view.build?.gridLink);
   const components = link ? [new ActionRowBuilder().addComponents(link)] : [];
@@ -354,7 +358,8 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
         const [{ sets, choices }, tools] = await Promise.all([backend.gearFor(memberSlug), gear.tools()]);
         gearLines = buildGearLines({ tools, sets, choices, pairId, build });
       } catch (error) {
-        gearLines = [`Gear: ${gearText(build.gear)} (manual numbers; gear sets unavailable: ${error.message})`];
+        gearLines = [`Gear: ${gearText(build.gear)} (manual numbers; gear sets can't be shown right now)`];
+        console.error(`Gear sets unavailable: ${error?.message ?? error}`);
       }
     }
     // The gym's build is offered when the member has no build with a grid of their own.
@@ -363,7 +368,7 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     const gym = ready?.source === "gym" ? { build: ready.build, grid: await played(ready) } : null;
     const shown = build?.gridCellIds.length ? { build, grid: await played({ build, source: "own" }) } : gym;
     return {
-      gym, picture: await gridPicture(shown, { title: pairLabel(catalog, pairId), gym: shown === gym }), link: shown === gym ? gridLinkOf(gym, roster) || gym?.build.gridLink : build.gridLink || gridLinkOf(shown, roster),
+      gym, gridFields: shown?.grid ? gridFields(shown.grid) : [], picture: await gridPicture(shown, { title: pairLabel(catalog, pairId), gym: shown === gym }), link: shown === gym ? gridLinkOf(gym, roster) || gym?.build.gridLink : build.gridLink || gridLinkOf(shown, roster),
       memberSlug, pairId, build, builds, roster, grid, luckySkills, catalog, gearLines,
       others: all.filter((b) => b.memberSlug !== memberSlug),
       pairLabel: pairLabel(catalog, pairId),
@@ -380,7 +385,7 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     if (!grid) return null;
     const subtitle = `${gym ? "Gym build: " : ""}${build.name} · move level ${grid.moveLevel} · ${grid.cellIds.length} cells · ${grid.energy}/${grid.limit} energy`;
     try {
-      return { attachment: await render(gridSvg({ ...grid, title, subtitle })), name: "grid.png", description: `Sync grid of ${title}. ${subtitle}` };
+      return { attachment: await render(gridSvg(grid)), name: "grid.png", description: `Sync grid of ${title}. ${subtitle}` };
     } catch (error) {
       console.error(`Grid picture failed: ${error?.message ?? error}`);
       return null;

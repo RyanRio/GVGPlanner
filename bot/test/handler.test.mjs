@@ -69,7 +69,7 @@ test("backend failure cannot produce a false successful report acknowledgement",
   });
   const i = interaction();
   await handler(i);
-  assert.match(said(i.responses[1]), /Backend unavailable/);
+  assert.match(said(i.responses[1]), /isn't working right now/);
   assert.ok(!i.responses[1].content.includes("Saved"));
 });
 test("a redelivered interaction replays its durable receipt without rebuilding or writing", async () => {
@@ -229,7 +229,7 @@ test("plan previews privately by default without mentions", async () => {
   await handler(i);
   assert.ok(!i.responses.some((r) => r.followUp));
   assert.match(said(i.responses[1]), /Day 2 plan/);
-  assert.match(said(i.responses[1]), /Attack · Pab · 2t/);
+  assert.match(said(i.responses[1]), /Attack · \*\*Pab \(you\)\*\* · 2t/);
   assert.deepEqual(i.responses[1].allowedMentions, { parse: [] });
 });
 test("a private plan isn't shown to someone who isn't in the gym", async () => {
@@ -276,7 +276,7 @@ test("plan shows the battle rule and team pairs instead of the team name", async
   await handler(i);
   const text = said(i.responses[1]);
   assert.match(text, /\*\*Brock\*\* \(Fighting weak\) · Physical only/);
-  assert.match(text, /1\. Attack · Pab · 2t · Lear & Hoopa \/ Cynthia & Garchomp$/m);
+  assert.match(text, /1\. Attack · \*\*Pab \(you\)\*\* · 2t · Lear & Hoopa \/ Cynthia & Garchomp$/m);
   assert.match(text, /2\. Setup · Rei · 1t — lead with sync/);
   assert.doesNotMatch(text, /Hoopa nuke/);
 });
@@ -305,7 +305,7 @@ test("plan for a circuit range needs no day and shows every day", async () => {
   const i = planInteraction([{ name: "from", value: 1 }, { name: "to", value: 4 }]);
   await handler(i);
   assert.match(said(i.responses[1]), /No\. 5 — C1–C4 plan/);
-  assert.match(said(i.responses[1]), /Attack · Pab · 2t · day 2/);
+  assert.match(said(i.responses[1]), /Attack · \*\*Pab \(you\)\*\* · 2t · day 2/);
   const none = planInteraction([{ name: "from", value: 5 }, { name: "to", value: 6 }]);
   await handler(none);
   assert.match(said(none.responses[1]), /No open attempts are scheduled in C5–C6/);
@@ -350,7 +350,7 @@ test("plan and tickets follow availability; an attempt with no suitable day is n
   context.scheduleEntries = [busy("pab", 2)];
   const day3 = planInteraction([{ name: "day", value: 3 }]);
   await handler(day3);
-  assert.match(said(day3.responses[1]), /Attack · Pab · 2t/);
+  assert.match(said(day3.responses[1]), /Attack · \*\*Pab \(you\)\*\* · 2t/);
   assert.doesNotMatch(said(day3.responses[1]), /No available day/);
   const day1 = planInteraction([{ name: "day", value: 1 }]);
   await handler(day1);

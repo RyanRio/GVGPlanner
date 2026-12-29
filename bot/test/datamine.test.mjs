@@ -82,7 +82,7 @@ test("the schedule comes from the two newest versions that have one", async () =
   assert.equal(schedule.version, "2.10", "2.11 is only a placeholder folder");
   assert.equal(schedule.items.length, 3);
   assert.equal(schedule.items.find((i) => /Masters Day/.test(i.title)).end, utc("2026-12-27T06:00:00"), "the newer file wins");
-  await assert.rejects(fetchVersions(async () => ({ ok: false, status: 403 })), /HTTP 403/);
+  await assert.rejects(fetchVersions(async () => ({ ok: false, status: 403 })), /error 403/);
 });
 
 test("formatEvents splits upcoming from running and stays within one message", () => {

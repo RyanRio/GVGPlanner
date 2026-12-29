@@ -53,9 +53,9 @@ test("cards: members see the team and who can field it; officers get edit button
   const view = { catalog, fielders: teamFielders(team(), rosters), canEdit: false };
   const member = teamCard(team(), view);
   const text = member.embeds[0].toJSON().description;
-  assert.match(text, /\*\*2\.\*\* Cynthia & Garchomp \(alternates: Steven & Metagross\)/);
-  assert.match(text, /Can field \(1\): Ann/);
-  assert.match(member.content, /Only officers can edit/);
+  assert.match(text, /\*\*2\.\*\* Cynthia & Garchomp \(or Steven & Metagross\)/);
+  assert.match(text, /Can field it \(1\):\*\* Ann/);
+  assert.equal(member.content, "");
   assert.ok(!JSON.stringify(member.components.map((r) => r.toJSON())).includes("gvgt1:slot:"));
   const officer = teamCard(team(), { ...view, canEdit: true });
   const ids = officer.components.flatMap((r) => r.toJSON().components.map((c) => c.custom_id));

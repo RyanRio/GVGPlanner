@@ -1,7 +1,7 @@
 // Cards for reporting runs: the one to check before saving, the saved report with Fix, Remove and Share, and a player's own reports.
 // Cards of saved reports carry the report's id (`gvgrun:<action>:<report id>`), so they keep working after a restart; a draft's card
 // carries its token (`gvgrun:<action>:<token>`) and expires with it.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, FileUploadBuilder, LabelBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import { hpPercents, nameOfLeader, whatsNext } from "./battle-state.mjs";
 import { mapWorkspace, memberName } from "./domain.mjs";
 import { card, COLORS } from "./embeds.mjs";
@@ -111,6 +111,20 @@ export function hpModal(customId, title, { percent = null, tickets: used = "", n
     field("note", "Note for whoever goes next (optional)", { value: note, placeholder: "e.g. Def is only −4, no rebuff", long: true, max: 800 }),
   );
 }
+/** A results screenshot as a form: on a phone a lot easier than a command's attachment. */
+export function shotModal(customId) {
+  return new ModalBuilder().setCustomId(customId).setTitle("Report with a screenshot").addLabelComponents(
+    new LabelBuilder().setLabel("The results screen").setDescription("The one with Score Details and the HP that is left")
+      .setFileUploadComponent(new FileUploadBuilder().setCustomId("shot").setMinValues(1).setMaxValues(1).setRequired(true)),
+    new LabelBuilder().setLabel("Note for whoever goes next (optional)")
+      .setTextInputComponent(new TextInputBuilder().setCustomId("note").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(800).setPlaceholder("e.g. Def is only −4, no rebuff")));
+}
+/** Its answers: { url, note }. */
+export function readShotModal(fields) {
+  const file = [...(fields.getUploadedFiles("shot")?.values() ?? [])][0];
+  if (!file || !String(file.contentType ?? "").startsWith("image/")) throw new Error("That isn't an image. Press Report with a screenshot again and pick the results screen.");
+  return { url: file.url, note: fields.getTextInputValue("note").trim() };
+}
 /** The form's answers: { percent, tickets, note }. */
 export function readHpModal(fields) {
   const percent = Object.fromEntries(SIDES.map(([key, label]) => {
@@ -162,7 +176,7 @@ export function reportCard(context, reportId, { notice = "", shared = false } = 
   return { content: notice, embeds: [embed], components: buttons.length ? [row(...buttons)] : [], allowedMentions: NONE };
 }
 export const fixModal = (context, r) => hpModal(`${RUN_PREFIX}fixed:${r.id}:${r.revision}`, `Fix ${nameOfLeader(context, r.leader_slot)} C${r.circuit}`,
-  { percent: hpPercents(r.hp, context.challenge.roundStats ?? [], r.circuit), tickets: r.tickets || "", note: r.notes ?? "" });
+  { percent: hpPercents(r.hp, context.challenge.roundStats ?? [], r.circuit), tickets: r.tickets || "", note: ownNote(r.notes) });
 export const removeCard = (context, r) => ({ content: `Remove your report of **${nameOfLeader(context, r.leader_slot)} C${r.circuit}**? Its tickets and its HP no longer count. You can report the run again.`,
   embeds: [], allowedMentions: NONE, components: [row(button("removeok", r.id, "Remove it", ButtonStyle.Danger), button("open", r.id, "Keep it"))] });
 
