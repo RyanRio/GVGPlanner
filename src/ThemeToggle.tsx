@@ -15,6 +15,10 @@ function readTheme(): Theme {
 function applyTheme(theme: Theme) {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
+  // The color phones give the strip around the clock: the page's own, also when the theme differs from the phone's.
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = theme === "dark" || (theme === "system" && meta.media.includes("dark")) ? "#1f1e1d" : "#f5f4ed";
+  });
 }
 
 /** Applies a saved theme before React renders, so there is no flash of the wrong palette. */
