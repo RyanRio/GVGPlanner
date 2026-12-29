@@ -192,7 +192,7 @@ export function TeamSetupControls({ setup, showUnit = true, prepared = false, ex
         )}
         {!prepared && (
           <>
-            <label className="field"><span>Parameter</span>
+            <label className="field parameter-field"><span>Parameter</span>
               <select value={s.parameter} onChange={(e) => s.setParameter(e.target.value)}><ParameterOptions rule={s.battle?.rule ?? null} choices={s.parameters} /></select></label>
             <label className="field"><span>Def rank</span>
               <select value={s.defRank} onChange={(e) => s.setDefRank(Number(e.target.value))}>{rankOptions}</select></label>
