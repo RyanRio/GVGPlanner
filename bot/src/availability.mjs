@@ -3,7 +3,6 @@ import {
   activeEntries,
   describeEntry,
   formatClock,
-  formatDuration,
   formatLocal,
   gymAvailability,
   memberStatus,

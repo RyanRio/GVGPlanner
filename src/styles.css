@@ -80,8 +80,8 @@
     --ink-2: #dedcd3;
     --muted: #a8a59b;
     --accent: #d97757;
-  --accent-text: #e48c6e;
-  --accent-fill: #d97757;
+    --accent-text: #e48c6e;
+    --accent-fill: #d97757;
     --accent-hover: #e48c6e;
     --accent-soft: #3d2b23;
     --accent-ink: #1f1e1d;
@@ -276,6 +276,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
   .compact-panel h1 { margin: 0; font-size: 1.5rem; }
   .header-challenge { display: flex; align-items: center; gap: 10px; flex: 0 1 460px; max-width: 460px; margin: 0 auto 0 12px; }
   .header-challenge > span { white-space: nowrap; }
+  .site-header .header-actions { flex-wrap: nowrap; }
   .header-challenge select { padding-block: 6px; }
 }
 

@@ -417,6 +417,8 @@ export default function BattlePlanner({
     if (busy) return;
     if (report) {
       setError("Save or close the open report before changing battles.");
+      // On a phone the report is on the battle's own screen, which Back may have closed.
+      if (view !== "teams" && view !== "tools") phoneBattle.show();
       return;
     }
     setSlot(nextSlot);

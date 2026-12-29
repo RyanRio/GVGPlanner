@@ -173,8 +173,17 @@ function App() {
     if (pageFromUrl() !== view) { window.history.pushState(null, "", pageUrl(view)); window.scrollTo(0, 0); }
     setRequestedView(view);
   }, []);
+  const pickedPlan = useRef("");
   useEffect(() => {
-    const back = () => setRequestedView(pageFromUrl());
+    const back = () => {
+      // Choosing another Gym Battle isn't a step of its own, so an earlier address can still name the one before.
+      const url = new URL(window.location.href);
+      if (pickedPlan.current && url.searchParams.get("plan") !== pickedPlan.current) {
+        url.searchParams.set("plan", pickedPlan.current);
+        window.history.replaceState(window.history.state, "", url);
+      }
+      setRequestedView(pageFromUrl());
+    };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
@@ -182,6 +191,7 @@ function App() {
   // Local development always offers email sign-in; elsewhere it is behind "Guest sign-in" or /guest.
   const [showEmailLogin, setShowEmailLogin] = useState(() => import.meta.env.DEV || isGuestPath(window.location.pathname));
   const [planningChallengeId, setPlanningChallengeId] = useState(() => new URLSearchParams(window.location.search).get("plan") ?? "");
+  pickedPlan.current = planningChallengeId;
   const [planningDirty, setPlanningDirty] = useState(false);
   useEffect(() => { if (!planningDirty) setError((message) => message.startsWith("Save the current plan") ? "" : message); }, [planningDirty]);
   const [challengeDraft, setChallengeDraft] = useState<ChallengeDraft>(createEmptyChallengeDraft());
@@ -557,7 +567,9 @@ function App() {
     if (!currentChallenge) return;
 
     // The spreadsheet code is as large as the rest of the site, so it is only fetched for an export.
-    const { exportGymChallengeWorkbook } = await import("./lib/export-workbook");
+    const loaded = await import("./lib/export-workbook").catch(() => null);
+    if (!loaded) { setError("The export couldn't be loaded. Reload the page and try again."); return; }
+    const { exportGymChallengeWorkbook } = loaded;
     exportGymChallengeWorkbook({
       challenge: currentChallenge,
       members: players,

@@ -1,6 +1,5 @@
 import {
   correctReport,
-  dayFor,
   viewDay,
   mapWorkspace,
   memberName,
@@ -836,7 +835,6 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
             await showPlan(interaction, context, options);
             return;
           }
-          const mine = undefined;
           // leader: only that leader's battles (and, with leader_pings, only its channel).
           const onlyLeader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
@@ -844,14 +842,14 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const write = await planWriter(context, workspace, schedule, { day, ranged, from, to });
           const postFor = (memberLabel, memberIds, leaderSlots = onlyLeader === null ? undefined : [onlyLeader], teamNotes = undefined) => write({ memberLabel, memberIds, leaderSlots, teamNotes });
           const plain = (id) => playerName(context, id);
-          const assignees = postFor(plain, mine).memberIds;
+          const assignees = postFor(plain).memberIds;
           const timing = pingOnline
             ? planPings(context, assignees.filter((id) => userFor.has(id)), { now, deadline: day === null ? null : eventDayEnd(workspace, day) })
             : null;
           const pingNow = new Set(timing ? timing.now.map((p) => p.memberId) : ping ? assignees : []);
           const mention = (id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id));
           // With leader_pings the main post names players; the mentions go to the leader channels.
-          const plan = postFor(leaderPings ? plain : mention, mine);
+          const plan = postFor(leaderPings ? plain : mention);
           const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
           const users = leaderPings ? [] : linkedUsers([...pingNow]);
           const messages = planMessages(plan, { users });
@@ -884,7 +882,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const leaderPosts = [];
           for (const l of sync?.leaders ?? []) {
             if (!l.channel || (onlyLeader !== null && l.slot !== onlyLeader)) continue;
-            const lp = postFor(mention, mine, [l.slot], noteOf);
+            const lp = postFor(mention, undefined, [l.slot], noteOf);
             if (!lp.attemptCount && !lp.stalledCount) continue;
             const pinged = linkedUsers(lp.memberIds);
             const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with the button or /gvg run`;
