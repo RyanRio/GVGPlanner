@@ -21,6 +21,8 @@ export function BattleDiscussion({
   onSend: ((body: string) => Promise<void>) | null;
   onDelete: (id: string) => Promise<void>;
 }) {
+  // A phone's keyboard has no Shift+Enter, so Enter starts a new line there.
+  const touch = window.matchMedia("(pointer: coarse)").matches;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -88,10 +90,10 @@ export function BattleDiscussion({
           rows={2}
           maxLength={2000}
           value={draft}
-          placeholder="Message the gym about this battle… (Enter to send, Shift+Enter for a new line)"
+          placeholder={touch ? "Message the gym about this battle…" : "Message the gym about this battle… (Enter to send, Shift+Enter for a new line)"}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !touch) {
               e.preventDefault();
               void send();
             }

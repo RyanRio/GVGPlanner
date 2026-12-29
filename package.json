@@ -64,6 +64,8 @@
     "test:clear-records": "tsx --test scripts/lib/clear-records.test.ts",
     "test:player-videos": "tsx --test scripts/lib/player-videos.test.ts",
     "test:gym-gear": "tsx --test scripts/lib/gym-gear.test.ts",
+    "site:harness": "vite --config scripts/site-harness/vite.config.ts --port 5199",
+    "site:check": "node scripts/site-harness/check.mjs",
     "test:activity": "tsx --test scripts/lib/activity-api.test.ts"
   },
   "dependencies": {

@@ -1,4 +1,5 @@
 import { validateChallengeForm } from "./lib/challenge-form";
+import { PhoneNav, type PhoneNavPage } from "./PhoneNav";
 import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { mayOpen, PAGE_NAMES, pageFromUrl, pageUrl, type AppView } from "./lib/page-link";
@@ -23,7 +24,6 @@ import {
   setGuestsSeePlan,
   setCurrentChallenge
 } from "./lib/gvg-data";
-import { exportGymChallengeWorkbook } from "./lib/export-workbook";
 import { buildGreedyLeaderAssignments, buildLeaderRecommendations } from "./lib/recommendations";
 import type {
   AuthProfile,
@@ -40,6 +40,8 @@ const RecordsPage = lazy(() => import("./RecordsPage"));
 const battleViews: readonly BattleView[] = ["battle-plan", "teams", "tools", "player-tickets", "battle-progress", "outlook", "damage-log"];
 const adminViews: readonly AppView[] = ["roster", "gauntlet", "challenge-admin", "type-catalog"];
 const isBattleView = (view: AppView): view is BattleView => (battleViews as readonly AppView[]).includes(view);
+/** Short enough for the bar at the bottom of a phone. */
+const phoneNames: Partial<Record<AppView, string>> = { "battle-plan": "Plan", tools: "Damage", "player-tickets": "Tickets", "battle-progress": "Progress", "damage-log": "Log", "challenge-admin": "Admin", "type-catalog": "Catalog" };
 
 interface ChallengeDraft {
   id: string;
@@ -552,6 +554,8 @@ function App() {
   async function handleExportWorkbook() {
     if (!currentChallenge) return;
 
+    // The spreadsheet code is as large as the rest of the site, so it is only fetched for an export.
+    const { exportGymChallengeWorkbook } = await import("./lib/export-workbook");
     exportGymChallengeWorkbook({
       challenge: currentChallenge,
       members: players,
@@ -645,11 +649,12 @@ function App() {
   const tab = (view: AppView) => (
     <button key={view} type="button" className={`tab-button ${activeView === view ? "active" : ""}`} aria-current={activeView === view ? "page" : undefined} onClick={() => setActiveView(view)}>{PAGE_NAMES[view]}</button>
   );
+  const phonePages: PhoneNavPage[] = [...battleViews, "records" as const, ...adminViews].filter((view) => mayOpen(view, profile.appRole)).map((view) => ({ view, label: PAGE_NAMES[view], short: phoneNames[view] }));
 
   return (
     <div className="shell">
       <main className="layout">
-        <section className="panel compact-panel">
+        <section className="panel compact-panel site-header">
           <div className="panel-header compact-header">
             <h1>GVGPlanner</h1>
             {canPickChallenge && <label className="field planning-challenge-picker header-challenge"><span>{isAdmin ? "Planning challenge" : "Gym Battle"}</span><select aria-label={isAdmin ? "Planning challenge" : "Gym Battle"} value={planningChallenge?.id ?? ""} onChange={(event) => {
@@ -659,7 +664,7 @@ function App() {
             <div className="header-actions">
               {(error || status) && <span className={`status-pill ${error ? "error" : "ready"}`} role="status">{error || status}</span>}
               <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
-              <button className="ghost-button" onClick={handleLogout} type="button">Sign out</button>
+              <button className="ghost-button sign-out" onClick={handleLogout} type="button">Sign out</button>
             </div>
           </div>
 
@@ -935,6 +940,7 @@ function App() {
             setActiveView(view);
           }} />}
       </main>
+      <PhoneNav pages={phonePages} active={activeView} onView={(view) => setActiveView(view as AppView)} onSignOut={handleLogout} />
     </div>
   );
 }
