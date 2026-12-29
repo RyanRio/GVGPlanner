@@ -8,11 +8,11 @@
 import type { BattleSession, EngineResolvedGear } from "@battleplanner/engine";
 import { gymGearSet, gymGearTypeId } from "../../shared/gear-sets.mjs";
 import { leaveOn, type ChainEnds } from "./chain-ends";
-import { percent, startAfter, type ChainAttack, type ChainField } from "./attack-chain";
+import { countedUp, fallsCounted, percent, startAfter, type ChainAttack, type ChainField } from "./attack-chain";
 import type { BattleKit, EnginePair } from "./battle-engine";
 import { formatDamage } from "./damage-log";
-import { faintPick, healthAtEnd, healthOf, isFaintPick, isGamble } from "./enemy-health";
-import { replayRotation, rewindSession, type RotationStep } from "./rotation-replay";
+import { healthAtEnd } from "./enemy-health";
+import { replayRotation, rewindSession } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
 /** What the gym's default sets have. */
@@ -71,12 +71,6 @@ export function withGear({ session, moves, syncs }: Pick<GearAttack, "session" |
     return { ...b, resolvedGear: { ...stats, damageEffects: [...part(moves[i]!, move), ...part(syncs[i]!, sync)] } };
   });
 }
-
-/** The steps with every enemy that may be down counted as still up, until it surely is down. */
-export const countedUp = (plan: readonly RotationStep[], enemies: readonly { id: string }[]): RotationStep[] => plan.map((step) =>
-  step.kind === "action" ? { ...step, selected: [...step.selected.filter((id) => !isFaintPick(id)), ...enemies.map((e) => faintPick(e.id, false))] } : step);
-/** How likely it is that all those the rolls decide about fell where the battle goes on as if they had. */
-export const fallsCounted = (session: BattleSession) => healthOf(session).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
 
 interface Stage { chance: number; left: { label: string; mean: number }[] }
 /**

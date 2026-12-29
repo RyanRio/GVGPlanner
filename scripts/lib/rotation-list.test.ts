@@ -203,6 +203,8 @@ test("runs to clear follow the slowest enemy, and a chain repeats its last run",
   assert.equal(clearVerdict([[enemy(10, 10)]]).text, "Clears in one run");
   assert.equal(clearVerdict([[enemy(9.9, 10, { full: 11, min: 8, p25: 9 })]]).kind, "maybe");
   assert.equal(clearVerdict([[enemy(5, 10)]]).text, "About 2 runs to clear");
+  // The stage may be likelier to fall than the averages of one line of play say.
+  assert.deepEqual([0.4, 0.6, 0.9].map((chance) => clearVerdict([[enemy(5, 10)]], chance).kind), ["short", "maybe", "clears"]);
   assert.equal(clearVerdict([[enemy(0, 10)]]).text, "No damage here");
   assert.equal(clearVerdict([[enemy(5, null)]]).kind, "none");
   assert.equal(damagePerTicket([{ total: 30, tickets: 3 }, { total: 20, tickets: 1 }]), 15);

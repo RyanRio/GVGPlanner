@@ -1,7 +1,7 @@
 // Under "The stage falls": the same attacks played by one of the players, and the gear % they need (ChainGear.tsx). Without a player,
 // everybody is at full investment, as in the attacks themselves.
 import { useEffect, useMemo, useState } from "react";
-import { damageOfAttack, leftText, luckNote, luckOfAttack, outcomeText, stageOutcome, type ChainAttack, type ChainField } from "./lib/attack-chain";
+import { damageOfAttack, leftText, luckNote, outcomeOf, outcomeText, type ChainAttack, type ChainField } from "./lib/attack-chain";
 import type { BattleKit } from "./lib/battle-engine";
 import { canPlay, playedBy, type PlayedChain } from "./lib/chain-player";
 import { formatDamage } from "./lib/damage-log";
@@ -43,15 +43,15 @@ export function ChainCheck({ kit, attacks, field, delaySync, leaderType, teams, 
         : own === null ? <p>Working it out…</p>
         : typeof own === "string" ? <p className="warning">{own}</p>
         : <>
-          <PlayerOutcome member={member} played={own} />
+          <PlayerOutcome kit={kit} field={field} member={member} played={own} />
           <ChainGear kit={kit} attacks={own.attacks} field={field} delaySync leaderType={leaderType} teams={teams} catalog={catalog} />
         </>}
     </div>
   );
 }
 
-function PlayerOutcome({ member, played: { attacks, notes } }: { member: ImportedMember; played: PlayedChain }) {
-  const health = healthAtEnd(attacks.at(-1)!.session), outcome = stageOutcome(health, attacks.flatMap((a) => luckOfAttack(a.session)));
+function PlayerOutcome({ kit, field, member, played: { attacks, notes } }: { kit: BattleKit; field: ChainField; member: ImportedMember; played: PlayedChain }) {
+  const health = healthAtEnd(attacks.at(-1)!.session), { outcome } = useMemo(() => outcomeOf(kit, attacks, field), [kit, attacks, field]);
   const text = outcomeText(outcome, attacks.length);
   return (
     <div className={`player-outcome ${outcome.kind}`} role="status">

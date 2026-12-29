@@ -51,6 +51,10 @@ export const isGamble = (call: FaintCall) => !call.certain && !call.open;
 /** As a lucky effect, like those of moves (`luckText` in rotation-replay.ts). */
 export const faintLuck = (call: FaintCall) => `${Math.round((call.down ? call.chance : 1 - call.chance) * 100)}% chance: ${call.label} ${call.down ? "faints" : "survives"}`;
 
+export const isFaintLuck = (luck: string) => /chance: .+ (faints|survives)$/.test(luck);
+/** What a step goes by, in words. Whether the stage falls doesn't hang on an enemy fainting here (outcomeOf in attack-chain.ts), so it is no lucky effect. */
+export const luckLine = (luck: string) => { const [, odds, what] = (isFaintLuck(luck) && luck.match(/^(.+?%) chance: (.+)$/)) || []; return what ? `Goes on as if ${what}, ${odds} likely` : `Counts on a ${luck}`; };
+
 /** What an earlier attack left of the enemies. It is kept on the session, which the engine hands on as it is, so everything that reads health starts from it. */
 export interface Carried { carried?: readonly EnemyHealth[] }
 

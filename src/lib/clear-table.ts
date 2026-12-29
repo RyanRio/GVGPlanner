@@ -8,11 +8,11 @@ import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, TicketRow } from "../../shared/challenge-export.mjs";
 import { gearTypeId, gymGearTypeId } from "../../shared/gear-sets.mjs";
 import type { CatalogPair, ImportedMember, ImportedPair, PairCatalog } from "../types";
-import { luckOfAttack, type ChainField } from "./attack-chain";
+import { countedUp, fallsCounted, luckOfAttack, type ChainField } from "./attack-chain";
 import { defaultBuildFor, hasGear } from "./battle-builds";
 import { prepareTeam, startPreparedSimulation, type BattleKit, type GearedBuild } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
-import { countedUp, fallsCounted, gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
+import { gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
 import { leaveOn, untouched as unhurt } from "./chain-ends";
 import { allDown, healthAtEnd } from "./enemy-health";
 import { maxSlot } from "./max-rotation";
@@ -138,9 +138,6 @@ export function attackOn(kit: BattleKit, field: ChainField, attack: Opened, afte
   return replayRotation(kit.engine, session, change ? change(attack.plan) : attack.plan, { delaySync: true }).session;
 }
 
-const isFaint = (text: string) => /(faints|survives)$/.test(text);
-/** Lucky effects of moves and passives; which enemy falls when is in the chance already. */
-const luckIn = (session: BattleSession) => luckOfAttack(session).filter((l) => !isFaint(l));
 const downChance = (session: BattleSession) => healthAtEnd(session).reduce((p, e) => p * (e.down ? 1 : e.gone), 1);
 const standing = (session: BattleSession) => healthAtEnd(session).filter((e) => e.left && !e.down).map((e) => ({ label: e.label, mean: e.left!.mean }));
 
@@ -157,7 +154,7 @@ function playWay(kit: BattleKit, field: ChainField, attacks: readonly Opened[], 
         return up ? countedUp(steps, [{ id: "enemy" }, { id: "enemy-2" }, { id: "enemy-3" }]) : steps;
       } });
       counted *= fallsCounted(session);
-      luck.push(...luckIn(session));
+      luck.push(...luckOfAttack(session));
     }
     return [{ chance: counted * downChance(session!), left: standing(session!), luck }, counted];
   };
@@ -193,7 +190,7 @@ export async function clearRow(kit: BattleKit, open: OpenPool, field: ChainField
       const played = attackOn(kit, field, attack, from.session, { cheer: cheers === "all" });
       // The cheer for the last attack only counts for whether this one finishes.
       const last = cheers === "last" ? attackOn(kit, field, attack, from.session, { cheer: true }) : played;
-      const state: State = { path: [...from.path, i], session: played, counted: from.counted * fallsCounted(played), odds: from.odds * (luckOdds([{ luck: luckIn(played) }]) ?? 0) };
+      const state: State = { path: [...from.path, i], session: played, counted: from.counted * fallsCounted(played), odds: from.odds * (luckOdds([{ luck: luckOfAttack(played) }]) ?? 0) };
       tries.push({ state, chance: from.counted * fallsCounted(last) * downChance(last) * state.odds, left: share(played) });
       tried++;
     }
