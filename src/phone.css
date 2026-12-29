@@ -1,23 +1,6 @@
-/* What only phones see: 720 px and narrower (usePhone.ts), and touch screens of any width. Loaded after styles.css. */
+/* What only phones see: 720 px and narrower (usePhone.ts). touch.css has what every touch screen gets. Loaded after styles.css. */
 
 .phone-nav { display: none; }
-
-/* ---------- Touch, any width ---------- */
-@media (pointer: coarse) {
-  /* An iPhone zooms the page in when a field with smaller text is touched, and stays there. */
-  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 16px; }
-  button, summary, select, a, label { touch-action: manipulation; }
-  .ghost-button, .tab-button, .chip { min-height: 36px; }
-  .icon-button { min-width: 38px; }
-  .purpose-chip:not(:disabled), .link-button { min-height: 32px; }
-  .link-button.inline { min-height: 0; padding-block: 6px; margin-block: -6px; }
-  :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; flex: none; }
-}
-/* A touch leaves :hover on the last thing touched, so it would look picked. */
-@media (hover: none) {
-  .battle-cell:hover:not(.cleared, .stalled), .leader-progress-card:hover, .upcoming-row:hover { background: var(--surface); }
-  .rotation-row:hover, .folder-browser ul button:hover { border-color: var(--line); }
-}
 
 @media (max-width: 720px) {
   :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -90,6 +73,8 @@
   .my-attacks li span:not([class]) { grid-column: 1; font-size: 0.88rem; }
   .my-attacks li small { grid-column: 1; }
   .my-attacks > .link-button { margin-top: 6px; }
+  .my-attacks li .ready { border-left: 3px solid var(--ok); }
+  .my-attacks li .ready small { color: var(--ok); }
 
   /* A battle opens in place of the page it was picked on (usePhoneBattle.ts). */
   .battle-workspace:not(.battle-shown) > .rotation-panel { display: none; }
@@ -113,7 +98,7 @@
   .catalog-table-wrap { margin-inline: -14px; padding-inline: 14px; overscroll-behavior-x: contain; }
   .catalog-table-wrap > table:not(.phone-cards, .damage-table) :is(thead, tbody) > tr > :first-child { position: sticky; left: -14px; z-index: 1; background: var(--surface); }
   .day-gates-table td { min-width: 118px; }
-  .record-table { min-width: 0; }
+  .record-table { min-width: 700px; }
   .record-table > tbody > tr > th, .record-table > thead > tr > th:first-child { min-width: 52px; }
   /* Or, with phone-cards, each row becomes a card: its first cell on top, then the others with the names of their columns (data-label).
      wide: a line of its own. lines: every cell on a line of its own. */
@@ -201,4 +186,12 @@
   .report-editor { margin: 14px -6px; padding: 14px 12px; }
   .report-editor .team-slots:has([aria-label$="HP remaining"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .report-editor > .button-row:last-child { position: sticky; bottom: calc(58px + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--accent-soft); }
+
+  /* ---------- Filters ---------- */
+  .damage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .damage-controls .field:nth-child(2) { grid-column: auto; }
+  .damage-controls:not(:has(> .field:nth-child(3))) .field:first-child { grid-column: auto; }
+  /* Your own attacks come before what admins set up. */
+  .battle-workspace > .battle-toolbar { order: -2; }
+  .battle-workspace > .my-attacks { order: -1; }
 }

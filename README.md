@@ -45,6 +45,7 @@ npm.cmd run dev
 | --- | --- |
 | Setting up, deploying, signing in | [SETUP.md](docs/SETUP.md), [ACCESS.md](docs/ACCESS.md) |
 | Where things are in the code | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| The site on phones | [PHONES.md](docs/PHONES.md) |
 | The gym's own rules for planning | [PLANNING-RULES.md](docs/PLANNING-RULES.md) |
 | A new Gym Battle or game version | [GAME-DATA.md](docs/GAME-DATA.md) |
 | How damage figures are made | [IDEAL-DAMAGE.md](docs/IDEAL-DAMAGE.md), [DEFAULT-BUILDS.md](docs/DEFAULT-BUILDS.md), [GEAR-COMPARE.md](docs/GEAR-COMPARE.md), [ROLE-ALLOCATION.md](docs/ROLE-ALLOCATION.md) |
