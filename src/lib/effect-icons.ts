@@ -1,6 +1,6 @@
 // The game's icons for an effect: SyncPairsTracker's images (loaded from there, like the pair icons), and for what it lacks copies in
 // public/effect-icons, taken from Pomatools. A circle has one per kind. Supereffective Up Next has only its words, in Pomatools too.
-import { GEAR_TYPE_NAMES } from "../../shared/gear-sets.mjs";
+import { gearTypeName } from "../../shared/gear-sets.mjs";
 import type { Effect } from "./rotation-rows";
 
 const STATUS: Readonly<Record<string, string>> = {
@@ -33,7 +33,7 @@ function trackerIcon(effect: Effect): string | null {
   const name = effect.label.toLowerCase();
   const stat = STAT[effect.icon];
   if (stat) return `images/stats/${(effect.value ?? 0) < 0 ? "lower" : "raise"}_${stat}.png`;
-  if (effect.icon === "rebuff") return effect.typeId ? `images/field/rebuffd_${GEAR_TYPE_NAMES[effect.typeId - 1]!.toLowerCase()}.png` : null;
+  if (effect.icon === "rebuff") return effect.typeId ? `images/field/rebuffd_${gearTypeName(effect.typeId).toLowerCase()}.png` : null;
   if (effect.icon === "status") return STATUS[name] ? `images/${STATUS[name]}.png` : null;
   if (effect.icon === "field") {
     const ground = name.replace(/^ex /, ""), zone = ground.match(/^(\w+) zone$/)?.[1];
