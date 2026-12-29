@@ -7,6 +7,7 @@ import { withRotation } from "./attempt-play";
 import { getCell, newAttempt, pendingBattleAttempts, planTicketRules, replaceCell, cellReports, type BattleAttempt, type BattlePlan, type BattleReport } from "./battle-plan";
 import { battleKey, clearPlayer, MOST_TICKETS, type ClearPlayer, type ClearPool, type ClearSettings } from "./clear-table";
 import { clearPool } from "./clear-table-runs";
+import { planDays } from "./gym-plan-days";
 import { gymPlan, type GymPlan, type Left, type Oracle, type PlanAttack, type PlanBattle, type PlannedBattle, type PlanPick, type PlanPlayer } from "./gym-plan";
 import { lineupOf, planWays, type PlanAnswer, type PlanQuestion } from "./gym-plan-engine";
 import type { GymPlanAsk, GymPlanReply } from "./gym-plan-worker";
@@ -133,8 +134,12 @@ export async function makeGymPlan(setup: GymPlanSetup, choice: GymPlanChoice, st
       for (const [key, { job, over }] of searches) if (!job.wanted && !over && !still.has(key)) { job.dropped = true; searches.delete(key); }
     },
   };
+  const days = planDays({ plan: setup.plan, reports: setup.reports, availableDays: setup.availableDays, fromDay: setup.fromDay, slots: [...sources.keys()].sort((a, b) => a - b), filling: battles, tickets: (slot, attack) => pools.get(slot)!.attacks[attack]!.tickets, players: roster.map((p) => p.id) });
+  // As many attacks as the best one of the leader's would take, by HP.
+  const hp = ({ center, side }: ChainField) => (center.hp ?? 0) + 2 * (side?.hp ?? 0), ofLast = new Map(slots.map((slot) => [slot, hp(hardest(sources.get(slot)!.exported, slot, setup.plan.circuitCount)!) * Math.max(0.05, ...attacks.get(slot)!.flatMap((a) => a.players.map((p) => p.power)))]));
+  const work = (b: PlanBattle) => Math.max(1, hp(fieldOf(b)) / ofLast.get(b.slot)!);
   const about = { battles, started, attacked: new Set(setup.reports.filter((r) => r.status !== "void").map((r) => r.attemptId)), pools, players };
-  const plan = await gymPlan({ battles, attacks, players }, oracle, { onPlan: (plan) => onPlan({ ...about, plan }),
+  const plan = await gymPlan({ battles, attacks, players, days, work }, oracle, { onPlan: (plan) => onPlan({ ...about, plan }),
     onProgress: ({ round, battle, soFar }) => onProgress({ text: `C${battles[battle]!.circuit} of C${battles.at(-1)!.circuit}`, round, done: battle, of: battles.length, soFar: { ...about, plan: soFar } }) });
   return { ...about, plan };
 }

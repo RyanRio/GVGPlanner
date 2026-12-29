@@ -1,6 +1,6 @@
-// npm run rehearsal:plan -- --challenge <challenge-export.json> --rotations <rows.json> [--through 15] [--players 20] [--workers 4] [--slots 1,2] [--out plan.json] [--same-as plan.json]
+// npm run rehearsal:plan -- --challenge <challenge-export.json> --rotations <rows.json> [--through 15] [--players 20] [--workers 4] [--slots 1,2] [--per-day 4] [--absent] [--out plan.json] [--same-as plan.json]
 // "Plan battles by tickets" for an invented gym, without a database or a browser (docs/REHEARSAL.md): how long it takes, what it spends the
-// time on, and which plan comes out. `--same-as` compares that plan with one saved earlier with `--out`.
+// time on, which plan comes out and on which days. `--absent` = every third player is only there on three of the seven days. `--same-as` compares that plan with one saved earlier with `--out`.
 import { fork } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { rotationOptions } from "../../src/lib/attempt-play";
-import { emptyBattlePlan } from "../../src/lib/battle-plan";
+import { emptyBattlePlan, planSchedule } from "../../src/lib/battle-plan";
 import { planEngine, type PlanQuestion } from "../../src/lib/gym-plan-engine";
-import { makeGymPlan, type GymPlanResult, type GymPlanSetup, type PlanWorker } from "../../src/lib/gym-plan-runs";
+import { makeGymPlan, withGymPlan, type GymPlanResult, type GymPlanSetup, type PlanWorker } from "../../src/lib/gym-plan-runs";
 import type { ChainSources } from "../../src/lib/play-chain";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { readRecipe } from "../../src/lib/rotation-replay";
@@ -32,9 +32,11 @@ if (process.argv[2] === "worker") {
 } else await main();
 
 async function main() {
-  const { values: o } = parseArgs({ options: { challenge: { type: "string" }, rotations: { type: "string" }, through: { type: "string", default: "15" }, players: { type: "string", default: "20" }, workers: { type: "string" }, slots: { type: "string" }, out: { type: "string" }, "same-as": { type: "string" } } });
+  const { values: o } = parseArgs({ options: { challenge: { type: "string" }, rotations: { type: "string" }, through: { type: "string", default: "15" }, players: { type: "string", default: "20" }, workers: { type: "string" }, slots: { type: "string" }, "per-day": { type: "string" }, absent: { type: "boolean" }, out: { type: "string" }, "same-as": { type: "string" } } });
   if (!o.challenge || !o.rotations) throw new Error("Needs --challenge (agent -- challenge-export) and --rotations (rows as in seed-gym.mjs).");
-  const setup = inventedGym(JSON.parse(readFileSync(o.challenge, "utf8")), JSON.parse(readFileSync(o.rotations, "utf8")), Number(o.players), o.slots?.split(",").map(Number));
+  const setup = inventedGym(JSON.parse(readFileSync(o.challenge, "utf8")), JSON.parse(readFileSync(o.rotations, "utf8")), Number(o.players), o.slots?.split(",").map(Number)), members = [...setup.sources.values()][0]!.members;
+  setup.plan.strategy = { ...setup.plan.strategy, ticketRelease: "all", attacksPerDay: Number(o["per-day"] ?? 4) } as typeof setup.plan.strategy;
+  if (o.absent) setup.availableDays = new Map(members.flatMap((m, i) => (i % 3 ? [] : [[m.id, [1 + (i % 3), 4, 6 + (i % 2)]] as const])));
   const kids: ReturnType<typeof fork>[] = [], asked = new Map<string, { n: number; s: number }>(), from = performance.now(), seconds = () => `${((performance.now() - from) / 1000).toFixed(0)} s`;
   const start = (pools: unknown, players: unknown): PlanWorker[] => Array.from({ length: Number(o.workers ?? availableParallelism()) }, () => {
     const kid = fork(fileURLToPath(import.meta.url), ["worker"], { serialization: "advanced" });
@@ -53,9 +55,10 @@ async function main() {
   let last = "";
   try {
     const result = await makeGymPlan(setup, { settings: { gear: 30, cheers: "none", level: 5 }, through: Number(o.through), replace: false }, start, ({ text: now, round }) => { const text = round ? `Again, ${now}` : now; if (text !== last) { last = text; console.log(`${seconds().padStart(6)}  ${text}  (${spent()})`); } },
-      ({ plan }) => console.log(`${seconds().padStart(6)}  a plan: ${plan.battles.length} battles, ${plan.stops === null ? "tickets last" : `tickets run out at C${plan.stops}`}`));
+      ({ plan }) => console.log(`${seconds().padStart(6)}  a plan: ${plan.battles.length} battles, ${plan.stops === null ? "tickets last" : `${plan.gaps.some((g) => g.why === "days") ? "days" : "tickets"} run out at C${plan.stops}`}`));
     console.log(`Done after ${seconds()}. Engine time: ${spent()}.`);
     const lines = describe(result, setup);
+    console.log(daysOf(result, setup));
     if (o.out) writeFileSync(o.out, JSON.stringify(lines, null, 1)); else console.log(lines.join("\n"));
     if (o["same-as"]) {
       const before = JSON.parse(readFileSync(o["same-as"], "utf8")) as string[], other = [...before.filter((l) => !lines.includes(l)).map((l) => `- ${l}`), ...lines.filter((l) => !before.includes(l)).map((l) => `+ ${l}`)];
@@ -63,6 +66,13 @@ async function main() {
       if (other.length) process.exitCode = 1;
     }
   } finally { kids.forEach((k) => k.disconnect()); }
+}
+
+/** What each day would look like: the attacks made and the circuits they are for. */
+function daysOf(result: GymPlanResult, { sources, plan, availableDays, fromDay }: GymPlanSetup): string {
+  const next = withGymPlan(plan, result, { sources, settings: { gear: 30, cheers: "none", level: 5 } }), { days } = planSchedule(next, [], { leaderSlots: [...sources.keys()], fromDay, availableDays: availableDays && new Map(availableDays) });
+  const all = next.cells.flatMap((c) => c.attempts.map((a) => ({ circuit: c.circuit, day: days.get(a.id)?.day ?? 0 })));
+  return [1, 2, 3, 4, 5, 6, 7, 0].map((day) => { const on = all.filter((a) => a.day === day); return `${day ? `Day ${day}` : "No day"}: ${on.length} attacks${on.length ? `, C${Math.min(...on.map((a) => a.circuit))} to C${Math.max(...on.map((a) => a.circuit))}` : ""}`; }).join("\n");
 }
 
 /** A line per battle, gap and player. */

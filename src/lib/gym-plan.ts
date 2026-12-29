@@ -5,7 +5,9 @@
 // - With the same tickets, each attack goes to the player who can do the least later and is still enough. So a strong player is only
 //   used where that takes fewer tickets, or where nobody weaker is enough.
 // - Then fewer attacks.
-// - When tickets run out anyway, it starts over with the tickets of the players who were missing counted as worth more, and keeps
+// - Every attack gets a day: within everyone's days and daily limit, after the circuit before. Each circuit has its share of the days that
+//   are left, by how many attacks it takes, and only goes on longer where it can't be cleared by then.
+// - When tickets or days run out anyway, it starts over with the tickets of the players who were missing counted as worth more, and keeps
 //   whichever plan gets further.
 //
 // What clears comes from the damage engine, which is slow, so it is asked through `Oracle` (gym-plan-engine.ts). Pure otherwise.
@@ -40,12 +42,12 @@ export interface PlannedBattle extends PlanBattle {
   tickets: number;
   chance: number;
 }
-/** "never": not even with everyone's 30 tickets; "tickets": only who is left can't. */
-export interface PlanGap extends PlanBattle { why: "never" | "tickets" }
+/** "never": not even with everyone's 30 tickets; "tickets": only who is left can't; "days": they could, but not in the days left. */
+export interface PlanGap extends PlanBattle { why: "never" | "tickets" | "days" }
 export interface GymPlan {
   battles: PlannedBattle[];
   gaps: PlanGap[];
-  /** Tickets ran out here, so later circuits don't open; null when they lasted. */
+  /** Tickets or days ran out here, so later circuits don't open; null when they lasted. */
   stops: number | null;
   /** By player. */
   spent: Map<string, number>;
@@ -55,6 +57,16 @@ export interface GymPlanInput {
   battles: readonly PlanBattle[];
   attacks: ReadonlyMap<number, readonly PlanAttack[]>;
   players: readonly PlanPlayer[];
+  /** Left out: no limit by days. */ days?: PlanDays;
+  /** About how many attacks a battle takes, to share out the days. Left out: all the same. */ work?: (battle: PlanBattle) => number;
+}
+/** gym-plan-days.ts */
+export interface PlanDays {
+  /** Of the event. */ first: number; last: number;
+  /** What everyone can still do for this battle until the end of day `through`, after what is planned. */
+  left(planned: readonly PlannedBattle[], battle: PlanBattle, through: number): Left;
+  /** The day by which everything up to this circuit is done; null when an attack has no day. */
+  done(planned: readonly PlannedBattle[], circuit: number): number | null;
 }
 
 /** Times it starts over when tickets run out. */
@@ -70,7 +82,7 @@ export async function gymPlan(input: GymPlanInput, oracle: Oracle, { onProgress 
   const price = new Map<string, number>();
   let best: GymPlan | null = null;
   for (let round = 0; round <= AGAIN; round++) {
-    const { missing, ...plan } = await fill(input, oracle, price, (battle, soFar) => onProgress({ round, battle, soFar }));
+    const { missing, ...plan } = await fill(input, oracle, price, best?.stops ?? Infinity, (battle, soFar) => onProgress({ round, battle, soFar }));
     if (!best || further(plan, best)) onPlan((best = plan));
     if (!missing.size) break;
     for (const id of missing) price.set(id, (price.get(id) ?? 1) * DEARER);
@@ -85,45 +97,50 @@ function further(a: GymPlan, b: GymPlan) {
   return a.battles.length !== b.battles.length ? a.battles.length > b.battles.length : total(a) < total(b);
 }
 
-async function fill({ battles, attacks, players }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, onBattle: (n: number, soFar: GymPlan) => void): Promise<GymPlan & { missing: Set<string> }> {
+async function fill({ battles, attacks, players, days, work = () => 1 }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, /** How far it got before. */ reached: number, onBattle: (n: number, soFar: GymPlan) => void): Promise<GymPlan & { missing: Set<string> }> {
   const byId = new Map(players.map((p) => [p.id, p])), spent = new Map<string, number>(), made = new Map<string, number>(), missing = new Set<string>();
-  const circuits = [...new Set(battles.map((b) => b.circuit))], out: PlannedBattle[] = [], gaps: PlanGap[] = [];
+  const out: PlannedBattle[] = [], gaps: PlanGap[] = [], settling = { byId, price, oracle };
+  const until = days && sharedDays(battles.filter((b) => b.circuit <= reached), work, days);
   let stops: number | null = null;
-  const settling = { byId, price, oracle };
   for (const [n, battle] of battles.entries()) {
     if (stops !== null && battle.circuit > stops) break;
     onBattle(n, { battles: [...out], gaps: [...gaps], stops, spent: new Map(spent) });
-    const list = attacks.get(battle.slot) ?? [];
-    // Nobody can make all attacks of the first circuits, because the later ones only open after them: a share of their attacks per circuit.
-    const leftFor = ({ circuit }: PlanBattle, paced: boolean): Left => {
-      const share = (circuits.indexOf(circuit) + 1) / circuits.length;
-      return new Map(players.map((p) => [p.id, { tickets: p.tickets - (spent.get(p.id) ?? 0), attacks: (paced ? Math.max(2, Math.floor(p.attacks * share)) : p.attacks) - (made.get(p.id) ?? 0) }]));
-    }, left = (paced: boolean) => leftFor(battle, paced);
+    const list = attacks.get(battle.slot) ?? [], left: Left = new Map(players.map((p) => [p.id, { tickets: p.tickets - (spent.get(p.id) ?? 0), attacks: p.attacks - (made.get(p.id) ?? 0) }]));
     // Mostly the same until someone runs out of tickets.
     oracle.expect?.(battles.slice(n, n + AHEAD).filter((b) => stops === null || b.circuit <= stops).flatMap((b) => {
-      const strongest = strongestFor(attacks.get(b.slot) ?? [], leftFor(b, true));
+      const strongest = strongestFor(attacks.get(b.slot) ?? [], left);
       return strongest.length ? [{ battle: b, from: strongest }] : [];
     }));
-    const everyone = strongestFor(list, byId);
-    let found = await cheapest(battle, list, left(true), settling);
-    if (!found && everyone.length && (await oracle.ways(battle, everyone)).length) found = await cheapest(battle, list, left(false), settling);
+    let found: Found | null = null, /** With as many days as it takes, asked once its share of them isn't enough. */ longer: Found | null = null;
+    if (days) for (let day = until!(battle.circuit), first = day; day <= days.last && !found && (day === first || longer); day++) {
+      const within = await cheapest(battle, list, least(left, days.left(out, battle, day)), settling), done = within && days.done([...out, { ...battle, ...within }], battle.circuit);
+      if (done && done <= day) found = within;
+      else if (day === first) longer = await cheapest(battle, list, new Map([...left].map(([id, l]) => [id, { ...l, attacks: Infinity }])), settling);
+    } else found = await cheapest(battle, list, left, settling);
     if (found) {
       out.push({ ...battle, ...found });
       for (const { attack, player } of found.picks) { spent.set(player, (spent.get(player) ?? 0) + list[attack]!.tickets); made.set(player, (made.get(player) ?? 0) + 1); }
       continue;
     }
     // Who would do it if nobody had spent anything?
-    const fresh = await cheapest(battle, list, new Map(players.map((p) => [p.id, p])), settling);
-    gaps.push({ slot: battle.slot, circuit: battle.circuit, why: fresh ? "tickets" : "never" });
+    const fresh = longer ?? (await cheapest(battle, list, new Map(players.map((p) => [p.id, { ...p, attacks: Infinity }])), settling));
+    gaps.push({ slot: battle.slot, circuit: battle.circuit, why: longer ? "days" : fresh ? "tickets" : "never" });
     if (!fresh) continue;
     stops = battle.circuit;
-    const now = left(false);
+    const now = days ? least(left, days.left(out, battle, days.last)) : left;
     for (const { player } of fresh.picks) { const theirs = fresh.picks.filter((p) => p.player === player); if (now.get(player)!.attacks < theirs.length || now.get(player)!.tickets < theirs.reduce((s, p) => s + list[p.attack]!.tickets, 0)) missing.add(player); }
   }
   return { battles: out, gaps, stops, spent, missing };
 }
 
+/** The day by which each circuit should be done, when the days are shared out by the attacks they take. */
+export function sharedDays(battles: readonly PlanBattle[], work: (battle: PlanBattle) => number, { first, last }: Pick<PlanDays, "first" | "last">): (circuit: number) => number {
+  const all = battles.reduce((s, b) => s + work(b), 0);
+  return (circuit) => Math.min(last, first - 1 + Math.max(1, Math.ceil((last - first + 1) * battles.filter((b) => b.circuit <= circuit).reduce((s, b) => s + work(b), 0) / all - 1e-9)));
+}
+
 export type Left = ReadonlyMap<string, { tickets: number; attacks: number }>;
+const least = (a: Left, b: Left): Left => new Map([...a].map(([id, l]) => [id, { tickets: Math.min(l.tickets, b.get(id)?.tickets ?? 0), attacks: Math.min(l.attacks, b.get(id)?.attacks ?? 0) }]));
 /** Each attack with the strongest player who can still make it. */
 export const strongestFor = (attacks: readonly PlanAttack[], left: Left, allowed: (id: string) => boolean = () => true) => attacks.flatMap((a, attack): PlanPick[] => { const player = pickBest(a, (id) => allowed(id) && affords(left, id, a.tickets)); return player ? [{ attack, player }] : []; });
 interface Settling { byId: ReadonlyMap<string, PlanPlayer>; price: ReadonlyMap<string, number>; oracle: Oracle }
@@ -138,8 +155,6 @@ async function cheapest(battle: PlanBattle, attacks: readonly PlanAttack[], left
   const all = strongest(() => true);
   if (!all.length) return null;
   const ways = await oracle.ways(battle, all);
-  // Not even the strongest, each as often as it helps: then nobody.
-  if (!ways.length) return null;
   let found = clears([await settled(ways)]);
   // Dear players are also left out altogether, since a way without them may be worth more tickets.
   const without = strongest((id) => !price.has(id));

@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyBattlePlan, newAttempt, type BattlePlan, type BattleReport } from "../../src/lib/battle-plan";
-import { gymPlan, type Oracle, type PlanAttack, type PlanBattle, type PlanPick, type PlanPlayer } from "../../src/lib/gym-plan";
+import { gymPlan, sharedDays, type Oracle, type PlanAttack, type PlanBattle, type PlanPick, type PlanPlayer } from "../../src/lib/gym-plan";
+import { planDays } from "../../src/lib/gym-plan-days";
 import { hardest, stillFits, toFill, withGymPlan } from "../../src/lib/gym-plan-runs";
 
 /** `power` per ticket; attacks of 1 and 2 tickets, for everyone in `players`. */
@@ -76,13 +77,60 @@ test("tickets that run out end the plan there; a battle nobody can clear doesn't
   assert.equal(plan.battles.length, 2);
 });
 
-test("attacks are spread over the circuits, unless nobody else can", async () => {
-  const battles = Array.from({ length: 10 }, (_, i) => battle(i + 1));
-  const plan = await run(gym({ a: 5, b: 5.1, c: 5.2 }, { attacks: 5 }), battles, () => 5);
-  // Each may have made half of their attacks, at least 2, when half of the circuits are done.
-  for (const id of ["a", "b", "c"]) assert.ok(plan.battles.slice(0, 5).filter((b) => b.picks.some((p) => p.player === id)).length <= 2);
-  assert.equal(plan.battles.length, 10);
-  assert.equal((await run(gym({ a: 5 }, { attacks: 10 }), battles.slice(0, 4), () => 15)).battles.length, 4);
+/** As the site has it: a plan for these battles, days from the real schedule. */
+const paced = ({ list, players }: ReturnType<typeof gym>, battles: PlanBattle[], hp: (b: PlanBattle) => number, { plan = {}, reports = [], availableDays, fromDay = 1 }: { plan?: Partial<BattlePlan>; reports?: BattleReport[]; availableDays?: Map<string, number[]>; fromDay?: number } = {}) => {
+  const whole: BattlePlan = { ...emptyBattlePlan(), circuitCount: 15, strategy: { ticketRelease: "all", attacksPerDay: 4 } as never, ...plan }, slots = [...new Set(battles.map((b) => b.slot))];
+  const days = planDays({ plan: whole, reports, availableDays, fromDay, slots: [...new Set([...slots, ...whole.cells.map((c) => c.leaderSlot)])], filling: battles, tickets: (_, attack) => list[attack]!.tickets, players: players.map((p) => p.id) });
+  return gymPlan({ battles, attacks: new Map(slots.map((s) => [s, list])), players, days }, engine(list, hp)).then((made) => ({ made, days }));
+};
+const circuits = (n: number, slots = [1]) => Array.from({ length: n }, (_, i) => slots.map((slot) => battle(i + 1, slot))).flat();
+
+test("every attack gets a day within the daily limit, also when strong players are kept for the end", async () => {
+  // Only the strong one is enough from C5 on: 12 battles, 3 a day over what is left of the week.
+  const g = gym({ strong: 10, weak: 5 }), battles = circuits(7, [1, 2, 3, 4]), { made, days } = await paced(g, battles, ({ circuit }) => (circuit > 4 ? 10 : 5));
+  assert.equal(made.stops, null, JSON.stringify(made.gaps));
+  assert.equal(made.battles.length, battles.length);
+  assert.ok(days.done(made.battles, 7)! <= 7);
+  // The tickets are what they were without days.
+  assert.equal(made.battles.reduce((s, b) => s + b.tickets, 0), (await run(g, battles, ({ circuit }) => (circuit > 4 ? 10 : 5))).battles.reduce((s, b) => s + b.tickets, 0));
+});
+
+test("days that run out end the plan, and it says so", async () => {
+  // 4 attacks on the one day that is left.
+  const { made } = await paced(gym({ a: 5 }), circuits(6), () => 5, { fromDay: 7 });
+  assert.equal(made.battles.length, 4);
+  assert.deepEqual(made.gaps, [{ slot: 1, circuit: 5, why: "days" }]);
+  assert.equal(made.stops, 5);
+  // Fewer attacks with more tickets each get further only where the engine offers them; with too few tickets it is still the tickets.
+  assert.deepEqual((await paced(gym({ a: 5 }, { tickets: 2 }), circuits(4), () => 5)).made.gaps, [{ slot: 1, circuit: 3, why: "tickets" }]);
+});
+
+test("a player only attacks on days they can play", async () => {
+  // The weaker one is there on day 1 only, the other one from day 2 on.
+  const availableDays = new Map([["weak", [1]], ["strong", [2, 3, 4, 5, 6, 7]]]), { made } = await paced(gym({ strong: 10, weak: 5 }), circuits(10), () => 5, { availableDays });
+  assert.deepEqual(who(made), [...Array(4).fill("weak"), ...Array(6).fill("strong")]);
+  assert.deepEqual((await paced(gym({ a: 5 }), circuits(3), () => 5, { availableDays: new Map([["a", []]]) })).made.gaps, [{ slot: 1, circuit: 1, why: "days" }]);
+});
+
+test("what was attacked today and what is planned by hand takes its place", async () => {
+  const attempt = (id: string) => ({ ...newAttempt(), id, memberId: "a", tickets: 1 }), report = (id: string) => ({ id, attemptId: id, leaderSlot: 2, circuit: 1, memberId: "a", tickets: 1, day: 7, status: "completed", cleared: true, hp: { center: 0, left: 0, right: 0 } }) as unknown as BattleReport;
+  const plan = { cells: [{ leaderSlot: 2, circuit: 1, overridden: false, notes: "", attempts: [attempt("made")] }, { leaderSlot: 2, circuit: 2, overridden: true, notes: "", attempts: [attempt("byhand")] }] };
+  // One made, one by hand for C2: two are left.
+  const { made } = await paced(gym({ a: 5 }), circuits(4), () => 5, { plan, reports: [report("made")], fromDay: 7 });
+  assert.deepEqual(made.battles.map((b) => b.circuit), [1, 2]);
+  assert.equal(made.stops, 3);
+});
+
+test("a battle that nothing clears doesn't keep later circuits from their days", async () => {
+  const { made } = await paced(gym({ a: 5 }), circuits(3, [1, 2]), ({ slot, circuit }) => (slot === 2 && circuit === 1 ? 1000 : 5));
+  assert.deepEqual(made.gaps, [{ slot: 2, circuit: 1, why: "never" }]);
+  assert.equal(made.battles.length, 5);
+});
+
+test("days are shared out by the attacks each circuit takes", () => {
+  const until = sharedDays(circuits(4), ({ circuit }) => (circuit === 4 ? 4 : 1), { first: 1, last: 7 });
+  assert.deepEqual([1, 2, 3, 4].map(until), [1, 2, 3, 7]);
+  assert.deepEqual([1, 4].map(sharedDays(circuits(4), () => 1, { first: 6, last: 7 })), [6, 7]);
 });
 
 test("only empty battles are filled, and what is planned or reported counts against the tickets", () => {

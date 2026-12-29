@@ -43,4 +43,4 @@ npm.cmd run rehearsal:plan -- --challenge <draft.json> --rotations <rows.json> -
 npm.cmd run rehearsal:plan -- --challenge <draft.json> --rotations <rows.json> --through 6 --same-as exports/before.json
 ```
 
-It prints the plan and what the time went on. After a change that should only make it faster, `--same-as` says whether every battle still has the same attacks, players and chance. Compare at least one plan in which the tickets run out, since that is where it starts over.
+It prints the plan, the days it takes and what the time went on. `--per-day` sets the daily limit, `--absent` leaves every third player only three days. After a change that should only make it faster, `--same-as` says whether every battle still has the same attacks, players and chance. Compare at least one plan in which the tickets run out, since that is where it starts over.

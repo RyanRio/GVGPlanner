@@ -68,9 +68,13 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
     const next = withGymPlan(plan, result, { sources, settings: made.choice.settings });
     const { days } = planSchedule(next, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
     const ids = result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !result.attacked.has(a.id)).map((a) => days.get(a.id)));
-    return { next, changed, battles: result.plan.battles.length, noDay: ids.filter((d) => !d?.day && d?.reason !== "unplanned").length, behind: ids.filter((d) => d?.reason === "unplanned").length, lastDay: Math.max(0, ...ids.map((d) => d?.day ?? 0)) };
+    const daysOf = new Map(result.plan.battles.map((b) => b.circuit).map((c) => [c, next.cells.filter((x) => x.circuit === c).flatMap((x) => x.attempts.filter((a) => !result.attacked.has(a.id)).flatMap((a) => days.get(a.id)?.day ?? []))]));
+    return { next, changed, daysOf, battles: result.plan.battles.length, noDay: ids.filter((d) => !d?.day && d?.reason !== "unplanned").length, behind: ids.filter((d) => d?.reason === "unplanned").length, lastDay: Math.max(0, ...ids.map((d) => d?.day ?? 0)) };
   }, [made, sources, plan, reports, challenge.leaders, fromDay, availableDays]);
-  const done = made?.result.plan;
+  const done = made?.result.plan, late = done?.gaps.some((g) => g.why === "days");
+  const unused = made ? made.result.players.map((p) => ({ ...p, unused: p.tickets - (made.result.plan.spent.get(p.id) ?? 0) })).filter((p) => p.unused > 0) : [];
+  // Three tickets an attack is the most.
+  const away = made ? made.result.players.filter((p) => p.attacks * 3 < p.tickets) : [];
 
   return (
     <details className="subpanel gym-plan" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -78,7 +82,7 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
       <p className="helper">Fills battles with the fewest tickets. With the same tickets, players who can do less later go first.</p>
       <DevNote>
         Circuit by circuit, with the saved rotations of each leader, everyone's own levels and builds (else the gym's, else the rotation's), and the gear they recorded or reported a rotation with, else the moves gear set here. A battle counts as cleared from {percent(CLEARS)} on.
-        A player needs the exact pairs of a rotation. Attacks are spread over the circuits by each player's days and daily limit. When tickets run out, it starts over with the tickets of the players who were missing counted as worth more, and keeps the plan that gets further.
+        A player needs the exact pairs of a rotation. Every attack gets a day within the player's days and daily limit. The days left are shared out over the circuits by the attacks they take, and a circuit goes on longer only where it can't be cleared by then, so a battle can cost a ticket more than it would with unlimited time. When tickets or days run out, it starts over with the tickets of the players who were missing counted as worth more, and keeps the plan that gets further.
         It can miss a cheaper way. Survival isn't checked. Attacks that were reported stay, and a battle that isn't cleared goes on from the HP left. One that somebody is attacking now and those of the opening lineup are left alone.
       </DevNote>
       <div className="damage-controls">
@@ -100,11 +104,12 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
       {progress && <p className="helper">You can go on using the site. Stop keeps what is planned so far.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {done && outcome && <>
-        <p><strong>{done.stops === null ? `${count(done.battles.length, "battle")} with ${count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}` : `Tickets run out at C${done.stops}`}</strong>
+        <p><strong>{done.stops === null ? `${count(done.battles.length, "battle")} with ${count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}` : `${late ? "Days" : "Tickets"} run out at C${done.stops}`}</strong>
           {done.stops !== null && <> · {count(done.battles.length, "battle")} with {count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}</>}
           {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
         {made?.upTo && <p className="helper">Stopped before {leader(made.upTo.slot)} C{made.upTo.circuit}. Nothing after that is planned.</p>}
-        {outcome.noDay > 0 && <p className="helper">Seven days are too short for all of them. More attacks per player per day (Battle Plan, Event settings) or a lower circuit here helps.</p>}
+        {late && <p className="warning">{count(unused.reduce((s, p) => s + p.unused, 0), "ticket")} of {count(unused.length, "player")} can't be used in time. More attacks per player per day helps (Battle Plan, Event settings).</p>}
+        {away.length > 0 && <p className="warning">Too few days for all their tickets: {away.map((p) => `${memberName(p.id)} (${p.attacks * 3} of ${p.tickets} at most)`).join(", ")}.</p>}
         {outcome.behind > 0 && <p className="helper">{count(outcome.behind, "attack")} wait{outcome.behind === 1 ? "s" : ""} for an earlier circuit of the same leader that has nothing planned.</p>}
         <Gaps gaps={done.gaps} leader={leader} />
         <div className="button-row">
@@ -113,7 +118,7 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
         </div>
         <ol className="clear-lines">{[...new Set(done.battles.map((b) => b.circuit))].map((circuit) => (
           <li key={circuit} className="clear-line">
-            <header><h4>C{circuit}</h4><strong>{count(done.battles.filter((b) => b.circuit === circuit).reduce((s, b) => s + b.tickets, 0), "ticket")}</strong></header>
+            <header><h4>C{circuit}</h4>{outcome.daysOf.get(circuit)?.length ? <span className="helper">{dayRange(outcome.daysOf.get(circuit)!)}</span> : null}<strong>{count(done.battles.filter((b) => b.circuit === circuit).reduce((s, b) => s + b.tickets, 0), "ticket")}</strong></header>
             <ul>{done.battles.filter((b) => b.circuit === circuit).map((b) => <li key={b.slot}><Battle battle={b} result={made.result} catalog={catalog} name={leader(b.slot)} memberName={memberName} onSelect={() => onSelect(b.slot, b.circuit)} /></li>)}</ul>
           </li>))}</ol>
         <h4>Tickets per player</h4>
@@ -123,11 +128,14 @@ export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }
   );
 }
 
+const dayRange = (days: number[]) => { const [first, last] = [Math.min(...days), Math.max(...days)]; return first === last ? `Day ${first}` : `Days ${first} to ${last}`; };
+
 function Gaps({ gaps, leader }: { gaps: GymPlanResult["plan"]["gaps"]; leader: (slot: number) => string }) {
-  const never = new Map<number, number[]>(), short = gaps.filter((g) => g.why === "tickets");
+  const never = new Map<number, number[]>(), short = gaps.filter((g) => g.why === "tickets"), late = gaps.filter((g) => g.why === "days");
   for (const g of gaps) if (g.why === "never") never.set(g.slot, [...(never.get(g.slot) ?? []), g.circuit]);
   return <>
     {short.length > 0 && <p className="warning">Not enough tickets left for {short.map((g) => `${leader(g.slot)} C${g.circuit}`).join(", ")}.</p>}
+    {late.length > 0 && <p className="warning">Not enough days left for {late.map((g) => `${leader(g.slot)} C${g.circuit}`).join(", ")}.</p>}
     {never.size > 0 && <p className="warning">No saved rotation that a member can play clears {[...never].map(([slot, circuits]) => `${leader(slot)} C${circuits.join(", C")}`).join("; ")}. These stay empty.</p>}
   </>;
 }
