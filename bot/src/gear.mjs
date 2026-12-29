@@ -147,7 +147,8 @@ export function buildGearLines({ tools, sets, choices, pairId, build }) {
     if (set) lines.push(`Gear set "${set.name}" (chosen for some teams): ${pairGearLine(tools, set, pairId, null)}`);
   }
   const manual = build && hasGear(build.gear) ? gearText(build.gear) : "none";
-  lines.push(`Manual gear numbers (used where no gear set applies${def ? ": teams set to manual" : ""}): ${manual}`);
+  if (manual !== "none") lines.push(`Manual gear numbers (used where no gear set applies${def ? ": teams set to manual" : ""}): ${manual}`);
+  else if (!sets.length) lines.push("Gear: the gym's default for each team. `/gvg gear` saves your own.");
   if (sets.length && !def) lines.push("No default gear set: teams without their own choice use the manual numbers, else the gym's default gear for the team.");
   return lines;
 }
@@ -162,7 +163,9 @@ export function teamGearLines({ tools, sets, choices, memberSlug, memberName, te
   const lines = [`**${memberName}'s gear:** ${gearChoiceText(choice)}`];
   if (choice.kind === "set") {
     const type = teamAttackTypeId(team);
-    for (const s of team.slots) lines.push(`· ${pairLabel(catalog, s.pairId)}: ${pairGearLine(tools, choice.set, s.pairId, type)}`);
+    const each = team.slots.map((s) => ({ name: pairLabel(catalog, s.pairId), gets: pairGearLine(tools, choice.set, s.pairId, type) }));
+    if (each.length > 1 && each.every((e) => e.gets === each[0].gets)) lines.push(`· Each pair: ${each[0].gets}`);
+    else lines.push(...each.map((e) => `· ${e.name}: ${e.gets}`));
     if (!type && GEAR_SLOTS.some((slot) => choice.set.slots[slot]?.kind === "type" && choice.set.slots[slot].typeId === null))
       lines.push("· Type gear of the team's type counts the battle's weakness type in the damage check (this team has no single type).");
   }

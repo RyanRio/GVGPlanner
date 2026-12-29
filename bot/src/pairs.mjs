@@ -6,7 +6,7 @@ import { buildLabel } from "../../shared/team-fielding.mjs";
 const squash = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9|]+/g, " ").trim();
 const tokensOf = (q) => squash(q).split(" ").filter(Boolean);
 const matches = (pair, tokens) => {
-  const label = squash(pair.label);
+  const label = squash(pair.full ?? pair.label);
   return tokens.every((t) => label.includes(t) || pair.id === t);
 };
 
@@ -35,7 +35,7 @@ export function resolvePairRef(catalog, text) {
   if (!raw) throw new Error("Type a sync pair.");
   const byId = catalog.find((p) => p.id === raw);
   if (byId) return byId;
-  const exact = catalog.filter((p) => squash(p.label) === squash(raw));
+  const exact = catalog.filter((p) => squash(p.label) === squash(raw) || squash(p.full) === squash(raw));
   if (exact.length === 1) return exact[0];
   const tokens = tokensOf(raw);
   const found = tokens.length ? catalog.filter((p) => matches(p, tokens)) : [];
@@ -64,6 +64,15 @@ export function pairListChoices(catalog, typed) {
   return pairChoices(catalog, [], last)
     .map((c) => ({ name: `${prefix}${c.name}`, value: `${prefix}${c.name}` }))
     .filter((c) => c.value.length <= 100);
+}
+
+/** A pair's name without the form the tracker adds: "Ball Guy (Sygna Suit) & Electrode Regional Form Dynamax" is one pair to a player. */
+export const withoutForm = (label) => String(label).replace(/( (Other Form|Regional Form|Dynamax|Gigantamax|Terastallization|Mega Evolution))+$/, "");
+
+/** The trainer alone, "Red (1996)", unless another pair has the same one: then "Red & Snorlax". */
+export function shortPair(catalog, id, label = pairLabel(catalog, id)) {
+  const trainer = (l) => String(l).split(" & ")[0].replace(/\s+/g, " ").trim(), mine = trainer(label);
+  return catalog.length && !catalog.some((p) => p.id !== id && trainer(p.label) === mine) ? mine : String(label).replace(/\s+/g, " ").trim();
 }
 
 export const pairLabel = (catalog, id) => catalog.find((p) => p.id === id)?.label ?? id;

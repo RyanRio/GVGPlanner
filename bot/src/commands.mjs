@@ -408,6 +408,10 @@ command.addSubcommand((s) =>
     .addStringOption((o) => o.setName("member").setDescription("Officer: another player's gear").setAutocomplete(true)),
 );
 
+/** The same as /gvg status, under the name people try first. */
+export const HELP_COMMAND = "help";
+export const helpCommand = new SlashCommandBuilder().setName(HELP_COMMAND).setDescription("What Rampardos can do for you, with buttons for the most used").setDMPermission(false);
+
 /** Right-click a message with a results screenshot → Apps → Report GVG run. */
 export const RUN_MENU_NAME = "Report GVG run";
 export const runMenu = new ContextMenuCommandBuilder()
@@ -432,7 +436,7 @@ export const summonCommand = new SlashCommandBuilder()
   .addUserOption((o) => o.setName("user").setDescription("Who to summon").setRequired(true))
   .addIntegerOption((o) => o.setName("times").setDescription("Most pings to send, one a minute (default 5)").setMinValue(1).setMaxValue(10))
   .addStringOption((o) => o.setName("reason").setDescription("Why they are needed").setMaxLength(200));
-export const allCommands = [command, runMenu, samuelCommand, summonCommand, datamineCommand, compareCommand, rotationCommand];
+export const allCommands = [command, helpCommand, runMenu, samuelCommand, summonCommand, datamineCommand, compareCommand, rotationCommand];
 
 /** A subcommand's options, or a command's own when it has no subcommands. */
 const optionList = (data) => data[0]?.options ?? data.filter((o) => o.value !== undefined);

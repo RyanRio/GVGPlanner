@@ -84,16 +84,16 @@ test("online groups available, maybe, coming soon and missing timezones", () => 
   const now = Date.parse("2026-12-03T03:00:00Z");
   const text = formatOnline(baseContext(), null, { now, hours: 6 });
   assert.match(text, /Available \(2\)/);
-  assert.match(text, /\*\*Ryan\*\* \(7 PM\) until midnight \(5h\)/);
-  assert.match(text, /\*\*Rudy\*\* \(10 PM\) until tomorrow 11 AM \(13h\)/);
+  assert.match(text, /\*\*Ryan\*\* \(7 PM there\) until <t:1796284800:t>/);
+  assert.match(text, /\*\*Rudy\*\* \(10 PM there\) until <t:1796313600:t>/);
   assert.match(text, /No timezone yet\*\*: Vortex/);
   // 20:00 UTC: noon in LA, 3 PM in NY — both come on in 6h (6 PM / 9 PM their time).
   const later = formatOnline(baseContext(), null, { now: Date.parse("2026-12-03T20:00:00Z"), hours: 6 });
-  assert.match(later, /Coming on within 6h\*\*\n- \*\*Rudy\*\* from 9 PM their time \(in 6h\)\n- \*\*Ryan\*\* from 6 PM their time \(in 6h\)/);
+  assert.match(later, /Coming on within 6h\*\*\n- \*\*Rudy\*\* from <t:1796349600:t> \(<t:1796349600:R>\)\n- \*\*Ryan\*\* from <t:1796349600:t> \(<t:1796349600:R>\)/);
   assert.doesNotMatch(later, /Away/);
   // With a 3h look-ahead they're listed as away, with when they're back.
   const short = formatOnline(baseContext(), null, { now: Date.parse("2026-12-03T20:00:00Z"), hours: 3 });
-  assert.match(short, /Away \(2\)\*\*: Rudy \(back 6h\), Ryan \(back 6h\)/);
+  assert.match(short, /Away \(2\)\*\*: Rudy \(back <t:1796349600:R>\), Ryan \(back <t:1796349600:R>\)/);
 });
 
 test("nextReset follows the plan's day boundaries", () => {
@@ -133,7 +133,7 @@ test("members can't change someone else's schedule; officers can; anyone can vie
 
 test("free with a date explains the whitelist; replace is passed through", async () => {
   const dated = await run("free", { from: "<t:1796353200:F>", to: "<t:1796396400:F>" });
-  assert.match(dated.reply, /only dated free windows count/);
+  assert.match(dated.reply, /only these times count/);
   const usual = await run("free", { days: "daily", from: "5pm", to: "11pm", replace: true });
   assert.equal(usual.calls[0][3], true);
   assert.match(usual.reply, /Replaced the usual free windows/);
@@ -149,5 +149,5 @@ test("schedule remove deletes the chosen entry", async () => {
   const { reply, calls } = await run("schedule", { remove: "ryan-free-18:00" });
   assert.deepEqual(calls, [["remove", "ryan-free-18:00"]]);
   assert.match(reply, /Removed: Free · every day · 6 PM–12 AM/);
-  assert.match(reply, /No schedule entries/);
+  assert.match(reply, /No times yet/);
 });

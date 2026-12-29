@@ -1,10 +1,10 @@
 // Pictures of a sync grid: the full one on a /gvg build card and the small ones on job and team pictures. Colors are the website
 // editor's (src/styles.css --sg-*). `kit` is battle-data's grid(): { pair, cells: cellId → describeCell() }.
 import { CELL_KIND_LABELS, gridState, hexLayout, hexPolygon } from "../../shared/sync-grid.mjs";
-import { bold, clampText, INK, MUTED, svgPage, SURFACE, text, wrapText } from "./card-kit.mjs";
+import { bold, MUTED, svgPage, SURFACE, text } from "./card-kit.mjs";
 
 const KIND = { stat: "#8fb67a", power: "#e08562", accuracy: "#d6b45a", passive: "#ad8bd6", effect: "#7fa8d2", learn: "#5fbfb9", other: "#a8a59b" };
-const W = 1080, PAD = 40, HEX = 46;
+const W = 1080, PAD = 14, HEX = 46;
 
 /** The grid as a group with its top left corner at x, y: { svg, width, height }. Labels only when the hexes are big enough to read. */
 export function gridDrawing(kit, cellIds, moveLevel, x, y, size) {
@@ -49,18 +49,20 @@ export function gridTotals(kit, cellIds, moveLevel) {
   }));
 }
 
-/** The full grid: title, hexes with their effects and cost, and the totals. */
-export function gridSvg({ kit, cellIds, moveLevel, title, subtitle }) {
-  const out = [text(PAD, 58, 28, INK, clampText(title, 28, W - 2 * PAD)[0], bold), text(PAD, 88, 18, MUTED, clampText(subtitle, 18, W - 2 * PAD)[0])];
-  const size = Math.min(HEX, fitHex(kit.pair.grid, W - 2 * PAD, 1000));
-  const drawing = gridDrawing(kit, cellIds, moveLevel, 0, 104, size);
-  out.push(`<g transform="translate(${((W - drawing.width) / 2).toFixed(1)} 0)">${drawing.svg}</g>`);
-  let y = 104 + drawing.height + 30;
-  for (const { kind, items } of gridTotals(kit, cellIds, moveLevel)) {
-    out.push(`<rect x="${PAD}" y="${y - 13}" width="15" height="15" rx="3" fill="${KIND[kind]}"/>`, text(PAD + 24, y, 17, INK, CELL_KIND_LABELS[kind], bold));
-    for (const line of wrapText(items.join(" · "), 17, W - 2 * PAD - 150)) { out.push(text(PAD + 150, y, 17, INK, line)); y += 25; }
-    y += 7;
-  }
-  out.push(text(PAD, y + 4, 15, MUTED, "Filled = selected or free. The small number is the energy cost."));
-  return svgPage(W, Math.ceil(y + 30), out);
+/** The totals as fields of a card: on a phone nobody can read them in a picture. */
+export const gridFields = ({ kit, cellIds, moveLevel }) => gridTotals(kit, cellIds, moveLevel).map(({ kind, items }) => {
+  const value = items.join(" · ");
+  return { name: CELL_KIND_LABELS[kind], value: value.length > 500 ? `${value.slice(0, 499)}…` : value };
+});
+/** What is wrong with a grid, counted instead of listed by cell number. `errors` are validateGrid()'s. */
+export function gridProblems(errors) {
+  const count = (pattern) => errors.filter((e) => pattern.test(e)).length, cells = (n) => `${n} cell${n === 1 ? "" : "s"}`;
+  const level = count(/requires move level/), apart = count(/disconnected/), unknown = count(/^Unknown grid cell/);
+  return [level && `${cells(level)} need${level === 1 ? "s" : ""} a higher move level`, apart && `${cells(apart)} ${apart === 1 ? "isn't" : "aren't"} connected to the center`, unknown && `${cells(unknown)} ${unknown === 1 ? "isn't" : "aren't"} on this grid any more`,
+    ...errors.filter((e) => !/requires move level|disconnected|^Unknown grid cell/.test(e)).map((e) => e.replace(/\.$/, ""))].filter(Boolean).join(", ");
+}
+/** The full grid: only the hexes with their effects and cost, as big as they can be. */
+export function gridSvg({ kit, cellIds, moveLevel }) {
+  const size = Math.min(HEX, fitHex(kit.pair.grid, W, 1000)), drawing = gridDrawing(kit, cellIds, moveLevel, PAD, PAD, size);
+  return svgPage(Math.ceil(drawing.width + 2 * PAD), Math.ceil(drawing.height + 2 * PAD), [drawing.svg]);
 }
