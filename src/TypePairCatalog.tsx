@@ -155,7 +155,7 @@ export function TypePairCatalog({
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pair name or notes" />
       </label>
       <div className="catalog-table-wrap">
-        <table className="catalog-table">
+        <table className="catalog-table phone-cards">
           <thead>
             <tr><th>Pair</th><th>Native type</th>{!generalist || section === "Off-type" ? <th>Role</th> : null}<th>Notes</th><th>Actions</th></tr>
           </thead>

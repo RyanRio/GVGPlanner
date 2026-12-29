@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BattlePlan, BattleReport } from "./lib/battle-plan";
 import { battleRuleKey } from "./lib/battle-plan";
 import { formatDamage, summarizeChallenge, type RunScore } from "./lib/damage-log";
@@ -210,6 +210,12 @@ export function TeamsWorkbench({
     }
   }
   useEffect(() => { setSimulations(null); void reloadSimulations(); }, [challenge.id]);
+  // On phones the views are one row that scrolls sideways: keep the open one in sight.
+  const stepper = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = stepper.current, open = row?.querySelector<HTMLElement>(".step.active");
+    if (row && open) row.scrollLeft = open.offsetLeft - row.offsetLeft - (row.clientWidth - open.clientWidth) / 2;
+  }, [step, page]);
   async function reloadFolders() {
     try { setRotationFolders(await fetchRotationFolders()); } catch (e) {
       setLoadError(`Rotation folders: ${e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e)}`);
@@ -299,7 +305,7 @@ export function TeamsWorkbench({
           </select>
         </label>}
       </div>
-      <nav className="stepper" aria-label={page === "teams" ? "Team library views" : "Builds and damage views"}>
+      <nav ref={stepper} className="stepper" aria-label={page === "teams" ? "Team library views" : "Builds and damage views"}>
         {(page === "teams" ? teamSteps : toolSteps).map((group) => (
           <div key={group.label} className="step-group" role="group" aria-label={group.label}>
             {group.steps.map(([key, label], i) => (
@@ -331,7 +337,7 @@ export function TeamsWorkbench({
           </div>
           {pairRows.length ? (
             <div className="catalog-table-wrap">
-              <table className="catalog-table data-table">
+              <table className="catalog-table data-table phone-cards">
                 <thead><tr><th>Pair</th><th>Use</th><th className="num">Owners</th><th>Builds</th></tr></thead>
                 <tbody>
                   {pairRows.map((p) => {
@@ -343,7 +349,7 @@ export function TeamsWorkbench({
                           ? <button type="button" className="pair-cell pair-open" title="Open its builds" onClick={() => openBuild({ pairId: p.pairId, start: "list" })}><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</button>
                           : <span className="pair-cell"><TeamPreview team={[p.pairId]} catalog={catalog} />{catalog.byId.get(p.pairId)?.label ?? p.pairId}</span>}</td>
                         <td>{p.usefulType === leader.weaknessType ? damageLabels[p.damageCategory] + extraRolesOf(p).map((r) => ` + ${extraRoleLabels[r]}`).join("") : p.usefulType}<small>{catalog.byId.get(p.pairId)?.roleLabel}</small></td>
-                        <td className="num">{owners.length}</td>
+                        <td className="num" data-label="Owners">{owners.length}</td>
                         <td className="builds">{owners.slice(0, 6).map(({ m, owned }) => `${m.displayName} ${buildLabel(owned!)}${buildAccess.builds.some((b) => b.pairId === p.pairId && b.memberSlug === m.id) ? " ★" : ""}`).join(" · ") || "—"}</td>
                       </tr>
                     );
@@ -612,7 +618,7 @@ function FieldingMatrix({ teams, offTypeToggle, members, catalog, builds, onPlay
       {offTypeToggle}
       <label className="inline-check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Show members who own none of these teams</label>
       <div className="catalog-table-wrap">
-        <table className="catalog-table data-table fielding-table">
+        <table className="catalog-table data-table fielding-table phone-cards lines">
           <thead>
             <tr>
               <th>Member</th>
@@ -627,7 +633,7 @@ function FieldingMatrix({ teams, offTypeToggle, members, catalog, builds, onPlay
               <tr key={m.id}>
                 <td><button type="button" className="pair-open" title="See all their teams" onClick={() => onPlayer(m.id)}>{m.displayName}</button></td>
                 {fits.map((f, i) => (
-                  <td key={teams[i].id} className={`fit ${f.status}`}
+                  <td key={teams[i].id} data-label={teams[i].name} className={`fit ${f.status}`}
                     title={f.slots.map((s) => `${s.pairId ? catalog.byId.get(s.pairId)?.label ?? s.pairId : `Pair ${s.slot + 1}`}: ${s.ok ? s.build : "missing"}`).join("\n")}>
                     {f.status === "full" ? "✓" : f.status === "partial" ? "½" : ""}
                     {f.status !== "none" && <small>{f.slots.map((s) => (s.ok ? `${s.build}${hasBuild(m.id, s.pairId) ? "★" : ""}` : "✗")).join(" · ")}</small>}

@@ -5,113 +5,19 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeRelease, EVENT_TICKETS, MAX_ATTACKS_PER_DAY } from "../shared/ticket-rules.mjs";
+import { COMMANDS, HELP, helpFor, similarCommands } from "./lib/agent-help";
 import type { PlanOp } from "./lib/agent-ops";
 type BattleReportHp = { center: number | null; left: number | null; right: number | null };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const HELP = `GVGPlanner agent CLI — current challenge. Local Supabase by default; --remote for the hosted
-project (.env.remote.local). Writes need --apply.
-
-READ
-  status                                 leaders, next circuit, plan version, ticket use (goal vs tentative)
-  show --leader L [--circuit C | --from C --to C]   planned attempts per battle
-  rules --leader L                       battle rule (parameter) for every circuit
-  schedule [--from-day D]                per event day: how far each leader gets on tickets, availability
-                                         and the daily attack limit,
-                                         and what stops it (days are automatic; a hand-set day is a floor)
-  outlook                                same as the Outlook tab: gym-wide current circuit (the gate), its
-                                         open battles, the next circuit's runs per leader, tickets per member
-  members [--search text]                gym members (id = what attempts use)
-  reports [--member M] [--leader L] [--circuit C]
-                                         reported runs: tickets (planned vs reported), HP left, damage, team
-  pairs <search>                         find canonical pair ids (label/trainer/pokemon/type)
-  owners <pairId,pairId,...>             who owns each pair, and who owns all of them
-  teams [--leader L] [--type T] [--purpose P] [--member M]
-                                         team library + who can field each team (--type T: teams for T
-                                         or all types; --member: only teams M can field)
-  coverage --leader L [--from C]         per rule: attack teams that fit and members who field them,
-                                         then the setup/cheer teams for that leader
-  challenge-export [--out file] [--challenge "No. 6"]
-                                         write the current challenge, or the one named (battles per circuit × leader with
-                                         enemy HP/stats/passives/rules, tickets, flagged pairs; no member
-                                         data) for BattlePlanner. Default file: exports/gvg-challenge.json
-                                         (--json prints it instead)
-
-NEXT BATTLE  (preview; add --apply to save)
-  challenge-draft <file.json>            create a preparation draft for the next Gym Battle from its in-game
-                                         notice (types, start, notes; e.g. scripts/data/no6-draft.json). Leaders
-                                         are named by weakness ("Ice-Weak") and HP is assumed from the battle in
-                                         statsFrom until the datamine is imported. The current challenge stays
-                                         current.
-
-ROTATIONS  (preview; add --apply to save)
-  rotation-save <file.json> [--challenge "No. 6"]
-                                         play a rotation with one or more attacks as the site does, say what it does
-                                         to the stage, and save it as a new entry (docs/SAVE-ROTATIONS.md). Never
-                                         changes a saved rotation. A move that isn't possible stops it.
-  rotation-save <file.json> --battles <challenge-export.json> [--sql out.sql --by <profile id>]
-                                         the same without a sign-in: only the check, or also one SQL statement that saves
-                                         it, for a cloud session that reaches the database another way
-
-OTHER GYMS' RECORDS  (preview; add --apply to save)
-  records-import <file.json>             other gyms' clears (docs/CLEAR-RECORDS.md). A battle the same gym already has
-                                         a record of is replaced.
-
-PLAN WRITES  (preview; add --apply to save)
-  tickets [--release all|daily|auto] [--per-day N | --no-per-day] [--member M]
-                                         when tickets arrive (all 30 on day 1, 12 then 3 a day, or by event
-                                         date) and the most attacks a player is given per day
-                                         (--no-per-day: back to the default; --member: only for that player)
-  goal [--circuit N | --clear] [--circuits M]
-                                         last committed circuit (later ones are tentative: own ticket
-                                         totals, scheduled with leftover tickets) and circuits shown
-  set --leader L --circuit C --attempt SPEC [--attempt SPEC ...] [--notes text]
-                                         replace the battle's unreported attempts
-  add --leader L --circuit C --attempt SPEC [--position N] [--forward]
-                                         append (or insert at N); --forward also fills later same-rule circuits
-  remove --leader L --circuit C --position N
-  clear --leader L --circuit C           delete an unreported battle
-  protect|unprotect --leader L --circuit C
-  notes --leader L --circuit C --text "..."
-  notes-replace --find TEXT [--replace TEXT] [--leader L]
-                                         find/replace in attempt notes (keeps attempts, ids and protection)
-  fill --leader L --circuit C [--through T] [--rules same|all|"rule;rule"] [--overwrite]
-                                         copy C forward (default: same rule, to last circuit,
-                                         skipping protected battles and battles with reports)
-  batch <ops.json>                       many ops, one save; JSON array of
-                                         {"op":"set|add|remove|clear|protect|notes|fill", "leader":..., "circuit":..., ...}
-
-TEAM WRITES  (preview; add --apply to save)
-  team-save --name N --type T --pairs id,id,id [--alt 2=id,id] [--leader L | --this-challenge]
-            [--purpose attack|setup|cheer] [--est 3=12.5/6] [--notes text] [--id existingId]
-            type = weakness types the team is for: one ("Rock"), a comma list ("Rock,Ground") or
-            "all" (every leader; an attack team for all types is off-type). Same name/--id updates
-            that team; --type may then be left out to keep its types.
-            --est tickets=centerM/sideM (millions). --alt slot=alternate ids (slot 1–3).
-  estimates-clear --team id|name[,id|name ...] [--tickets 1,2,3]
-                                         remove manual estimates (all ticket counts unless --tickets);
-                                         the team then shows recorded damage or "unknown"
-
-AVAILABILITY  (timezones, notes, free/busy/tentative entries; same data as /gvg online)
-  availability [--member M]              everyone's timezone, status now and live entries
-  availability-import <file.json>        preview; --apply saves. File: {"members":[{"member":"ryan",
-            "timezone":"America/Los_Angeles","note":"...","entries":[{"kind":"free|busy|tentative",
-            "days":[1,2,3,4,5]|null,"startDate":"YYYY-MM-DD","endDate":...,"startTime":"18:00",
-            "endTime":"24:00"} | {"kind":...,"startAt":ISO,"endAt":ISO}]}]}
-            Replaces each listed member's previously imported entries; Discord-added ones are kept.
-
-ATTEMPT SPEC   member:purpose:tickets[:day][:team]
-  purpose attack|setup, tickets 1–3, day 1–7 or "-",
-  team = pairId,pairId,pairId   or   @Team name   (uses the pairs that member fields)
-  e.g.  alice:attack:2:3:@Water hitters     bob:setup:1:-:001|0025,012|0130
-
-L = leader slot number, leader name, or weakness type.  Add --json to read commands for JSON.`;
+// What was typed or is missing needs its message only; anything else keeps its trace.
+process.on("uncaughtException", (e) => { console.error(e?.constructor === Error ? e.message : e); process.exit(1); });
 
 /* ---------- args ---------- */
 const argv = process.argv.slice(2);
 const command = argv[0] ?? "help";
-const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help", "clear"]);
+const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help", "clear", "grid"]);
 const positional: string[] = [];
 const flags = new Map<string, string[]>();
 for (let i = 1; i < argv.length; i++) {
@@ -135,8 +41,20 @@ const num = (k: string) => {
   return v;
 };
 
+const about = has("help") && command !== "help" ? command : command === "help" ? positional[0] : command;
+if (about && about !== "help" && !COMMANDS.includes(about)) {
+  const near = similarCommands(about);
+  console.error(`Unknown command "${about}".${near.length ? ` Did you mean ${near.join(" or ")}?` : ""} See: help`);
+  process.exit(1);
+}
 if (command === "help" || has("help")) {
-  console.log(HELP);
+  console.log((about && helpFor(about)) || HELP);
+  process.exit(0);
+}
+if (command === "kit") {
+  const { kitText, pairFromBattleData } = await import("./lib/pair-kit");
+  const { pair, texts } = await pairFromBattleData(positional.join(" "), path.join(root, "public", "battle-data"));
+  console.log(has("json") ? JSON.stringify(pair, null, 2) : kitText(pair, texts, { grid: has("grid") }));
   process.exit(0);
 }
 
@@ -275,7 +193,7 @@ function json() {
 }
 
 try {
-  if (has("challenge") && !["rotation-save", "challenge-export"].includes(command)) throw new Error("--challenge only works with rotation-save and challenge-export.");
+  if (has("challenge") && !["rotation-save", "rotations", "rotation-show", "challenge-export"].includes(command)) throw new Error("--challenge only works with challenge-export and the rotation commands.");
   const current = has("challenge") ? ops.pickChallenge(await data.fetchChallengeList(), need("challenge")) : await data.fetchCurrentChallenge();
   if (!current) throw new Error("No current challenge.");
   const challenge = current;
@@ -510,6 +428,37 @@ try {
       }
       console.log(`\nSaved to ${target}: ${chainId ?? ids[0]}${several ? ` (attacks ${ids.join(", ")})` : ""}, under ${leaderName(checked.slot)} in ${exported.challenge.name}.`);
       if (folder) await folders.fileRotation(folder.id, lib.folderKey(ids, chainId), true);
+      break;
+    }
+    case "rotations": {
+      const { savedRotations } = await import("./lib/saved-rotations");
+      const [sims, chains] = await Promise.all([import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data")]);
+      const slot = has("leader") ? leaderArg() : null, q = flag("search")?.toLowerCase();
+      const rows = savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? [])
+        .filter((r) => (slot === null || r.slot === slot || r.slot === null) && (!q || [r.name, ...r.attacks.flatMap((a) => a.pairIds.map(pairLabel))].some((s) => s.toLowerCase().includes(q))));
+      out(rows.map(({ attacks, ...r }) => ({ ...r, attacks: attacks.map(({ name, tickets, pairIds }) => ({ name, tickets, pairIds })) })), () => rows.map((r) =>
+        `${r.id}  ${r.name} · ${r.slot === null ? "any leader" : leaderName(r.slot)} C${r.circuit} · ${r.attacks.map((a) => a.tickets).join("-")} · ${[...new Set(r.attacks.map((a) => a.pairIds.map(pairLabel).join(", ")))].join(" / ")}${r.guestName ? ` · Guest ${r.guestName}` : ""}`).join("\n") || "None.");
+      break;
+    }
+    case "rotation-show": {
+      const ref = positional.join(" ");
+      if (!ref) throw new Error("Usage: rotation-show <id | name>");
+      const [{ findRotation, rotationFile, savedRotations }, { buildChallengeExport }, sims, chains, { fetchBuildAccess }, lib] = await Promise.all([import("./lib/saved-rotations"), import("../shared/challenge-export.mjs"),
+        import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data"), import("../src/lib/member-builds-data"), import("./lib/rotation-save")]);
+      const found = findRotation(savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? []), ref);
+      const { file, left } = rotationFile(found, found.slot ?? (has("leader") ? leaderArg() : challenge.leaders[0]!.slotNumber));
+      if (has("file")) {
+        const { writeFile } = await import("node:fs/promises");
+        await writeFile(path.resolve(need("file")), `${JSON.stringify(file, null, 2)}\n`, "utf8");
+        console.error(`Wrote ${need("file")}. Give it another name before saving it.`);
+      }
+      for (const l of left) console.error(`! ${l}`);
+      if (json) { console.log(JSON.stringify(file, null, 2)); break; }
+      const { skip, testKit } = await import("./lib/engine-test-kit");
+      if (skip) throw new Error(`Playing a rotation ${skip}.`);
+      const exported = buildChallengeExport({ challenge, circuitCount: Math.max(plan.circuitCount, 30), exportedAt: new Date().toISOString(), source: remote ? "hosted" : "local" });
+      const checked = await lib.checkRotation(await testKit(), lib.parseRotationFile(file), { exported, access: await fetchBuildAccess(), catalog: catalogFull, templates });
+      console.log([`${found.name} · ${leaderName(checked.slot)} C${found.circuit} · ${found.id}`, "", ...checked.lines, ...[...checked.warnings, ...checked.problems].map((w) => `! ${w}`)].join("\n"));
       break;
     }
     case "challenge-export": {

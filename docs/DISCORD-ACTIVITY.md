@@ -9,7 +9,7 @@ The Activity also has a **Gear** tab: gear sets, which set each team uses, and a
 
 ## What the editor does
 
-- It draws the pair's grid from the shipped battle data (`public/battle-data/pairs/<id>.json`). Each cell has cube hex coordinates `x, y, z`, plus `energyCost`, `orbCost`, `requiredMoveLevel` and `abilityId`. These come from BattlePlanner's structured pairs, so `build-battle-data.mjs` needed no change.
+- It draws the pair's grid from the shipped battle data (`public/battle-data/pairs/<id>.json`). Each cell has cube hex coordinates `x, y, z`, plus `energyCost`, `orbCost`, `requiredMoveLevel` and `abilityId`.
 - Cells are coloured by kind: stat, move power, accuracy, passive skill, move effect and new move. A selected cell gets a filled hex with a heavy outline. A free cell (0 energy, on by itself once it is connected) has a dashed outline. A cell that is locked by move level is faded.
 - Tapping a cell selects or removes it. Switch to **Tap inspects** to read cells without changing the grid. The detail panel shows the effect text, using the passive descriptions from `mechanics.json`. It also shows the cost, the move level the cell needs, and why the cell can't be added yet.
 - The rules are in `shared/sync-grid.mjs`. They match BattlePlanner's `validateGridSelection`, and `npm.cmd run test:sync-grid` checks that against the engine:
@@ -49,10 +49,10 @@ Discord client ──iframe──> https://<app id>.discordsays.com/  (Discord p
   - whether the user is an officer, by user id or role;
   - the user's roster link.
 
-  `save_discord_member_build` then lets members change only their own builds, and officers change anyone's. Standard builds remain website-only. Reads follow the website: everyone can see every player's builds.
+  `save_discord_member_build` then lets members change only their own builds, and officers change anyone's. Gym builds are website-only. Reads follow the website: everyone can see every player's builds.
 - The browser never talks to Supabase. The client secret and the service-role key exist only as Worker secrets.
 - Verified tokens are cached for 60 s per isolate, keyed by a SHA-256 hash of the token. Errors never echo tokens, ids or database details. Only the planner's own exception messages are passed through, such as "You can only change your own builds".
-- **Routing.** `wrangler.jsonc` is now a Worker with assets. `assets.run_worker_first` sends only `/api/activity/*` and `/` to the script, so every other path is served straight from `dist/`, as before. For `/`, the script returns `dist/activity.html` when Discord's launch parameters (`instance_id` and `frame_id`) are present, and passes through to the assets otherwise. The main site behaves exactly as before.
+- **Routing.** `wrangler.jsonc` describes a Worker with assets. `assets.run_worker_first` sends only `/api/activity/*` and `/` to the script; every other path is served straight from `dist/`. For `/`, the script returns `dist/activity.html` when Discord's launch parameters (`instance_id` and `frame_id`) are present, and passes through to the assets otherwise.
 - Vite builds two pages: `index.html` (the planner) and `activity.html`. The activity loads the BattlePlanner engine and battle data lazily, from the same `/battle-data/` files.
 
 ### Files
@@ -61,7 +61,7 @@ Discord client ──iframe──> https://<app id>.discordsays.com/  (Discord p
 | --- | --- |
 | `shared/sync-grid.mjs` (+ `.d.mts`) | Grid rules, toggling, pruning, hex layout, cell text, PoMaTools encoder and decoder. The bot can use it too. |
 | `src/SyncGridEditor.tsx`, `src/lib/sync-grid-text.ts` | The editor component and the passive description loader. |
-| `src/styles.css` (appended block) | `.sg-*` editor styles and `.activity-*` shell styles. |
+| `src/styles.css` | `.sg-*` editor styles and `.activity-*` shell styles. |
 | `activity.html`, `src/activity/*` | The Activity page: SDK sign-in (`discord.ts`), API client (`api.ts`), UI (`ActivityApp.tsx`). |
 | `worker/index.ts`, `worker/activity-api.ts`, `tsconfig.worker.json` | The Worker. |
 | `supabase/migrations/20261214060000_discord_activity.sql` | `read_discord_activity_context` (service role only). |
@@ -75,7 +75,7 @@ The Activity uses the **same Discord application as Rampardos**, so `DISCORD_CLI
 ### 1. Supabase (hosted)
 Apply migration `20261214060000_discord_activity.sql`, in the same way the other migrations reach the hosted project.
 
-The gym's Discord integration row (`gym_discord_integrations`) already lists the approved channels and the officers. The activity uses that row. Two things to check:
+The Activity uses the gym's Discord integration row (`gym_discord_integrations`) with the approved channels and the officers. Two things to check:
 - The channel the activity runs in must be approved, or `allow_all_channels` must be on. This includes a voice channel if you launch it there.
 - Officers must be listed by **user id or role** (see the limits below).
 
@@ -118,7 +118,7 @@ Set `RAMPARDOS_GRID_ACTIVITY=1` in `bot/.env` and restart the bot: `/gvg build` 
 - **Bot:** `bot/src/builds.mjs` (`act` button, behind `RAMPARDOS_GRID_ACTIVITY`) via `bot/src/activity-entry.mjs`.
 
 ## Local testing
-- **Editor only, without Discord**: run `npm.cmd run build` and then `npx wrangler dev --port 8799`. Open `http://127.0.0.1:8799/activity?demo=<pair id>&ml=<1-5>`. The pair id can be a GVGPlanner or BattlePlanner id, for example `10091900000`. In this preview nothing is saved. `npm.cmd run dev` also serves `/activity.html?demo=…`, but without the API. `exports/sync-grid-check.cjs` runs the desktop and mobile checks against that URL.
+- **Editor only, without Discord**: run `npm.cmd run build` and then `npx wrangler dev --port 8799`. Open `http://127.0.0.1:8799/activity?demo=<pair id>&ml=<1-5>`. The pair id can be a GVGPlanner or BattlePlanner id, for example `10091900000`. In this preview nothing is saved. `npm.cmd run dev` also serves `/activity.html?demo=…`, but without the API.
 - **Gear tab only, without Discord**: open `/activity?demo=gear` the same way. A made-up player owns every pair at 5/5, and changes stay in the page.
 - **Worker with secrets**: put the five names above in `.dev.vars`, which is gitignored. Point `SUPABASE_URL` and the service key at local Supabase if you like. Then run `npx wrangler dev`.
 - **Inside Discord**: Discord can only load a public HTTPS host.
@@ -138,7 +138,7 @@ Set `RAMPARDOS_GRID_ACTIVITY=1` in `bot/.env` and restart the bot: `/gvg build` 
 ## Limits
 - **Officers by "Manage Server" are not recognised in the activity.** A user token doesn't give the Worker the member's computed permissions, so the Worker passes permissions 0. Officers must be in the integration's officer user ids or officer role ids.
 - **The channel id comes from the Discord client.** The Worker verifies the token, the gym guild, guild membership and the roles. The channel only selects which approved-channel rule applies, so spoofing it gains nothing beyond what the user could already do in an approved channel.
-- In the activity you can edit the grid, the build's move level override, the name and the default flag, and create a build for a pair on the roster. Progress, manual gear numbers and lucky skill stay on the website and `/gvg build`. Standard (gym) builds are website-only, as with the bot.
+- In the activity you can edit the grid, the build's move level override, the name and the default flag, and create a build for a pair on the roster. Progress, manual gear numbers and lucky skill stay on the website and `/gvg build`. Gym builds are website-only, as with the bot.
 - Saving writes a fresh PoMaTools link into the build's `gridLink`.
 - The first open downloads `mechanics.json` (about 1.9 MB, gzipped by Cloudflare) for the passive descriptions. After that the browser cache serves it.
 - The activity needs a BattlePlanner build of the site, the same as the damage check. A pair with no battle data can't be edited.

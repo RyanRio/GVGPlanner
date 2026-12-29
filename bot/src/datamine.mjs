@@ -118,7 +118,7 @@ const byVersion = (a, b) => {
 };
 async function fetchOk(fetchImpl, url) {
   const response = await fetchImpl(url, { headers: { "User-Agent": "discord-bot" }, signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error(`The datamine repository didn't answer (HTTP ${response.status}). Try again later, or open ${DATAMINE_URL}`);
+  if (!response.ok) throw new Error(`The datamine repository didn't answer (error ${response.status}). Try again later, or open ${DATAMINE_URL}`);
   return response;
 }
 

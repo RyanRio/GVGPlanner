@@ -27,9 +27,9 @@ export function card({ title = "", body = "", color = COLORS.info, fields = [], 
 export const textCard = (text, color) => ({ content: "", embeds: [card({ ...splitHeading(text), color })], allowedMentions: { parse: [] } });
 
 /** A plan post (shared/discord-plan-post.mjs) as messages with a card each. `intro` and the pinged users go above the first. */
-export function planMessages(post, { users = [], intro = "" } = {}) {
+export function planMessages(post, { users = [], intro = "", limit = BODY } = {}) {
   const { title, body } = splitHeading(post.chunks.join("\n"));
-  return chunk(body.split("\n"), BODY).map((part, i) => ({
+  return chunk(body.split("\n"), limit).map((part, i) => ({
     content: i ? "" : [intro, ...(users.length && !intro ? [users.map((u) => `<@${u}>`).join(" ").slice(0, 1900).replace(/<[^>]*$/, "")] : [])].filter(Boolean).join("\n"),
     embeds: [card({ title: i ? `${title} (${i + 1})` : title, body: part })],
   }));
