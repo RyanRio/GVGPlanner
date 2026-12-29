@@ -7,6 +7,7 @@ import type { ImportedPair, PairCatalog } from "../types";
 import { defaultBuildFor, hasGear, newBuild } from "./battle-builds";
 import { damageDealt, loadBattleKit, prepareTeam, sessionFromReference, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type SimulationBattle, type SimulationDetails } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
+import { outcomeOf, type StageOutcome } from "./attack-chain";
 import { healthAtEnd, type EnemyHealth } from "./enemy-health";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, rotationBattle, rotationOf } from "./rotation-compare";
@@ -43,6 +44,8 @@ export interface MaxRun extends RotationRun {
   fresh: MaxRun | null;
   /** What the enemies have left at the end. */
   health: EnemyHealth[];
+  /** Whether the stage falls by the end of it, with the attacks before it. */
+  outcome: StageOutcome;
   /** The attack before this one in a chain, which it goes on from. */
   before: MaxRun | null;
   /** The steps as they are in the rotation; `steps` says how each went. */
@@ -154,9 +157,10 @@ export async function playAtMax(source: RotationRunSource, ctx: MaxContext, load
   const gymBuilds = source.pairIds.filter((id) => { const gym = defaultBuildFor(ctx.access.builds, null, id); return gym && !keepsOwn(recipe.builds.find((b) => b.pairId === id), gym); });
   const play = async (enemies: EnemySetupState, fresh: MaxRun | null): Promise<MaxRun> => {
     const { session, setup: _, gear, gearChoice, defaultGear, attackTypeId, ...details } = await start(enemies);
-    const { replay, run, figures, health } = playFrom(kit, session, steps);
+    const { replay, run, figures, health } = playFrom(kit, session, steps), all = [{ session: replay.session, plan: steps, tickets: source.tickets, enemySetup: enemies }];
+    for (let b = before, s = source.before; b && s; b = b.before, s = s.before) all.unshift({ session: b.session, plan: b.played, tickets: s.tickets, enemySetup: b.enemySetup });
     return {
-      ...run, kit, health, before, session: replay.session, details, enemySetup: enemies, played: steps, gear, gearChoice, ownGear: recipe.gear ?? null, defaultGear, attackTypeId, gymBuilds, found: first.found, rows: recipe.rows ?? null, figures, fresh,
+      ...run, kit, health, before, outcome: outcomeOf(kit, all, battleInput(ctx, ctx.circuit, source.tickets)).outcome, session: replay.session, details, enemySetup: enemies, played: steps, gear, gearChoice, ownGear: recipe.gear ?? null, defaultGear, attackTypeId, gymBuilds, found: first.found, rows: recipe.rows ?? null, figures, fresh,
       notes: [...slots.filter((s) => !s.build?.gridCellIds.length).map((s) => `${s.label} has no gym build with a sync grid, so it counts without one.`), ...details.gridProblems],
     };
   };

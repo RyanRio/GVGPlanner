@@ -7,8 +7,8 @@ import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { startPreparedSimulation, type BattleKit, type GearedBuild, type SimulationBattle, type SimulationDetails } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import { formatDamage } from "./damage-log";
-import { faintLuck, healthAtEnd, healthOf, isGamble, startHealth, type Carried, type EnemyHealth } from "./enemy-health";
-import { luckOdds, luckText, recipeOf, replayRotation, type NextAttack, type RotationGear, type RotationRecipe, type RotationStep } from "./rotation-replay";
+import { faintPick, healthAtEnd, healthOf, isFaintPick, isGamble, startHealth, type Carried, type EnemyHealth } from "./enemy-health";
+import { luckOdds, luckText, recipeOf, replayRotation, rewindSession, type NextAttack, type RotationGear, type RotationRecipe, type RotationStep } from "./rotation-replay";
 import type { TicketCount } from "./team-planning";
 
 export interface ChainAttack {
@@ -71,28 +71,53 @@ export function damageOfAttack(session: BattleSession & Carried): number {
   return healthAtEnd(session).reduce((sum, e, i) => sum + (e.left && before[i]!.left ? before[i]!.left!.mean - e.left.mean : e.dealt - before[i]!.dealt), 0);
 }
 
-/** What an attack counts on by chance, in words: its lucky effects, and enemies said to faint or survive where the rolls decide. */
-export const luckOfAttack = (session: BattleSession & Carried): string[] => [
-  ...session.history.flatMap((turn) => turn.outcomes.filter((o) => /Proc \(|^Passive /.test(o)).map((o) => luckText(o.replace(/^(?!Passive )(.+?: )(Proc \(.+?%\): )/, "$2$1")))),
-  ...healthOf(session).flatMap((t) => t.calls.filter(isGamble).map(faintLuck)),
-];
+/** The lucky effects of moves and passives an attack counts on, in words. Which enemy falls when is in the chance of the stage instead. */
+export const luckOfAttack = (session: BattleSession & Carried): string[] =>
+  session.history.flatMap((turn) => turn.outcomes.filter((o) => /Proc \(|^Passive /.test(o)).map((o) => luckText(o.replace(/^(?!Passive )(.+?: )(Proc \(.+?%\): )/, "$2$1"))));
+
+/** The steps with every enemy that may be down counted as still up, until it surely is down. */
+export const countedUp = (plan: readonly RotationStep[], enemies: readonly { id: string }[]): RotationStep[] => plan.map((step) =>
+  step.kind === "action" ? { ...step, selected: [...step.selected.filter((id) => !isFaintPick(id)), ...enemies.map((e) => faintPick(e.id, false))] } : step);
+/** How likely it is that all those the rolls decide about fell where the battle goes on as if they had. */
+export const fallsCounted = (session: BattleSession & Carried) => healthOf(session).flatMap((t) => t.calls).reduce((p, c) => p * (isGamble(c) && c.down ? c.chance : 1), 1);
 
 /** Closer to certain than this, there is no chance worth naming. */
 const SURE = 0.99;
 export interface StageOutcome {
   kind: "falls" | "maybe" | "stands" | "unknown";
-  /** How likely every enemy is down, given that what the attacks count on happens. */
+  /** How likely every enemy is down, if every lucky effect happens. */
   chance: number;
   /** How likely all of that happens; null when an effect doesn't say its chance. */
   odds: number | null;
   luck: number;
 }
-/** Whether the stage falls: the center and both sides, each on its own rolls. `luck` = what every attack counts on. */
-export function stageOutcome(health: readonly EnemyHealth[], luck: readonly string[]): StageOutcome {
-  const chance = health.reduce((p, e) => p * (e.down ? 1 : e.gone), 1);
+/** Whether the stage falls: the center and both sides, each on its own rolls. `luck` = the lucky effects of every attack, `counted` = fallsCounted of all of them. */
+export function stageOutcome(health: readonly EnemyHealth[], luck: readonly string[], counted = 1): StageOutcome {
+  const chance = health.reduce((p, e) => p * (e.down ? 1 : e.gone), counted);
   const kind = chance >= SURE ? "falls" : chance > 0 ? "maybe" : health.some((e) => !e.down && !e.maxHp) ? "unknown" : "stands";
   return { kind, chance, odds: luck.length ? luckOdds([{ luck }]) : 1, luck: luck.length };
 }
+
+/**
+ * Whether the attacks clear the stage. A battle that goes on as if an enemy fell says nothing about when it didn't, although later moves
+ * may well finish it. So then the attacks are also played with everyone counted as up until they surely fell, and the better of the two
+ * counts, as in "Gear needed" (stageWith in chain-gear.ts) and the clear table. `field` = null: they can't be played again. `ends` = described after the last one.
+ */
+export function outcomeOf(kit: BattleKit, attacks: readonly OutcomeAttack[], field: ChainField | null, ends: ChainEnds | null = null): { outcome: StageOutcome; luck: string[] } {
+  const read = (list: readonly OutcomeAttack[]) => {
+    const luck = list.flatMap((a) => luckOfAttack(a.session)), counted = list.reduce((p, a) => p * fallsCounted(a.session), 1);
+    return { counted, luck, outcome: stageOutcome(list.length ? healthAtEnd(leaveOn(list.at(-1)!.session, ends)) : [], luck, counted) };
+  };
+  const { counted, ...usual } = read(attacks);
+  if (counted === 1 || !field || attacks.some((a) => a.plan.some((s) => s.kind === "unsupported"))) return usual;
+  const [first, ...later] = attacks.map((a) => ({ ...a, plan: countedUp(a.plan, a.session.enemies) }) as ChainAttack);
+  const session = replayRotation(kit.engine, rewindSession(first!.session), first!.plan, { delaySync: true }).session;
+  const { counted: _, ...up } = read(relink(kit, [{ ...first!, session }, ...later], 0, field).attacks);
+  // The longer way can count on a lucky effect that the other doesn't get to.
+  const worth = ({ outcome: { chance, odds } }: typeof usual) => chance * (odds ?? 1);
+  return worth(up) > worth(usual) ? up : usual;
+}
+export type OutcomeAttack = Pick<ChainAttack, "session" | "plan" | "tickets" | "enemySetup" | "ends">;
 
 export const percent = (p: number) => (p < 0.01 ? "under 1%" : `${Math.min(99, Math.round(p * 100))}%`);
 /** In a sentence without a period; `attacks` = how many attacks it took. */

@@ -170,14 +170,15 @@ export function runsToClear(runs: readonly (readonly EnemyFigure[])[]): number |
 }
 
 export type Verdict = { kind: "clears" | "maybe" | "short" | "none"; text: string };
-export function clearVerdict(runs: readonly (readonly EnemyFigure[])[]): Verdict {
+/** `chance` = how likely one run clears it (outcomeOf in attack-chain.ts), which the figures alone can put too low where a side may fall early. */
+export function clearVerdict(runs: readonly (readonly EnemyFigure[])[], chance = 0): Verdict {
   const first = runs[0] ?? [];
   if (first.some((e) => !e.maxHp)) return { kind: "none", text: "Enemy HP isn't known yet" };
   const n = runsToClear(runs);
   if (n === null) return { kind: "none", text: first.every((e) => e.full <= 0) ? "No damage here" : "Doesn't reach every enemy" };
-  if (n > 1) return { kind: "short", text: `About ${n} runs to clear` };
+  if (n > 1 && chance < 0.5) return { kind: "short", text: `About ${n} runs to clear` };
   if (first.every((e) => e.min >= e.maxHp!)) return { kind: "clears", text: "Clears in one run" };
-  return first.every((e) => e.p25 >= e.maxHp!) ? { kind: "clears", text: "Usually clears in one run" } : { kind: "maybe", text: "Can clear in one run" };
+  return chance >= 0.75 || first.every((e) => e.p25 >= e.maxHp!) ? { kind: "clears", text: "Usually clears in one run" } : { kind: "maybe", text: "Can clear in one run" };
 }
 
 /** What rotations are ranked by: damage per ticket. A chain counts as the average of its runs. */

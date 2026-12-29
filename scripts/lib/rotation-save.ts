@@ -3,7 +3,7 @@
 import { gearTypeName } from "../../shared/gear-sets.mjs";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { chainKey, readAttempts } from "../../src/lib/attack-chains-data";
-import { leftText, luckOfAttack, luckNote, outcomeText, stageOutcome } from "../../src/lib/attack-chain";
+import { fieldIn, leftText, luckNote, outcomeOf, outcomeText, type StageOutcome } from "../../src/lib/attack-chain";
 import { rotationOptions } from "../../src/lib/attempt-play";
 import type { BattleKit } from "../../src/lib/battle-engine";
 import type { EnemySetupState } from "../../src/lib/battle-engine-bridge";
@@ -141,7 +141,7 @@ export function leaderSlot({ leaders }: Pick<ChallengeExport, "leaders">, ref: s
   return hits[0]!.slot;
 }
 
-const luckLine = (outcome: ReturnType<typeof stageOutcome>, luck: readonly string[]) => { const note = luckNote(outcome); return note && `${note}: ${luck.join("; ")}`; };
+const luckLine = (outcome: StageOutcome, luck: readonly string[]) => { const note = luckNote(outcome); return note && `${note}: ${luck.join("; ")}`; };
 
 /** Plays the file's attacks one after the other, then once more from the rows as the site reads them. */
 export async function checkRotation(kit: BattleKit, file: RotationFile, sources: SaveSources): Promise<CheckedRotation> {
@@ -193,7 +193,7 @@ export async function checkRotation(kit: BattleKit, file: RotationFile, sources:
     });
     lines.push(`${outcomeText(outcome, steps.length)}.`, luckLine(outcome, luck), health.every((e) => e.down) ? "" : leftText(health));
   } else {
-    const run = await playAtMax(entries.flatMap((e) => e.runs).find((r) => r.saved.id === ids[0])!, context, kit), luck = luckOfAttack(run.session), outcome = stageOutcome(run.health, luck);
+    const run = await playAtMax(entries.flatMap((e) => e.runs).find((r) => r.saved.id === ids[0])!, context, kit), attack = file.attacks[0]!, { outcome, luck } = outcomeOf(kit, [{ session: run.session, plan: run.played, tickets: attack.tickets, enemySetup: run.enemySetup }], fieldIn(exported, slot, circuit));
     lines.push(`${outcomeText(outcome, 1)}.`, luckLine(outcome, luck), run.health.every((e) => e.down) ? "" : leftText(run.health));
   }
   return { slot, recipes, warnings: [...new Set(warnings)], problems, lines: lines.filter((l, i) => l || lines[i - 1]) };

@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportUnit } from "../../shared/challenge-export.mjs";
-import { damageOfAttack, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
+import { damageOfAttack, fallsCounted, outcomeOf, relink, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { chainGear, gearAttacks, gearInUse, gearLines, MOST_GEAR, splitText, stageWith, type GearSplit } from "../../src/lib/chain-gear";
 import { canPlay, playedBy } from "../../src/lib/chain-player";
 import { healthAtEnd } from "../../src/lib/enemy-health";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
-import { replayRotation, rotationSteps } from "../../src/lib/rotation-replay";
+import { replayRotation, rewindSession, rotationSteps } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair, PairCatalog } from "../../src/types";
 import { gearSetProblems, gymGearSet } from "../../shared/gear-sets.mjs";
 import { skip, testKit } from "./engine-test-kit";
@@ -141,4 +141,21 @@ test("more gear never makes a clear less likely, also where a side may fall earl
     assert.ok(chances.every((c, i) => !i || c >= chances[i - 1]! - 0.02), `${part}: ${chances.map((c) => c.toFixed(2)).join(" ")}`);
   }
   assert.ok(between > 0);
+});
+
+test("the rotation window says the same as Gear needed, also where a side may fall early", { skip }, async () => {
+  const query = await queryFor(big!), damage = stageWith(kit!, query, { move: 20, sync: 0 }).left.map((e, i) => (i ? 200e6 : 400e6) - e.mean);
+  let better = 0;
+  for (const part of [0.95, 1, 1.03, 1.06, 1.09, 1.12]) for (const n of [1, 2]) {
+    const hp = damage.map((d) => Math.round((d * part) / (3 - n))), sized = <S extends BattleSession>(s: S): S => { const size = (list: S["enemies"]) => list.map((e, i) => ({ ...e, maxHp: hp[i]! })); return { ...s, enemies: size(s.enemies), initialEnemies: size(s.initialEnemies) }; };
+    const field = fieldWith(hp[0]!, hp[1]!) as never, [first, second] = big!.attacks, own = { ...first!, session: replayRotation(kit!.engine, sized(rewindSession(first!.session)), first!.plan, { delaySync: true }).session };
+    const attacks = n === 1 ? [own] : relink(kit!, [own, second!], 0, field).attacks, { outcome, luck } = outcomeOf(kit!, attacks, field);
+    const gear = stageWith(kit!, await queryFor({ field, attacks }, true), { move: 30, sync: 0 }), usual = outcomeOf(kit!, attacks, null).outcome;
+    assert.ok(Math.abs(outcome.chance - gear.chance) < 1e-9, `${part}, ${n}: ${outcome.chance} and ${gear.chance}`);
+    assert.ok(outcome.chance >= usual.chance);
+    // An enemy that may fall early is no lucky effect.
+    assert.ok(luck.every((l) => !/faints|survives/.test(l)));
+    if (attacks.some((a) => fallsCounted(a.session) < 1) && outcome.chance > usual.chance + 0.05) better++;
+  }
+  assert.ok(better > 0, "no case where the first line says too little");
 });

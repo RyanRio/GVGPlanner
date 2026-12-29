@@ -5,13 +5,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { buildsRun, withBuilds, type AttackGearContext } from "./lib/attack-builds";
-import { chainName, damageOfAttack, fieldIn, leftText, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "./lib/attack-chain";
+import { chainName, damageOfAttack, fieldIn, leftText, luckNote, outcomeOf, outcomeText, relink, startAfter, type ChainAttack, type StageOutcome } from "./lib/attack-chain";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit } from "./lib/battle-engine";
 import { breakName, MOVE_BREAKS, type EnemySetupState } from "./lib/battle-engine-bridge";
 import { breaksOn } from "./lib/move-breaks";
 import { parameterChoices } from "./lib/battle-parameters";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
-import { allDown, healthAtEnd, healthOf, isGamble, settleTurn, startHealth, withFaintPick } from "./lib/enemy-health";
+import { allDown, healthAtEnd, healthOf, isFaintLuck, isGamble, settleTurn, startHealth, withFaintPick } from "./lib/enemy-health";
 import { maxSlot, startAtMax } from "./lib/max-rotation";
 import { maxContext, setupPays, type MaxResult } from "./lib/max-runs";
 import type { RotationDraft } from "./lib/rotation-builds";
@@ -435,7 +435,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   /* ---------- the Timeline ---------- */
   const view = useMemo(() => (kit && current && tab === "timeline" ? viewOf(kit, current) : null), [kit, current, tab]);
   /** The same steps on enemies nobody attacked before; only for a single attack that is made for prepared ones. */
-  const [fresh, setFresh] = useState<{ of: ChainAttack; view: AttackView } | null>(null);
+  const [fresh, setFresh] = useState<{ of: ChainAttack; view: AttackView; outcome: StageOutcome } | null>(null);
   /** The Move Breaks somebody still has when the open attack ends. */
   const breaksLeft = session ? MOVE_BREAKS.filter((b) => session.enemies.some((e) => !e.fainted && breaksOn(session, e.id).includes(b))).map(breakName).join(" and ") : "";
   /** Weather a pair puts up in the open attack; it can be there only to end the boss's own. */
@@ -444,7 +444,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   useEffect(() => {
     if (!prepared || tab !== "timeline" || !kit || !current || !field || fresh?.of === current) return;
     let stale = false;
-    withBuilds(kit, [{ ...current, enemySetup: withoutSetup(current.enemySetup!) }], 0, NO_DRAFT, field, gearContext).then(([a]) => { if (!stale) setFresh({ of: current, view: viewOf(kit, a!) }); }, (e) => { if (!stale) setError(message(e)); });
+    withBuilds(kit, [{ ...current, enemySetup: withoutSetup(current.enemySetup!) }], 0, NO_DRAFT, field, gearContext).then(([a]) => { if (!stale) setFresh({ of: current, view: viewOf(kit, a!), outcome: outcomeOf(kit, [a!], field).outcome }); }, (e) => { if (!stale) setError(message(e)); });
     return () => { stale = true; };
   }, [prepared, tab, kit, current, field, gearContext]);
   const unprepared = prepared && fresh?.of === current ? fresh.view : null;
@@ -469,7 +469,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const left = session ? health.at(-1)?.health ?? startHealth(session) : [];
   /** Enemies the last step may have brought down, until someone says how to count it. */
   const undecided = editable ? health.at(-1)?.calls.filter((c) => isGamble(c) && !c.picked) ?? [] : [];
-  const outcome = useMemo(() => stageOutcome(attacks.length ? healthAtEnd(attacks.at(-1)!.session) : [], attacks.flatMap((a) => luckOfAttack(a.session))), [work?.attacks]);
+  const { outcome } = useMemo(() => outcomeOf(kit!, attacks, field), [kit, work?.attacks, field]);
   const total = useMemo(() => attacks.reduce((s, a) => s + damageOfAttack(a.session), 0), [work?.attacks]);
   const savedRuns = runs.map(base), savedTotal = savedRuns.length && savedRuns.every(isRun) ? savedRuns.reduce((s, r) => s + damageOfAttack(r.session), 0) : null;
   const more = changed && savedTotal && circuit === work?.circuit ? total / savedTotal - 1 : 0;
@@ -689,7 +689,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
 
             {tab === "timeline" && looked && view && (
               <>
-                {unprepared && <SetupChoice made={{ ...view, enemySetup: current.enemySetup! }} fresh={unprepared} on={looksPrepared} onChange={setSetupOn} leaderType={leader?.weaknessType ?? ""} teams={gymTeams(leaderTeams)} catalog={catalog} typeCatalog={props.typeCatalog} />}
+                {unprepared && <SetupChoice made={{ ...view, enemySetup: current.enemySetup! }} fresh={unprepared} chances={{ made: outcome, fresh: fresh!.outcome }} on={looksPrepared} onChange={setSetupOn} leaderType={leader?.weaknessType ?? ""} teams={gymTeams(leaderTeams)} catalog={catalog} typeCatalog={props.typeCatalog} />}
                 <div className="rot-enemies">
                   {looked.health.map((e) => (
                     <article key={e.id} className="rot-enemy"><div className="rot-target"><strong>{e.label}</strong><HealthFigure enemy={e} /><HealthBar enemy={e} />{e.maxHp && <small>of {formatDamage(e.maxHp)} at the end</small>}</div></article>
@@ -710,7 +710,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
                   {partOf.length > 0 && <li>This shows the attack on its own. It is played in {partOf.map(({ name, open: go }, i) => <span key={name + i}>{i > 0 && ", "}<button type="button" className="link-button" onClick={() => leave(go)}>{name}</button></span>)}.</li>}
                   {chain && chain.number > 1 && <li>Starts from the HP, stat drops, rebuffs, conditions and Move Breaks that the {whole ? "attacks" : "attempts"} before it leave.</li>}
                   {at > 0 && <li>Starts from the damage, stat drops, rebuffs, conditions and Move Breaks that attack {at} leaves.</li>}
-                  {unneeded(looked) > 0 && <li>Every enemy is down before the last {count(unneeded(looked), "step")}, so {unneeded(looked) === 1 ? "it isn't" : "they aren't"} counted.</li>}
+                  {unneeded(looked) > 0 && <li>Every enemy is down before the last {count(unneeded(looked), "step")}, so {unneeded(looked) === 1 ? "it isn't" : "they aren't"} counted.{looked.steps.some((s) => s.luck.some(isFaintLuck)) && ` ${unneeded(looked) === 1 ? "It still matters" : "They still matter"} when an enemy stays up longer than shown.`}</li>}
                   {work.found && <li>Found by the engine and not tried in game yet, so check that the team survives {count(usedActions(looked), "action")}.</li>}
                   {source && !changed && isEdited(source) && <li>{editedText(source.saved)}, so it can differ from what its note says.</li>}
                   {work.shared?.note && <li>{work.shared.note}</li>}

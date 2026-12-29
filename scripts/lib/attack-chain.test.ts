@@ -189,7 +189,9 @@ test("the stage falls when the center and both sides are down", () => {
   assert.deepEqual([maybe.kind, outcomeText(maybe, 2)], ["maybe", "The stage falls after 2 attacks in 40% of cases"]);
   assert.equal(of({ down: true }, {}, { gone: 0.9 }).kind, "stands");
   assert.equal(of({ maxHp: null }).kind, "unknown");
-  const lucky = stageOutcome([enemy({ down: true })], ["30% chance: MP +1", "50% chance: Center faints"]);
+  const lucky = stageOutcome([enemy({ down: true })], ["30% chance: MP +1", "50% chance: Gauge +1"]);
+  // The odds that an enemy fell where the battle goes on as if it had belong to the chance, not to the luck.
+  assert.deepEqual([stageOutcome([enemy({ down: true })], [], 0.6).chance, luckNote(stageOutcome([enemy({ down: true })], [], 0.6))], [0.6, ""]);
   assert.equal(luckNote(lucky), "Counts on 2 lucky effects, 15% likely together");
 });
 
