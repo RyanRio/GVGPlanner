@@ -25,12 +25,15 @@ export function usePhoneBattle(page: string) {
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
-  useEffect(() => setOpen(false), [page]);
+  /** Opens the battle once the page has changed, for links from another page. */
+  const next = useRef(false);
+  const showNext = useCallback(() => { next.current = true; }, []);
+  useEffect(() => { if (next.current) { next.current = false; show(); } else setOpen(false); }, [page, show]);
   const shown = phone && open, was = useRef(shown);
   useLayoutEffect(() => {
     if (was.current === shown) return;
     was.current = shown;
     window.scrollTo(0, shown ? 0 : from.current);
   }, [shown]);
-  return { phone, shown, show, close };
+  return { phone, shown, show, showNext, close };
 }

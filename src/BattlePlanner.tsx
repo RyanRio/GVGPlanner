@@ -540,6 +540,8 @@ export default function BattlePlanner({
   // Phones show one circuit at a time, so the board starts there.
   const started = useRef(false);
   useEffect(() => { if (loaded && !started.current) { started.current = true; if (phoneBattle.phone) setRangeStart(gymCircuit); } }, [loaded, gymCircuit, phoneBattle.phone]);
+  // What went well covers a part of a phone's screen, so it goes by itself.
+  useEffect(() => { if (!message || !phoneBattle.phone) return; const timer = setTimeout(() => setMessage(""), 5000); return () => clearTimeout(timer); }, [message, phoneBattle.phone]);
   if (!visible) return null;
   if (!loaded)
     return (
@@ -580,7 +582,7 @@ export default function BattlePlanner({
   const anyWarning = anyUnscheduled || shownBudgets.some((b) => b.breaches.length > 0 || b.eventRemaining < 0);
   const savePlan = () => void run(async () => { await saveBattlePlan(challenge.id, plan); await load(); }, "Battle plan saved.");
   const undo = () => { setPlan(history.at(-1)!); setHistory(history.slice(0, -1)); setBulkPreview(null); };
-  const stepLeader = (by: number) => { const next = challenge.leaders[challenge.leaders.findIndex((l) => l.slotNumber === slot) + by]; if (next) selectBattle(next.slotNumber, circuit); };
+  const stepLeader = (by: number) => { const next = challenge.leaders[challenge.leaders.findIndex((l) => l.slotNumber === slot) + by]; if (next) { selectBattle(next.slotNumber, circuit); window.scrollTo(0, 0); } };
   /** One battle of the board. */
   const boardCell = (l: GymChallenge["leaders"][number], c: number) => {
     const cell = getCell(plan, l.slotNumber, c);
@@ -1047,7 +1049,7 @@ export default function BattlePlanner({
           onChainPicked={() => setChainPick(null)}
           onReport={!isAdmin || busy ? null : (r) => {
             if (dirty) { setError("Save the plan before correcting a report."); return; }
-            selectBattle(r.leaderSlot, r.circuit); setReport(r); onView("battle-plan");
+            selectBattle(r.leaderSlot, r.circuit); setReport(r); phoneBattle.showNext(); onView("battle-plan");
           }}
           onPlanChain={!isAdmin || busy ? null : (toSlot, toCircuit, attempts) => {
             const cell = getCell(plan, toSlot, toCircuit), own = new Set(cell.attempts.map((a) => a.id));
@@ -1057,6 +1059,7 @@ export default function BattlePlanner({
             // An attempt that came from this battle stays the same one, with its day.
             change(replaceCell(plan, { ...cell, overridden: true, attempts: attempts.map((a) => ({ ...(own.has(a.id) ? a : cloneAttempts([a])[0]!), memberId: names.has(a.memberId) ? a.memberId : "" })) }));
             setSlot(toSlot); setCircuit(toCircuit); setRangeStart(toCircuit); setLeaderFilter(0);
+            phoneBattle.showNext();
             onView("battle-plan");
             setMessage(`Put in the plan for C${toCircuit}. Review it, then Save plan.`);
             return null;
