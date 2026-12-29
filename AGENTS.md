@@ -1,32 +1,29 @@
-# GVGPlanner Guide
+# GVGPlanner: guide for coding agents
 
-## Product Goal
-Build a collaborative planner for Pokemon Masters EX Pasio Gym Battles, starting with a shared roster planner for gym members.
+What this is and which guide covers what: [README.md](README.md). Where code belongs and what has gone wrong before: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The gym's rules for planning: [docs/PLANNING-RULES.md](docs/PLANNING-RULES.md).
 
-## Phase 1 Focus
-- Import each member's roster from SyncPairsTracker-style exports or a guided manual form.
-- Normalize sync pair identity using stable pair ids from SyncPairsTracker data where possible.
-- Show overlap, scarcity, and unique ownership across the gym.
-- Highlight important subsets such as Master Fairs, Poke Fairs, EX roles, and likely battle specialists.
+## Rules
+- The Rampardos Discord bot (`bot/`) is run by the user. Never start, stop, or restart it; never register slash commands or send Discord messages. Implement and test, then give the user the restart or register commands.
+- Never print or copy secrets (`.env*`, `bot/.env`, `RAMPARDOS_TOKEN`, service-role keys).
+- `mastersofdiscord/` holds real gym members' rosters. Keep it local; never publish it. This repository is public: no member names, rosters or Discord ids in docs, tests or examples.
+- Integration SQL tests must roll back. Bulk and planner writes stay preview-first (`--apply` is explicit).
+- Never change or delete a saved rotation unless asked; save a new one ([docs/SAVE-ROTATIONS.md](docs/SAVE-ROTATIONS.md)), only with `rotation-save`, never with hand-written rows.
+- A pair is its SyncPairsTracker id, never its display name. Store the id, with a label for the screen.
+- Which pairs exist, and their type, role, themes and dates, comes from Brybry's data through BattlePlanner's `pair-catalog.json`. Ids, names, icons and tags come from SyncPairsTracker. More: [docs/GAME-DATA.md](docs/GAME-DATA.md).
+- A member can refresh their roster without losing its history.
+- Permissions live in the database. Anything new that guests can read has to respect a private Gym Battle: [docs/ACCESS.md](docs/ACCESS.md).
 
-## Architecture Bias
-- Prefer a static frontend with a hosted backend service for auth, storage, and shared state.
-- Keep the frontend deployable independently from the backend so it can later be hosted on GitHub Pages, Vercel, or Netlify.
-- Model data around gyms, members, roster snapshots, and sync pair ownership records.
+## Website
+- Members should see little text: what to do and the figure, not how it was worked out. Explanations go in a `DevNote`, and an empty section shows nothing.
+- Phones matter as much as desktops. Check both widths after a change.
 
-## Data Rules
-- Brybry's game data, through BattlePlanner's `pair-catalog.json`, is the source of truth for which pairs exist and their type, role, themes and dates.
-- SyncPairsTracker is the source of truth for pair ids, names, icons and tags.
-- Avoid storing only display names; keep a canonical pair id plus denormalized labels for UI.
-- Design imports so a member can refresh their roster without destroying history.
+## Checks
+- `npm.cmd test` runs every test in about 3 minutes; `test:<area>` in `package.json` runs one area. The game data tests need both submodules and `npm.cmd run battle:data`.
+- `npm.cmd --prefix bot test` after changes in `bot/`, `shared/` or `src/lib/`, with battle data generated: the bot loads those files too.
+- `npm.cmd run build` checks the types.
+- Debug scripts and screenshots go in `exports/` (gitignored), not in the repository's root.
 
-## UX Rules
-- Start with read clarity over battle simulation.
-- The first dashboard should answer:
-  - Who owns each premium or unusual pair?
-  - Which pairs are abundant versus scarce?
-  - Which members are best candidates for a given weakness or limitation set?
-
-## Coordination With Other Projects
-- `../RyanRio.github.io/` should link to this project after it has a live deploy.
-- `../GauntletPlanner/SyncPairsTracker/` should be reused for metadata, icons, and export compatibility when practical.
+## Documentation
+- One guide per subject in `docs/`, listed in the README. Change it with the code, in the same pull request. `npm.cmd run test:docs` checks links, named files, scripts and commands.
+- Write how things are now. Who decided what and when, finished plans and test results belong in the pull request.
+- A new bot command goes in `bot/COMMANDS.md`, a new command of the tool in its help and `docs/AGENT-CLI.md`.
