@@ -56,7 +56,8 @@ begin
   end loop;
 
   -- A new Gym Battle, two days before it starts. New ones are private.
-  update public.gym_challenges set is_current = false where gym_id = v_gym;
+  -- Another one that runs in this database would keep what is saved now private too.
+  update public.gym_challenges set is_current = false, guests_see_plan = true where gym_id = v_gym;
   insert into public.gym_challenges (gym_id, name, is_current) values (v_gym, 'Zq Battle', true) returning id into v_challenge;
   insert into public.gym_battle_plans (challenge_id, start_at, presets, strategy) values (v_challenge, now() + interval '2 days', '[]', '{"allocations":[],"dayOneMemberIds":["zq-member"],"notes":"","opening":[]}');
   perform pg_temp.expect((select not guests_see_plan from public.gym_challenges where id = v_challenge), 'a new Gym Battle is private');

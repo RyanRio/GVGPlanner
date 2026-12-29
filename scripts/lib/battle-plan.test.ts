@@ -21,7 +21,6 @@ import {
   replaceCell,
 } from "../../src/lib/battle-plan";
 import type { BattleReport } from "../../src/lib/battle-plan";
-import { sameWorkspace } from "../../src/lib/battle-plan-mapping";
 import type { GymChallenge } from "../../src/types";
 import { buildBattlePlanWorkbook } from "../../src/lib/battle-plan-workbook";
 import XLSX from "xlsx-js-style";
@@ -346,11 +345,4 @@ test("scheduleProblems says whether availability or the daily limit is in the wa
   assert.deepEqual(scheduleProblems(plan, planSchedule(plan, [])).map((p) => [p.day, p.cause]), [[7, "limit"]]);
   assert.deepEqual(scheduleProblems(plan, planSchedule(plan, [], { availableDays: new Map([["adam", []]]) })).map((p) => [p.day, p.cause]),
     [[7, "availability"], [7, "availability"], [7, "availability"]]);
-});
-
-test("a reload that brings the same plan and reports counts as nothing new", () => {
-  const plan = { version: 1, startAt: null, circuitCount: 1, cells: [{ leaderSlot: 1, circuit: 1, notes: "", attempts: [] }], strategy: { allocations: [], dayOneMemberIds: [], notes: "" } } as unknown as Parameters<typeof sameWorkspace>[0]["plan"];
-  const report = { id: "r", leaderSlot: 1, circuit: 1, revision: 1 } as unknown as BattleReport, now = { plan, reports: [report] };
-  assert.ok(sameWorkspace(now, structuredClone(now)));
-  assert.ok(!sameWorkspace(now, { plan, reports: [{ ...report, revision: 2 }] }) && !sameWorkspace(now, { plan: { ...plan, version: 2 }, reports: [report] }));
 });

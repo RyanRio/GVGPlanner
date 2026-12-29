@@ -52,5 +52,6 @@ Every file in `src/lib/`, `shared/` and `bot/src/` starts with a comment that sa
 `npm.cmd test` runs all of the site's, `npm.cmd --prefix bot test` the bot's. `test:<area>` runs one area. The SQL tests (`*.integration.sql`) run against local Supabase and roll back:
 
 ```powershell
-Get-Content -Raw scripts/lib/battle-plan.integration.sql | docker exec -i supabase_db_gvgplanner psql -U postgres -d postgres -v ON_ERROR_STOP=1
+npm.cmd run test:sql                  # all of them
+npm.cmd run test:sql -- battle-plan   # those with this in their name
 ```

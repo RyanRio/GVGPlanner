@@ -6,7 +6,7 @@ A Gym Battle can be played from start to finish on a local database before its d
 
 On your computer use the local Supabase from [SETUP.md](SETUP.md). The steps below change its current Gym Battle and add invented players; `npx supabase db reset --local --yes` gives a clean one, and deletes everything that is in it.
 
-In a cloud session, `scripts/rehearsal/local-supabase.sh` makes one with every migration and writes the two `.env` files. Realtime doesn't start there, so members' edits don't appear by themselves; the site reloads the plan every 30 seconds instead.
+In a cloud session, `scripts/rehearsal/local-supabase.sh` makes one with every migration and writes the two `.env` files.
 
 ## The steps
 
@@ -30,6 +30,6 @@ npm.cmd run dev
    npm.cmd --prefix bot run preview:play -- --through 3
    ```
    `preview:play` reports every planned attack up to that circuit. `preview:local` runs one command and what is pressed after it, and saves pictures in `exports/bot-local/`. Report a few attacks by hand with a wrong team or far more damage than expected, look at Rotations, *From reports*, and plan again.
-6. `npm.cmd run rehearsal:guests` signs in as an outsider, the shared guest, a linked guest and a player, and fails when a guest can read anything of the private plan.
+6. `npm.cmd run rehearsal:guests` goes through every table, every function and the live channel as somebody without an account, one that nobody linked, the shared guest, a linked guest and a player. It fails when an outsider or guest gets anything of the private plan, or anybody can change what only admins may.
 
-The SQL tests (`scripts/lib/*.integration.sql`, `bot/test/*.integration.sql`) also need a gym with members and a current battle, so this database suits them.
+The SQL tests also need a gym with members and a current battle, so this database suits them: `npm.cmd run test:sql`.

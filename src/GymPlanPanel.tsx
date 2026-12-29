@@ -6,7 +6,7 @@ import { goalCircuit, planSchedule, type BattlePlan, type BattleReport } from ".
 import { MOST_GEAR } from "./lib/chain-gear";
 import { battleKey, CLEARS, type Cheers } from "./lib/clear-table";
 import type { CellSummary } from "./lib/damage-log";
-import { runGymPlan, toFill, withGymPlan, type GymPlanChoice, type GymPlanResult } from "./lib/gym-plan-runs";
+import { runGymPlan, stillFits, toFill, withGymPlan, type GymPlanChoice, type GymPlanResult } from "./lib/gym-plan-runs";
 import type { PlannedBattle } from "./lib/gym-plan";
 import type { ChainSources } from "./lib/play-chain";
 import { reportedAttacks, reportedDamage } from "./lib/reported-rotations";
@@ -46,12 +46,13 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
 
   const outcome = useMemo(() => {
     if (!made || !sources) return null;
-    const next = withGymPlan(made.of, made.result, { sources, settings: made.choice.settings });
-    const { days } = planSchedule(next, made.reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
-    const ids = made.result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !made.result.attacked.has(a.id)).map((a) => days.get(a.id)?.day ?? null));
-    return { next, noDay: ids.filter((d) => d === null).length, lastDay: Math.max(0, ...ids.map((d) => d ?? 0)) };
-  }, [made, sources, challenge.leaders, fromDay, availableDays]);
-  const old = made !== null && (made.of !== plan || made.reports !== reports), done = made?.result.plan;
+    const { result, changed } = stillFits(made.result, { plan: made.of, reports: made.reports }, { plan, reports });
+    const next = withGymPlan(plan, result, { sources, settings: made.choice.settings });
+    const { days } = planSchedule(next, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
+    const ids = result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !result.attacked.has(a.id)).map((a) => days.get(a.id)?.day ?? null));
+    return { next, changed, battles: result.plan.battles.length, noDay: ids.filter((d) => d === null).length, lastDay: Math.max(0, ...ids.map((d) => d ?? 0)) };
+  }, [made, sources, plan, reports, challenge.leaders, fromDay, availableDays]);
+  const done = made?.result.plan;
 
   return (
     <details className="subpanel gym-plan" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -83,8 +84,8 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
           {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
         <Gaps gaps={done.gaps} leader={leader} />
         <div className="button-row">
-          <button type="button" className="primary-button" disabled={disabled || old || !done.battles.length} onClick={() => { running.current?.abort(); onApply(outcome.next, `Planned ${count(done.battles.length, "battle")}. Review, then Save plan.`); setMade(null); }}>Put in the battle plan</button>
-          {old && <span className="helper">The plan has changed since. Work it out again.</span>}
+          <button type="button" className="primary-button" disabled={disabled || !outcome.battles} onClick={() => { running.current?.abort(); onApply(outcome.next, `Planned ${count(outcome.battles, "battle")}. Review, then Save plan.`); setMade(null); }}>Put in the battle plan</button>
+          {outcome.changed.length > 0 && <span className="helper">{outcome.changed.map((b) => `${leader(b.slot)} C${b.circuit}`).join(", ")} changed since and {outcome.changed.length === 1 ? "stays as it is" : "stay as they are"}.</span>}
         </div>
         <ol className="clear-lines">{[...new Set(done.battles.map((b) => b.circuit))].map((circuit) => (
           <li key={circuit} className="clear-line">

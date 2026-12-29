@@ -1,4 +1,4 @@
--- Run against local Supabase after importing No. 4. All changes roll back.
+-- Run against local Supabase after importing a datamine. All changes roll back.
 begin;
 do $$
 declare
@@ -9,7 +9,7 @@ declare
   broken jsonb;
 begin
   select * into strict challenge from public.gym_challenges
-    where datamine->'source'->>'path' = '2.73/🥊 Pasio Gym Battle No. 4.txt';
+    where datamine is not null and datamine->'source'->>'path' not like 'practice%' order by created_at limit 1;
   select array_agg(id order by slot_number) into before_ids
     from public.gym_challenge_leaders where challenge_id = challenge.id;
   returned_id := public.import_gvg_datamine(challenge.gym_id, challenge.datamine);

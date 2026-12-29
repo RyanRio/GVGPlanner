@@ -14,7 +14,7 @@ import { CLEARS, MOST_TICKETS } from "./clear-table";
 /** An attack of a leader's rotations and who has its pairs. */
 export interface PlanAttack {
   tickets: number;
-  /** `power` = share of the last battle's enemies it takes for them alone; only compared within one attack. */
+  /** `power` = share of the enemies of the leader's last circuit it takes for them alone; only compared within one attack. */
   players: { id: string; power: number }[];
 }
 export interface PlanBattle { slot: number; circuit: number }
@@ -23,7 +23,7 @@ export interface PlanPlayer {
   tickets: number;
   /** Attacks they can still make by days and daily limit. */
   attacks: number;
-  /** What a ticket of theirs does at best in the last battles. */
+  /** What a ticket of theirs does at best on the last circuit. */
   worth: number;
 }
 /** `attack` = its place among the leader's. */

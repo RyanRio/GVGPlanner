@@ -59,13 +59,15 @@ All of them only fill the unsaved draft.
 
 - **Suggest an attack**, under the selected battle: each member's best saved team for what the battle still needs, by useful damage per ticket. Figures within 25% count as equal, and the member with more unplanned tickets goes first. Weaker rosters move up on early circuits and stronger ones on late circuits, by up to 25%. Nobody is hidden. (`src/lib/attack-suggestions.ts`, `src/lib/roster-strength.ts`)
 - **Use leftover tickets**, in Players & Tickets: the best use for tickets no plan uses, lowest circuit first. Suggestions count on each other. (`src/lib/leftover-tickets.ts`)
-- **Plan battles by tickets**, in Players & Tickets: fills battles by the ticket rules, circuit by circuit, with the saved rotations and what each member owns. Battles that are cleared, edited by hand, in the opening lineup or being attacked now are left alone. It can be run again once there are reports. (`src/lib/gym-plan.ts`, `src/GymPlanPanel.tsx`)
+- **Plan battles by tickets**, in Players & Tickets: fills battles by the ticket rules, circuit by circuit, with the saved rotations and what each member owns. Battles that are cleared, edited by hand, in the opening lineup or being attacked now are left alone. It can be run again once there are reports. Battles that somebody edits or reports while it works keep what they have. (`src/lib/gym-plan.ts`, `src/GymPlanPanel.tsx`)
 - **Player roles**: who clears, sets up or opens the event: [ROLE-ALLOCATION.md](ROLE-ALLOCATION.md).
 
 ## Working together
 
 - Saves, reports and messages show up on open boards within a second, on a private live channel per Gym Battle (`gvg:<challenge id>`). Without a connection the page asks every 30 seconds.
-- The header shows who is here and who is editing. A notice says when somebody saved while you have a draft.
+- The header shows who is here and who is editing.
+- What others save goes into your draft at once, battle by battle and setting by setting. Where both of you changed the same one, the save bar names it: saving keeps yours, *Use theirs* takes the other. Undo only takes back your own steps. (`src/lib/plan-merge.ts`)
+- An attack that a member reports stays in its battle as it was planned, also when you planned that battle again in the meantime.
 - Every battle has a discussion thread. Authors and admins can remove a message; it stays in the database.
 - *Copy day N Discord post* copies a day's open attempts as text (`shared/discord-plan-post.mjs`, also used by the bot).
 - *Export plan .xlsx* writes the plan with drafts, reports and budgets. `npm.cmd run export:ticket-plan-local` does it for the saved plan.

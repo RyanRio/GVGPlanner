@@ -11,6 +11,7 @@ import { lineupOf, type PlanAnswer, type PlanQuestion } from "./gym-plan-engine"
 import type { GymPlanAsk, GymPlanReply } from "./gym-plan-worker";
 import { reportedRuns } from "./chain-reality";
 import { orderedCellReports } from "./damage-log";
+import { same, withReported } from "./plan-merge";
 import { readyChain, type ChainSources } from "./play-chain";
 import type { ReportedDamage } from "./reported-rotations";
 
@@ -82,7 +83,7 @@ export async function makeGymPlan(setup: GymPlanSetup, choice: GymPlanChoice, st
   onProgress("Comparing players…");
   const attacks = new Map<number, PlanAttack[]>(), worth = new Map<string, number>();
   await Promise.all(slots.map(async (slot) => {
-    const field = fieldOf(battles.filter((b) => b.slot === slot).at(-1)!);
+    const field = hardest(sources.get(slot)!.exported, slot, setup.plan.circuitCount) ?? fieldOf(battles.find((b) => b.slot === slot)!);
     attacks.set(slot, await Promise.all(pools.get(slot)!.attacks.map(async ({ tickets, reported }, attack): Promise<PlanAttack> => {
       const known = new Map<string, Promise<number>>();
       const found = await Promise.all(roster.map(async ({ id }) => {
@@ -157,7 +158,19 @@ export function plannedAttempts({ slot, picks }: PlannedBattle, { pools, sources
     return [{ ...attempt, play: { ...attempt.play, cheer } }];
   });
 }
+/** A plan by tickets for the battle plan as it is now. It takes minutes to work out and members go on reporting, so battles that changed since `of` are left out. */
+export function stillFits(result: GymPlanResult, of: { plan: BattlePlan; reports: BattleReport[] }, now: { plan: BattlePlan; reports: BattleReport[] }): { result: GymPlanResult; changed: PlanBattle[] } {
+  const at = ({ plan, reports }: typeof of, b: PlanBattle) => [getCell(plan, b.slot, b.circuit), cellReports(reports, b.slot, b.circuit)];
+  const changed = of.plan === now.plan && of.reports === now.reports ? [] : result.plan.battles.filter((b) => b.circuit > now.plan.circuitCount || !same(at(of, b), at(now, b)));
+  const battles = result.plan.battles.filter((b) => !changed.includes(b));
+  return { changed, result: { ...result, plan: { ...result.plan, battles }, attacked: new Set(now.reports.filter((r) => r.status !== "void").map((r) => r.attemptId)) } };
+}
+/** A leader's last battle in the plan with known HP. Players are compared on it whatever is planned now: on the first circuits everybody does the same, all of it. */
+export function hardest(exported: ChainSources["exported"], slot: number, circuitCount: number): ChainField | null {
+  for (let circuit = circuitCount; circuit > 0; circuit--) { const field = fieldIn(exported, slot, circuit); if (field?.center.hp) return field; }
+  return null;
+}
 /** Puts the planned battles into the plan, after what was already played there; those it could fill but found nothing for stay as they are. */
 export function withGymPlan(plan: BattlePlan, result: GymPlanResult, how: Pick<GymPlanSetup, "sources"> & { settings: ClearSettings }): BattlePlan {
-  return result.plan.battles.reduce((next, b) => replaceCell(next, { ...getCell(next, b.slot, b.circuit), overridden: false, attempts: [...getCell(next, b.slot, b.circuit).attempts.filter((a) => result.attacked.has(a.id)), ...plannedAttempts(b, { ...how, pools: result.pools })] }), plan);
+  return result.plan.battles.reduce((next, b) => replaceCell(next, { ...getCell(next, b.slot, b.circuit), overridden: false, attempts: withReported(plannedAttempts(b, { ...how, pools: result.pools }), getCell(next, b.slot, b.circuit).attempts, result.attacked) }), plan);
 }
