@@ -18,12 +18,15 @@ export interface PlayedChain {
   attacks: ChainAttack[];
   /** What differs from the plan, in sentences without a period. */
   notes: string[];
+  /** Moves of the plan that their levels and builds don't allow. */
+  skipped: number;
 }
 
 export async function playedBy(member: ImportedMember, attacks: readonly ChainAttack[], { kit, field, leaderType, teams, access, catalog }: {
   kit: BattleKit; field: ChainField; leaderType: string; teams: readonly TeamTemplate[]; access: BuildAccess; catalog: PairCatalog;
 }): Promise<PlayedChain> {
   const out: ChainAttack[] = [], notes: string[] = [];
+  let lost = 0;
   const short = (id: string) => shortLabel(catalog.byId.get(id), id);
   for (const [i, attack] of attacks.entries()) {
     const { session, plan, tickets, teamId, enemySetup } = attack;
@@ -37,9 +40,10 @@ export async function playedBy(member: ImportedMember, attacks: readonly ChainAt
     const replay = replayRotation(kit.engine, start, plan, { delaySync: true });
     out.push({ ...attack, session: replay.session, details, enemySetup: battle.setup });
     const where = attacks.length > 1 ? ` in attack ${i + 1}` : "", skipped = replay.steps.filter((s) => s.status === "skipped" && !s.over).length;
+    lost += skipped;
     if (skipped) notes.push(`${skipped} ${skipped === 1 ? "move isn't" : "moves aren't"} possible${where}`);
     if (without.length) notes.push(`No build saved for ${without.join(", ")}, so this counts the rotation's grid and lucky skill`);
     notes.push(...prepared.gridProblems.map((p) => p.replace(/\.$/, "")));
   }
-  return { attacks: out, notes: [...new Set(notes)] };
+  return { attacks: out, notes: [...new Set(notes)], skipped: lost };
 }

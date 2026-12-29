@@ -7,16 +7,27 @@ import { inCrew, stepCovers } from "./opening-lineup.mjs";
 export const POSITIONS = ["center", "left", "right"];
 const counts = (r) => r.status === "completed" || r.status === "in_progress";
 
-/** One battle's counted reports in play order: planned rotation order first, then unplanned by time. */
+/** HP left on all enemies together; null while one of them isn't known. */
+const hpLeft = (r) => {
+  const left = r.cleared ? [0] : POSITIONS.map((p) => r.hp?.[p] ?? null);
+  return left.includes(null) ? null : left.reduce((sum, hp) => sum + hp, 0);
+};
+
+/**
+ * One battle's counted reports in play order: planned rotation order first, then unplanned by time. Enemies never get HP back, so where
+ * that order would make it rise, the reports with known HP go by the HP they left. (A report's time changes with every correction.)
+ */
 export function orderCellReports(attemptIds, reports, slot, circuit) {
   const order = new Map((attemptIds ?? []).map((id, i) => [id, i]));
-  return reports
+  const listed = reports
     .filter((r) => r.leaderSlot === slot && r.circuit === circuit && counts(r))
     .sort((a, b) => {
       const ia = order.get(a.attemptId) ?? Number.MAX_SAFE_INTEGER;
       const ib = order.get(b.attemptId) ?? Number.MAX_SAFE_INTEGER;
       return ia - ib || String(a.updatedAt ?? "").localeCompare(String(b.updatedAt ?? "")) || String(a.id).localeCompare(String(b.id));
     });
+  const byHp = listed.filter((r) => hpLeft(r) !== null).sort((a, b) => hpLeft(b) - hpLeft(a));
+  return listed.map((r) => (hpLeft(r) === null ? r : byHp.shift()));
 }
 
 const noFlags = () => ({ center: false, left: false, right: false });

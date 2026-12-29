@@ -7,6 +7,9 @@ export const pairsKey = (pairIds) => [...pairIds].sort().join(",");
 /** A team somebody named in full. */
 export const isTeam = (team) => Array.isArray(team) && new Set(team).size === 3;
 
+/** Whether a run was cheered. The bot writes "Cheer: <name>" in the notes when a screenshot shows a cheer by somebody it can't match. */
+export const wasCheered = ({ cheerMemberId = null, cheerPairId = null, notes = "" }) => Boolean(cheerMemberId || cheerPairId) || /(^|\n| · )Cheer: \S/.test(notes ?? "");
+
 /**
  * The rotations a run can have been, the likeliest first. `rotations`: [{ key, pairIds, tickets, ids }] with every version's id.
  * `planned`: the attempt it was reported for, if any.

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BattlePlan, BattleReport } from "./battle-plan";
 import { useChainResults, type ChainJob } from "./chain-results";
 import type { ChainSources } from "./play-chain";
-import { expectedJobs, overOwn, startJobs, verdictOf, type ReportedAttack, type ReviewedReports, type RunVerdict } from "./reported-rotations";
+import { expectedJobs, overFull, overOwn, startJobs, verdictOf, type ReportedAttack, type ReviewedReports, type RunVerdict } from "./reported-rotations";
 import { fetchReportReviews, reviewReport } from "./report-reviews-data";
 
 const NONE: readonly ChainJob[] = [], NO_STARTS: readonly ReportedAttack[] = [];
@@ -13,10 +13,13 @@ export function useReportVerdicts(attacks: readonly ReportedAttack[], plan: Pick
   const jobs = useMemo(() => (sourcesOf ? [...expectedJobs(attacks, attemptsOf, sourcesOf), ...startJobs(starts, attemptsOf, sourcesOf)] : NONE), [attacks, attemptsOf, sourcesOf, starts]);
   const { answers, busy, current } = useChainResults(jobs), done = current && !busy.size;
   // Those that did more than the player's own levels allow are played at full investment too, once it is known which.
-  const again = useMemo(() => { const over = sourcesOf && done ? overOwn(attacks, answers) : []; return over.length ? expectedJobs(over, attemptsOf, sourcesOf!, false) : NONE; }, [attacks, attemptsOf, sourcesOf, done, answers]);
-  const full = useChainResults(again);
-  const verdicts = useMemo(() => new Map(attacks.map((run): [string, RunVerdict] => [run.entry.report.id, verdictOf(run, answers, full.answers)])), [attacks, answers, full.answers]);
-  return { verdicts, answers, busy: busy.size + (full.current ? full.busy.size : again.length) };
+  const again = useMemo(() => { const over = sourcesOf && done ? overOwn(attacks, answers) : []; return over.length ? expectedJobs(over, attemptsOf, sourcesOf!, "full") : NONE; }, [attacks, attemptsOf, sourcesOf, done, answers]);
+  const full = useChainResults(again), fullDone = full.current && !full.busy.size;
+  // And those that did more than that too on weaker enemies, where nobody said what the attempts before left.
+  const last = useMemo(() => { const over = sourcesOf && done && fullDone ? overFull(attacks, answers, full.answers) : []; return over.length ? expectedJobs(over, attemptsOf, sourcesOf!, "weakened") : NONE; }, [attacks, attemptsOf, sourcesOf, done, fullDone, answers, full.answers]);
+  const weakened = useChainResults(last);
+  const verdicts = useMemo(() => new Map(attacks.map((run): [string, RunVerdict] => [run.entry.report.id, verdictOf(run, answers, full.answers, weakened.answers)])), [attacks, answers, full.answers, weakened.answers]);
+  return { verdicts, answers, busy: busy.size + (full.current ? full.busy.size : again.length) + (weakened.current ? weakened.busy.size : last.length) };
 }
 
 /** The reports of a Gym Battle that an admin found to be fine, and how to add one. */

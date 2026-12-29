@@ -9,7 +9,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 - Best damage per ticket first. Each is played on the circuit it was saved on, with every pair at full investment: 5/5 EX, EX role, superawakening 5, and the rotation's own grids.
 - **Made for** keeps those meant for one circuit: saved on it, or in a folder for circuits that include it (`src/lib/rotation-circuits.ts`). Rotations for every Gym Battle stand below, under *For any circuit*.
 - **Folders** (`src/lib/rotation-tree.ts`, `shared/rotation-folders.mjs`): one per Gym Battle with a folder per type in it, and *Any Gym Battle*. Every rotation is in the folder of its type by itself. The gym can make more, and a rotation can be in several. Any member fills them; whoever made one and admins delete it, and its rotations stay.
-- **From reports**: attacks members reported that have no saved rotation, or did more than theirs.
+- **From reports**: attacks members reported that have no saved rotation, or did more than theirs. Before a rotation is doubted, the attack is played again at 5/5 ("Check levels"), then on enemies as weak as the attempts before it can have left them where nobody said what those left ("Check the setup"). A rotation that does no damage under the circuit's rule doesn't count as one.
 - **Copy link** gives `?tool=rotations&rotation=<id>`, or `&chain=<id>` for one with several attacks. **Copy as text** writes it the way players do, and the bot's `/rotation` prints the same (`src/lib/rotation-text.ts`).
 - **Reported as taking too long** lists what players said in Discord about moves that don't fit the time. The search doesn't use it yet.
 
