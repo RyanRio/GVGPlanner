@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles.css";
+import "./phone.css";
 import { applyStoredTheme } from "./ThemeToggle";
 
 // Inside Discord the planner is only reachable through the Activity's proxy domain: if the Worker didn't route the

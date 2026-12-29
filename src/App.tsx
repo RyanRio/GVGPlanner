@@ -1,4 +1,5 @@
 import { validateChallengeForm } from "./lib/challenge-form";
+import { PhoneNav, type PhoneNavPage } from "./PhoneNav";
 import { SettingsButton } from "./SettingsDialog";
 import BattlePlanner, { type BattleView } from "./BattlePlanner";
 import { toolFromUrl } from "./lib/tool-link";
@@ -42,6 +43,8 @@ const battleViews: readonly [BattleView, string][] = [
   ["battle-plan", "Battle Plan"], ["teams", "Teams"], ["tools", "Builds & Damage"], ["player-tickets", "Players & Tickets"],
   ["battle-progress", "Battle Progress"], ["outlook", "Outlook"], ["damage-log", "Damage Log"],
 ];
+/** Short enough for the bar at the bottom of a phone. */
+const phoneNames: Partial<Record<BattleView, string>> = { "battle-plan": "Plan", tools: "Damage", "player-tickets": "Tickets", "battle-progress": "Progress", "damage-log": "Log" };
 /** The page a shared link opens, else Battle Plan. */
 const startView = (): AppView => (toolFromUrl() ? "tools" : "battle-plan");
 const isBattleView = (view: AppView): view is BattleView => battleViews.some(([v]) => v === view);
@@ -657,16 +660,23 @@ function App() {
   const canPickChallenge = isAdmin || (!isGuest && activeView === "tools");
   const planningChallenge = (canPickChallenge ? challengeList.find((entry) => entry.id === planningChallengeId) : null) ?? currentChallenge;
 
+  const phonePages: PhoneNavPage[] = [
+    ...battleViews.map(([view, label]) => ({ view, label, short: phoneNames[view] })),
+    ...(isGuest ? [] : [{ view: "records", label: "Records" }]),
+    { view: "roster", label: "Roster" }, { view: "gauntlet", label: "Gauntlet" },
+    ...(isAdmin ? [{ view: "challenge-admin", label: "Challenge Admin", short: "Admin" }, { view: "type-catalog", label: "Pair Catalog", short: "Catalog" }] : []),
+  ];
+
   return (
     <div className="shell">
       <main className="layout">
-        <section className="panel compact-panel">
+        <section className="panel compact-panel site-header">
           <div className="panel-header compact-header">
             <h1>GVGPlanner</h1>
             <div className="header-actions">
               {(error || status) && <span className={`status-pill ${error ? "error" : "ready"}`} role="status">{error || status}</span>}
               <SettingsButton canViewAsGuest={isAdminLogin} guestViewBlocked={planningDirty || rosterEdits.draft.size > 0} />
-              <button className="ghost-button" onClick={handleLogout} type="button">Sign out</button>
+              <button className="ghost-button sign-out" onClick={handleLogout} type="button">Sign out</button>
             </div>
           </div>
 
@@ -977,6 +987,7 @@ function App() {
             setActiveView(view);
           }} />}
       </main>
+      <PhoneNav pages={phonePages} active={activeView} onView={(view) => setActiveView(view as AppView)} onSignOut={handleLogout} />
     </div>
   );
 }
