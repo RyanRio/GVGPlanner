@@ -92,7 +92,6 @@ import {
 } from "./lib/live";
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
-import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { ReportBadge, verdictText } from "./ReportedRotations";
 import { withReportedGear } from "./lib/reported-gear";
 import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotations";
@@ -820,7 +819,9 @@ export default function BattlePlanner({
             className="ghost-button"
             type="button"
             onClick={() =>
-              exportBattlePlan(challenge, plan, reports, members, catalog)
+              // Fetched when needed: the spreadsheet code is as large as the rest of the site.
+              void import("./lib/battle-plan-workbook").then((m) => m.exportBattlePlan(challenge, plan, reports, members, catalog))
+                .catch(() => setError("The export couldn't be loaded."))
             }
           >
             Export plan .xlsx

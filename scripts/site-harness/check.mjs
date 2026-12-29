@@ -15,7 +15,7 @@ page.on("pageerror", (e) => { failed++; console.log("ERROR", e.message.slice(0, 
 const said = new Set();
 page.on("console", (m) => { const text = m.text().slice(0, 300); if (m.type() === "error" && !/ERR_|Failed to load/.test(text) && !said.has(text)) { said.add(text); console.log("console", text); } });
 await page.goto(`http://localhost:${arg("port", 5199)}/scripts/site-harness/index.html?as=${role}`);
-await page.waitForSelector("[data-view]", { timeout: 60000, state: "attached" });
+await page.waitForSelector("[data-view]", { timeout: 25000, state: "attached" });
 await page.waitForTimeout(1500);
 
 /** Runs in the page. */
