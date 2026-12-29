@@ -16,6 +16,13 @@ export function showToolInUrl(tool: Tool | null) {
   window.history.replaceState(window.history.state, "", url);
 }
 
+/** Another tool on the page, as a step of its own in the browser's history. */
+export function pushToolInUrl(tool: Tool) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("tool", tool);
+  window.history.pushState(null, "", url);
+}
+
 /* ---------- a saved rotation: &rotation=<id>, open on the Rotations view ---------- */
 export const linkedRotation = () => new URLSearchParams(window.location.search).get("rotation");
 export function rotationLink(id: string | null, extra: Record<string, string> = {}): string {

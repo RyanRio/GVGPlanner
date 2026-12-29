@@ -240,6 +240,14 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .secondary-navigation { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .secondary-navigation .tab-button { font-size: 0.85rem; padding: 5px 10px; }
 .planning-challenge-picker { max-width: 360px; margin-bottom: 12px; }
+@media (min-width: 721px) {
+  .compact-panel { padding: 14px 24px; }
+  .compact-panel > .panel-header { align-items: center; margin-bottom: 10px; }
+  .compact-panel h1 { margin: 0; font-size: 1.5rem; }
+  .header-challenge { display: flex; align-items: center; gap: 10px; flex: 0 1 460px; max-width: 460px; margin: 0 auto 0 12px; }
+  .header-challenge > span { white-space: nowrap; }
+  .header-challenge select { padding-block: 6px; }
+}
 
 /* ---------- Pills & badges ---------- */
 .status-pill, .badge {
