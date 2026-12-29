@@ -10,6 +10,7 @@ import { comparisonLines, draftSetupBefore, draftTentative } from "./run.mjs";
 import { rotationLine, rotationMenu, teamMenu, teamOf, teamText } from "./run-team.mjs";
 import { isTeam } from "../../shared/report-rotations.mjs";
 import { leavesText } from "../../shared/attempt-play-text.mjs";
+import { EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
 
 export const RUN_PREFIX = "gvgrun:";
 /** Actions on saved reports; every other one is about a draft. */
@@ -28,6 +29,20 @@ export function hpBars(percent, estimated = []) {
     const full = p > 0 ? Math.min(10, Math.max(1, Math.round(p / 10))) : 0;
     return `${"▰".repeat(full)}${"▱".repeat(10 - full)} **${p === 0 ? "down" : `${estimated.includes(key) ? "~" : ""}${p}%`}** ${label}`;
   }).join("\n");
+}
+
+/** What about a run suggests a slip: more tickets than the event gives, a battle that is down already, or a circuit that can't be open. */
+function doubts(draft, context, workspace, used) {
+  if (draft.skipped) return [];
+  const { leaderSlot, circuit } = draft.run, counted = workspace.reports.filter((r) => r.status === "completed" || r.status === "in_progress"), down = new Set(counted.filter((r) => r.cleared).map((r) => `${r.leader_slot}:${r.circuit}`));
+  const spent = counted.filter((r) => r.memberId === draft.memberId && r.attemptId !== draft.attemptId).reduce((sum, r) => sum + r.tickets, 0) + (used ?? 0);
+  const first = Math.min(...context.challenge.leaders.map((l) => { let c = 1; while (down.has(`${l.slot}:${c}`)) c++; return c; }));
+  return [
+    spent > EVENT_TICKETS && `This makes ${spent} tickets for ${memberName(context, draft.memberId)}. The event gives ${EVENT_TICKETS}.`,
+    down.has(`${leaderSlot}:${circuit}`) && `${nameOfLeader(context, leaderSlot)} C${circuit} is already reported as cleared.`,
+    // A planned one was meant; the plan can also be ahead of the reports.
+    !draft.attemptId && !draft.lineup && circuit > first && `C${circuit} opens after C${circuit - 1}, but C${first} still has leaders standing in the reports.`,
+  ].filter(Boolean);
 }
 
 /** What to check before a run is saved. */
@@ -55,7 +70,7 @@ export function runCard(draft, context) {
       ["The plan counts on it leaving", leaves && !draft.skipped ? `${leaves}\nIf you got less, say so under **Add details**.` : ""],
       ["Team", draft.skipped || !draft.known ? "" : [isTeam(teamOf(draft)) ? teamText(draft.known.catalog, teamOf(draft)) : "Not known. Pick it below, so the run counts for that team.", rotationLine(draft)].filter(Boolean).join("\n")],
       ["Details", draft.skipped ? "" : extra],
-      ["⚠ Please check", [...run.warnings.filter(warnings), ...(!draft.compare && tentative ? [`Saved, but not used for team damage: ${tentative.text}.`] : [])].map((w) => `- ${w}`).join("\n")],
+      ["⚠ Please check", [...run.warnings.filter(warnings), ...doubts(draft, context, workspace, run.tickets ?? choice?.attempt.tickets), ...(!draft.compare && tentative ? [`Saved, but not used for team damage: ${tentative.text}.`] : [])].map((w) => `- ${w}`).join("\n")],
       ["Compared with earlier runs", draft.compare ? comparisonLines(draft, context, workspace, draft.compare.templates, draft.compare.history).join("\n") : ""],
     ],
   });
