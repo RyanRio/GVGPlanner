@@ -98,6 +98,7 @@ import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotation
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
 import { MyAttacks } from "./MyAttacks";
+import { useMedia } from "./usePhone";
 import { usePhoneBattle } from "./usePhoneBattle";
 
 const scrollBehavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -176,7 +177,11 @@ export default function BattlePlanner({
     typeof applyBulk
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
+  /** Circuits side by side on the board. */
+  const shownCircuits = useMedia("(min-width: 1600px)") ? 6 : 4;
   const phoneBattle = usePhoneBattle(visible ? view : "");
+  const columns = useRef(1);
+  columns.current = phoneBattle.phone ? 1 : shownCircuits;
   /** Counts the battles picked, so that each pick brings its details into view. */
   const [jump, setJump] = useState(0);
   const detail = useRef<HTMLElement>(null);
@@ -349,7 +354,7 @@ export default function BattlePlanner({
           // Opens at the circuit the gym is on: the first one a leader still has to clear.
           const next = challenge.leaders.flatMap((l) => { const c = nextCircuit(data.plan, data.reports, l.slotNumber); return c ? [{ slot: l.slotNumber, circuit: c }] : []; })
             .sort((a, b) => a.circuit - b.circuit)[0];
-          if (next) { setSlot(next.slot); setCircuit(next.circuit); setRangeStart(Math.max(1, Math.min(next.circuit, data.plan.circuitCount - 3))); }
+          if (next) { setSlot(next.slot); setCircuit(next.circuit); setRangeStart(Math.max(1, Math.min(next.circuit, data.plan.circuitCount - columns.current + 1))); }
         }
       })
       .catch((e) => {
@@ -601,7 +606,7 @@ export default function BattlePlanner({
     (l) => !leaderFilter || l.slotNumber === leaderFilter,
   );
   const circuits = Array.from(
-    { length: Math.min(4, plan.circuitCount - rangeStart + 1) },
+    { length: Math.min(shownCircuits, plan.circuitCount - rangeStart + 1) },
     (_, i) => rangeStart + i,
   );
   /** What stands in the way of an open attempt, beyond the day it is listed under. */
@@ -1376,7 +1381,7 @@ export default function BattlePlanner({
                 className="ghost-button"
                 type="button"
                 disabled={rangeStart <= 1}
-                onClick={() => setRangeStart(Math.max(1, rangeStart - 4))}
+                onClick={() => setRangeStart(Math.max(1, rangeStart - shownCircuits))}
               >
                 ← Earlier circuits
               </button>
@@ -1397,9 +1402,9 @@ export default function BattlePlanner({
               <button
                 className="ghost-button"
                 type="button"
-                disabled={rangeStart + 4 > plan.circuitCount}
+                disabled={rangeStart + shownCircuits > plan.circuitCount}
                 onClick={() =>
-                  setRangeStart(Math.min(plan.circuitCount, rangeStart + 4))
+                  setRangeStart(Math.min(plan.circuitCount, rangeStart + shownCircuits))
                 }
               >
                 Later circuits →

@@ -136,6 +136,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* ---------- Layout ---------- */
 .shell { width: min(1240px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 64px; }
+@media (min-width: 1600px) { .shell { width: min(1720px, calc(100% - 80px)); } }
 .shell-centered { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 .layout { display: grid; gap: 20px; }
 .layout > * { min-width: 0; }
@@ -769,6 +770,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .player-type { display: grid; gap: 8px; }
 .player-type h3 { margin: 0; }
 .player-type h3 small { margin-left: 8px; color: var(--muted); font-family: var(--font-sans); font-size: 0.8rem; font-weight: 400; }
+.battle-workspace .player-type h3 small { display: inline; }
 .player-type .helper { margin: 0; }
 .player-team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .player-team { display: grid; gap: 8px; align-content: start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tier); border-radius: var(--radius-sm); }
