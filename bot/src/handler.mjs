@@ -169,7 +169,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
 
   /** /help and /gvg status: who you are here, and which command does what. Only what this person can use is named. */
   function startCard(context, channelId, userId) {
-    const { memberId, officer } = context.actor, guest = !memberId && context.guests?.find((g) => g.userId === userId);
+    const { officer } = context.actor, guest = context.guests?.find((g) => g.userId === userId);
+    // A linked guest has a profile of their own, so a memberId alone doesn't make someone a player.
+    const memberId = guest ? null : context.actor.memberId;
     const rotationsAndDamage = ["`/rotation` the gym's rotations, move by move", "`/compare` how much damage pairs can do"];
     const body = memberId ? [`You are **${playerName(context, memberId)}**${officer ? ", an officer" : ""}. The buttons do the same as the commands.`, "",
       "**Play**", "`/gvg next` your jobs: whose turn it is, what to play, and your builds", "`/gvg run` report a run, from a screenshot or typed", "`/gvg plan` everyone's jobs today", "",

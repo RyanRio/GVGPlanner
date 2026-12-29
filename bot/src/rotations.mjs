@@ -194,7 +194,7 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     const saved = every.filter((r) => !hidden.rotations.includes(r.id)), chains = everyChain.filter((c) => !hidden.chains.includes(c.id));
     const leaders = context.challenge?.leaders ?? [], single = rotationEntries(saved, leaders);
     const entries = [...single, ...chainEntries(chains, single, leaders)].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
-    return { saved, catalog, entries, folders: filledFolders(entries, saved, own, catalog, leaders, chains) };
+    return { saved, catalog, entries, hidden: saved.length < every.length || chains.length < everyChain.length, folders: filledFolders(entries, saved, own, catalog, leaders, chains) };
   }
   async function textsOf(runs, catalog) {
     const pairIds = [...new Set(runs.flatMap((r) => r.pairIds))];
@@ -214,9 +214,9 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     return rotationMessages(entry, written.get(key).texts, catalog);
   }
   /** With one folder there is nothing to choose, so it is open. */
-  const menu = (folders, catalog, { folder = folders.length === 1 ? folders[0] : null, ...options } = {}) => (folders.length
+  const menu = (folders, catalog, { folder = folders.length === 1 ? folders[0] : null, hidden = false, ...options } = {}) => (folders.length
     ? { content: `Pick a ${folder ? "rotation" : "folder"}. Only you see it until you post it.`, components: rotationMenu(folders, catalog, { folder, ...options }), allowedMentions: { parse: [] } }
-    : { content: "The gym has no saved rotations yet. Save one on the site, under Builds & Damage.", components: [], allowedMentions: { parse: [] } });
+    : { content: hidden ? "The gym's rotations for this Gym Battle are only for its members." : "The gym has no saved rotations yet. Save one on the site, under Builds & Damage.", components: [], allowedMentions: { parse: [] } });
 
   return {
     /**
@@ -236,8 +236,8 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       return { messages, components: entry && !play.own ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [] };
     },
     async command(interaction, context, actor) {
-      const { folders, catalog } = await load(context, actor);
-      await interaction.editReply(menu(folders, catalog));
+      const { folders, catalog, hidden } = await load(context, actor);
+      await interaction.editReply(menu(folders, catalog, { hidden }));
     },
     async component(interaction, { actor, context }) {
       const [action, page, id] = interaction.customId.slice(ROTATION_PREFIX.length).split(":");

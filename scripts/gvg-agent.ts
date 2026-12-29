@@ -198,13 +198,14 @@ try {
   if (!current) throw new Error("No current challenge.");
   const challenge = current;
   const catalogRequest = data.fetchCatalog();
-  const [members, catalogFull, templates, workspace] = await Promise.all([
+  const [everyone, catalogFull, templates, workspace] = await Promise.all([
     data.fetchImportedMembers(catalogRequest),
     catalogRequest,
     teamData.fetchTeamTemplates(),
     planData.fetchBattleWorkspace(challenge),
   ]);
-  const catalog = catalogFull.byId;
+  // Linked guests have a roster too, but no part in the plan.
+  const catalog = catalogFull.byId, members = everyone.filter((m) => !m.guestName);
   const ctx = { challenge, members, templates, catalog };
   const { plan, reports } = workspace;
   const json = has("json");
@@ -219,7 +220,7 @@ try {
   });
   const availableDays = gymAvailability ? av.eventAvailability(gymAvailability, plan.startAt ?? bp.datamineBattleStart(challenge)) : undefined;
   const schedule = bp.planSchedule(plan, reports, { availableDays, leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: has("from-day") ? num("from-day") : Math.max(1, today ?? 1) });
-  const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? id;
+  const memberName = (id: string) => everyone.find((m) => m.id === id)?.displayName ?? id;
 
   async function commitPlan(next: BattlePlan, notes: string[]) {
     for (const n of notes) console.log(n);
@@ -839,7 +840,7 @@ try {
       }
       const saved = await supabase.rpc("save_gym_challenge", draftSaveArgs(draft, rounds));
       if (saved.error) throw new Error(saved.error.message);
-      const fresh = await planData.fetchBattleWorkspace(saved.data);
+      const fresh = await planData.fetchBattleWorkspace({ id: saved.data, datamine: null });
       await planData.saveBattlePlan(saved.data, draftPlan(fresh.plan, draft));
       console.log(`\nSaved to ${target} (${saved.data}). The current challenge is unchanged; pick this one in the app when ready.`);
       break;

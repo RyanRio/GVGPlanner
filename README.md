@@ -48,6 +48,7 @@ npm.cmd run dev
 | The site on phones | [PHONES.md](docs/PHONES.md) |
 | The gym's own rules for planning | [PLANNING-RULES.md](docs/PLANNING-RULES.md) |
 | A new Gym Battle or game version | [GAME-DATA.md](docs/GAME-DATA.md) |
+| Trying a Gym Battle beforehand with an invented gym | [REHEARSAL.md](docs/REHEARSAL.md) |
 | How damage figures are made | [IDEAL-DAMAGE.md](docs/IDEAL-DAMAGE.md), [DEFAULT-BUILDS.md](docs/DEFAULT-BUILDS.md), [GEAR-COMPARE.md](docs/GEAR-COMPARE.md), [ROLE-ALLOCATION.md](docs/ROLE-ALLOCATION.md) |
 | Saving rotations from a file | [SAVE-ROTATIONS.md](docs/SAVE-ROTATIONS.md) |
 | The bot | [bot/README.md](bot/README.md), [bot/COMMANDS.md](bot/COMMANDS.md) |

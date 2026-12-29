@@ -108,6 +108,16 @@ test("rotations that are private to the gym's players aren't listed or opened fo
   assert.ok(!seen.includes('"value":"a"') && seen.includes('"value":"b"'));
   await assert.rejects(flow.component(interaction("gvgr1:post:0:a"), { actor: { p_actor_id: "guest" }, context }), /was deleted/);
 });
+test("without a rotation to show, others learn that they are private and players that there are none", async () => {
+  const says = async (rows, hidden) => {
+    const i = interaction(""), flow = createRotationFlow({ pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [], rotations: async () => rows, attackChains: async () => [],
+      privateRotations: async () => ({ rotations: hidden, chains: [] }) }, { write: async () => [] });
+    await flow.command(i, await context(), {});
+    return i.sent[0].edit.content;
+  };
+  assert.match(await says([own("a")], ["a"]), /only for its members/);
+  assert.match(await says([], []), /no saved rotations yet/);
+});
 test("a move that takes too long is reported about the version that was read", async () => {
   const saved = [], edit = { ...starters[2], id: "edit", createdAt: "2026-12-24T03:00:00Z", recipe: { ...starters[2].recipe, steps: starters[2].recipe.steps.slice(0, 1) } };
   const actor = { p_actor_id: "3" };
