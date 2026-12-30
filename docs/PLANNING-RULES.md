@@ -8,7 +8,7 @@ Rules Ryan (the gym's admin) gave for planning Gym Battles. Code that suggests o
 - The next circuit opens once **all eight** leaders of the current one are cleared.
 - Every player has 30 tickets. From the battle after No. 5 on they all arrive at the start; before that it was 12 on day 1 and 3 a day after.
 - An attack costs 1 to 3 tickets. More tickets mean more time and more sync buffs at the start (0, 2 and 5).
-- Type rebuffs, stat drops and conditions stay on the enemies for the next attack of the same battle. Only for rebuffs is that confirmed in game.
+- Type rebuffs, stat drops and conditions stay on the enemies for the next attack of the same battle. Rebuffs are confirmed in game; drops and conditions were seen in a player's video.
 - A player can use the same pair in any number of attacks, also against several leaders of one circuit.
 - Circuit 7 is the fourth circuit of the Extra Battles. "From the fourth Extra Battle" in a notice means circuit 7.
 
