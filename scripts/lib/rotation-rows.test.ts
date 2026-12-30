@@ -168,10 +168,11 @@ test("weather, terrain and zone say how long they last in all, also when they ar
   const battle = (...fields: object[]) => ({ pairStates: {}, fields }) as never;
   const zone = (totalDurationSeconds: number, variant = "normal") => ({ kind: "zone", id: "Rock Zone", side: "allies", variant, totalDurationSeconds, remainingDurationSeconds: 1 });
   const change = (before: never, after: never) => turnChanges({ action: { kind: "sync", actorPairId: "a" }, before, after, enemiesBefore: [], enemiesAfter: [], perEnemy: [] } as never, []).flatMap((l) => l.effects.map((e) => `${effectText(e)}${e.ended ? " ended" : ""}`));
-  assert.deepEqual(change(battle(), battle(zone(80))), ["Rock Zone 80 s"]);
-  assert.deepEqual(change(battle(zone(50)), battle(zone(110))), ["Rock Zone 110 s"]);
+  assert.deepEqual(change(battle(), battle(zone(80))), ["Rock Zone 1m 20s"]);
+  assert.deepEqual(change(battle(zone(50)), battle(zone(110))), ["Rock Zone 1m 50s"]);
+  assert.deepEqual(change(battle(zone(90)), battle(zone(120))), ["Rock Zone 2m"]);
   assert.deepEqual(change(battle(zone(80)), battle(zone(80))), []);
-  assert.deepEqual(change(battle(zone(80)), battle(zone(50, "ex"))), ["EX Rock Zone 50 s", "Rock Zone ended"]);
+  assert.deepEqual(change(battle(zone(80)), battle(zone(50, "ex"))), ["EX Rock Zone 50s", "Rock Zone ended"]);
   assert.deepEqual(change(battle(), battle({ kind: "weather", id: "sun", side: "opponents" })), ["sun"]);
 });
 

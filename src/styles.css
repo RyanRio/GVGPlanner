@@ -2007,8 +2007,9 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 .bs-fx img { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .bs-fx img + img { margin-left: -6px; }
 .bs-fx b { position: absolute; right: -4px; bottom: -3px; font-size: 0.8rem; line-height: 1; color: #fff; text-shadow: 0 0 2px #222, 0 0 3px #222, 1px 1px 1px #222; }
-.bs-fx .bs-seconds { right: -6px; font-size: 0.72rem; }
+.bs-fx .bs-seconds { position: static; align-self: center; margin-left: 6px; white-space: nowrap; }
 .bs-fx i { position: absolute; top: -4px; right: -7px; color: #e7c6ff; font-size: 0.66rem; font-weight: 800; text-shadow: 0 0 2px #4b1f7c, 0 0 2px #4b1f7c; }
+.bs-fx .bs-seconds ~ i { right: auto; left: 17px; }
 .bs-fx.fresh img { filter: drop-shadow(0 0 3px #ffe46b) drop-shadow(0 0 5px #ffb52e); }
 .bs-fx.text { align-items: center; height: auto; min-height: 20px; padding: 1px 6px; border-radius: 10px; background: var(--bs-teal-deep); color: #fff; font-size: 0.68rem; line-height: 1.2; }
 .bs-fx.text.fresh { box-shadow: 0 0 0 1px #ffe46b; }

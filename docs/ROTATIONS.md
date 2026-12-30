@@ -24,7 +24,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 **Rows of the timeline.** A row is what fits between two enemy attacks. Where the enemies attack is our own rule (`src/lib/rotation-rows.ts`): at most four actions in a row, a sync move starts a new one, and when all enemies flinch their next attack is lost and the row goes on. *Edit rows* moves the breaks by hand.
 
-**Weather, terrain and zone** show how many seconds they last in all: 50 when first set, 30 more each time they are set again, plus extensions. That is the time supplied, not the time left, as there is no clock.
+**Weather, terrain and zone** show how long they last in all, such as "2m 30s": 50 seconds plus extensions when first set, 30 more each time they are set again. That is the time supplied, not the time left, as there is no clock.
 
 **Enemy health** (`src/lib/enemy-health.ts`). Every hit rolls on its own, and the whole spread is carried through. An enemy that is down leaves the field: attacks aimed at it go to the next one standing. When the rolls decide, *Edit* asks whether to go on as if it fell, and the step says so. Whether the stage falls doesn't hang on that choice: the attacks are also played with everyone counted as up until they surely fell, and the better of the two counts (`outcomeOf` in `src/lib/attack-chain.ts`), as in *Gear needed* and the clear table.
 
