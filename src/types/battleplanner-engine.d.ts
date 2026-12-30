@@ -82,7 +82,7 @@ declare module "@battleplanner/engine" {
     speedRank: number; criticalRateRank: number; physicalMovesUpNext: number; specialMovesUpNext: number; syncMoveUpNext: number;
     superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>; syncsUsed: number; freeMoveNext?: boolean;
   }
-  export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; variant?: string }
+  export interface SessionField { kind: string; id: string; side: string; remainingActions: number | null; remainingDurationSeconds?: number; /** With every extension so far. */ totalDurationSeconds?: number; variant?: string }
   export interface SessionBattle {
     actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];

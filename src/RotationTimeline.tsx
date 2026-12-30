@@ -163,8 +163,9 @@ function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, edit
   const sync = turn?.action.kind === "sync";
   const spent = turn ? spentEffects(turn) : [];
   let left = SHOWN.tile;
+  // What sets a field's time is never among the hidden ones.
   const changes = turn ? turnChanges(turn, pairIds, baseForms) : [];
-  const shown = changes.map((l) => { const effects = l.effects.filter((e) => !isMinor(l.side, e)).slice(0, Math.max(0, left)); left -= effects.length; return { ...l, effects }; }).filter((l) => l.effects.length);
+  const shown = changes.map((l) => { const main = l.effects.filter((e) => !isMinor(l.side, e)), effects = main.filter((e, i) => i < left || e.seconds); left -= effects.length; return { ...l, effects }; }).filter((l) => l.effects.length);
   const hidden = [changes, shown].map((list) => list.reduce((s, l) => s + l.effects.length, 0)).reduce((a, b) => a - b);
   const body = (
     <>
