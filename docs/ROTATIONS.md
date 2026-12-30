@@ -2,7 +2,7 @@
 
 A rotation is a move order for a team, with its own copy of each pair's sync grid and lucky skill. The site plays it with BattlePlanner's engine and shows what it does. *Builds & Damage › Rotations* lists all of them.
 
-Figures are averages over the damage rolls. One hit does at most 9,999,999 to each enemy. The engine has no clock and no enemy turns: it only spends move gauge.
+Figures are averages over the damage rolls. One hit does at most 9,999,999 to each enemy. The engine has no clock: it only spends move gauge. Enemy turns only make Move Breaks run out.
 
 ## The list
 
@@ -40,7 +40,7 @@ A 1-2 (one ticket, then two) is one entry of the list and opens in the same wind
 
 - Each attack is a saved rotation and can be used elsewhere. One made inside such a rotation is only a part of it until *Also listed on its own* is on. Changing an attack that is used elsewhere asks whether the change counts everywhere.
 - In the battle plan the same calculation runs over a battle's attempts, with the chosen players' own levels and gear. Reports replace what was planned (`src/lib/chain-reality.ts`).
-- A Move Break stays for the next attack unless the attack says that it ran out.
+- A Move Break ends after two moves of its enemy, also when the second one comes in the next attack. The enemies move one at a time, center first, each time every pair has had a move (`ENEMY_PACE` in BattlePlanner; rows placed by hand don't change it). An attack can also say that its Break ran out.
 - *Gear needed* works out how much gear the attacks need before the stage falls (`src/lib/chain-gear.ts`).
 
 ## Clear table

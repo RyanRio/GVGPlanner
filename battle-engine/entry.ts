@@ -19,7 +19,7 @@ export { multistrikeOf } from "@battleplanner-src/engine/multistrike.ts";
 export { findPairMove, formsWithout, isSyncMove, makesWayOnceUsed, pairMoves } from "@battleplanner-src/engine/pair-moves.ts";
 export { usesAroundSync } from "@battleplanner-src/engine/move-uses.ts";
 export { FIELD_SECONDS_PER_ACTION, gaugeInTime, searchRotation, SECONDS_PER_ACTION } from "@battleplanner-src/search/rotation-search.ts";
-export { enemyTurnLimits } from "@battleplanner-src/search/turn-order.ts";
+export { ENEMY_PACE, enemiesActBefore, enemyTurnLimits } from "@battleplanner-src/search/turn-order.ts";
 export { gaugeGains } from "@battleplanner-src/search/gauge-gain.ts";
 export { searchRotationAndGrids } from "@battleplanner-src/search/rotation-builds.ts";
 export const available = true;

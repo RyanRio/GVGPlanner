@@ -52,14 +52,15 @@ test("the gym's 30% gives exactly what the chain counts with, and more gear more
 });
 
 test("the least gear that clears the stage is enough, and one less isn't", { skip }, async () => {
-  // Enemies that fall somewhere between no gear % and all of it.
-  const hurt = (move: number) => stageWith(kit!, bigQuery, { move, sync: 0 }).left.map((e, i) => (i ? 200e6 : 400e6) - e.mean);
-  const bigQuery = await queryFor(big!), low = hurt(0), high = hurt(MOST_GEAR);
-  const center = Math.round((low[0]! + high[0]!) / 2);
-  const query = { ...bigQuery, attacks: [...bigQuery.attacks], field: fieldWith(center, 1_000) as never };
-  // The same moves on the smaller stage.
-  const enemies = <S extends BattleSession>(s: S): S => { const size = (list: S["enemies"]) => list.map((e, i) => ({ ...e, maxHp: i ? 1_000 : center })); return { ...s, enemies: size(s.enemies), initialEnemies: size(s.initialEnemies) }; };
-  query.attacks[0] = { ...query.attacks[0]!, session: enemies(query.attacks[0]!.session) };
+  const bigQuery = await queryFor(big!);
+  /** The same moves on a smaller stage. */
+  const stage = (center: number) => {
+    const enemies = <S extends BattleSession>(s: S): S => { const size = (list: S["enemies"]) => list.map((e, i) => ({ ...e, maxHp: i ? 1_000 : center })); return { ...s, enemies: size(s.enemies), initialEnemies: size(s.initialEnemies) }; };
+    return { ...bigQuery, attacks: bigQuery.attacks.map((a, i) => (i ? a : { ...a, session: enemies(a.session) })), field: fieldWith(center, 1_000) as never };
+  };
+  // A center that falls somewhere between no gear % and all of it. The sides fall early here too: then only the center moves, and its Break ends sooner.
+  const hurt = (move: number) => 400e6 - stageWith(kit!, stage(400e6), { move, sync: 0 }).left[0]!.mean;
+  const query = stage(Math.round((hurt(0) + hurt(MOST_GEAR)) / 2));
   const started = performance.now(), { sure, half, most } = chainGear(kit!, query);
   console.log(`${Math.round(performance.now() - started)} ms`, JSON.stringify({ sure, half, most }));
   assert.equal(most, null);

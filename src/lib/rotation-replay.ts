@@ -16,7 +16,7 @@ import { readBreaks, readConditions, type EnemySetupState } from "./battle-engin
 import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
-  "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget">;
+  "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget" | "enemiesActBefore">;
 
 interface StepBase { label: string; actorId: string; note: string; durationSeconds: number; observed: number | null }
 export type RotationStep = StepBase & (
@@ -137,10 +137,10 @@ function act(engine: Engine, session: BattleSession, step: Extract<RotationStep,
 }
 /** commitAction with a turn that doesn't copy the battle: nothing changes a session once it is there. */
 function commitLight(engine: Engine, session: BattleSession, preview: ActionPreview, selected: string[], { observed, durationSeconds, note }: RotationStep): BattleSession {
-  const after = engine.commitAction(session, preview, { selected, durationSeconds, record: false }), rolls = preview.across?.total ?? [], chosen = new Set(selected);
+  const met = engine.enemiesActBefore(session, preview.action), after = engine.commitAction(met, preview, { selected, durationSeconds, record: false }), rolls = preview.across?.total ?? [], chosen = new Set(selected);
   const range: [number, number] | null = rolls.length ? [rolls[0]!.damage, rolls.at(-1)!.damage] : null;
   return { ...after, history: [...session.history, {
-    action: { ...preview.action, selectedOutcomeIds: selected }, before: session.battle, enemiesBefore: session.enemies, after: after.battle, enemiesAfter: after.enemies,
+    action: { ...preview.action, selectedOutcomeIds: selected }, before: met.battle, enemiesBefore: session.enemies, after: after.battle, enemiesAfter: after.enemies,
     targetId: preview.hitIds.length ? after.target : null, range, rolls, calculatedDamage: range?.[1] ?? 0, observedDamage: observed ?? null, durationSeconds, note, selectedOutcomeIds: selected,
     perEnemy: (preview.across?.perEnemy ?? []).map(({ targetId, rolls }) => ({ targetId, rolls, range: [rolls[0]!.damage, rolls.at(-1)!.damage] as [number, number] })),
     outcomes: preview.outcomes.filter((o) => !o.optional || chosen.has(o.id)).map((o) => o.label),

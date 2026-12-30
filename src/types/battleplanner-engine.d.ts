@@ -92,8 +92,10 @@ declare module "@battleplanner/engine" {
     fieldApplications?: Array<{ pairId: string; kind: string; id: string }>;
     /** Enemies that haven't fainted. */
     opponentsOnField?: number;
-    /** Physical/Special Break by enemy id. The engine has no enemy moves, so a Break never ends in it. */
+    /** Physical/Special Break by enemy id, and after how many more moves of that enemy it ends. */
     opponentBreaks?: Record<string, Partial<Record<"physical" | "special", { multiplier: number; remainingMoves: number }>>>;
+    /** Lets the enemies move, so that Breaks end: only in a battle started with `enemyPace`. */
+    enemyClock?: { pace: number; order: { enemyTurns: number } };
   }
   export interface SessionEnemy {
     id: string; label: string; maxHp?: number; fainted?: boolean; conditions: string[];
@@ -129,7 +131,13 @@ declare module "@battleplanner/engine" {
   export interface SessionSetup {
     builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[]; weatherWearsOff?: boolean;
+    /** How many enemies move each time the enemies act, center first. Without it a Move Break never ends. */
+    enemyPace?: number;
   }
+  /** The pace a Gym Battle is calculated with. */
+  export const ENEMY_PACE: number;
+  /** The battle as the action finds it: the enemies have moved, if it is their turn before it. previewAction and commitAction do this themselves. */
+  export function enemiesActBefore(s: BattleSession, action: SessionAction): BattleSession;
   export function startSession(setup: SessionSetup): BattleSession;
   /** Whether the pair has the move at this point: some moves need a form, or appear after the move they replace. */
   export function hasMove(battle: SessionBattle, action: SessionAction): boolean;

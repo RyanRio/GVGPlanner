@@ -355,7 +355,7 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
 export const onlyLasting = ({ affected, cheer, parameter, breakOver, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) });
-const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break counts until the attack ends, because the engine has no enemy turns. Flinching is over, and fields and the team's own boosts are gone.";
+const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break ends after two moves of its enemy, counted on from the attack before. Flinching is over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({
   ...Object.fromEntries((["attackRank", "defenseRank", "specialAttackRank", "specialDefenseRank", "speedRank", "accuracyRank", "evasivenessRank", "criticalRateRank"] as const).map((k) => [k, e[k] ?? 0])),
@@ -388,7 +388,8 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const syncBuffRanks = startingSyncBuffs(input.ticketTable, input.tickets);
   const assumptions = [...team.assumptions, ...enemyAssumptions, ...(after ? [LEFT_ASSUMPTION] : []),
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
-    DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP."];
+    DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP.",
+    `The enemies move ${kit.engine.ENEMY_PACE === 1 ? "one after the other, center first" : `${kit.engine.ENEMY_PACE} at a time`}, each time every pair has had a move. A Move Break ends after two moves of its enemy.`];
   const side = input.side;
   let sideEnemy: BridgedEnemy | null = null;
   if (input.opponentCount > 1 && side) {
@@ -411,7 +412,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const setup: SessionSetup = {
     builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
     enemyOverrides: [undefined, sideOverrides, sideOverrides].map((own, i) => (after?.enemies[i] ? { ...own, ...leftOn(after.enemies[i]) } : own)),
-    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6,
+    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6, enemyPace: kit.engine.ENEMY_PACE,
     initialFields: fields, ...(enemySetup.weatherOff ? { weatherWearsOff: true } : {}),
   };
   const fresh = startFrom(kit.engine, setup), breaks = readBreaks(enemySetup.breaks), broken = breaks.length ? addBreaks(fresh, freshBreaks(fresh.enemies.map((e) => e.id), breaks)) : fresh;
