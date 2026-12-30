@@ -12,6 +12,7 @@ import { FINDER_ACTIONS, startFinder, usualActions } from "./lib/rotation-finder
 import { luckText, replayRotation, rewindSession, rotationSteps, turnDamage, withGauge, type RotationStep } from "./lib/rotation-replay";
 import { nextPlace, rowRanges, rowSteps, toggleRow, usualRows, type Place } from "./lib/rotation-rows";
 import type { TicketCount } from "./lib/team-planning";
+import { EnemyTurn, type OnEnemyMove } from "./EnemyTurn";
 import { DamageFigure } from "./DamageFigure";
 import { HealthBar, HealthFigure, HealthList } from "./HealthList";
 import { TeamPreview } from "./TeamPreview";
@@ -201,9 +202,9 @@ export function MovePicker({ session, kit, label, catalog, busy, builds, onAct, 
 }
 
 /** The steps in rows, each what fits before an enemy attack. A step moves by its handle, by the arrow keys on it, or by the buttons under it. */
-export function StepRows({ health, session, steps, rows, catalog, selected, editable, onSelect, onMove, onRows, details }: {
+export function StepRows({ health, session, steps, rows, catalog, selected, editable, onSelect, onMove, onRows, onEnemyMove, details }: {
   health: ReturnType<typeof healthOf>; session: BattleSession; steps: RotationStep[]; rows: number[] | null; catalog: PairCatalog; selected: number | null; editable: boolean;
-  onSelect: (step: number | null) => void; /** Says where the step ended up. */ onMove: (step: number, to: Place) => number | undefined; onRows: (rows: number[] | null) => void; details: (step: number) => React.ReactNode;
+  onSelect: (step: number | null) => void; /** Says where the step ended up. */ onMove: (step: number, to: Place) => number | undefined; onRows: (rows: number[] | null) => void; /** Says what the enemies did in one of their turns; null: not here. */ onEnemyMove: OnEnemyMove | null; details: (step: number) => React.ReactNode;
 }) {
   const usual = useMemo(() => ruleOf(session), [session]);
   const starts = rows ?? usual.starts;
@@ -222,14 +223,14 @@ export function StepRows({ health, session, steps, rows, catalog, selected, edit
   const dropClass = (row: number, others: number) => (target?.row === row && target.at >= others ? "drop-end" : "");
   return (
     <>
-      {steps.length > 1 && editable && <p className="helper">Each row is what fits before an enemy attack. Drag to move.{" "}
+      {steps.length > 1 && editable && <p className="helper">Each row is what fits before an enemy attack. Drag to move.{onEnemyMove && session.battle.enemyClock ? " If the enemies did something else, choose it on their line." : ""}{" "}
         {rows && <button type="button" className="link-button" onClick={() => onRows(null)}>Use the usual rows</button>}</p>}
       <ol className={`step-rows ${drag ? "dragging" : ""}`} ref={list}>
         {ranges.map(([from, to], r) => {
           const own = Array.from({ length: to - from }, (_, k) => from + k), others = own.filter((i) => i !== drag?.step);
           return (
             <li key={r} data-row={r} className={dropClass(r, others.length)}>
-              {r > 0 && <div className="tl-attack"><span>Enemies attack</span></div>}
+              {r > 0 && <div className="tl-attack"><EnemyTurn session={session} step={from} onMove={onEnemyMove} /></div>}
               <ol aria-label={`Row ${r + 1}`}>
                 {own.map((i) => {
                   const step = steps[i]!, turn = session.history[i]!;
@@ -239,7 +240,7 @@ export function StepRows({ health, session, steps, rows, catalog, selected, edit
                   const [earlier, later] = [go(i, -1), go(i, 1)];
                   return (
                     <li key={i} data-step={i} className={`${selected === i ? "selected" : ""} ${drag?.step === i ? "dragged" : ""} ${target?.row === r && others[target.at] === i ? "drop-before" : ""}`}>
-                      {i > from && usual.lost.includes(i) && <span className="tl-lost">Flinch: attack lost</span>}
+                      {i > from && (turn.before.enemyClock ? turn.before.enemyClock.since : usual.lost.includes(i)) && <span className="tl-lost">{turn.before.enemyClock ? <EnemyTurn session={session} step={i} onMove={onEnemyMove} /> : "Flinch: attack lost"}</span>}
                       <div className="step-line">
                         {editable && steps.length > 1 && (
                           <button type="button" className="step-handle" aria-label={`Move ${step.label}, step ${i + 1} in row ${r + 1}. Arrow keys move it.`} title="Drag to move" {...handle(i)}

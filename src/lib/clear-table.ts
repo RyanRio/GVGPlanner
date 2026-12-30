@@ -11,7 +11,7 @@ import type { CatalogPair, ImportedMember, ImportedPair, PairCatalog } from "../
 import { countedUp, fallsCounted, luckOfAttack, type ChainField } from "./attack-chain";
 import { defaultBuildFor, hasGear } from "./battle-builds";
 import { prepareTeam, startPreparedSimulation, type BattleKit, type GearedBuild } from "./battle-engine";
-import type { EnemySetupState } from "./battle-engine-bridge";
+import { aboutMoves, type EnemySetupState } from "./battle-engine-bridge";
 import { gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
 import { leaveOn, untouched as unhurt } from "./chain-ends";
 import { allDown, healthAtEnd, startHealth } from "./enemy-health";
@@ -105,8 +105,8 @@ export function opener(kit: BattleKit, pool: ClearPool, player: ClearPlayer | nu
       const slot = await maxSlot(kit, id, labels[i]!, pool.access, level < 5 && own ? { ...own, moveLevel: 5 } : own);
       return level < 5 ? { ...slot, roster: atLevel(null, id, level) as ImportedPair } : slot;
     }));
-    const prepared = await prepareTeam(slots, undefined, kit), { breakOver, breakByHand, weatherOff } = recipe.enemySetup, { parameter } = pool.settings;
-    const setup: EnemySetupState = { ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}), ...(parameter ? { parameter } : {}) };
+    const prepared = await prepareTeam(slots, undefined, kit), { parameter } = pool.settings;
+    const setup: EnemySetupState = { ...aboutMoves(recipe.enemySetup), ...(parameter ? { parameter } : {}) };
     const { session } = startPreparedSimulation(prepared, { ...field, opponentCount: field.side ? 3 : 1, tickets, setup });
     // A team of three types without a saved type gets gear for the type the rotation attacks with.
     const typeOf = (id: string) => gearTypeId(pairs.get(id)?.type), slotsOf = { slots: pairIds.map((pairId) => ({ pairId })) }, own = team ?? slotsOf;

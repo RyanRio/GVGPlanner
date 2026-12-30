@@ -4,7 +4,7 @@
 import type { BattleSession } from "@battleplanner/engine";
 import type { ChainAttack } from "./attack-chain";
 import type { BattleKit } from "./battle-engine";
-import type { EnemySetupState } from "./battle-engine-bridge";
+import { aboutMoves, type EnemySetupState } from "./battle-engine-bridge";
 import { playAtMax, playFrom, savedRecipe, type MaxContext, type MaxRun } from "./max-rotation";
 import type { RotationRunSource } from "./rotation-list";
 import { rebuiltRecord, rotationRecord } from "./rotation-record";
@@ -48,7 +48,7 @@ export function planAfter(session: BattleSession, steps: readonly RotationStep[]
 }
 
 /** Without what an earlier run leaves on the enemies; a cheer and a chosen parameter stay. */
-export const withoutSetup = ({ cheer, parameter, breakOver, breakByHand, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) });
+export const withoutSetup = ({ cheer, parameter, ...moves }: EnemySetupState): EnemySetupState => ({ ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...aboutMoves(moves) });
 
 /** The attacks of a saved rotation at full investment. `runs` = one attack, or every attack of a chain. */
 export async function openAttacks(runs: readonly RotationRunSource[], context: MaxContext, loadedKit?: BattleKit): Promise<{ kit: BattleKit; attacks: ChainAttack[]; found: boolean }> {

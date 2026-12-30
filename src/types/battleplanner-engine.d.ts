@@ -95,8 +95,10 @@ declare module "@battleplanner/engine" {
     /** Physical/Special Break by enemy id, and after how many more moves of that enemy it ends. */
     opponentBreaks?: Record<string, Partial<Record<"physical" | "special", { multiplier: number; remainingMoves: number }>>>;
     /** Lets the enemies move, so that Breaks end: only in a battle started with `enemyPace`. */
-    enemyClock?: { pace: number; order: { enemyTurns: number } };
+    enemyClock?: { pace: number; order: { enemyTurns: number }; /** Right before an action, when the enemies had a turn there. */ since?: EnemySince };
   }
+  export interface EnemyMove { enemyId: string | null; trainer?: boolean }
+  export interface EnemySince { turn: number; /** Lost to a flinch by the rule. */ lost: boolean; calculated: readonly string[]; /** What a player saw instead. */ seen?: EnemyMove }
   export interface SessionEnemy {
     id: string; label: string; maxHp?: number; fainted?: boolean; conditions: string[];
     defense: number; specialDefense: number; defenseRank: number; specialDefenseRank: number; attackRank: number; specialAttackRank: number;
@@ -135,6 +137,8 @@ declare module "@battleplanner/engine" {
     enemyPace?: number;
     /** Enemies whose Move Breaks stay until endBreak. */
     breaksByHand?: readonly string[];
+    /** What the enemies really did, by the number of their turn (from 1). */
+    enemyMoves?: Readonly<Record<number, EnemyMove>>;
   }
   /** The pace a Gym Battle is calculated with. */
   export const ENEMY_PACE: number;
