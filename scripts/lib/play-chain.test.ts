@@ -97,7 +97,8 @@ test("a described Break counts, and a rotation whose Break has run out leaves no
   // This team puts a Physical Break on the enemies itself, so the described one is the other.
   const from = sources([HUGE]), plain = await run([attempt({ ends: {} }), attempt(ONE), attempt(ONE)], from), broken = await run([attempt({ ends: { breaks: ["special"] } }), attempt(ONE), attempt(ONE)], from);
   assert.ok(broken.steps[1]!.damage! > plain.steps[1]!.damage! && broken.steps[2]!.damage! > plain.steps[2]!.damage!);
-  const has = (r: typeof broken, i: number) => Boolean(r.attacks[i]!.session.initialBattle.opponentBreaks?.enemy?.special);
+  // The left side moves least, so its Break lasts longest.
+  const has = (r: typeof broken, i: number) => Boolean(r.attacks[i]!.session.initialBattle.opponentBreaks?.["enemy-2"]?.special);
   assert.deepEqual([has(broken, 0), has(broken, 1)], [true, true]);
   // Saved with the rotation, so it comes back from the database.
   const over = sources([HUGE], [saved("one", "2026-12-01", { enemySetup: { breakOver: true } })]);
@@ -105,7 +106,9 @@ test("a described Break counts, and a rotation whose Break has run out leaves no
   assert.deepEqual([has(gone, 0), has(gone, 1), has(ended, 1)], [true, false, true]);
   assert.equal(Math.round(gone.steps[1]!.damage!), Math.round(broken.steps[1]!.damage!));
   assert.ok(gone.steps[2]!.damage! < broken.steps[2]!.damage!);
-  assert.deepEqual([endsOf(broken.attacks[0]!.session)!.breaks, endsOf(gone.attacks[0]!.session)!.breaks], [["special", "physical"], undefined]);
+  // What an attack leaves is read on the center: its Break stays only where the player ends it by hand.
+  const stays = await run([attempt({ ends: { breaks: ["special"] } }), attempt(ONE)], sources([HUGE], [saved("one", "2026-12-01", { enemySetup: { breakByHand: [0] } })]));
+  assert.deepEqual([stays, broken, gone].map((r) => endsOf(r.attacks[0]!.session)!.breaks), [["special", "physical"], undefined, undefined]);
   assert.deepEqual(mergeEnds({ breaks: ["physical"] }, readEnds({ breaks: ["special", "other"] })!).breaks, ["special", "physical"]);
   assert.match(endsText({ breaks: ["special"] }, "Ground"), /Special Break/);
   // Prepared from the start is the same as described before it, also when a rotation of its own is saved for such enemies.

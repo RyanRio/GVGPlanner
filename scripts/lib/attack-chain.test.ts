@@ -79,10 +79,10 @@ test("a Move Break ends after two moves of its enemy, counted on into the next a
   }, s);
   const start = withBreaks(next(opening!, 1), { enemy: special(2), "enemy-2": special(2), "enemy-3": special(1) }), one = round(start), two = round(one), three = round(two), four = round(three);
   assert.equal(engine.ENEMY_PACE, 1);
-  assert.deepEqual([one, two, three, four].map(left), [[2, 2, 1], [1, 2, 1], [1, 1, 1], [1, 1, 0]]);
+  assert.deepEqual([one, two, three, four].map(left), [[2, 2, 1], [1, 2, 1], [1, 2, 0], [0, 2, 0]]);
   // Before the next attack nobody moves, and there the center is first again.
   const after = next(three, 1);
-  assert.deepEqual([left(after), left(round(after)), left(round(round(after)))], [[1, 1, 1], [1, 1, 1], [0, 1, 1]]);
+  assert.deepEqual([left(after), left(round(after)), left(round(round(after)))], [[1, 2, 0], [1, 2, 0], [0, 2, 0]]);
   // The site's own replay, with and without remembered steps, sees the same, and shows the Break the hit met.
   const plan = rotationSteps(four), slow = replayRotation(engine, rewindSession(four), plan).session, quickly = replayRotation(engine, rewindSession(four), plan, { replays: new Replays() }).session;
   assert.deepEqual([left(slow), left(quickly)], [left(four), left(four)]);
@@ -115,7 +115,7 @@ for (const kind of ["special", "physical"] as const) test(`one enemy's ${kind} B
 
 test("a Move Break stays for the next attack, unless the attack says that it has run out", { skip }, () => {
   const special = { special: { multiplier: 1.5, remainingMoves: 2 } }, physical = { physical: { multiplier: 1.5, remainingMoves: 1 } };
-  const broken = { ...opening!, battle: { ...opening!.battle, opponentBreaks: { enemy: { ...special, ...physical }, "enemy-2": physical } } };
+  const broken = { ...opening!, battle: { ...opening!.battle, opponentBreaks: { enemy: { ...special, ...physical }, "enemy-2": { ...special, ...physical } } } };
   const two = next(broken, 2), over = next({ ...broken, breakOver: true } as BattleSession, 2), steps = rotationSteps(opening!);
   assert.deepEqual([two.battle.opponentBreaks, two.initialBattle.opponentBreaks], [broken.battle.opponentBreaks, broken.battle.opponentBreaks]);
   assert.deepEqual(over.initialBattle, next({ ...opening!, battle: { ...opening!.battle, opponentBreaks: {} } }, 2).initialBattle);
@@ -130,7 +130,7 @@ test("a Move Break stays for the next attack, unless the attack says that it has
   };
   const [stays, ends] = [chain({}), chain({ breakOver: true })];
   assert.ok(ends[1]!.initialBattle.opponentBreaks?.enemy?.special && !Object.values(ends[2]!.initialBattle.opponentBreaks ?? {}).some((b) => b.special || b.physical));
-  assert.ok(stays[2]!.initialBattle.opponentBreaks?.enemy?.special);
+  assert.ok(stays[2]!.initialBattle.opponentBreaks?.["enemy-2"]?.special);
   assert.equal(damageOfAttack(ends[1]!), damageOfAttack(stays[1]!));
   assert.ok(damageOfAttack(ends[2]!) < damageOfAttack(stays[2]!));
 });
