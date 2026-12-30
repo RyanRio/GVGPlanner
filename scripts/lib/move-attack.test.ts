@@ -11,6 +11,8 @@ const planOf = (circuits: ReturnType<typeof attack>[][], attacksPerDay = 2): Bat
 const days = (plan: BattlePlan, fromDay = 1, reports: BattleReport[] = []) => { const s = planSchedule(plan, reports, { fromDay }).days; return Object.fromEntries(plan.cells.flatMap((c) => c.attempts.map((a) => [a.id, s.get(a.id)!.day]))); };
 const planIn = (move: AttackMove | null) => { assert.ok(move && "plan" in move, JSON.stringify(move)); return move.plan; };
 
+const byHand = (plan: BattlePlan, id: string) => plan.cells.flatMap((c) => c.attempts).find((a) => a.id === id)!.day;
+
 test("what doesn't fit is on the last day, and can go to an earlier one over the daily limit", () => {
   // Two a day over the last two days: two are too many.
   const plan = planOf([["a", "b", "c", "d", "e", "f"].map((id) => attack(id))]);
@@ -43,9 +45,9 @@ test("it can't go before the attacks it waits for, and says which", () => {
 test("later and back again is automatic again; what comes after it follows", () => {
   const plan = planOf([[attack("a")], [attack("b", "bob")]]), later = planIn(moveAttack(plan, [], "a", 1, { fromDay: 1 }));
   assert.deepEqual(days(later), { a: 2, b: 2 });
-  assert.equal(later.cells[0]!.attempts[0]!.day, 2);
+  assert.equal(byHand(later, "a"), 2);
   const back = planIn(moveAttack(later, [], "a", -1, { fromDay: 1 }));
-  assert.deepEqual([days(back), back.cells[0]!.attempts[0]!.day], [{ a: 1, b: 1 }, null]);
+  assert.deepEqual([days(back), byHand(back, "a")], [{ a: 1, b: 1 }, null]);
 });
 
 test("not before today, not after the event, and nothing without a day", () => {
