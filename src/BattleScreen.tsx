@@ -11,7 +11,7 @@ import { formatDamage } from "./lib/damage-log";
 import { effectIcons, TRACKER_ICONS } from "./lib/effect-icons";
 import { healthAtEnd, type EnemyHealth } from "./lib/enemy-health";
 import { rotationSteps, turnDamage } from "./lib/rotation-replay";
-import { effectText, enemyEffects, fieldEffects, pairEffects, timelineOf, usualRows, type Effect } from "./lib/rotation-rows";
+import { effectText, enemyEffects, fieldEffects, pairEffects, sameEffect, timelineOf, usualRows, type Effect } from "./lib/rotation-rows";
 import { battleRows } from "./RotationEditor";
 import { HealthFigure } from "./HealthList";
 import { PairPortrait } from "./TeamPreview";
@@ -44,13 +44,14 @@ function Fx({ effect, fresh }: { effect: Effect; fresh: boolean }) {
       {icons.map((src) => <img key={src} src={src} width="26" height="26" alt="" onError={() => setFailed(true)} />)}
       {!icons.length && <span aria-hidden="true">{effect.icon === "form" ? formName(effect.label) : effect.label}</span>}
       {effect.value !== null && <b aria-hidden="true">{Math.abs(effect.value)}</b>}
+      {effect.seconds && <b className="bs-seconds" aria-hidden="true">{effect.seconds}s</b>}
       {ex && icons.length > 0 && <i aria-hidden="true">EX</i>}
       <span className="visually-hidden">{effectText(effect, effect.full)}</span>
     </span>
   );
 }
 const FxRow = ({ effects, before }: { effects: readonly Effect[]; before: readonly Effect[] | null }) => (
-  <span className="bs-fx-row">{effects.map((e) => <Fx key={e.key} effect={e} fresh={before !== null && before.find((b) => b.key === e.key)?.value !== e.value} />)}</span>
+  <span className="bs-fx-row">{effects.map((e) => <Fx key={e.key} effect={e} fresh={before !== null && !sameEffect(before.find((b) => b.key === e.key), e)} />)}</span>
 );
 /** The same effects by name. */
 const FxNames = ({ effects, extra }: { effects: readonly Effect[]; extra?: (e: Effect) => ReactNode }) => (effects.length

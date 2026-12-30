@@ -164,6 +164,17 @@ test("rows set by hand are saved with the rotation", { skip }, async () => {
   assert.equal(read(), undefined);
 });
 
+test("weather, terrain and zone say how long they last in all, also when they are set again", () => {
+  const battle = (...fields: object[]) => ({ pairStates: {}, fields }) as never;
+  const zone = (totalDurationSeconds: number, variant = "normal") => ({ kind: "zone", id: "Rock Zone", side: "allies", variant, totalDurationSeconds, remainingDurationSeconds: 1 });
+  const change = (before: never, after: never) => turnChanges({ action: { kind: "sync", actorPairId: "a" }, before, after, enemiesBefore: [], enemiesAfter: [], perEnemy: [] } as never, []).flatMap((l) => l.effects.map((e) => `${effectText(e)}${e.ended ? " ended" : ""}`));
+  assert.deepEqual(change(battle(), battle(zone(80))), ["Rock Zone 80 s"]);
+  assert.deepEqual(change(battle(zone(50)), battle(zone(110))), ["Rock Zone 110 s"]);
+  assert.deepEqual(change(battle(zone(80)), battle(zone(80))), []);
+  assert.deepEqual(change(battle(zone(80)), battle(zone(50, "ex"))), ["EX Rock Zone 50 s", "Rock Zone ended"]);
+  assert.deepEqual(change(battle(), battle({ kind: "weather", id: "sun", side: "opponents" })), ["sun"]);
+});
+
 test("effects wear the game's icons where there are some", () => {
   const icon = (icon: Effect["icon"], label: string, value: number | null = null, typeId?: number, kinds?: string[]) => effectIcons({ key: "", full: "", signed: true, icon, label, value, ...(typeId ? { typeId } : {}), ...(kinds ? { kinds } : {}) }).map((src) => src.replace("https://pomasters.github.io/SyncPairsTracker/", "")).join(" ");
   const own = (...files: string[]) => { for (const f of files) assert.ok(existsSync(`public/effect-icons/${f}.png`), f); return files.map((f) => `/effect-icons/${f}.png`).join(" "); };

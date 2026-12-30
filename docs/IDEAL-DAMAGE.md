@@ -78,7 +78,7 @@ Break raises ordinary moves (×1.5), not syncs.
 ## Not confirmed in game
 
 - Several circles multiply each other (from PoMaTools).
-- What a sync sets up (Kieran's Paldea Circle, a Break, a field) comes after its own damage, so it only helps later hits. If Kieran's circle came first,
+- What a sync move's text sets up (Kieran's Paldea Circle, a Break, a field) comes after its own damage, so it only helps later hits. A Field EX's field is up before it. If Kieran's circle came first,
   the first sync would equal the later ones.
 - A Field EX sets the normal, not the EX, field; a Multi EX lowers its type's rebuff by one after its first sync.
 

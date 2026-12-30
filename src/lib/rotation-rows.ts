@@ -119,6 +119,8 @@ export interface Effect {
   signed: boolean;
   icon: EffectIcon;
   typeId?: number;
+  /** Of weather, terrain and zone: how long it lasts in all, with every time it was set again. None = no time limit. */
+  seconds?: number;
   /** Of a circle: which of Physical, Special and Defensive are up. */
   kinds?: string[];
 }
@@ -128,7 +130,7 @@ const rank = (key: string, label: string, full: string, value: number | undefine
 const flag = (key: string, label: string, full: string, on: unknown, icon: EffectIcon): Effect[] => (on ? [{ key, label, full, value: null, signed: false, icon }] : []);
 
 export const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-export const effectText = (e: Effect, name = e.label) => (e.value === null ? name : `${name} ${e.signed ? signed(e.value) : e.value}`);
+export const effectText = (e: Effect, name = e.label) => (e.value === null ? `${name}${e.seconds ? ` ${e.seconds} s` : ""}` : `${name} ${e.signed ? signed(e.value) : e.value}`);
 
 /** Of a pair, these rarely decide the damage: listed only where everything is. */
 export const isMinor = (side: string, e: Effect) => side === "pairs" && ["spe", "def", "spd"].includes(e.key.replace("ended:", ""));
@@ -173,7 +175,8 @@ export function fieldEffects(battle: SessionBattle): Effect[] {
     else if (["terrain", "weather", "zone"].includes(f.kind)) {
       const name = f.variant === "ex" ? `EX ${f.id}` : f.id;
       const off = f.kind === "weather" && battle.weatherWearsOff;
-      ground!.push(...flag(`${f.kind}:${name}`, off ? `${name} (wears off)` : name, off ? `${name}, has to wear off before the hits: no damage counts it` : name, true, "field"));
+      ground!.push(...flag(`${f.kind}:${name}`, off ? `${name} (wears off)` : name, off ? `${name}, has to wear off before the hits: no damage counts it` : name, true, "field")
+        .map((e) => ({ ...e, ...(f.totalDurationSeconds ? { seconds: f.totalDurationSeconds } : {}) })));
     } else other!.push(...flag(`${f.side}:${f.id}`, `${f.side === "allies" ? "" : "Enemy "}${f.id.replace("Damage Reduction", "DR")}`, `${f.id} for ${f.side === "allies" ? "the team" : "the enemies"}`, true, "reduction"));
   }
   return [...ground!, ...[...circles].flatMap(([name, kinds]) => {
@@ -192,14 +195,14 @@ export interface EffectLine {
 }
 interface Holder { side: Side; who: string; effects: Effect[] }
 
-const same = (a: Effect | undefined, b: Effect | undefined) => a?.value === b?.value && Boolean(a) === Boolean(b);
+export const sameEffect = (a: Effect | undefined, b: Effect | undefined) => a?.value === b?.value && a?.seconds === b?.seconds && Boolean(a) === Boolean(b);
 
 /** Enemies that share an effect are named once: all of them, else the two sides together, else each on its own. */
 function groupEnemies(enemies: readonly SessionEnemy[], of: (e: SessionEnemy) => Effect[]): Holder[] {
   const up = standing(enemies);
   const lists = up.map((e) => ({ id: e.id, effects: of(e) }));
   if (!lists.length) return [];
-  const shared = (group: typeof lists) => group[0]!.effects.filter((e) => group.every((l) => same(l.effects.find((x) => x.key === e.key), e)));
+  const shared = (group: typeof lists) => group[0]!.effects.filter((e) => group.every((l) => sameEffect(l.effects.find((x) => x.key === e.key), e)));
   const all = shared(lists);
   const center = enemies[0]?.id;
   const rest = lists.map((l) => ({ ...l, effects: l.effects.filter((e) => !all.some((a) => a.key === e.key)) }));
@@ -216,14 +219,14 @@ type Forms = Readonly<Record<string, string | undefined>>;
 
 /** The whole state, with what is new since `since`. */
 export function stateLines(now: Snapshot, since: Snapshot, pairIds: readonly string[], baseForms: Forms = {}, hidden: ReadonlySet<string> = new Set()): EffectLine[] {
-  const mark = (effects: Effect[], old: (key: string) => Effect | undefined) => effects.filter((e) => !hidden.has(e.key)).map((e) => ({ ...e, change: same(e, old(e.key)) ? "kept" as const : "new" as const }));
+  const mark = (effects: Effect[], old: (key: string) => Effect | undefined) => effects.filter((e) => !hidden.has(e.key)).map((e) => ({ ...e, change: sameEffect(e, old(e.key)) ? "kept" as const : "new" as const }));
   const oldEnemies = standing(now.enemies).map((e) => ({ id: e.id, effects: enemyEffects(since.battle, since.enemies.find((x) => x.id === e.id) ?? e) }));
   const members = (who: string) => oldEnemies.filter((e) => who === "all" || (who === "center" ? e.id === now.enemies[0]?.id : who === "sides" ? e.id !== now.enemies[0]?.id : e.id === who));
   const oldField = fieldEffects(since.battle);
   return [
     ...groupEnemies(now.enemies, (e) => enemyEffects(now.battle, e)).map((l) => ({ ...l, effects: mark(l.effects, (key) => {
       const old = members(l.who).map((e) => e.effects.find((x) => x.key === key));
-      return old.every((o) => same(o, old[0])) ? old[0] : undefined;
+      return old.every((o) => sameEffect(o, old[0])) ? old[0] : undefined;
     }) })),
     ...pairIds.map((id) => ({ side: "pairs" as const, who: id, effects: mark(pairEffects(now.battle.pairStates[id], baseForms[id]), (key) => pairEffects(since.battle.pairStates[id], baseForms[id]).find((e) => e.key === key)) })),
     { side: "field" as const, who: "field", effects: mark(fieldEffects(now.battle), (key) => oldField.find((e) => e.key === key)) },
@@ -249,15 +252,15 @@ export function turnChanges(turn: Pick<SessionTurn, "action" | "before" | "after
     const out: Effect[] = [];
     for (const e of after) {
       const old = used.has(e.key) ? undefined : before.find((b) => b.key === e.key);
-      if (e.value === null) { if (!old) out.push(e); } else if (e.value !== (old?.value ?? 0)) out.push({ ...e, value: e.value - (old?.value ?? 0), signed: true });
+      if (e.value === null) { if (!sameEffect(old, e)) out.push(e); } else if (e.value !== (old?.value ?? 0)) out.push({ ...e, value: e.value - (old?.value ?? 0), signed: true });
     }
-    for (const b of before) if (!used.has(b.key) && !b.key.startsWith("form:") && !after.some((a) => a.key === b.key)) out.push({ ...b, value: null, key: `ended:${b.key}` });
+    for (const b of before) if (!used.has(b.key) && !b.key.startsWith("form:") && !after.some((a) => a.key === b.key)) { const { seconds: _over, ...rest } = b; out.push({ ...rest, value: null, key: `ended:${b.key}` }); }
     return out;
   };
   const line = ({ side, who, effects }: Holder): ChangeLine => ({ side, who, effects: effects.map((e) => ({ ...e, ended: e.key.startsWith("ended:") })) });
   const pairs = pairIds.map((id) => ({ side: "pairs" as const, who: id,
     effects: diff(pairEffects(turn.before.pairStates[id], baseForms[id]), pairEffects(turn.after.pairStates[id], baseForms[id]), id === turn.action.actorPairId ? spent : undefined) }));
-  const team = pairs.length > 1 ? pairs[0]!.effects.filter((e) => pairs.every((p) => same(p.effects.find((x) => x.key === e.key), e))) : [];
+  const team = pairs.length > 1 ? pairs[0]!.effects.filter((e) => pairs.every((p) => sameEffect(p.effects.find((x) => x.key === e.key), e))) : [];
   const enemies = groupEnemies(turn.enemiesAfter, (e) => diff(enemyEffects(turn.before, turn.enemiesBefore.find((x) => x.id === e.id) ?? e), enemyEffects(turn.after, e)));
   return [
     { side: "pairs" as const, who: "all", effects: team }, ...pairs.map((p) => ({ ...p, effects: p.effects.filter((e) => !team.some((t) => t.key === e.key)) })),
