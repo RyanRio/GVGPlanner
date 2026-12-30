@@ -1875,7 +1875,7 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
 }
 
 /* ---------- Records: other gyms' clears ---------- */
-.record-challenge { max-width: 340px; margin-top: 12px; }
+.record-challenge { max-width: 340px; margin: 12px 0; }
 .record-table { min-width: 860px; }
 .record-table th small { display: block; font-weight: 400; font-size: 0.74rem; }
 .record-table :is(td, tbody th) { padding: 4px 6px; }

@@ -62,7 +62,7 @@ import { fetchEarlierDamage } from "./lib/damage-history-data";
 import { endsOf } from "./lib/chain-ends";
 import { readPlay } from "./lib/attempt-play";
 import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-reality";
-import { clearChecker, clearLabel } from "./lib/clear-check";
+import { clearChecker, clearLabel, type ClearCheck } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
 import { conflictKey, mergePlans, PARTS, samePlan, stillDiffers, takeTheirs, type PlanConflict } from "./lib/plan-merge";
@@ -545,6 +545,8 @@ export default function BattlePlanner({
     && !cellReports(reports, leaderSlot, c).some((r) => r.cleared && r.status === "completed")
     ? [{ key: `${leaderSlot}:${c}`, attempts, sources: sources.get(leaderSlot)!, slot: leaderSlot, circuit: c, players: true, brief: true, reality: realityOf(leaderSlot, c, attempts) }] : [])) : []), [sources, exported, plan.cells, reports, view, checker]);
   const { answers: boardChains } = useChainResults(boardJobs);
+  /** The clear check can't tell, but the planned rotations were played: their badge on the board answers it. */
+  const calculatedInstead = (check: ClearCheck) => check.status === "unknown" && chainOf(boardChains.get(`${check.leaderSlot}:${check.circuit}`)) !== null;
   const noLonger = boardJobs.filter((j) => chainOf(boardChains.get(j.key))?.since);
   const reality = useMemo(() => realityOf(slot, circuit, selected.attempts), [slot, circuit, plan.cells, reports, checker]);
   /** Without any, the clear check says it all. */
@@ -743,7 +745,7 @@ export default function BattlePlanner({
                   : "Unplanned"}
             {isAdmin && cell.overridden ? " · Override" : ""}
           </strong>
-          {check && !(check.status === "unknown" && chainOf(boardChains.get(`${l.slotNumber}:${c}`))) && <ClearBadge check={check} />}
+          {check && !calculatedInstead(check) && <ClearBadge check={check} />}
           <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
           {filtered.map((a) => {
             const done = activeReport(reports, a.id);
@@ -1469,7 +1471,7 @@ export default function BattlePlanner({
           </div>
           {clearChecks && (
             <ClearSummary
-              checks={[...clearChecks.values()]}
+              checks={[...clearChecks.values()].filter((c) => !calculatedInstead(c))}
               leaderName={(s) => challenge.leaders.find((l) => l.slotNumber === s)?.leaderName ?? `Leader ${s}`}
               onSelect={(s, c) => {
                 selectBattle(s, c);
