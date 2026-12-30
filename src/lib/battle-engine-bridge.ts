@@ -6,6 +6,7 @@
 // ids from SyncPairsTracker (`trackerPairId`); pairs it cannot map are `unmapped:<trainerId>` and are
 // never joined. Display names are never used to match.
 import { ruleWith } from "./battle-parameters.ts";
+import type { EnemyMoveNames } from "./enemy-moves.ts";
 import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 
 export interface EnginePairRef {
@@ -183,9 +184,16 @@ export interface EnemySetupState {
   breakOver?: true;
   /** Enemies (0 = center, then the sides) whose Move Breaks don't run out by the calculated enemy moves: a step says when they end. */
   breakByHand?: readonly number[];
+  /** What the enemies did in some of their turns, when it wasn't what is calculated (enemy-moves.ts). */
+  enemyMoves?: EnemyMoveNames;
   /** A pair's weather is only there to end the boss's endless one and wear off itself (Sunny Day over an endless sun), so no damage counts the weather. */
   weatherOff?: true;
 }
+
+/** What of a setup is about the attack's own moves. */
+export const aboutMoves = ({ breakOver, breakByHand, enemyMoves, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}),
+  ...(enemyMoves && Object.keys(enemyMoves).length ? { enemyMoves } : {}), ...(weatherOff ? { weatherOff } : {}) });
+export const notAboutMoves = ({ breakOver: _over, breakByHand: _hand, enemyMoves: _moves, weatherOff: _weather, ...rest }: EnemySetupState): EnemySetupState => rest;
 
 /** What an enemy can still have from an earlier run, as BattlePlanner names it. It keeps only one status condition at a time. */
 const STATUS_CONDITIONS = ["Poisoned", "Badly Poisoned", "Burned", "Paralyzed", "Asleep", "Frozen"];

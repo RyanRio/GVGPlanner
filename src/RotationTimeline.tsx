@@ -1,10 +1,13 @@
 // A rotation as a vertical timeline: a card per stretch between two enemy attacks (lib/rotation-rows.ts), with its actions side by
 // side, what each one changed and spent, and the state the card ends in. Where the enemies attack is a rule, so the breaks can be moved.
 import { useMemo, useState } from "react";
+import type { BattleSession } from "@battleplanner/engine";
+import { EnemyTurn } from "./EnemyTurn";
 import { HealthList } from "./HealthList";
 import { TeamPreview } from "./TeamPreview";
 import type { AttackView } from "./lib/rotation-work";
 import { formatDamage } from "./lib/damage-log";
+import { enemyTurnText } from "./lib/enemy-moves";
 import { effectIcons } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
 import { luckLine } from "./lib/enemy-health";
@@ -77,7 +80,7 @@ export function RotationTimeline({ run, catalog, developer, shown = null, onRows
       <ol className="tl-rows">
         {timeline.rows.map((row, r) => (
           <li key={r} data-row={r} className={drag?.place?.row === r && rowAt(drag.step) !== r ? "tl-drop" : ""}>
-            {r > 0 && <div className="tl-attack"><span>Enemies attack</span>
+            {r > 0 && <div className="tl-attack"><EnemyTurn session={run.session} step={run.steps[row.steps[0]!.index]?.turn ?? -1} onMove={null} />
               {editing && <button type="button" className="ghost-button" onClick={() => setRows(toggleRow(timeline.starts, row.steps[0]!.index))}>Join rows</button>}</div>}
             <article className="tl-row" aria-label={`Row ${r + 1}`}>
               <header>
@@ -86,7 +89,7 @@ export function RotationTimeline({ run, catalog, developer, shown = null, onRows
                 <span className="tl-buffs">Sync buffs {row.buffs[0] === row.buffs[1] ? row.buffs[1] : row.buffs.join(" → ")}</span>
                 <span className="tl-damage">{row.damage > 0 ? formatDamage(row.damage) : ""}</span>
               </header>
-              <div className="tl-main"><Tiles row={row} render={(step, k) => (
+              <div className="tl-main"><Tiles session={run.session} row={row} render={(step, k) => (
                 <Tile step={step} run={run} catalog={catalog} pairIds={pairs.map((p) => p.id)} baseForms={baseForms} nameOf={nameOf} best={best} open={open === step.index} editing={editing} dragged={drag?.step === step.index}
                   grip={editing && run.played.length > 1 ? { ...handle(step.index), onKeyDown: (e) => {
                     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -121,11 +124,12 @@ export function RotationTimeline({ run, catalog, developer, shown = null, onRows
   );
 }
 
-const Tiles = ({ row, render }: { row: TimelineRow; render: (step: TimelineStep, k: number) => React.ReactNode }) => (
+const since = (step: TimelineStep) => step.turn?.before.enemyClock?.since;
+const Tiles = ({ session, row, render }: { session: BattleSession; row: TimelineRow; render: (step: TimelineStep, k: number) => React.ReactNode }) => (
   <ol className="tl-tiles">
     {row.steps.map((step, k) => (
       <li key={step.index} className={step.lostBefore ? "after-lost" : ""}>
-        {step.lostBefore && <span className="tl-lost">Flinch: attack lost</span>}
+        {step.lostBefore && <span className="tl-lost">{since(step)?.seen ? `Flinch: attack lost. ${enemyTurnText(session, since(step)!)}` : "Flinch: attack lost"}</span>}
         {render(step, k)}
       </li>
     ))}

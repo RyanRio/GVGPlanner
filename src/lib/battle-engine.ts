@@ -16,7 +16,9 @@ import {
   breakName, buildPairCrosswalk, engineBuild, enemyFromUnit, readBreaks, startingSyncBuffs,
   type BattleContext, type BridgedBuild, type BridgedEnemy, type BridgedField, type EnemySetupState, type EngineGridCell, type MappedEffect, type PairCrosswalk,
   type ProtectionKey,
+  aboutMoves,
 } from "./battle-engine-bridge";
+import { engineEnemyMoves } from "./enemy-moves";
 
 type Engine = typeof import("@battleplanner/engine");
 
@@ -356,7 +358,7 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
 const ENEMY_IDS = ["enemy", "enemy-2", "enemy-3"];
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
-export const onlyLasting = ({ affected, cheer, parameter, breakOver, breakByHand, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) });
+export const onlyLasting = ({ affected, cheer, parameter, ...moves }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...aboutMoves(moves) });
 const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break ends after two moves of its enemy, counted on from the attack before. Flinching is over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({
@@ -414,7 +416,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const setup: SessionSetup = {
     builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
     enemyOverrides: [undefined, sideOverrides, sideOverrides].map((own, i) => (after?.enemies[i] ? { ...own, ...leftOn(after.enemies[i]) } : own)),
-    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6, enemyPace: kit.engine.ENEMY_PACE, breaksByHand: (enemySetup.breakByHand ?? []).map((i) => ENEMY_IDS[i]!),
+    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6, enemyPace: kit.engine.ENEMY_PACE, breaksByHand: (enemySetup.breakByHand ?? []).map((i) => ENEMY_IDS[i]!), enemyMoves: engineEnemyMoves(enemySetup.enemyMoves, ENEMY_IDS),
     initialFields: fields, ...(enemySetup.weatherOff ? { weatherWearsOff: true } : {}),
   };
   const fresh = startFrom(kit.engine, setup), breaks = readBreaks(enemySetup.breaks), broken = breaks.length ? addBreaks(fresh, freshBreaks(fresh.enemies.map((e) => e.id), breaks)) : fresh;

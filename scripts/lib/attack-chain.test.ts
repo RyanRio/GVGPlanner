@@ -8,8 +8,9 @@ import { withBuilds } from "../../src/lib/attack-builds";
 import { NO_DRAFT, type RotationDraft } from "../../src/lib/rotation-builds";
 import { gearTypeId, gymGearSet } from "../../shared/gear-sets.mjs";
 import { chainName, damageOfAttack, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
-import { damageDealt, prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
-import { breakName } from "../../src/lib/battle-engine-bridge";
+import { damageDealt, onlyLasting, prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
+import { breakName, notAboutMoves } from "../../src/lib/battle-engine-bridge";
+import { enemyTurnText, withEnemyMove } from "../../src/lib/enemy-moves";
 import { healthAtEnd, startHealth, type EnemyHealth } from "../../src/lib/enemy-health";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
@@ -111,6 +112,25 @@ for (const kind of ["special", "physical"] as const) test(`one enemy's ${kind} B
   assert.deepEqual(left(replayRotation(engine, rewindSession(ended), stored).session), left(ended));
   assert.match(replayRotation(engine, on(setup), [over, over]).steps[1]!.notes[0]!, /over already/);
   assert.deepEqual(readRotationStart({ gvgplanner: { enemySetup: { breakByHand: [2, 0, 7, "1"] } } })!.enemySetup.breakByHand, [0, 2]);
+});
+
+test("Breaks follow what the enemies really did, in a replay and once saved", { skip }, () => {
+  const { engine } = kit!, left = (s: BattleSession) => s.enemies.map((e) => s.battle.opponentBreaks?.[e.id]?.special?.remainingMoves ?? 0);
+  const before = { ...opening!, battle: { ...opening!.battle, opponentBreaks: Object.fromEntries(opening!.enemies.map((e) => [e.id, { special: { multiplier: 1.5, remainingMoves: 9 } }])) } } as BattleSession;
+  const steps = rotationSteps(opening!), play = (setup: object) => replayRotation(engine, startAfter(kit!, before.builds, IDS, BIG, { tickets: 2, setup }, before).session, steps).session;
+  const turns = (s: BattleSession) => s.history.flatMap((t) => t.before.enemyClock?.since ?? []), auto = play({});
+  assert.ok(turns(auto).length > 1 && turns(auto).every((t, i) => t.turn === i + 1 && !t.seen));
+  assert.equal(enemyTurnText(auto, turns(auto)[0]!), "Center attacks");
+  const told = play({ enemyMoves: { 1: "left-tm" } });
+  assert.equal(enemyTurnText(told, turns(told)[0]!), "Left side uses a trainer move");
+  const met = (s: BattleSession) => s.history.find((t) => t.before.enemyClock?.since)!.before.opponentBreaks!;
+  assert.deepEqual([met(auto), met(told)].map((b) => ["enemy", "enemy-2", "enemy-3"].map((id) => b[id]!.special!.remainingMoves)), [[8, 9, 9], [9, 8, 9]]);
+  assert.deepEqual(left(replayRotation(engine, rewindSession(told), rotationSteps(told)).session), left(told));
+  const raw = { 1: "left-tm", 2: "none", 0: "center", x: "left", 3: "up" }, { enemyMoves } = readRotationStart({ gvgplanner: { enemySetup: { enemyMoves: raw } } })!.enemySetup;
+  assert.deepEqual(enemyMoves, { 1: "left-tm", 2: "none" });
+  assert.deepEqual(withEnemyMove(withEnemyMove(enemyMoves, 1, null), 3, "right"), { 2: "none", 3: "right" });
+  // Kept in a chain's attack, but not for another team's moves.
+  assert.deepEqual([onlyLasting({ enemyMoves, cheer: true }), notAboutMoves({ enemyMoves, cheer: true })], [{ enemyMoves, cheer: true }, { cheer: true }]);
 });
 
 test("a Move Break stays for the next attack, unless the attack says that it has run out", { skip }, () => {

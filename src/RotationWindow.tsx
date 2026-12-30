@@ -7,7 +7,8 @@ import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { buildsRun, withBuilds, type AttackGearContext } from "./lib/attack-builds";
 import { chainName, damageOfAttack, fieldIn, leftText, luckNote, outcomeOf, outcomeText, relink, startAfter, type ChainAttack, type StageOutcome } from "./lib/attack-chain";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit } from "./lib/battle-engine";
-import { breakName, MOVE_BREAKS, type EnemySetupState } from "./lib/battle-engine-bridge";
+import { aboutMoves, breakName, MOVE_BREAKS, notAboutMoves, type EnemySetupState } from "./lib/battle-engine-bridge";
+import { withEnemyMove } from "./lib/enemy-moves";
 import { breaksOn } from "./lib/move-breaks";
 import { parameterChoices } from "./lib/battle-parameters";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
@@ -256,8 +257,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     put({ ...w, attacks: await replayAll(w, w.attacks.map(edit), w.circuit), name: name ?? w.name });
   });
   const withSetup = (patch: Partial<EnemySetupState>) => (a: ChainAttack): ChainAttack => {
-    const { cheer, parameter, breakOver, breakByHand, weatherOff, ...rest } = { ...a.enemySetup, ...patch } as EnemySetupState;
-    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) } };
+    const next: EnemySetupState = { ...a.enemySetup, ...patch }, { cheer, parameter, ...rest } = notAboutMoves(next);
+    return { ...a, enemySetup: { ...rest, ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...aboutMoves(next) } };
   };
 
   /* ---------- builds and gear ---------- */
@@ -347,7 +348,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   /** One more attack on what the last one left; `teamId` null = the same team with the same builds. */
   const addAttack = ({ teamId, tickets, cheer, builds }: NewAttack) => run(async () => {
     const w = now.current.work!, last = w.attacks.at(-1)!, on = fieldOn(w.circuit), { opponentCount } = last.session.context;
-    const { cheer: _, breakOver: _over, breakByHand: _hand, weatherOff: _weather, ...lasting } = onlyLasting(w.attacks[0]!.enemySetup ?? {}), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
+    const { cheer: _, ...lasting } = notAboutMoves(onlyLasting(w.attacks[0]!.enemySetup ?? {})), enemySetup = { ...lasting, ...(cheer ? { cheer } : {}) };
     const team = teamId ? templates.find((t) => t.id === teamId) : null;
     let started: Pick<ChainAttack, "session" | "details">;
     if (team) {
@@ -513,7 +514,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         {!repeated && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
           <select title="What the next attack starts with. A Break ends by itself after two moves of its enemy; choose this if they were all gone sooner" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays</option><option value="over">Has run out</option></select></label>}
         {!repeated && broken.map((i) => <label key={i} className="field"><span>Break on {session.enemies[i]!.label.toLowerCase()}</span>
-          <select title="It ends after two moves of this enemy. If the calculated order of the enemies is wrong here, keep it and end it yourself: the × on the enemy's Break" value={current.enemySetup?.breakByHand?.includes(i) ? "hand" : "auto"} disabled={busy || !playable} onChange={(e) => { const hand = e.target.value === "hand"; void change((a, n) => (n === at ? withSetup({ breakByHand: [0, 1, 2].filter((x) => (x === i ? hand : a.enemySetup?.breakByHand?.includes(x))) })(a) : a)); }}><option value="auto">Calculated</option><option value="hand">I end it</option></select></label>)}
+          <select title="It ends after two moves of this enemy. If it stayed longer in the battle, let it stay. The × on the enemy's Break ends it" value={current.enemySetup?.breakByHand?.includes(i) ? "hand" : "auto"} disabled={busy || !playable} onChange={(e) => { const hand = e.target.value === "hand"; void change((a, n) => (n === at ? withSetup({ breakByHand: [0, 1, 2].filter((x) => (x === i ? hand : a.enemySetup?.breakByHand?.includes(x))) })(a) : a)); }}><option value="auto">Ends after 2 moves</option><option value="hand">Stays until I end it</option></select></label>)}
         {!repeated && (ownWeather || current.enemySetup?.weatherOff) && <label className="field"><span>Weather</span>
           <select title="Weather that is only there to end the boss's own doesn't count for damage. The hits have to wait until it is gone" value={current.enemySetup?.weatherOff ? "off" : "counts"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ weatherOff: e.target.value === "off" || undefined })(a) : a))}><option value="counts">Counts</option><option value="off">Wears off</option></select></label>}
       </div>
@@ -570,6 +571,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
           update(result.session, { patch: { found: true } });
         })} onError={setError} />}
         <StepRows health={health} session={session} steps={steps} rows={current.rows} catalog={catalog} selected={selected} editable={editable} onSelect={setSelected} onMove={moveTo} onRows={setRows}
+          onEnemyMove={playable && !busy ? (turn, move) => void change((a, i) => (i === at ? withSetup({ enemyMoves: withEnemyMove(a.enemySetup?.enemyMoves, turn, move) })(a) : a)) : null}
           details={(i) => <StepDetails key={i} session={session} kit={kit} steps={steps} index={i} developer={developer} onEdit={edit} calls={i === steps.length - 1 && undecided.length ? [] : health[i]?.calls ?? []} onFaint={(id, down) => decide(i, id, down)} onShow={() => goTo("timeline", i)} />} />
         {leftOver.length > 0 && <p className="helper">Then, not needed on C{work.circuit} because every enemy is down: {leftOver.map((s) => s.label.replace(/ → .*$/, "")).join(", ")}. {leftOver.length === 1 ? "It stays" : "They stay"} in the rotation.{" "}
           <button type="button" className="link-button" onClick={() => update(session, { plan: steps, select: selected })}>Leave {leftOver.length === 1 ? "it" : "them"} out</button></p>}

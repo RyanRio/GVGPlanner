@@ -1474,6 +1474,12 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .tl-damage { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tl-attack { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 0; color: var(--danger); font-size: 0.82rem; }
 .tl-attack::before, .tl-attack::after { content: ""; flex: 1; border-top: 1px solid var(--line-strong); }
+/* What the enemies did (EnemyTurn.tsx): reads like the line it stands in, and opens the choices. */
+.enemy-turn { max-width: 100%; min-height: 28px; padding-block: 2px; border: 1px solid transparent; border-radius: var(--radius-sm); background-color: transparent; color: var(--danger); font-size: 0.82rem; cursor: pointer; }
+.enemy-turn.lost { color: var(--ok); }
+.enemy-turn.seen { border-color: var(--line-strong); font-weight: 600; }
+.enemy-turn:hover { border-color: var(--line-strong); }
+.enemy-turn :is(option, optgroup) { color: var(--ink); font-weight: 400; }
 .tl-tools { display: flex; align-items: center; gap: 6px; }
 .step-line { display: flex; align-items: stretch; }
 .step-line .rot-step { flex: 1; min-width: 0; }
@@ -1580,6 +1586,7 @@ button.tl-tile:hover, .tl-tile[aria-expanded="true"] { background: var(--surface
   .tl-row .hp-list .hp-track { grid-row: 2; }
   .tl-split, .tl-attack .ghost-button, .step-more > .button-row .ghost-button { min-height: 44px; }
   .step-handle { width: 44px; min-height: 44px; }
+  .enemy-turn { min-height: 44px; }
   .step-more { padding-left: 0; }
 }
 
