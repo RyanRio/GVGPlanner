@@ -52,6 +52,7 @@ import { eventAvailability, type GymAvailability } from "../shared/availability.
 import { BattleDiscussion } from "./BattleDiscussion";
 import { attackLimit, DEFAULT_ATTACKS_PER_DAY, describeRelease, MAX_ATTACKS_PER_DAY, ticketsReleased, type TicketRelease } from "../shared/ticket-rules.mjs";
 import { DayGates } from "./DayGates";
+import { canMove, moveAttack } from "./lib/move-attack";
 import { OpeningLineupEditor } from "./OpeningLineupEditor";
 import { DamageLog } from "./DamageLog";
 import { Outlook } from "./Outlook";
@@ -152,6 +153,15 @@ export default function BattlePlanner({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  /** Why the attack that was last asked to move stays. */
+  const [moveNote, setMoveNote] = useState<{ id: string; text: string } | null>(null);
+  const movedAttack = useRef<{ id: string; by: 1 | -1 } | null>(null);
+  // It is listed under another day now: the arrows stay under the keyboard.
+  useEffect(() => {
+    const moved = movedAttack.current;
+    movedAttack.current = null;
+    if (moved) [moved.by, -moved.by].some((by) => { const button = document.querySelector<HTMLButtonElement>(`[data-move="${moved.id}:${by}"]:not(:disabled)`); button?.focus(); return button; });
+  });
   const [error, setError] = useState("");
   const [history, setHistory] = useState<BattlePlan[]>([]);
   const [slot, setSlot] = useState(challenge.leaders[0]?.slotNumber ?? 1);
@@ -434,6 +444,7 @@ export default function BattlePlanner({
     }
     setHistory((old) => [...old.slice(-29), plan]);
     setPlan(next);
+    setMoveNote(null);
     setBulkPreview(null);
     setMessage("");
   }
@@ -512,10 +523,8 @@ export default function BattlePlanner({
     [availability, effectiveStart, currentDay],
   );
   // Days for attempts without one, from tickets, circuit order, availability and the daily limit (never before today).
-  const schedule = useMemo(
-    () => planSchedule(plan, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1, availableDays }),
-    [plan, reports, challenge.leaders, currentDay, availableDays],
-  );
+  const scheduling = useMemo(() => ({ leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay: currentDay && currentDay > 0 ? currentDay : 1, availableDays }), [challenge.leaders, currentDay, availableDays]);
+  const schedule = useMemo(() => planSchedule(plan, reports, scheduling), [plan, reports, scheduling]);
   // Is each planned rotation expected to clear its battle? Follows the draft as it is edited.
   const checker = useMemo(() => {
     if (!teamsReady) return null;
@@ -653,6 +662,14 @@ export default function BattlePlanner({
     { length: Math.min(shownCircuits, plan.circuitCount - rangeStart + 1) },
     (_, i) => rangeStart + i,
   );
+  /** Moves an open attempt a day, and says what has to be done first when it can't. */
+  const shiftAttack = (id: string, by: 1 | -1) => {
+    const moved = moveAttack(plan, reports, id, by, scheduling);
+    if (!moved) return;
+    movedAttack.current = { id, by };
+    if ("plan" in moved) change(moved.plan);
+    else setMoveNote({ id, text: moved.waitsFor ? `First: ${challenge.leaders.find((l) => l.slotNumber === moved.waitsFor!.cell.leaderSlot)?.leaderName} C${moved.waitsFor.cell.circuit}, ${memberName(moved.waitsFor.attempt.memberId)}` : "Not enough tickets on that day" });
+  };
   /** What stands in the way of an open attempt, beyond the day it is listed under. */
   const upcomingNote = (a: BattleAttempt) => {
     const label = dayLabel(a, schedule), plain = /^day \d+( \(auto\))?$/.test(label) ? "" : label;
@@ -1316,10 +1333,11 @@ export default function BattlePlanner({
           <DevNote>
             Attempts without a day count on the earliest day that fits circuit order and their
             player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day unless they have their own limit` : ""} ({describeRelease(rules.release)}).
+            What fits on no day is on the last one. The arrows set the day by hand, also over the daily limit; an attack can't go before those it waits for.
             Tickets below consider actual spending through the selected day.
           </DevNote>
           {(["goal", "tentative"] as const).map((scope) => {
-            const open = pendingBattleAttempts(plan, reports, scope).filter(({ attempt }) => !playerFilter || attempt.memberId === playerFilter);
+            const open = pendingBattleAttempts(plan, reports, scope).filter(({ attempt }) => !playerFilter || attempt.memberId === playerFilter).sort((a, b) => a.cell.circuit - b.cell.circuit || a.cell.leaderSlot - b.cell.leaderSlot);
             if (!open.length) return null;
             const days = [...new Set(open.map(({ attempt }) => attemptDay(attempt, schedule)))].sort((a, b) => (a ?? 99) - (b ?? 99));
             const list = days.map((d) => (
@@ -1327,16 +1345,21 @@ export default function BattlePlanner({
                 <h4>{d === null ? "No day" : `Day ${d}`}{d !== null && d === currentDay ? " · today" : ""}</h4>
                 <ul>
                   {open.filter(({ attempt }) => attemptDay(attempt, schedule) === d).map(({ cell, attempt: a }) => {
-                    const note = !a.memberId ? "Assign a player" : upcomingNote(a);
+                    const note = moveNote?.id === a.id ? moveNote.text : !a.memberId ? "Assign a player" : upcomingNote(a), battle = `${memberName(a.memberId)}, ${challenge.leaders.find((l) => l.slotNumber === cell.leaderSlot)?.leaderName} C${cell.circuit}`;
+                    const arrow = (by: 1 | -1) => isAdmin && d !== null && (
+                      <button className="ghost-button icon-button" type="button" data-move={`${a.id}:${by}`} disabled={busy || !canMove(d, by, scheduling.fromDay)} aria-label={`${battle}: a day ${by < 0 ? "earlier" : "later"}`} title={`A day ${by < 0 ? "earlier" : "later"}`} onClick={() => shiftAttack(a.id, by)}>{by < 0 ? "◀" : "▶"}</button>
+                    );
                     return (
                       <li key={a.id}>
+                        {arrow(-1)}
                         <button className="upcoming-row" type="button" onClick={() => selectBattle(cell.leaderSlot, cell.circuit)}>
                           <strong>{memberName(a.memberId)}</strong>
                           <span>
                             {challenge.leaders.find((l) => l.slotNumber === cell.leaderSlot)?.leaderName} C{cell.circuit} · {a.purpose} · {a.tickets} {a.tickets === 1 ? "ticket" : "tickets"}
                           </span>
-                          {note && <small className="upcoming-note">{note}</small>}
+                          {note && <small className="upcoming-note" role={moveNote?.id === a.id ? "status" : undefined}>{note}</small>}
                         </button>
+                        {arrow(1)}
                       </li>
                     );
                   })}

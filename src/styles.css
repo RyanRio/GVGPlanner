@@ -487,8 +487,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 }
 .upcoming-row:hover { background: var(--surface-2); }
 .upcoming-day h4 { margin: 14px 0 6px; font-size: 0.9rem; }
-.upcoming-day ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.upcoming-day ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
 .upcoming-day .upcoming-row { height: 100%; margin: 0; padding: 7px 12px; justify-content: flex-start; gap: 2px 10px; border-radius: var(--radius-sm); font-size: 0.9rem; }
+.upcoming-day li { display: flex; align-items: stretch; gap: 4px; }
+.upcoming-day li .upcoming-row { flex: 1 1 0; min-width: 0; }
+.upcoming-day li .icon-button { flex: none; min-width: 36px; }
 .upcoming-day .upcoming-row strong { min-width: 5.5em; }
 .upcoming-day .upcoming-note { flex-basis: 100%; margin: 0; color: var(--warn); }
 

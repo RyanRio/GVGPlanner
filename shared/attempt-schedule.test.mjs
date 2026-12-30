@@ -117,16 +117,17 @@ test("availability: with no data the schedule is exactly the ticket-only one", (
   assert.deepEqual(scheduleAttempts({ cells, reports: [], goalCircuit: 4, availableDays: new Map([["ann", [1, 2, 3, 4, 5, 6, 7]]]) }), plain);
 });
 
-test("availability: no suitable day is told apart from no tickets, and later attempts wait", () => {
+test("availability: no suitable day means the last day, no tickets means none", () => {
   const cells = [cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("bob", 3)]), cell(1, 3, [at("bob", 3)]), cell(2, 1, [at("cat", 31)])];
   const s = scheduleAttempts({ cells, reports: [], fromDay: 4, goalCircuit: 2, availableDays: new Map([["ann", [1, 2]], ["cat", [4]]]) });
   const [ann, bob, tentative, cat] = cells.map((c) => s.days.get(c.attempts[0].id));
-  assert.deepEqual(ann, { day: null, source: "auto", reason: "availability" });
+  assert.deepEqual(ann, { day: 7, source: "auto", away: true });
+  // Cat never has the tickets, so what comes after that circuit waits.
   assert.deepEqual(bob, { day: null, source: "auto", reason: "waiting" });
   assert.deepEqual(tentative, { day: null, source: "auto", reason: "waiting", tentative: true });
   assert.deepEqual(cat, { day: null, source: "auto" });
-  assert.equal(describeGate(s.timeline.at(-1).leaders[0].gate), "C1: ann isn't available on any day left");
-  assert.deepEqual([ann, bob, cat].map(describeUnfit), ["no day the player is available", "waits for an attempt with no available day", "doesn't fit in tickets"]);
+  assert.equal(describeGate(s.timeline.at(-2).leaders[0].gate), "C1: ann isn't available on any day left");
+  assert.deepEqual([bob, cat].map(describeUnfit), ["waits for an attempt that doesn't fit in tickets", "doesn't fit in tickets"]);
 });
 
 test("availability: a day set by hand is kept but flagged; once it slips, it needs an available day", () => {
@@ -164,13 +165,15 @@ test("daily limit: today's reported runs count, skipped ones don't; a day set by
   assert.deepEqual(s.days.get(open.id), { day: 3, source: "auto" });
 });
 
-test("daily limit: no day left is told apart from no available day", () => {
-  const cells = [cell(1, 1, [at("ann", 1), at("ann", 1), at("ann", 1)])];
+test("what fits on no day goes on the last one: within the limit first, then flagged", () => {
+  const cells = [cell(1, 1, [at("ann", 1), at("ann", 1), at("ann", 1)]), cell(1, 2, [at("bob", 1)])];
   const s = allAtOnce({ cells, availableDays: new Map([["ann", [6]]]) }, 1);
   assert.deepEqual(cells[0].attempts.map((a) => s.days.get(a.id)), [
-    { day: 6, source: "auto" }, { day: null, source: "auto", reason: "limit" }, { day: null, source: "auto", reason: "waiting" },
+    { day: 6, source: "auto" }, { day: 7, source: "auto", away: true }, { day: 7, source: "auto", away: true, overLimit: true },
   ]);
-  assert.equal(describeUnfit(s.days.get(cells[0].attempts[1].id)), "no day left within the daily attack limit");
+  assert.deepEqual(s.days.get(cells[1].attempts[0].id), { day: 7, source: "auto" }, "the next circuit still opens");
+  // On the last day of the event there is only that one.
+  assert.deepEqual(allAtOnce({ cells: [cells[0]], fromDay: 7 }, 1).days.get(cells[0].attempts[2].id), { day: 7, source: "auto", overLimit: true });
 });
 
 test("a circuit opens once every leader's earlier planned circuits are done", () => {
@@ -183,15 +186,15 @@ test("a circuit opens once every leader's earlier planned circuits are done", ()
   assert.equal(dayOf(scheduleAttempts(input), 1), 4, "the same under daily tickets");
   // Nothing planned for leader 2: its gap doesn't hold up leader 1.
   assert.equal(dayOf(allAtOnce({ cells: cells.slice(0, 2), leaderSlots: [1, 2] }), 1), 1);
-  // Bob never available: later circuits wait everywhere.
-  assert.equal(allAtOnce({ ...input, availableDays: new Map([["bob", []]]) }).days.get(cells[1].attempts[0].id).reason, "waiting");
+  // Bob never available: later circuits wait for the last day everywhere.
+  assert.equal(dayOf(allAtOnce({ ...input, availableDays: new Map([["bob", []]]) }), 1), 7);
 });
 
 test("tentative circuits start once every leader's goal work is done", () => {
   const cells = [cell(1, 1, [at("ann", 3)]), cell(1, 2, [at("ann", 3)]), cell(2, 1, [at("bob", 3)])];
   const run = (days) => allAtOnce({ cells, leaderSlots: [1, 2], circuitCount: 2, goalCircuit: 1, availableDays: new Map([["bob", days]]) }).days.get(cells[1].attempts[0].id);
   assert.deepEqual(run([3]), { day: 3, source: "auto", tentative: true });
-  assert.deepEqual(run([]), { day: null, source: "auto", reason: "waiting", tentative: true });
+  assert.deepEqual(run([]), { day: 7, source: "auto", tentative: true });
 });
 
 test("a player's own daily limit replaces the gym's", () => {
