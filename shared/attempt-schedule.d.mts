@@ -44,15 +44,14 @@ export interface ScheduledDay {
   source: "reported" | "planned" | "auto";
   /** Set by hand for an earlier day than tickets/circuit order allow. */
   late?: boolean;
-  /** Set by hand for a day the member isn't available. */
+  /** The member isn't available that day: set by hand, or it fitted on no earlier day. */
   away?: boolean;
-  /** Set by hand for a day the member already has their daily limit of attacks. */
+  /** The member already has their daily limit of attacks that day: set by hand, or it fitted on no earlier day. */
   overLimit?: boolean;
   /**
-   * Why day is null, when tickets aren't the cause: the member has no available day left, no day left
-   * within the daily limit, or an earlier attempt is stuck.
+   * Why day is null, when its own tickets aren't the cause: an earlier attempt is stuck, or an earlier circuit has nothing planned.
    */
-  reason?: "availability" | "limit" | "waiting" | "unplanned";
+  reason?: "waiting" | "unplanned";
   /** In a circuit after the goal. */
   tentative?: boolean;
 }

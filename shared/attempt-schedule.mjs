@@ -18,6 +18,8 @@
 //   that day included. A day set by hand is kept even then (flagged `overLimit`).
 // - With availableDays, an attempt only gets a day its member can play. A day set by hand is kept even
 //   then (flagged `away`). Members missing from the map can play any day.
+// - What fits on no day goes on the last one all the same, over the limit or with its member away (same flags), so that nothing is lost
+//   and an admin can move it to an earlier day (src/lib/move-attack.ts). Only tickets are never exceeded.
 import { attackLimit, dayAffording, EVENT_DAYS as MAX_DAY, EVENT_TICKETS, ticketsReleased } from "./ticket-rules.mjs";
 
 /**
@@ -118,6 +120,7 @@ export function scheduleAttempts(input) {
     /** @type {import('./attempt-schedule.d.mts').DayStatus[]} */
     const timeline = [];
     for (let day = fromDay; day <= MAX_DAY; day++) {
+      const last = day === MAX_DAY;
       let progressed = true;
       while (progressed) {
         progressed = false;
@@ -130,12 +133,8 @@ export function scheduleAttempts(input) {
           if (attempt.day && attempt.day > day) continue;
           if (attempt.memberId && used(attempt.memberId, day) + attempt.tickets > ticketsReleased(day, release)) continue;
           const away = !canPlay(attempt.memberId, day);
-          if (away && attempt.day !== day) continue;
           const overLimit = atLimit(attempt.memberId, day);
-          if (overLimit && attempt.day !== day) {
-            l.limited = attempt.id;
-            continue;
-          }
+          if ((away || overLimit) && attempt.day !== day && !last) continue;
           if (attempt.memberId) commit(attempt.memberId, day, attempt.tickets);
           days.set(attempt.id, {
             day,
@@ -163,14 +162,10 @@ export function scheduleAttempts(input) {
         }),
       });
     }
-    // Attempts that never fit in the event. If the tickets were there, another leader, the daily limit
-    // or availability stopped the first one.
+    // Attempts that never fit in the event: too few tickets, or waiting for one like that.
     for (const l of group) {
-      const next = l.queue[l.position]?.attempt;
-      const held = Boolean(next) && heldUp(group, l);
-      l.noDay = held || (Boolean(next?.memberId) && total(next.memberId) + next.tickets <= ticketsReleased(MAX_DAY, release));
-      const why = held ? "waiting" : next && l.limited === next.id ? "limit" : "availability";
-      for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, unfit(l.noDay && (q.attempt === next ? why : "waiting"), tentative));
+      l.noDay = Boolean(l.queue[l.position]?.attempt) && heldUp(group, l);
+      for (const q of l.queue.slice(l.position)) if (q.attempt) days.set(q.attempt.id, unfit(l.noDay && "waiting", tentative));
     }
     return timeline;
   }
@@ -229,10 +224,8 @@ export function describeGate(gate, memberLabel = (id) => id) {
 
 /** Why an attempt has no day, for UI, bot and CLI. */
 export function describeUnfit(scheduled) {
-  if (scheduled?.reason === "availability") return "no day the player is available";
-  if (scheduled?.reason === "limit") return "no day left within the daily attack limit";
   if (scheduled?.reason === "unplanned") return "an earlier circuit of this leader has nothing planned";
-  if (scheduled?.reason === "waiting") return "waits for an attempt with no available day";
+  if (scheduled?.reason === "waiting") return "waits for an attempt that doesn't fit in tickets";
   return "doesn't fit in tickets";
 }
 
