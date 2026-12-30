@@ -44,3 +44,20 @@ npm.cmd run rehearsal:plan -- --challenge <draft.json> --rotations <rows.json> -
 ```
 
 It prints the plan and what the time went on. After a change that should only make it faster, `--same-as` says whether every battle still has the same attacks, players and chance. Compare at least one plan in which the tickets run out, since that is where it starts over.
+
+### When the assumptions are wrong
+
+The same command plans the battle under other assumptions, to see how much depends on them:
+
+```powershell
+npm.cmd run rehearsal:plan -- --challenge <export.json> --rotations <rows.json> --what-if plain,hp --details exports/hp.json
+```
+
+`--what-if` takes any of these, with commas:
+
+- `hp`: No. 5's HP, 1.25 times as much from C7 on.
+- `bonus`: +50% for supereffective attacks from C7 on.
+- `special`: no physical damage in every Extra Battle.
+- `plain`: bosses without passives. A practice datamine has those of No. 5's leaders.
+
+`--cap 3:2` keeps everyone at 3/5 or less except for the first two players. `--give "084|0025|2:3"` gives everyone at least 3/5 of a pair, to see what it would help. `--ex` gives everybody EX and the EX role for all their pairs; without it 30% of the pairs have none. `--first` stops at the first plan instead of trying to get further, and `--cache <folder>` keeps what the engine worked out for the next run. `--details` writes the plan with pairs and levels.
