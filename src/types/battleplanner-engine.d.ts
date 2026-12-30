@@ -133,6 +133,8 @@ declare module "@battleplanner/engine" {
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[]; weatherWearsOff?: boolean;
     /** How many enemies move each time the enemies act, center first. Without it a Move Break never ends. */
     enemyPace?: number;
+    /** Enemies whose Move Breaks stay until endBreak. */
+    breaksByHand?: readonly string[];
   }
   /** The pace a Gym Battle is calculated with. */
   export const ENEMY_PACE: number;
@@ -169,6 +171,7 @@ declare module "@battleplanner/engine" {
   export function recordInterference(s: BattleSession, pairId: string, condition: "confused" | "trapped", event: "inflicted" | "end"): BattleSession;
   export function recordFlinch(s: BattleSession, pairId: string, event: "attempt" | "end"): BattleSession;
   export function recordStatus(s: BattleSession, pairId: string, condition: string): BattleSession;
+  export function endBreak(s: BattleSession, enemyId: string, category: "physical" | "special"): BattleSession;
   export function clearEnemyCondition(s: BattleSession, enemyId: string, condition: string): BattleSession;
   export function toggleFainted(s: BattleSession, enemyId: string): BattleSession;
   export function setTarget(s: BattleSession, enemyId: string): BattleSession;

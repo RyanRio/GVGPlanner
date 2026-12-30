@@ -9,6 +9,7 @@ import { NO_DRAFT, type RotationDraft } from "../../src/lib/rotation-builds";
 import { gearTypeId, gymGearSet } from "../../shared/gear-sets.mjs";
 import { chainName, damageOfAttack, luckNote, luckOfAttack, outcomeText, relink, stageOutcome, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
 import { damageDealt, prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
+import { breakName } from "../../src/lib/battle-engine-bridge";
 import { healthAtEnd, startHealth, type EnemyHealth } from "../../src/lib/enemy-health";
 import { atLevel } from "../../src/lib/rotation-compare";
 import { findSteps } from "../../src/lib/rotation-finder";
@@ -17,7 +18,7 @@ import { damageOf } from "../../src/lib/max-runs";
 import { isChain, rotationsForLeader } from "../../src/lib/rotation-list";
 import { rotationRecord } from "../../src/lib/rotation-record";
 import { NO_PARAMETER, parameterChoices, ruleWith } from "../../src/lib/battle-parameters";
-import { readRecipe, readRotationStart, Replays, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
+import { readRecipe, readRotationStart, Replays, replayRotation, rewindSession, rotationSteps, withGauge, type RotationStep } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { GymChallenge, ImportedPair, PairCatalog } from "../../src/types";
 import { skip, testKit } from "./engine-test-kit";
@@ -87,6 +88,29 @@ test("a Move Break ends after two moves of its enemy, counted on into the next a
   assert.deepEqual([left(slow), left(quickly)], [left(four), left(four)]);
   assert.deepEqual(quickly.history.map((t) => t.before.opponentBreaks), four.history.map((t) => t.before.opponentBreaks));
   assert.deepEqual(quickly.history.map((t) => t.range), four.history.map((t) => t.range));
+});
+
+for (const kind of ["special", "physical"] as const) test(`one enemy's ${kind} Break can stay until a step ends it, in a replay and once saved`, { skip }, () => {
+  const { engine } = kit!, name = breakName(kind), left = (s: BattleSession) => s.enemies.map((e) => s.battle.opponentBreaks?.[e.id]?.[kind]?.remainingMoves ?? 0);
+  const breaks = Object.fromEntries(opening!.enemies.map((e) => [e.id, { [kind]: { multiplier: 1.5, remainingMoves: 1 } }]));
+  const before = { ...opening!, battle: { ...opening!.battle, opponentBreaks: breaks } } as BattleSession;
+  // Without the moves that would set the Break again.
+  const again = new Set(opening!.history.filter((t) => Object.values(t.after.opponentBreaks ?? {}).some((b) => b[kind]?.remainingMoves === 2)).map((t) => t.action.id));
+  const steps = rotationSteps(opening!).filter((s) => s.kind !== "action" || !again.has(s.actionId));
+  const setup = { breakByHand: [0] }, on = (own: object) => startAfter(kit!, before.builds, IDS, BIG, { tickets: 2, setup: own }, before).session;
+  const auto = replayRotation(engine, on({}), steps).session, held = replayRotation(engine, on(setup), steps).session;
+  assert.deepEqual([left(auto)[0], left(held)[0]], [0, 1]);
+  assert.deepEqual(left(auto).slice(1), left(held).slice(1), "the sides go on as calculated");
+  // Ended in the middle: it does what the steps say, also once more from what is stored.
+  const over: RotationStep = { kind: "condition", enemyId: "enemy", condition: name, label: "", actorId: steps[0]!.actorId, note: "", durationSeconds: 0, observed: null };
+  const plan = [...steps.slice(0, 2), over, ...steps.slice(2)], { session: ended, steps: done } = replayRotation(engine, on(setup), plan);
+  assert.equal(done[2]!.status, "done");
+  assert.deepEqual([left(ended)[0], ended.history[done[2]!.turn!]!.before.opponentBreaks!.enemy![kind]?.remainingMoves], [0, 1]);
+  const stored = rotationSteps(ended);
+  assert.ok(stored.some((s) => s.kind === "condition" && s.condition === name));
+  assert.deepEqual(left(replayRotation(engine, rewindSession(ended), stored).session), left(ended));
+  assert.match(replayRotation(engine, on(setup), [over, over]).steps[1]!.notes[0]!, /over already/);
+  assert.deepEqual(readRotationStart({ gvgplanner: { enemySetup: { breakByHand: [2, 0, 7, "1"] } } })!.enemySetup.breakByHand, [0, 2]);
 });
 
 test("a Move Break stays for the next attack, unless the attack says that it has run out", { skip }, () => {

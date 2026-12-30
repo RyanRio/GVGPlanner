@@ -89,7 +89,7 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
     const before = readPlay(last!.play)?.ends || !hasMoves(last!) ? null : await attackOf(last!, sources!, { slot, circuit, players: false });
     const { rows: _, ...recipe } = before && typeof before !== "string" ? before.recipe : emptyAttack(last!.team, last!.tickets, null);
     // Whether a Break or the weather has run out is about the moves it doesn't have.
-    const { breakOver: _over, weatherOff: _weather, ...enemySetup } = recipe.enemySetup;
+    const { breakOver: _over, breakByHand: _hand, weatherOff: _weather, ...enemySetup } = recipe.enemySetup;
     add({ ...newAttempt(), memberId: last!.memberId, tickets: last!.tickets, team: [...last!.team], play: { own: { ...recipe, enemySetup, steps: [] } } }, true);
   });
   const run = async (what: () => Promise<void>) => { setBusy(true); setError(""); try { await what(); } catch (e) { setError(message(e)); } finally { setBusy(false); } };

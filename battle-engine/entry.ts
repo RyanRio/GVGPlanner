@@ -30,6 +30,6 @@ export {
 } from "@battleplanner-src/engine/gear.ts";
 export {
   startSession, previewAction, defaultSelection, commitAction, recordHp, recordForm, recordInterference, recordFlinch, recordStatus,
-  clearEnemyCondition, toggleFainted, setTarget, recordOpponentAction, undo, changeStartingSyncBuffs, toReference, fromReference,
+  clearEnemyCondition, endBreak, toggleFainted, setTarget, recordOpponentAction, undo, changeStartingSyncBuffs, toReference, fromReference,
   aliveEnemies, selectedEnemy,
 } from "@battleplanner-src/engine/battle-session.ts";

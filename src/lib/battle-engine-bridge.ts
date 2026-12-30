@@ -161,6 +161,9 @@ export const breakName = (b: MoveBreak) => (b === "special" ? "Special Break" : 
 /** The Move Breaks of a stored setup, once each. */
 export const readBreaks = (raw: unknown): MoveBreak[] => (Array.isArray(raw) ? MOVE_BREAKS.filter((b) => raw.includes(b)) : []);
 
+/** Places of enemies in a stored setup, once each, in order. */
+export const readEnemyPlaces = (raw: unknown): number[] => (Array.isArray(raw) ? [0, 1, 2].filter((i) => raw.includes(i)) : []);
+
 /** The post-setup state the user states for the enemy: ranks and rebuff are inputs, never inferred. */
 export interface EnemySetupState {
   defenseRank?: number; specialDefenseRank?: number; rebuffRanks?: number;
@@ -178,6 +181,8 @@ export interface EnemySetupState {
   parameter?: string;
   /** The Move Breaks this attack has on the enemies have run out when it ends, so the next one starts without them. */
   breakOver?: true;
+  /** Enemies (0 = center, then the sides) whose Move Breaks don't run out by the calculated enemy moves: a step says when they end. */
+  breakByHand?: readonly number[];
   /** A pair's weather is only there to end the boss's endless one and wear off itself (Sunny Day over an endless sun), so no damage counts the weather. */
   weatherOff?: true;
 }

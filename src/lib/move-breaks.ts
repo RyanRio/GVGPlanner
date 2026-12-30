@@ -1,5 +1,5 @@
 // The Move Breaks (Special Break, Physical Break) on the enemies, which stay for the next attack of a chain. The engine ends one
-// after two moves of its enemy (ENEMY_PACE); whoever plays the attack can also say that it ran out (EnemySetupState.breakOver). Pure.
+// after two moves of its enemy (ENEMY_PACE); whoever plays the attack can also say when each enemy's ended (breakByHand and a step), or that all ran out (breakOver). Pure.
 import type { BattleSession } from "@battleplanner/engine";
 import { MOVE_BREAKS, type MoveBreak } from "./battle-engine-bridge";
 

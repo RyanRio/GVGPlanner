@@ -12,11 +12,11 @@ import { readParameter } from "./battle-parameters";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
 import { allDown, faintEnemies, faintLuck, isFaintPick, healthAtEnd, isGamble, keepHealth, luckLine, readTurn, settleTurn, type Carried, type EnemyHealth, type FaintCall, type TurnHealth } from "./enemy-health";
-import { readBreaks, readConditions, type EnemySetupState } from "./battle-engine-bridge";
+import { breakName, MOVE_BREAKS, readBreaks, readConditions, readEnemyPlaces, type EnemySetupState } from "./battle-engine-bridge";
 import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
 type Engine = Pick<typeof import("@battleplanner/engine"),
-  "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "toggleFainted" | "setTarget" | "enemiesActBefore">;
+  "previewAction" | "resolveVariableGaugeAction" | "defaultSelection" | "commitAction" | "recordHp" | "recordForm" | "clearEnemyCondition" | "endBreak" | "toggleFainted" | "setTarget" | "enemiesActBefore">;
 
 interface StepBase { label: string; actorId: string; note: string; durationSeconds: number; observed: number | null }
 export type RotationStep = StepBase & (
@@ -203,7 +203,11 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
       } else if (step.kind === "hp") session = engine.recordHp(session, step.actorId, step.percent);
       else if (step.kind === "form") session = engine.recordForm(session, step.actorId, step.form);
       else if (step.kind === "condition") {
-        if (session.enemies.find((e) => e.id === step.enemyId)?.conditions.includes(step.condition)) session = engine.clearEnemyCondition(session, step.enemyId, step.condition);
+        const over = MOVE_BREAKS.find((b) => breakName(b) === step.condition);
+        if (over) {
+          if (!session.battle.opponentBreaks?.[step.enemyId]?.[over]) return { status: "skipped", notes: [`${step.condition} is over already.`], waited: 0, turn: null, chance, luck, calls, over: false };
+          session = engine.endBreak(session, step.enemyId, over);
+        } else if (session.enemies.find((e) => e.id === step.enemyId)?.conditions.includes(step.condition)) session = engine.clearEnemyCondition(session, step.enemyId, step.condition);
         else return { status: "skipped", notes: [`The enemy isn't ${step.condition.toLowerCase()} here.`], waited: 0, turn: null, chance, luck, calls, over: false };
       } else if (step.kind === "fainted") {
         // Only an enemy without a known HP comes back: the others went down by the damage.
@@ -376,9 +380,9 @@ export function readRotationStart(reference: unknown): RotationStart | null {
   const e = raw as Record<string, unknown>;
   const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
   const other = Object.entries((e.otherRebuffs ?? {}) as Record<string, unknown>).filter(([type, r]) => /^\d+$/.test(type) && [1, 2, 3].includes(r as number)) as [string, number][];
-  const conditions = readConditions(e.conditions), breaks = readBreaks(e.breaks), parameter = readParameter(e.parameter);
+  const conditions = readConditions(e.conditions), breaks = readBreaks(e.breaks), byHand = readEnemyPlaces(e.breakByHand), parameter = readParameter(e.parameter);
   return { enemySetup: { defenseRank: n(e.defenseRank), specialDefenseRank: n(e.specialDefenseRank), rebuffRanks: n(e.rebuffRanks), affected: e.affected === true, ...(e.cheer === true ? { cheer: true } : {}),
-    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(parameter ? { parameter } : {}), ...(e.breakOver === true ? { breakOver: true as const } : {}), ...(e.weatherOff === true ? { weatherOff: true as const } : {}) } };
+    ...(other.length ? { otherRebuffs: Object.fromEntries(other) } : {}), ...(conditions.length ? { conditions } : {}), ...(breaks.length ? { breaks } : {}), ...(parameter ? { parameter } : {}), ...(e.breakOver === true ? { breakOver: true as const } : {}), ...(byHand.length ? { breakByHand: byHand } : {}), ...(e.weatherOff === true ? { weatherOff: true as const } : {}) } };
 }
 
 /**

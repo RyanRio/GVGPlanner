@@ -147,7 +147,11 @@ test("an order for more tickets keeps its MP refreshes and field times when it i
   const found = findWithGrids(kit!, setup, 20, 4, { beamWidth: 3, tries: 150, rounds: 0, gridTries: 20 });
   assert.ok(found.steps.some((s) => s.kind === "action" && s.selected.length), "counts on a refresh");
   const builds = setup.builds.map((b, i) => ({ ...(b as object), selectedGridCellIds: found.grids![i]!, luckySkillId: found.luckySkills![i]! })) as unknown as typeof setup.builds;
-  const played = replayRotation(kit!.engine, startFrom(kit!.engine, { ...setup, builds }), found.steps);
+  // The finder counts on Breaks that stay up; in the window the enemies end them, which only takes damage away.
+  const { enemyPace, ...stays } = setup;
+  assert.equal(enemyPace, kit!.engine.ENEMY_PACE);
+  const played = replayRotation(kit!.engine, startFrom(kit!.engine, { ...stays, builds }), found.steps), ends = replayRotation(kit!.engine, startFrom(kit!.engine, { ...setup, builds }), found.steps);
+  assert.ok(damageDealt(ends.session).total.mean < damageDealt(played.session).total.mean);
   assert.deepEqual(played.steps.filter((s) => s.status === "skipped"), []);
   assert.ok(Math.abs(damageDealt(played.session).total.mean / found.total - 1) < 0.001, `${damageDealt(played.session).total.mean} ${found.total}`);
 });

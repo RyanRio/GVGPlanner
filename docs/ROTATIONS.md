@@ -40,7 +40,7 @@ A 1-2 (one ticket, then two) is one entry of the list and opens in the same wind
 
 - Each attack is a saved rotation and can be used elsewhere. One made inside such a rotation is only a part of it until *Also listed on its own* is on. Changing an attack that is used elsewhere asks whether the change counts everywhere.
 - In the battle plan the same calculation runs over a battle's attempts, with the chosen players' own levels and gear. Reports replace what was planned (`src/lib/chain-reality.ts`).
-- A Move Break ends after two moves of its enemy, also when the second one comes in the next attack. The enemies move one at a time, center first, each time every pair has had a move (`ENEMY_PACE` in BattlePlanner; rows placed by hand don't change it). An attack can also say that its Break ran out.
+- A Move Break ends after two moves of its enemy, also when the second one comes in the next attack. The enemies move one at a time, center first, each time every pair has had a move (`ENEMY_PACE` in BattlePlanner; rows placed by hand don't change it). For each enemy that has a Break, *Break on center* (or a side) can say that it stays until someone ends it: then the × on the enemy's Break puts its end after the last step, and the step can be moved. An attack can also say that all its Breaks ran out. The rotation finder assumes that Breaks stay up, so what it found can do less in the window.
 - *Gear needed* works out how much gear the attacks need before the stage falls (`src/lib/chain-gear.ts`).
 
 ## Clear table

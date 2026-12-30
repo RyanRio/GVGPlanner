@@ -258,7 +258,7 @@ export function BattleScreen(props: BattleScreenProps) {
               return (
                 <>
                   <p><HealthFigure enemy={own} />{own.maxHp ? <small> of {formatDamage(own.maxHp)}</small> : null}</p>
-                  <FxNames effects={ofEnemy(battle, e, at)} extra={(x) => last && !fixed && x.key.startsWith("status:") && <button type="button" className="ghost-button" onClick={() => props.onEvent((s) => engine.clearEnemyCondition(s, e.id, x.key.slice(7)))}>Clear</button>} />
+                  <FxNames effects={ofEnemy(battle, e, at)} extra={(x) => last && !fixed && (x.key === "break-special" || x.key === "break-physical") ? <button type="button" className="ghost-button" onClick={() => props.onEvent((s) => engine.endBreak(s, e.id, x.key === "break-special" ? "special" : "physical"))}>Worn off</button> : last && !fixed && x.key.startsWith("status:") && <button type="button" className="ghost-button" onClick={() => props.onEvent((s) => engine.clearEnemyCondition(s, e.id, x.key.slice(7)))}>Clear</button>} />
                   {last && !fixed && !e.maxHp && (enemies.length > 1 || e.fainted) && <button type="button" className="ghost-button" onClick={() => props.onEvent((s) => engine.toggleFainted(s, e.id))}>{e.fainted ? "Back on field" : "Mark fainted"}</button>}
                 </>
               );

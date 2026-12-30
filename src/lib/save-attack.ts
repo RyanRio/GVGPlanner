@@ -25,9 +25,9 @@ export async function saveAttack(attack: NextAttack, { name, challengeId, contex
   /** The enemies as it meets them; for a new rotation. */ before: BattleSession | null;
   /** The rotation to change. What it needs beforehand stays. */ into: RotationRunSource | null;
 }): Promise<string> {
-  const { cheer, parameter, breakOver, weatherOff } = attack.enemySetup, had = into?.saved.recipe?.enemySetup;
-  const { parameter: _, breakOver: _over, weatherOff: _weather, ...kept } = had ?? { ...setupBefore(before), ...(cheer ? { cheer } : {}) };
-  const enemySetup: EnemySetupState = { ...kept, ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) }, shared = into?.shared ?? null;
+  const { cheer, parameter, breakOver, breakByHand, weatherOff } = attack.enemySetup, had = into?.saved.recipe?.enemySetup;
+  const { parameter: _, breakOver: _over, breakByHand: _hand, weatherOff: _weather, ...kept } = had ?? { ...setupBefore(before), ...(cheer ? { cheer } : {}) };
+  const enemySetup: EnemySetupState = { ...kept, ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) }, shared = into?.shared ?? null;
   const { kit, attacks } = await openAttacks([attackRun({ recipe: { ...attack, enemySetup }, shared, team }, context.circuit)], context);
   return saveSimulation(recordOfAttacks(kit, attacks, { challengeId, slot: context.slot, circuit: context.circuit, name, found: into?.saved.recipe?.found ?? false, line: into?.key ?? null, shared }));
 }

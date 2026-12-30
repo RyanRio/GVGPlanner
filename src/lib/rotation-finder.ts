@@ -40,17 +40,19 @@ const limitsOf = ({ engine, gaugeGain }: Search, maxActions: number) => ({ maxAc
 const stepsOf = (engine: Engine, found: RotationResult): RotationStep[] => found.steps.map(({ action, lucky, fieldSeconds }) => ({ kind: "action", label: action.label, actorId: action.actorPairId, actionId: action.id,
   targetId: found.session.initialEnemies[0]!.id, selected: lucky ? [lucky.id] : [], note: "", durationSeconds: fieldSeconds ?? engine.FIELD_SECONDS_PER_ACTION, observed: null }));
 
-/** The search for an order. The gauge is limited over the whole attack, not per move, as a player waits for it; damage past an enemy's HP doesn't count, and
+/** The search for an order. Move Breaks stay up in it (Ryan, 2026-12-30): the enemies' order isn't known well enough to drop an order for it. The gauge is limited over the whole attack, not per move, as a player waits for it; damage past an enemy's HP doesn't count, and
  *  an enemy leaves the field once average damage brings it down, so the order moves on to the others. */
 export function findSteps(kit: Search, { session, maxActions }: { session: BattleSession; maxActions: number }, effort: Effort = {}): RotationStep[] {
-  const found = kit.engine.searchRotation({ ...session, battle: { ...session.battle, enforceGauge: false } },
+  const { enemyClock: _, ...battle } = session.battle;
+  const found = kit.engine.searchRotation({ ...session, battle: { ...battle, enforceGauge: false } },
     { ...limitsOf(kit, maxActions), beamWidth: effort.beamWidth ?? 30, tries: effort.tries ?? 2500, enemyHp: startHp(session).map((hp) => hp ?? 0), settle: settleByAverage });
   return stepsOf(kit.engine, found).map((step) => ({ ...step, targetId: session.target }));
 }
 
 /** The search for an order, with the grids and lucky skills for it, on the same terms. */
 export function findWithGrids(kit: Search, setup: SessionSetup, maxActions: number, seed: number, effort: Effort = {}): FoundRotation {
-  const found = kit.engine.searchRotationAndGrids({ ...setup, enforceGauge: false },
+  const { enemyPace: _, ...stays } = setup;
+  const found = kit.engine.searchRotationAndGrids({ ...stays, enforceGauge: false },
     { ...limitsOf(kit, maxActions), seed, beamWidth: effort.beamWidth ?? 14, tries: effort.tries ?? 1200, rounds: effort.rounds ?? 4, gridTries: effort.gridTries ?? 200, luckySkills: (pair) => kit.engine.luckySkillsFor(pair).map((s) => s.id), enemyHp: setup.enemyHp ?? [], settle: settleByAverage });
   return { steps: stepsOf(kit.engine, found), grids: found.builds.map((b) => b.selectedGridCellIds), luckySkills: found.builds.map((b) => b.luckySkillId ?? null), total: found.total };
 }

@@ -352,9 +352,11 @@ export function startFrom(engine: Pick<BattleKit["engine"], "startSession">, set
   return { ...session, enemies: relabel(session.enemies), initialEnemies: relabel(session.initialEnemies) };
 }
 
+/** The engine's ids of the enemies: center, left, right. */
+const ENEMY_IDS = ["enemy", "enemy-2", "enemy-3"];
 /** The battle a simulation runs in, apart from the team. */
 /** What of a setup counts for every attack of a chain; the rest is what an earlier attack left. */
-export const onlyLasting = ({ affected, cheer, parameter, breakOver, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) });
+export const onlyLasting = ({ affected, cheer, parameter, breakOver, breakByHand, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(affected ? { affected } : {}), ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) });
 const LEFT_ASSUMPTION = "The enemies start with the HP, stat changes, rebuffs, conditions and Move Breaks the attack before left. A Move Break ends after two moves of its enemy, counted on from the attack before. Flinching is over, and fields and the team's own boosts are gone.";
 /** What stays on an enemy when the attack ends. */
 const leftOn = (e: SessionEnemy) => ({
@@ -389,7 +391,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const assumptions = [...team.assumptions, ...enemyAssumptions, ...(after ? [LEFT_ASSUMPTION] : []),
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
     DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP.",
-    `The enemies move ${kit.engine.ENEMY_PACE === 1 ? "one after the other, center first" : `${kit.engine.ENEMY_PACE} at a time`}, each time every pair has had a move. A Move Break ends after two moves of its enemy.`];
+    `The enemies move ${kit.engine.ENEMY_PACE === 1 ? "one after the other, center first" : `${kit.engine.ENEMY_PACE} at a time`}, each time every pair has had a move. A Move Break ends after two moves of its enemy${enemySetup.breakByHand?.length ? ", or by hand where the rotation says so" : ""}. A single enemy's flinch doesn't change that order here.`];
   const side = input.side;
   let sideEnemy: BridgedEnemy | null = null;
   if (input.opponentCount > 1 && side) {
@@ -412,7 +414,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const setup: SessionSetup = {
     builds: builds as [unknown, unknown, unknown], lookup: kit.mechanics, enemy: enemy as BridgedEnemy, enemyHp: hp,
     enemyOverrides: [undefined, sideOverrides, sideOverrides].map((own, i) => (after?.enemies[i] ? { ...own, ...leftOn(after.enemies[i]) } : own)),
-    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6, enemyPace: kit.engine.ENEMY_PACE,
+    opponentCount: input.opponentCount, weaknessTypeId, syncCountdown: 9, syncBuffRanks, enforceGauge: true, moveGauge: 6, enemyPace: kit.engine.ENEMY_PACE, breaksByHand: (enemySetup.breakByHand ?? []).map((i) => ENEMY_IDS[i]!),
     initialFields: fields, ...(enemySetup.weatherOff ? { weatherWearsOff: true } : {}),
   };
   const fresh = startFrom(kit.engine, setup), breaks = readBreaks(enemySetup.breaks), broken = breaks.length ? addBreaks(fresh, freshBreaks(fresh.enemies.map((e) => e.id), breaks)) : fresh;
