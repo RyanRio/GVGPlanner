@@ -130,7 +130,9 @@ const rank = (key: string, label: string, full: string, value: number | undefine
 const flag = (key: string, label: string, full: string, on: unknown, icon: EffectIcon): Effect[] => (on ? [{ key, label, full, value: null, signed: false, icon }] : []);
 
 export const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-export const effectText = (e: Effect, name = e.label) => (e.value === null ? `${name}${e.seconds ? ` ${e.seconds} s` : ""}` : `${name} ${e.signed ? signed(e.value) : e.value}`);
+/** "50s", "2m", "2m 30s". */
+export const minutes = (seconds: number) => [seconds >= 60 ? `${Math.floor(seconds / 60)}m` : "", seconds % 60 ? `${seconds % 60}s` : ""].filter(Boolean).join(" ");
+export const effectText = (e: Effect, name = e.label) => (e.value === null ? `${name}${e.seconds ? ` ${minutes(e.seconds)}` : ""}` : `${name} ${e.signed ? signed(e.value) : e.value}`);
 
 /** Of a pair, these rarely decide the damage: listed only where everything is. */
 export const isMinor = (side: string, e: Effect) => side === "pairs" && ["spe", "def", "spd"].includes(e.key.replace("ended:", ""));
