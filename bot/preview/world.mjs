@@ -6,7 +6,7 @@ import { createBattleData } from "../src/battle-data.mjs";
 import { withoutForm } from "../src/pairs.mjs";
 import { createHandler } from "../src/handler.mjs";
 
-const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const DAY = 86_400_000;
 export const GUILD = "100000000000000001", CHANNEL = "200000000000000001";
 /** Who can be played as; `stranger` isn't linked and `guest` isn't in the gym. */
