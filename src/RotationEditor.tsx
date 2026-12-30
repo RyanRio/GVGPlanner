@@ -84,7 +84,7 @@ export function EnemyBars({ health, session, kit, dealt, developer, onTarget, on
         const d = dealt?.perEnemy[e.id];
         const own = health.find((h) => h.id === e.id)!;
         const marks = [e.defenseRank && `Def ${rank(e.defenseRank)}`, e.specialDefenseRank && `Sp. Def ${rank(e.specialDefenseRank)}`,
-          ...Object.values(e.typeRebuffRanks).filter(Boolean).map((v) => `Rebuff ${rank(v!)}`), ...breaksOn(session, e.id).map(breakName)].filter(Boolean);
+          ...Object.values(e.typeRebuffRanks).filter(Boolean).map((v) => `Rebuff ${rank(v!)}`)].filter(Boolean);
         return (
           <article key={e.id} className={`rot-enemy ${e.fainted ? "fainted" : ""} ${targetId === e.id && !e.fainted ? "targeted" : ""}`}>
             <button type="button" className="rot-target" aria-pressed={targetId === e.id} disabled={e.fainted} title="Aim the next moves at this enemy" onClick={() => onTarget(e.id)}>
@@ -95,6 +95,7 @@ export function EnemyBars({ health, session, kit, dealt, developer, onTarget, on
             </button>
             <div className="rot-marks">
               {marks.map((m, i) => <small key={i}>{m}</small>)}
+              {breaksOn(session, e.id).map((b) => <span key={b} className="badge">{breakName(b)}<button className="chip-x" type="button" aria-label={`${breakName(b)} on ${e.label} has worn off`} title="It has worn off" onClick={() => onEvent((s) => kit.engine.endBreak(s, e.id, b))}>×</button></span>)}
               {e.conditions.map((c) => <span key={c} className="badge">{c}<button className="chip-x" type="button" aria-label={`Clear ${c}`} onClick={() => onEvent((s) => kit.engine.clearEnemyCondition(s, e.id, c))}>×</button></span>)}
               {!e.maxHp && (enemies.length > 1 || e.fainted) && <button className="link-button" type="button" onClick={() => onEvent((s) => kit.engine.toggleFainted(s, e.id))}>{e.fainted ? "Back on field" : "Mark fainted"}</button>}
             </div>

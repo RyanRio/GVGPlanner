@@ -48,7 +48,7 @@ export function planAfter(session: BattleSession, steps: readonly RotationStep[]
 }
 
 /** Without what an earlier run leaves on the enemies; a cheer and a chosen parameter stay. */
-export const withoutSetup = ({ cheer, parameter, breakOver, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(weatherOff ? { weatherOff } : {}) });
+export const withoutSetup = ({ cheer, parameter, breakOver, breakByHand, weatherOff }: EnemySetupState): EnemySetupState => ({ ...(cheer ? { cheer } : {}), ...(parameter ? { parameter } : {}), ...(breakOver ? { breakOver } : {}), ...(breakByHand?.length ? { breakByHand } : {}), ...(weatherOff ? { weatherOff } : {}) });
 
 /** The attacks of a saved rotation at full investment. `runs` = one attack, or every attack of a chain. */
 export async function openAttacks(runs: readonly RotationRunSource[], context: MaxContext, loadedKit?: BattleKit): Promise<{ kit: BattleKit; attacks: ChainAttack[]; found: boolean }> {
