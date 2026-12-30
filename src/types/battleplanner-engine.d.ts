@@ -131,7 +131,7 @@ declare module "@battleplanner/engine" {
   export interface SessionSetup {
     builds: [unknown, unknown, unknown]; lookup: EngineMechanicsLookup; enemy: unknown; enemyOverrides?: Array<object | undefined>; enemyHp?: number[]; opponentCount: 1 | 2 | 3; weaknessTypeId: number;
     syncCountdown: number; syncBuffRanks: number; enforceGauge: boolean; moveGauge?: number; initialFields?: unknown[]; weatherWearsOff?: boolean;
-    /** How many enemies move each time the enemies act, center first. Without it a Move Break never ends. */
+    /** How many moves the enemies make each time they act: center, right, center, left, and again. Without it a Move Break never ends. */
     enemyPace?: number;
     /** Enemies whose Move Breaks stay until endBreak. */
     breaksByHand?: readonly string[];

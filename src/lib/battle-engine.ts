@@ -391,7 +391,7 @@ export function startPreparedSimulation(team: PreparedTeam, input: SimulationBat
   const assumptions = [...team.assumptions, ...enemyAssumptions, ...(after ? [LEFT_ASSUMPTION] : []),
     `${input.tickets} ticket${input.tickets > 1 ? "s" : ""}: ${syncBuffRanks} starting sync buffs (challenge ticket table); countdown 9, gauge 6.`,
     DISTRIBUTION_ASSUMPTION, "Enemy HP bars and totals count no damage past an enemy's max HP.",
-    `The enemies move ${kit.engine.ENEMY_PACE === 1 ? "one after the other, center first" : `${kit.engine.ENEMY_PACE} at a time`}, each time every pair has had a move. A Move Break ends after two moves of its enemy${enemySetup.breakByHand?.length ? ", or by hand where the rotation says so" : ""}. A single enemy's flinch doesn't change that order here.`];
+    `The enemies move ${kit.engine.ENEMY_PACE === 1 ? "one at a time" : `${kit.engine.ENEMY_PACE} at a time`} (center, right, center, left), each time every pair has had a move. A Move Break ends after two moves of its enemy${enemySetup.breakByHand?.length ? ", or by hand where the rotation says so" : ""}. A flinched enemy loses its move, and two moves of the others come before its next one.`];
   const side = input.side;
   let sideEnemy: BridgedEnemy | null = null;
   if (input.opponentCount > 1 && side) {
