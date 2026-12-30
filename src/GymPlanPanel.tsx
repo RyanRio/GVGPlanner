@@ -18,17 +18,17 @@ import type { GymChallenge, PairCatalog } from "./types";
 const GEAR = [0, 15, 30, 36, MOST_GEAR];
 
 interface Made { result: GymPlanResult; choice: GymPlanChoice; of: BattlePlan; reports: BattleReport[]; /** Stopped before this battle. */ upTo: { slot: number; circuit: number } | null }
-export interface GymPlanWork { progress: GymPlanProgress | null; error: string; made: Made | null; run: (setup: GymPlanSetup, choice: GymPlanChoice) => Promise<void>; stop: () => void; clear: () => void }
+export interface GymPlanWork { progress: GymPlanProgress | null; error: string; made: Made | null; /** What it was last asked for. */ asked: GymPlanChoice | null; run: (setup: GymPlanSetup, choice: GymPlanChoice) => Promise<void>; stop: () => void; clear: () => void }
 /** The work itself, for the page that has the panel, so that it goes on while another tab is open. */
 export function useGymPlanWork(challengeId: string): GymPlanWork {
-  const [progress, setProgress] = useState<GymPlanProgress | null>(null), [error, setError] = useState(""), [made, setMade] = useState<Made | null>(null);
+  const [progress, setProgress] = useState<GymPlanProgress | null>(null), [error, setError] = useState(""), [made, setMade] = useState<Made | null>(null), [asked, setAsked] = useState<GymPlanChoice | null>(null);
   const running = useRef<AbortController | null>(null), soFar = useRef<GymPlanResult | null>(null), stop = () => running.current?.abort();
-  useEffect(() => () => { running.current?.abort(); running.current = null; setProgress(null); setMade(null); setError(""); }, [challengeId]);
+  useEffect(() => () => { running.current?.abort(); running.current = null; setProgress(null); setMade(null); setAsked(null); setError(""); }, [challengeId]);
   async function run(setup: GymPlanSetup, choice: GymPlanChoice) {
     const own = (running.current = new AbortController()), current = () => running.current === own;
     const show = (result: GymPlanResult, upTo: Made["upTo"] = null) => { if (current()) setMade({ result, choice, of: setup.plan, reports: setup.reports, upTo }); };
     let whole = false;
-    soFar.current = null; setMade(null); setError(""); setProgress({ text: "Getting ready", round: 0, done: 0, of: 0, soFar: null });
+    soFar.current = null; setAsked(choice); setMade(null); setError(""); setProgress({ text: "Getting ready", round: 0, done: 0, of: 0, soFar: null });
     try {
       show(await runGymPlan(setup, choice, own.signal, (p) => { if (p.soFar) soFar.current = p.soFar; if (current() && !own.signal.aborted) setProgress(p); }, (result) => { whole = true; if (!own.signal.aborted) show(result); }));
     } catch (e) {
@@ -38,17 +38,17 @@ export function useGymPlanWork(challengeId: string): GymPlanWork {
       else if (part && !whole && part.plan.battles.length) show(part, part.battles[part.plan.battles.length + part.plan.gaps.length] ?? null);
     } finally { if (current()) { running.current = null; setProgress(null); } }
   }
-  return { progress, error, made, run, stop, clear: () => setMade(null) };
+  return { progress, error, made, asked, run, stop, clear: () => setMade(null) };
 }
 
-export function GymPlanPanel({ work: { progress, error, made, run, stop, clear }, sources, plan, reports, cells, availableDays, fromDay, challenge, catalog, memberName, disabled, onSelect, onApply }: {
+export function GymPlanPanel({ work: { progress, error, made, asked, run, stop, clear }, sources, plan, reports, cells, availableDays, fromDay, challenge, catalog, memberName, disabled, onSelect, onApply }: {
   work: GymPlanWork;
   /** By leader; null until everything is loaded. */ sources: ReadonlyMap<number, ChainSources> | null;
   plan: BattlePlan; reports: BattleReport[]; cells: readonly CellSummary[]; availableDays?: Map<string, number[]>; fromDay: number;
   challenge: GymChallenge; catalog: PairCatalog; memberName: (id: string) => string; disabled: boolean;
   onSelect: (slot: number, circuit: number) => void; onApply: (plan: BattlePlan, message: string) => void;
 }) {
-  const [open, setOpen] = useState(Boolean(progress || made)), [gear, setGear] = useState(30), [cheers, setCheers] = useState<Cheers>("none"), [replaces, setReplace] = useState<boolean | null>(null), [picked, setThrough] = useState<number | null>(null);
+  const [open, setOpen] = useState(Boolean(progress || made)), [gear, setGear] = useState(asked?.settings.gear ?? 30), [cheers, setCheers] = useState<Cheers>(asked?.settings.cheers ?? "none"), [replaces, setReplace] = useState<boolean | null>(asked?.replace ?? null), [picked, setThrough] = useState<number | null>(asked?.through ?? null);
   const through = Math.min(picked ?? goalCircuit(plan), plan.circuitCount);
   // Once the event runs, what was planned before is out of date.
   const replace = replaces ?? reports.some((r) => r.status === "completed");
