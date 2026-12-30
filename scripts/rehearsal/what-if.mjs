@@ -23,7 +23,8 @@ export function whatIf(exported, names) {
   return { ...exported, battles: exported.battles.map((b) => changes.reduce((now, change) => change(now), b)) };
 }
 
-/** Rosters with other levels. `cap` = "3:2": at most 3/5, except for the first 2 players. `give` = "084|0025|2:3": everyone has at least 3/5 of it. */
+/** Rosters with other levels. `cap` = "3:2": at most 3/5, except for the first 2 players. `give` = "084|0025|2:3": everyone has at least 3/5 of it.
+ * @param {any[]} members @param {{ cap?: string, give?: string }} levels @param {(id: string, level: number, had: any) => any} make */
 export function otherLevels(members, { cap, give = "" }, make) {
   const [most, spared = 0] = (cap ?? "").split(":").map(Number), given = give.split(",").filter(Boolean).map((g) => { const at = g.lastIndexOf(":"); return [g.slice(0, at), Number(g.slice(at + 1))]; });
   return members.map((m, i) => {
