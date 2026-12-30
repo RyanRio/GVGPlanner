@@ -149,7 +149,7 @@ export function GauntletClears(props: Props) {
         {canEdit && mine && (
           <div className="gauntlet-actions">
             <button type="button" className="ghost-button" disabled={busy} onClick={() => setEditing({ id: clear.id, draft: { boss: clear.boss, team: clear.team.map((s) => ({ ...s })), note: clear.note, video: clear.video } })}>Edit</button>
-            <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => deleteClear(clear.id))}>Delete</button>
+            <button type="button" className="ghost-button" disabled={busy} onClick={() => window.confirm("Delete this clear? Its pairs count as unused again.") && void run(() => deleteClear(clear.id))}>Delete</button>
           </div>
         )}
       </article>

@@ -4,13 +4,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleSession } from "@battleplanner/engine";
 import type { ExportBattle, ExportUnit } from "../../shared/challenge-export.mjs";
-import type { ChainField } from "../../src/lib/attack-chain";
+import { fallsCounted, luckOfAttack, type ChainField } from "../../src/lib/attack-chain";
+import { healthAtEnd } from "../../src/lib/enemy-health";
+import { replayRotation } from "../../src/lib/rotation-replay";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { clearPlayers } from "../../src/lib/clear-table-runs";
 import { gearTypeId, gymGearSet, newGearSet } from "../../shared/gear-sets.mjs";
-import { lineupOf, planEngine, type PlanQuestion } from "../../src/lib/gym-plan-engine";
+import { lineupOf, planEngine, planWays } from "../../src/lib/gym-plan-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
-import { battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
+import { attackOn, battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, wayOf, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
 import type { MemberBuild } from "../../src/lib/battle-builds";
 import { maxSlot } from "../../src/lib/max-rotation";
 import { findSteps } from "../../src/lib/rotation-finder";
@@ -115,18 +117,22 @@ test("reported damage counts only for the member who did it, on the same battle,
   assert.ok(both.tickets !== null && both.tickets <= (alone.tickets ?? 99) && both.tickets <= 2, `${both.tickets}`);
 });
 
+type Asks = ReturnType<typeof planEngine>;
+const waysWith = (ask: Asks, how: Pick<Parameters<typeof planWays>[1], "field" | "from"> & Partial<Parameters<typeof planWays>[1]>) => planWays((q) => ask(q) as never, { slot: 1, circuit: 1, battle: battleKey(how.field.battle as never), attacks,
+  chance: (picks) => ask({ kind: "chance", slot: 1, field: how.field, start: how.start, picks }) as Promise<number>, ...how });
+
 test("the planner's questions: more investment does more, and an order stays within everyone's tickets", { skip }, async () => {
   const player = (id: string, level: number) => ({ id, builds: [], pairs: IDS.map((pairId) => atLevel(null, pairId, level) as ImportedPair) });
   const ask = planEngine(kit!, new Map([[1, poolWith()]]), [player("strong", 10), player("weak", 3)]), field = fieldWith(2.4e6);
   const power = (id: string) => ask({ kind: "power", slot: 1, field: fieldWith(2.4e7), attack: 0, player: id }) as Promise<number>;
   assert.ok((await power("strong")) > (await power("weak")) && (await power("weak")) > 0);
   const strong = [0, 1].map((attack) => ({ attack, player: "strong" })), row = await rowOf(2.4e6), size = (way: number[], from: { attack: number }[]) => way.reduce((s, i) => s + attacks[from[i]!.attack]!.tickets, 0);
-  const ways = (q: Partial<PlanQuestion>) => ask({ kind: "ways", slot: 1, field, from: strong, ...q } as PlanQuestion) as Promise<number[][]>;
+  const ways = (how: Partial<Parameters<typeof planWays>[1]>) => waysWith(ask, { field, from: strong, ...how });
   const best = await ways({});
   assert.ok(best.length && best.every((way) => size(way, strong) === row.tickets), JSON.stringify(best));
   for (const way of best) assert.ok((await ask({ kind: "chance", slot: 1, field, picks: way.map((i) => strong[i]!) })) as number >= CLEARS);
   // The strong one has a ticket less than that takes, so the weak one has to help, with more tickets.
-  const both = [...strong, ...[0, 1].map((attack) => ({ attack, player: "weak" }))], mixed = await ways({ from: both, left: [["strong", { tickets: row.tickets! - 1, attacks: 9 }], ["weak", { tickets: 9, attacks: 9 }]] } as Partial<PlanQuestion>);
+  const both = [...strong, ...[0, 1].map((attack) => ({ attack, player: "weak" }))], mixed = await ways({ from: both, left: new Map([["strong", { tickets: row.tickets! - 1, attacks: 9 }], ["weak", { tickets: 9, attacks: 9 }]]) });
   assert.ok(mixed.length);
   for (const way of mixed) {
     assert.ok(size(way, both) >= row.tickets!);
@@ -149,12 +155,28 @@ test("a member's real gear counts instead of the setting, in the table and the p
 test("a battle that was started goes on from what is left, with the drops the attack before left", { skip }, async () => {
   const player = { id: "m", builds: [], pairs: IDS.map((id) => atLevel(null, id, 10) as ImportedPair) }, ask = planEngine(kit!, new Map([[1, poolWith()]]), [player]), field = fieldWith(1.2e7);
   const start = (hp: (number | null)[]) => ask({ kind: "start", ready: { steps: [{ kind: "reported", id: "r", hp, planned: null }], field, slot: 1, circuit: 1, ticketTable, leaderType: "Ground", access: { builds: [] }, pairs: [], brief: false } as never }) as Promise<BattleSession>;
+  let circuit = 0;
   const from = [0, 1].map((attack) => ({ attack, player: "m" })), tickets = async (hp: number[] | null) => {
-    const begin = hp && structuredClone(await start(hp)), ways = await ask({ kind: "ways", slot: 1, field, start: begin, from }) as number[][];
+    const begin = hp && structuredClone(await start(hp)), ways = await waysWith(ask, { circuit: ++circuit, field, start: begin, from });
     for (const way of ways) assert.ok((await ask({ kind: "chance", slot: 1, field, start: begin, picks: way.map((i) => from[i]!) }) as number) >= CLEARS);
     return ways.length ? ways[0]!.reduce((s, i) => s + attacks[i]!.tickets, 0) : 99;
   };
   const [whole, half, little] = [await tickets(null), await tickets([1.2e6, 6e5, 6e5]), await tickets([1000, 0, 1000])];
   assert.equal(little, 1);
   assert.ok(little <= half && half < whole, `${little} ${half} ${whole}`);
+});
+
+test("an attack that was played before on enemies with other HP comes out as if it was played anew", { skip }, async () => {
+  const stage = (hp: number) => fieldWith(hp), orders = [[0], [1], [0, 0], [1, 0], [0, 1, 1]];
+  const play = async (hp: number, own: ClearPool) => { const field = stage(hp), all = await openPool(kit!, own).all(field); return orders.map((o) => { const way = wayOf(kit!, own, field, all, o, false); return [way.chance, way.left, way.luck, way.odds, way.withoutLuck]; }); };
+  // One pool sees every HP; the other ones are new each time, so nothing of them is known yet.
+  const same = poolWith(), opened = await openPool(kit!, same).all(stage(1e6));
+  for (const hp of [3e5, 1e6, 2.2e6, 4e6, 9e6]) assert.deepEqual(orders.map((o) => { const way = wayOf(kit!, same, stage(hp), opened, o, false); return [way.chance, way.left, way.luck, way.odds, way.withoutLuck]; }), await play(hp, poolWith()), `${hp}`);
+  // And as without remembering anything.
+  for (const hp of [1e6, 4e6]) {
+    const field = stage(hp), attack = opened[1]!, { session } = startPreparedSimulation({ kit: kit!, builds: attack.builds as never, labels: attack.labels, assumptions: [], gridProblems: [] }, { ...field, opponentCount: 3, tickets: attack.tickets, setup: attack.setup });
+    const plain = replayRotation(kit!.engine, session, attack.plan, { delaySync: true }).session, known = attackOn(kit!, field, attack, null, { cheer: false });
+    const read = (s: BattleSession) => [healthAtEnd(s), fallsCounted(s), luckOfAttack(s), s.battle, s.enemies.map((e) => ({ ...e, maxHp: 0 }))];
+    assert.deepEqual(read(known), read(plain));
+  }
 });

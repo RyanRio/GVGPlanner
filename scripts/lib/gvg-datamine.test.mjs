@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PRACTICE_LEADERS, PRACTICE_PATH, practiceDatamine } from '../rehearsal/practice-datamine.mjs';
 import { alignLeadersToSlots, latestGymBattlePath, parseGvgDatamine } from './gvg-datamine.mjs';
 
 const repo = fileURLToPath(new URL('../../vendor/pokemas-datamine', import.meta.url));
@@ -78,4 +79,24 @@ test('leaders move to the slots of an existing draft, with their own rules', () 
     assert.deepEqual(now, before);
   }
   assert.throws(() => alignLeadersToSlots(original, slots.map((s, i) => (i ? s : { ...s, weakness_type: 'Normal' }))), /weakness mismatch/);
+});
+
+test('the practice file for No. 6 reads like a real one: No. 4\'s HP, no physical damage, supereffective only from circuit 7', { skip: !no5Text && 'run npm run datamine:sync -- --latest first' }, () => {
+  const result = parseGvgDatamine(practiceDatamine(no5Text), { path: PRACTICE_PATH }), no4 = parseGvgDatamine(text, source);
+  assert.equal(result.name, 'Pasio Gym Battle No. 6');
+  assert.deepEqual(result.rounds, no4.rounds);
+  assert.deepEqual(result.leaders.map((l) => [l.leader_name, l.boss_type, l.weakness_type]), PRACTICE_LEADERS);
+  const rules = (circuit) => result.tiers[circuit - 1].leaders.map((l) => l.rules.map((r) => r.text).join('; '));
+  assert.ok(rules(1).concat(rules(3)).every((r) => /^(No rules)?$/i.test(r)));
+  assert.ok(rules(4).some((r) => /Zero physical damage/.test(r)) && rules(6).every((r) => !/super ?effective/.test(r)));
+  assert.ok(rules(7).every((r) => /zero damage when not super effective/.test(r)));
+  assert.ok(!/special attacks|Normal-type|by 50%\.\s*$/m.test(JSON.stringify(rules(7))));
+  assert.match(result.notes, /first appear at Extra Battle 4/);
+  // The draft made from the notice keeps its slots.
+  const slots = ['Grass', 'Ice', 'Fighting', 'Poison', 'Flying', 'Rock', 'Steel', 'Fairy'].map((weakness_type, i) => ({ slot_number: i + 1, weakness_type }));
+  assert.deepEqual(alignLeadersToSlots(result, slots).leaders.map((l) => l.weakness_type), slots.map((s) => s.weakness_type));
+});
+
+test('the note names the first circuit with supereffective-only rules, also in No. 5\'s wording', { skip: !no5Text && 'run npm run datamine:sync -- --latest first' }, () => {
+  assert.match(parseGvgDatamine(no5Text, no5).notes, /Super-effective-only restrictions first appear at/);
 });

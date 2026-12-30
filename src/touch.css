@@ -1,0 +1,19 @@
+/* Touch screens of any width, in the planner and in the Discord Activity. Loaded after styles.css. */
+
+@media (pointer: coarse) {
+  /* An iPhone zooms the page in when a field with smaller text is touched, and stays there. */
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 16px; }
+  button, summary, select, a, label { touch-action: manipulation; }
+  .ghost-button, .tab-button, .chip { min-height: 36px; }
+  summary { padding-block: 7px; }
+  .day-gates-table .link-button.inline { min-width: 44px; min-height: 34px; text-align: left; }
+  .icon-button { min-width: 38px; }
+  .purpose-chip:not(:disabled), .link-button { min-height: 32px; }
+  .link-button.inline { min-height: 0; padding-block: 6px; margin-block: -6px; }
+  :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; flex: none; }
+}
+/* A touch leaves :hover on the last thing touched, so it would look picked. */
+@media (hover: none) {
+  .battle-cell:hover:not(.cleared, .stalled), .leader-progress-card:hover, .upcoming-row:hover { background: var(--surface); }
+  .rotation-row:hover, .folder-browser ul button:hover { border-color: var(--line); }
+}

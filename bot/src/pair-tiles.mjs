@@ -3,19 +3,19 @@
 import { ActionRowBuilder, StringSelectMenuBuilder } from "discord.js";
 import { rosterProgress } from "../../shared/member-builds.mjs";
 import { gridEnergyLimit, validateGrid } from "../../shared/sync-grid.mjs";
-import { bold, clampText, INK, MUTED, pairIcon, text, tidy, WARN } from "./card-kit.mjs";
+import { bold, clampText, INK, MUTED, pairIcon, svgPage, text, tidy, WARN } from "./card-kit.mjs";
 import { fitHex, gridDrawing } from "./grid-card.mjs";
 import { pairLabel } from "./pairs.mjs";
 import { fitGrid, playedMoveLevel, readyBuild } from "./ready-build.mjs";
 
-export const TILE_HEIGHT = 262;
 export const JOBS_PREFIX = "gvgj1:";
-const GAP = 16;
+const GAP = 12;
 const OWN = "#6fb1f5", GYM = "#8fd19e";
 
-/** "5/5 EX · EX role · SA 2" from the roster. */
-export function progressText(roster) {
+/** "5/5 EX · EX role · SA 2" from the roster; `short`: "5/5 EX+R". */
+export function progressText(roster, short = false) {
   const p = rosterProgress(roster);
+  if (short) return `${p.moveLevel}/5${p.isEx ? " EX" : ""}${p.exRoleUnlocked ? "+R" : ""}${p.superawakening ? ` SA${p.superawakening}` : ""}`;
   return [`${p.moveLevel}/5${p.isEx ? " EX" : ""}`, p.exRoleUnlocked ? "EX role" : "", p.superawakening ? `SA ${p.superawakening}` : ""].filter(Boolean).join(" · ");
 }
 
@@ -50,42 +50,32 @@ export function tileText(tile) {
   return `${tile.ready.source === "gym" ? "gym build" : `your build "${tile.ready.build.name}"`}, ${cells ? `${cells} grid cells` : "no grid"}`;
 }
 
-function drawTile(tile, x, y, width, icons, alternates) {
-  const inner = width - 24;
-  const out = [`<rect x="${x}" y="${y}" width="${width}" height="${TILE_HEIGHT - 12}" rx="10" fill="#232323"/>`, pairIcon(x + 12, y + 12, 56, tile.name, icons.get(tile.pairId))];
-  const name = clampText(tile.name, 17, inner - 68, 2);
-  name.forEach((line, i) => out.push(text(x + 80, y + 30 + i * 21, 17, INK, line, bold)));
-  out.push(text(x + 80, y + 30 + name.length * 21, 14.5, tile.roster ? MUTED : WARN, tile.roster ? progressText(tile.roster) : "Not on the roster"));
-  const top = y + 92, box = 142;
+/** Trainer without the outfit: the card's text has the full name. */
+const shortName = (name) => tidy(name.split("&")[0].replace(/\(.*?\)/g, ""));
+const W = 600, H = 216;
+
+function drawTile(tile, x, width, icons) {
+  const { build, source } = tile.ready ?? {}, box = width - 78;
+  const line = (y, size, color, content, extra) => text(x + 12, y, size, color, clampText(content, size, width - 16)[0], extra);
+  const out = [`<rect x="${x}" y="0" width="${width}" height="${H}" rx="12" fill="#232323"/>`, pairIcon(x + 10, 12, 56, tile.name, icons.get(tile.pairId))];
   if (tile.grid) {
-    const size = fitHex(tile.grid.kit.pair.grid, box, box);
-    const drawing = gridDrawing(tile.grid.kit, tile.grid.cellIds, tile.grid.moveLevel, 0, 0, size);
-    out.push(`<g transform="translate(${(x + 12 + (box - drawing.width) / 2).toFixed(1)} ${(top + (box - drawing.height) / 2).toFixed(1)})">${drawing.svg}</g>`);
+    const drawing = gridDrawing(tile.grid.kit, tile.grid.cellIds, tile.grid.moveLevel, 0, 0, fitHex(tile.grid.kit.pair.grid, box, 120));
+    out.push(`<g transform="translate(${(x + 70 + (box - drawing.width) / 2).toFixed(1)} ${(10 + (120 - drawing.height) / 2).toFixed(1)})">${drawing.svg}</g>`);
   }
-  const { build, source } = tile.ready ?? {};
-  const facts = [];
-  if (!build) facts.push([WARN, "No build yet", bold]);
-  else {
-    facts.push([source === "gym" ? GYM : OWN, source === "gym" ? "Gym build" : "Own build", bold]);
-    if (source === "own") facts.push([INK, build.name]);
-    if (tile.grid?.removed && !tile.grid.cellIds.length) facts.push([WARN, `No cells fit ${tile.grid.moveLevel}/5`]);
-    else if (tile.grid) facts.push([tile.grid.valid ? MUTED : WARN, tile.grid.valid ? `${tile.grid.energy}/${tile.grid.limit} energy` : "Grid needs a fix"]);
-    else facts.push([build.gridCellIds.length ? MUTED : WARN, build.gridCellIds.length ? `${build.gridCellIds.length} grid cells` : "No grid yet"]);
-    if (tile.grid?.removed && tile.grid.cellIds.length) facts.push([MUTED, `fitted to ${tile.grid.moveLevel}/5`]);
-    if (tile.lucky) facts.push([MUTED, tile.lucky]);
-  }
-  if (alternates) facts.push([MUTED, `or: ${alternates}`]);
-  const tx = tile.grid ? x + 12 + box + 10 : x + 12, room = x + width - 8 - tx;
-  let ty = top + 18;
-  for (const [color, content, extra] of facts)
-    for (const line of clampText(content, 14.5, room, 2)) if (ty < y + TILE_HEIGHT - 18) { out.push(text(tx, ty, 14.5, color, line, extra)); ty += 20; }
+  out.push(line(158, 23, INK, shortName(tile.name), bold), line(182, 19, tile.roster ? MUTED : WARN, tile.roster ? progressText(tile.roster, true) : "Not on roster"));
+  const cells = tile.grid?.cellIds.length ?? build?.gridCellIds.length;
+  out.push(!build ? line(205, 19, WARN, "No build yet", bold) : tile.grid?.removed && !cells ? line(205, 19, WARN, `No cells at ${tile.grid.moveLevel}/5`, bold)
+    : tile.grid && !tile.grid.valid ? line(205, 19, WARN, "Grid needs a fix", bold) : line(205, 19, source === "gym" ? GYM : OWN, cells ? (source === "gym" ? "Gym build" : "Your build") : "No grid yet", bold));
   return out.join("");
 }
 
-/** Up to three tiles side by side. `alternates`: pair id → text. */
-export function drawTiles(tiles, x, y, width, icons, alternates = new Map()) {
-  const w = (width - 2 * GAP) / 3;
-  return tiles.slice(0, 3).map((tile, i) => drawTile(tile, x + i * (w + GAP), y, w, icons, alternates.get(tile.pairId))).join("");
+/**
+ * Up to three pairs side by side as one wide, low picture. Discord shows it about 400 pixels wide on a computer and 290 on a phone, so the
+ * letters are big and everything else that has to be read is text on the card.
+ */
+export function stripSvg(tiles, icons = new Map()) {
+  const w = (W - 2 * GAP) / 3, shown = tiles.slice(0, 3);
+  return svgPage(shown.length * (w + GAP) - GAP, H, shown.map((tile, i) => drawTile(tile, i * (w + GAP), w, icons)));
 }
 
 /** Dropdown that opens the member's build card for a pair, or null without pairs. */

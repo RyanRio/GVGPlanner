@@ -7,6 +7,7 @@ import type { AttackView } from "./lib/rotation-work";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcons } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
+import { luckLine } from "./lib/enemy-health";
 import { effectText, hiddenAt, isMinor, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, type Effect, type EffectLine, type TimelineRow, type TimelineStep } from "./lib/rotation-rows";
 import type { PairCatalog } from "./types";
 import { useStepDrag } from "./useStepDrag";
@@ -176,7 +177,7 @@ function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, edit
       {step.downed.length > 0 && <span className="tl-fx"><strong>{step.downed.join(", ")} down</strong></span>}
       {shown.map((l) => <span key={`${l.side}${l.who}`} className="tl-fx"><small>{nameOf(l)}</small>{l.effects.map((e) => <Chip key={e.key} effect={e} kind={`${l.side} new`} />)}</span>)}
       {hidden > 0 && <small>+{hidden} more</small>}
-      {result.luck.map((l) => <small key={l} className="tl-note">Counts on a {l}</small>)}
+      {result.luck.map((l) => <small key={l} className="tl-note">{luckLine(l)}</small>)}
       {result.waited > 0 && <small className="tl-note">Waits for {result.waited} gauge</small>}
       {[played.note, ...result.notes].filter(Boolean).map((n) => <small key={n} className="tl-note">{n}</small>)}
     </>

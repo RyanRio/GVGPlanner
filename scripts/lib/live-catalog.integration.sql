@@ -39,7 +39,7 @@ begin
   perform public.delete_type_pair_catalog('Fire',pair_ids[4]);
   if exists(select 1 from public.gym_challenge_leader_pairs where leader_id=l and pair_id=pair_ids[4]) then raise exception 'Deleted generated pick remained'; end if;
   if (select count(*) from pg_proc where proname='save_gym_challenge' and pronamespace='public'::regnamespace)<>1 then raise exception 'Ambiguous challenge save overloads remain'; end if;
-  strategy:=jsonb_build_object('allocations',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'leaderSlot',1,'memberId',member,'role','attack','ticketBudget',30,'conditional',false,'pairIds','[]'::jsonb,'notes','All tickets')),'dayOneMemberIds',jsonb_build_array(member),'notes','Test outline');
+  strategy:=jsonb_build_object('allocations',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'leaderSlot',1,'memberId',member,'role','attack','ticketBudget',30,'conditional',false,'pairIds','[]'::jsonb,'notes','All tickets')),'dayOneMemberIds',jsonb_build_array(member),'notes','Test outline','opening','[]'::jsonb);
   v:=public.save_battle_plan(c,0,jsonb_build_object('startAt',null,'circuitCount',15,'presets','[]'::jsonb,'cells','[]'::jsonb,'strategy',strategy));
   if public.read_battle_workspace(c)->'plan'->'strategy' is distinct from strategy then raise exception 'Allocations did not round trip'; end if;
   begin perform public.save_battle_plan(c,v,jsonb_build_object('startAt',null,'circuitCount',15,'presets','[]'::jsonb,'cells','[]'::jsonb,'strategy',jsonb_set(strategy,'{allocations,0,ticketBudget}','31')));raise exception 'Invalid target accepted';exception when raise_exception then if sqlerrm<>'Invalid player allocation' then raise;end if;end;

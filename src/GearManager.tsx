@@ -145,7 +145,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
           <h3>Gear per team ({memberName(memberSlug)})</h3>
           {developer && <p className="helper">The gym default is the same for every member and is used only where the member has no gear of their own for the team.</p>}
           <div className="catalog-table-wrap">
-            <table className="data-table gear-team-table">
+            <table className="data-table gear-team-table phone-cards">
               <thead><tr><th>Team</th><th>Gear used</th><th>Gym default</th></tr></thead>
               <tbody>
                 {attackTeams.map((t) => {
@@ -157,7 +157,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
                   return (
                     <tr key={t.id}>
                       <td>{nameWithGuest(t)}</td>
-                      <td>
+                      <td data-label="Gear used" className="wide">
                         <select aria-label={`Gear for ${t.name}`} value={value} disabled={!canWrite || busy}
                           onChange={(e) => act(() => store.setTeam(memberSlug, t.id, e.target.value))}>
                           <option value="default">Automatic ({auto})</option>
@@ -165,7 +165,7 @@ export default function GearManager({ members, catalog, access, teams, isAdmin, 
                           <option value="manual">Manual numbers from the builds</option>
                         </select>
                       </td>
-                      <td>
+                      <td data-label="Gym default" className="wide">
                         {!gym ? <small className="muted-text">No single type</small> : isAdmin && store.setTeamDefault ? (
                           <select aria-label={`Gym default gear for ${t.name}`} value={t.defaultGear ?? "moves"} disabled={busy}
                             onChange={(e) => act(() => store.setTeamDefault!(t.id, e.target.value as GymGearKind))}>

@@ -40,7 +40,7 @@ export async function recordBattleReport(
     p_expected_revision: revision,
     p_report: payload,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(error.code === "23505" ? "Somebody else already recorded this attempt." : error.message);
 }
 
 /** Points read from bot screenshot submissions, by report (latest submission wins). */

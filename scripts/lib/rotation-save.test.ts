@@ -11,6 +11,7 @@ import { openAttacks } from "../../src/lib/rotation-work";
 import { pickChallenge } from "./agent-ops";
 import { skip, testKit } from "./engine-test-kit";
 import { attemptsFor, checkRotation, folderKey, insertSql, parseRotationFile, plainSources, splitMoves } from "./rotation-save";
+import { rotationFile, savedRotations } from "./saved-rotations";
 import { starterRotations } from "./starter-rotations";
 
 const unit = (position: string, hp: number) => ({ position, hp, attack: 300, defense: 83, specialAttack: 300, specialDefense: 83, speed: 300, weakness: "Electric", focus: null, passives: [], adjustments: [], damageReduction: null });
@@ -124,4 +125,12 @@ test("a Gym Battle by a part of its name", () => {
   assert.equal(pickChallenge(all, "a").id, "a");
   assert.throws(() => pickChallenge(all, "Pasio"), /ambiguous/);
   assert.throws(() => pickChallenge(all, "No. 7"), /not found/);
+});
+
+test("what rotation-show writes plays the same", { skip }, async () => {
+  const [found] = savedRotations([{ ...opener, name: "Opener", circuit: 6, recipe: { ...opener.recipe!, line: null } }], []);
+  const { file: written, left } = rotationFile(found!, 1), { recipes: [again], problems } = await check(written);
+  assert.deepEqual([left, problems], [[], []]);
+  const key = (steps: RotationStep[]) => steps.map((s) => (s.kind === "action" ? [s.actorId, s.actionId, s.targetId, s.selected] : s.kind));
+  assert.deepEqual(key(again!.steps), key(opener.recipe!.steps));
 });

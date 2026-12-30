@@ -1,0 +1,20 @@
+{
+  "name": "GVGPlanner",
+  "short_name": "GVGPlanner",
+  "description": "Gym Battle plans, teams and damage for Pokémon Masters EX.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f4ed",
+  "theme_color": "#f5f4ed",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Rotations", "url": "/?tool=rotations" },
+    { "name": "Teams", "url": "/?page=teams" }
+  ]
+}

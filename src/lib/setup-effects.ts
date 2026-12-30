@@ -2,6 +2,7 @@
 // effect, not how many ranks a run leaves, so these are upper limits to start from, never a measured result.
 import type { CatalogPair } from "../types";
 import type { EnemySetupState } from "./battle-engine-bridge";
+import type { ChainEnds } from "./chain-ends";
 import type { TeamTemplate } from "./team-planning";
 import { entryRebuffs, type TypePairEntry } from "./type-pair-catalog";
 
@@ -31,6 +32,14 @@ const CONDITION_TAGS: Readonly<Record<string, readonly string[]>> = {
   Poisoned: ["Status: Poison", "Status: Badly Poison"], "Badly Poisoned": ["Status: Badly Poison"], Burned: ["Status: Burn"], Paralyzed: ["Status: Paralysis"], Asleep: ["Status: Sleep"], Frozen: ["Status: Freeze"],
   Confused: ["Interference: Confusion"], Trapped: ["Interference: Trap"],
 };
+
+/** The most that attempts nobody described can have left, by their pairs' tags; a team nobody named (not three pairs) can have left everything. */
+export function mostLeft(teams: readonly (readonly string[])[], weaknessType: string, catalog: ReadonlyMap<string, CatalogPair>): ChainEnds {
+  const known = teams.every((t) => new Set(t).size === 3), pairIds = [...new Set(teams.flat())];
+  const e = setupEffects({ slots: pairIds.map((pairId) => ({ pairId, alternates: [] })) }, weaknessType, catalog, []), has = ({ pairIds: from }: SetupEffect) => !known || from.length > 0;
+  const tags = pairIds.flatMap((id) => catalog.get(id)?.tags ?? []), conditions = Object.keys(CONDITION_TAGS).filter((c) => !known || CONDITION_TAGS[c]!.some((t) => tags.includes(t)));
+  return { defenseRank: has(e.defense) ? LOWEST_STAT_RANK : 0, specialDefenseRank: has(e.specialDefense) ? LOWEST_STAT_RANK : 0, rebuffRanks: has(e.rebuff) ? MOST_REBUFF_RANKS : 0, ...(conditions.length ? { conditions } : {}) };
+}
 
 export interface SetupSuggestion {
   team: TeamTemplate;

@@ -11,7 +11,7 @@
 import { readParameter } from "./battle-parameters";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import { hitRolls, type DamageStats } from "./damage-distribution";
-import { allDown, faintLuck, isFaintPick, healthAtEnd, isGamble, readTurn, settleTurn, type FaintCall } from "./enemy-health";
+import { allDown, faintEnemies, faintLuck, isFaintPick, healthAtEnd, isGamble, keepHealth, luckLine, readTurn, settleTurn, type Carried, type EnemyHealth, type FaintCall, type TurnHealth } from "./enemy-health";
 import { readBreaks, readConditions, type EnemySetupState } from "./battle-engine-bridge";
 import { GEAR_SLOTS, normalizeGearSlots, type GearSlots } from "../../shared/gear-sets.mjs";
 
@@ -111,40 +111,95 @@ export function currentRefreshIds(recorded: readonly string[], offered: readonly
   });
 }
 
-export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false } = {}): { session: BattleSession; steps: ReplayedStep[] } {
+/** What an action does on a battle as it stands; who it brings down comes after it. */
+interface Acted { session: BattleSession; notes: string[]; waited: number; chance: string[]; luck: string[] }
+/** `light` = the turn shares the battle before and after with the sessions instead of having its own copies, and which way to count an enemy that may be down isn't in it. */
+function act(engine: Engine, session: BattleSession, step: Extract<RotationStep, { kind: "action" }>, light = false): Acted {
+  const notes: string[] = [];
+  const action = session.actions.find((a) => a.id === step.actionId && a.actorPairId === step.actorId);
+  if (!action) throw new Error("This build doesn't have the move.");
+  let from = session;
+  if (step.targetId && step.targetId !== from.target && from.enemies.some((e) => e.id === step.targetId && !e.fainted)) from = engine.setTarget(from, step.targetId);
+  const ready = withGauge(engine, from, action);
+  const { preview } = ready;
+  const offered = new Set(preview.outcomes.map((o) => o.id));
+  const recorded = currentRefreshIds(step.selected, preview.outcomes.map((o) => o.id));
+  const selected = [...new Set([...engine.defaultSelection(preview), ...recorded.filter((id) => offered.has(id))])];
+  const picks = recorded.filter(isFaintPick);
+  const missing = recorded.filter((id) => !offered.has(id)).length - picks.length;
+  if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
+  const lucky = preview.outcomes.filter((o) => o.optional && selected.includes(o.id));
+  const after = light ? commitLight(engine, ready.session, preview, selected, step)
+    : engine.commitAction(ready.session, preview, { selected: [...selected, ...picks], observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
+  const aimed = from.enemies.find((e) => e.id === step.targetId);
+  if (aimed?.fainted && preview.hitIds.length === 1) notes.push(`${aimed.label} is down, so it goes to ${from.enemies.find((e) => e.id === preview.hitIds[0])?.label}.`);
+  return { session: after, notes, waited: ready.waited, chance: lucky.map((o) => o.id), luck: lucky.map((o) => luckText(o.label)) };
+}
+/** commitAction with a turn that doesn't copy the battle: nothing changes a session once it is there. */
+function commitLight(engine: Engine, session: BattleSession, preview: ActionPreview, selected: string[], { observed, durationSeconds, note }: RotationStep): BattleSession {
+  const after = engine.commitAction(session, preview, { selected, durationSeconds, record: false }), rolls = preview.across?.total ?? [], chosen = new Set(selected);
+  const range: [number, number] | null = rolls.length ? [rolls[0]!.damage, rolls.at(-1)!.damage] : null;
+  return { ...after, history: [...session.history, {
+    action: { ...preview.action, selectedOutcomeIds: selected }, before: session.battle, enemiesBefore: session.enemies, after: after.battle, enemiesAfter: after.enemies,
+    targetId: preview.hitIds.length ? after.target : null, range, rolls, calculatedDamage: range?.[1] ?? 0, observedDamage: observed ?? null, durationSeconds, note, selectedOutcomeIds: selected,
+    perEnemy: (preview.across?.perEnemy ?? []).map(({ targetId, rolls }) => ({ targetId, rolls, range: [rolls[0]!.damage, rolls.at(-1)!.damage] as [number, number] })),
+    outcomes: preview.outcomes.filter((o) => !o.optional || chosen.has(o.id)).map((o) => o.label),
+  }] } as BattleSession;
+}
+
+/**
+ * What the engine said about steps it was asked before, by the battle they were played on. The engine doesn't know how much HP an enemy
+ * has, only who is still there, so the same attack on enemies with more HP is the same up to where another one falls.
+ */
+export class Replays {
+  private done = new WeakMap<BattleSession, Map<string, Acted | Error>>();
+  private keys = new WeakMap<RotationStep, string>();
+  private fallen = new WeakMap<BattleSession, Map<string, BattleSession>>();
+  /** Steps worked out so far. */
+  steps = 0;
+  act(engine: Engine, session: BattleSession, step: Extract<RotationStep, { kind: "action" }>): Acted {
+    let known = this.done.get(session);
+    if (!known) this.done.set(session, (known = new Map()));
+    // Which way to count an enemy that may be down is nothing to the engine.
+    let key = this.keys.get(step);
+    if (key === undefined) this.keys.set(step, (key = JSON.stringify({ ...step, selected: step.selected.filter((id) => !isFaintPick(id)) })));
+    let is = known.get(key);
+    if (!is) {
+      try { is = act(engine, session, step, true); this.steps++; } catch (e) { is = e instanceof Error ? e : new Error(String(e)); }
+      known.set(key, is);
+    }
+    if (is instanceof Error) throw is;
+    return is;
+  }
+  faint(session: BattleSession, ids: readonly string[]): BattleSession {
+    let known = this.fallen.get(session);
+    if (!known) this.fallen.set(session, (known = new Map()));
+    const key = ids.join();
+    if (!known.has(key)) known.set(key, faintEnemies(session, ids));
+    return known.get(key)!;
+  }
+}
+
+/** `replays` = with what was worked out before; `health` = what the enemies start with, when that isn't in `start`. */
+export function replayRotation(engine: Engine, start: BattleSession, steps: readonly RotationStep[], { delaySync = false, replays, health: from }: { delaySync?: boolean; replays?: Replays; health?: EnemyHealth[] } = {}): { session: BattleSession; steps: ReplayedStep[] } {
   let session = start;
-  let health = healthAtEnd(start);
+  let health = from ?? healthAtEnd(start);
+  const first = health, turns: TurnHealth[] = [];
   const play = (step: RotationStep): ReplayedStep => {
-    const notes: string[] = [];
-    const chance: string[] = [];
+    let chance: string[] = [];
     let luck: string[] = [];
+    let notes: string[] = [];
     let waited = 0;
     let calls: FaintCall[] = [];
     if (step.kind !== "fainted" && allDown(session)) return { status: "skipped", notes: ["Every enemy is down already."], waited: 0, turn: null, chance: [], luck: [], calls, over: true };
     const before = session.history.length;
     try {
       if (step.kind === "action") {
-        const action = session.actions.find((a) => a.id === step.actionId && a.actorPairId === step.actorId);
-        if (!action) throw new Error("This build doesn't have the move.");
-        let from = session;
-        if (step.targetId && step.targetId !== from.target && from.enemies.some((e) => e.id === step.targetId && !e.fainted)) from = engine.setTarget(from, step.targetId);
-        const ready = withGauge(engine, from, action);
-        const { preview } = ready;
-        const offered = new Set(preview.outcomes.map((o) => o.id));
-        const recorded = currentRefreshIds(step.selected, preview.outcomes.map((o) => o.id));
-        const selected = [...new Set([...engine.defaultSelection(preview), ...recorded.filter((id) => offered.has(id))])];
-        const picks = recorded.filter(isFaintPick);
-        const missing = recorded.filter((id) => !offered.has(id)).length - picks.length;
-        if (missing) notes.push(`${missing} recorded effect${missing > 1 ? "s don't" : " doesn't"} happen with this build.`);
-        const lucky = preview.outcomes.filter((o) => o.optional && selected.includes(o.id));
-        chance.push(...lucky.map((o) => o.id));
-        luck = lucky.map((o) => luckText(o.label));
-        session = engine.commitAction(ready.session, preview, { selected: [...selected, ...picks], observedDamage: step.observed, durationSeconds: step.durationSeconds, note: step.note });
-        waited = ready.waited;
-        const aimed = from.enemies.find((e) => e.id === step.targetId);
-        if (aimed?.fainted && preview.hitIds.length === 1) notes.push(`${aimed.label} is down, so it goes to ${from.enemies.find((e) => e.id === preview.hitIds[0])?.label}.`);
-        ({ session, health, calls } = settleTurn(session, health));
-        luck.push(...calls.filter(isGamble).map(faintLuck));
+        const acted = replays ? replays.act(engine, session, step) : act(engine, session, step);
+        ({ waited, chance } = acted);
+        notes = [...acted.notes];
+        ({ session, health, calls } = replays ? settleTurn(acted.session, health, { picks: step.selected, faint: (s, ids) => replays.faint(s, ids) }) : settleTurn(acted.session, health));
+        luck = [...acted.luck, ...calls.filter(isGamble).map(faintLuck)];
       } else if (step.kind === "hp") session = engine.recordHp(session, step.actorId, step.percent);
       else if (step.kind === "form") session = engine.recordForm(session, step.actorId, step.form);
       else if (step.kind === "condition") {
@@ -161,6 +216,7 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
     } catch (e) {
       return { status: "skipped", notes: [message(e)], waited: 0, turn: null, chance: [], luck: [], calls: [], over: false };
     }
+    if (session.history.length > before) turns.push({ health, calls });
     return { status: "done", notes, waited, turn: session.history.length > before ? session.history.length - 1 : null, chance, luck, calls, over: false };
   };
   const replayed: ReplayedStep[] = [];
@@ -177,6 +233,7 @@ export function replayRotation(engine: Engine, start: BattleSession, steps: read
       });
     }
   });
+  if (replays) session = keepHealth({ ...session, history: [...session.history], carried: first } as BattleSession & Carried, turns);
   return { session, steps: replayed };
 }
 
@@ -216,7 +273,7 @@ export function summarizeRun(replay: ReturnType<typeof replayRotation>, steps: r
       if (baseline) {
         const lucky = r.chance.filter((id) => step.kind === "action" && step.selected.includes(id) && !baseline.steps[i]?.chance.includes(id)).length;
         if (lucky) notes.push(`${lucky} effect${lucky > 1 ? "s are" : " is"} down to chance with this build.`);
-        notes.push(...r.calls.filter(isGamble).map((c) => `Counts on a ${faintLuck(c)}.`));
+        notes.push(...r.calls.filter(isGamble).map((c) => `${luckLine(faintLuck(c))}.`));
       }
       if (step.kind === "fainted" && step.fainted) {
         const enemy = enemies.find((e) => e.id === step.enemyId);

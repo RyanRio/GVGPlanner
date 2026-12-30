@@ -6,7 +6,7 @@ import { goalCircuit, planSchedule, type BattlePlan, type BattleReport } from ".
 import { MOST_GEAR } from "./lib/chain-gear";
 import { battleKey, CLEARS, type Cheers } from "./lib/clear-table";
 import type { CellSummary } from "./lib/damage-log";
-import { runGymPlan, toFill, withGymPlan, type GymPlanChoice, type GymPlanResult } from "./lib/gym-plan-runs";
+import { runGymPlan, stillFits, toFill, withGymPlan, type GymPlanChoice, type GymPlanProgress, type GymPlanResult, type GymPlanSetup } from "./lib/gym-plan-runs";
 import type { PlannedBattle } from "./lib/gym-plan";
 import type { ChainSources } from "./lib/play-chain";
 import { reportedAttacks, reportedDamage } from "./lib/reported-rotations";
@@ -17,41 +17,60 @@ import type { GymChallenge, PairCatalog } from "./types";
 
 const GEAR = [0, 15, 30, 36, MOST_GEAR];
 
-export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fromDay, challenge, catalog, memberName, disabled, onSelect, onApply }: {
+interface Made { result: GymPlanResult; choice: GymPlanChoice; of: BattlePlan; reports: BattleReport[]; /** Stopped before this battle. */ upTo: { slot: number; circuit: number } | null }
+export interface GymPlanWork { progress: GymPlanProgress | null; error: string; made: Made | null; /** What it was last asked for. */ asked: GymPlanChoice | null; run: (setup: GymPlanSetup, choice: GymPlanChoice) => Promise<void>; stop: () => void; clear: () => void }
+/** The work itself, for the page that has the panel, so that it goes on while another tab is open. */
+export function useGymPlanWork(challengeId: string): GymPlanWork {
+  const [progress, setProgress] = useState<GymPlanProgress | null>(null), [error, setError] = useState(""), [made, setMade] = useState<Made | null>(null), [asked, setAsked] = useState<GymPlanChoice | null>(null);
+  const running = useRef<AbortController | null>(null), soFar = useRef<GymPlanResult | null>(null), stop = () => running.current?.abort();
+  useEffect(() => () => { running.current?.abort(); running.current = null; setProgress(null); setMade(null); setAsked(null); setError(""); }, [challengeId]);
+  async function run(setup: GymPlanSetup, choice: GymPlanChoice) {
+    const own = (running.current = new AbortController()), current = () => running.current === own;
+    const show = (result: GymPlanResult, upTo: Made["upTo"] = null) => { if (current()) setMade({ result, choice, of: setup.plan, reports: setup.reports, upTo }); };
+    let whole = false;
+    soFar.current = null; setAsked(choice); setMade(null); setError(""); setProgress({ text: "Getting ready", round: 0, done: 0, of: 0, soFar: null });
+    try {
+      show(await runGymPlan(setup, choice, own.signal, (p) => { if (p.soFar) soFar.current = p.soFar; if (current() && !own.signal.aborted) setProgress(p); }, (result) => { whole = true; if (!own.signal.aborted) show(result); }));
+    } catch (e) {
+      // What was planned until then can be used, unless there is a whole plan already.
+      const part = soFar.current as GymPlanResult | null;
+      if (!own.signal.aborted) { if (current()) setError(e instanceof Error ? e.message : String(e)); }
+      else if (part && !whole && part.plan.battles.length) show(part, part.battles[part.plan.battles.length + part.plan.gaps.length] ?? null);
+    } finally { if (current()) { running.current = null; setProgress(null); } }
+  }
+  return { progress, error, made, asked, run, stop, clear: () => setMade(null) };
+}
+
+export function GymPlanPanel({ work: { progress, error, made, asked, run, stop, clear }, sources, plan, reports, cells, availableDays, fromDay, challenge, catalog, memberName, disabled, onSelect, onApply }: {
+  work: GymPlanWork;
   /** By leader; null until everything is loaded. */ sources: ReadonlyMap<number, ChainSources> | null;
   plan: BattlePlan; reports: BattleReport[]; cells: readonly CellSummary[]; availableDays?: Map<string, number[]>; fromDay: number;
   challenge: GymChallenge; catalog: PairCatalog; memberName: (id: string) => string; disabled: boolean;
   onSelect: (slot: number, circuit: number) => void; onApply: (plan: BattlePlan, message: string) => void;
 }) {
-  const [open, setOpen] = useState(false), [gear, setGear] = useState(30), [cheers, setCheers] = useState<Cheers>("none"), [replaces, setReplace] = useState<boolean | null>(null), [picked, setThrough] = useState<number | null>(null);
-  const [progress, setProgress] = useState(""), [error, setError] = useState(""), [made, setMade] = useState<{ result: GymPlanResult; choice: GymPlanChoice; of: BattlePlan; reports: BattleReport[] } | null>(null);
-  const running = useRef<AbortController | null>(null), through = Math.min(picked ?? goalCircuit(plan), plan.circuitCount);
+  const [open, setOpen] = useState(Boolean(progress || made)), [gear, setGear] = useState(asked?.settings.gear ?? 30), [cheers, setCheers] = useState<Cheers>(asked?.settings.cheers ?? "none"), [replaces, setReplace] = useState<boolean | null>(asked?.replace ?? null), [picked, setThrough] = useState<number | null>(asked?.through ?? null);
+  const through = Math.min(picked ?? goalCircuit(plan), plan.circuitCount);
   // Once the event runs, what was planned before is out of date.
   const replace = replaces ?? reports.some((r) => r.status === "completed");
-  useEffect(() => () => running.current?.abort(), []);
   const waiting = useMemo(() => (open && sources ? toFill({ sources, plan, reports, availableDays, fromDay }, { through, replace }).battles.length : 0), [open, sources, plan, reports, availableDays, fromDay, through, replace]);
   const leader = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
 
-  async function work() {
+  function start() {
     if (!sources) return;
-    const run = (running.current = new AbortController()), choice: GymPlanChoice = { settings: { gear, cheers, level: 5 }, through, replace };
     const reported = new Map([...sources].map(([slot, s]) => [slot, reportedDamage(reportedAttacks(cells.filter((c) => c.leaderSlot === slot), plan, () => s.options),
       (at, c) => { const battle = s.exported.battles.find((b) => b.slot === at && b.circuit === c); return battle ? battleKey(battle) : `${c}`; })]));
-    setMade(null); setError(""); setProgress("Getting ready…");
-    const show = (result: GymPlanResult) => { if (!run.signal.aborted) setMade({ result, choice, of: plan, reports }); };
-    try { show(await runGymPlan({ sources, plan, reports, reported, availableDays, fromDay }, choice, run.signal, setProgress, show)); }
-    catch (e) { if (!run.signal.aborted) setError(e instanceof Error ? e.message : String(e)); }
-    finally { if (running.current === run) { running.current = null; setProgress(""); } }
+    void run({ sources, plan, reports, reported, availableDays, fromDay }, { settings: { gear, cheers, level: 5 }, through, replace });
   }
 
   const outcome = useMemo(() => {
     if (!made || !sources) return null;
-    const next = withGymPlan(made.of, made.result, { sources, settings: made.choice.settings });
-    const { days } = planSchedule(next, made.reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
-    const ids = made.result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !made.result.attacked.has(a.id)).map((a) => days.get(a.id)?.day ?? null));
-    return { next, noDay: ids.filter((d) => d === null).length, lastDay: Math.max(0, ...ids.map((d) => d ?? 0)) };
-  }, [made, sources, challenge.leaders, fromDay, availableDays]);
-  const old = made !== null && (made.of !== plan || made.reports !== reports), done = made?.result.plan;
+    const { result, changed } = stillFits(made.result, { plan: made.of, reports: made.reports }, { plan, reports });
+    const next = withGymPlan(plan, result, { sources, settings: made.choice.settings });
+    const { days } = planSchedule(next, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
+    const ids = result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !result.attacked.has(a.id)).map((a) => days.get(a.id)));
+    return { next, changed, battles: result.plan.battles.length, noDay: ids.filter((d) => !d?.day && d?.reason !== "unplanned").length, behind: ids.filter((d) => d?.reason === "unplanned").length, lastDay: Math.max(0, ...ids.map((d) => d?.day ?? 0)) };
+  }, [made, sources, plan, reports, challenge.leaders, fromDay, availableDays]);
+  const done = made?.result.plan;
 
   return (
     <details className="subpanel gym-plan" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -72,19 +91,25 @@ export function GymPlanPanel({ sources, plan, reports, cells, availableDays, fro
       </div>
       <label className="inline-check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Also replace planned attacks nobody made yet, except battles edited by hand</label>
       <div className="button-row">
-        {progress ? <button type="button" className="ghost-button" onClick={() => running.current?.abort()}>Stop</button>
-          : <button type="button" className="primary-button" disabled={!sources || !waiting} onClick={() => void work()}>Plan {count(waiting, "battle")}</button>}
-        <span className="helper" role="status">{progress || (!sources ? "Loading…" : !waiting ? "Nothing to plan up to this circuit." : "")}</span>
+        {progress ? <button type="button" className="ghost-button" onClick={stop}>Stop</button>
+          : <button type="button" className="primary-button" disabled={!sources || !waiting} onClick={start}>Plan {count(waiting, "battle")}</button>}
+        {progress ? <label className="gym-plan-progress"><progress aria-label="Battles planned" max={progress.of || 1} value={progress.of ? progress.done : undefined} />
+          <span className="helper" role="status">{progress.round > 0 && "Trying to get further, "}{progress.text}{progress.of > 0 && progress.soFar && `, ${progress.done} of ${count(progress.of, "battle")}`}</span></label>
+          : <span className="helper" role="status">{!sources ? "Loading…" : !waiting ? "Nothing to plan up to this circuit." : ""}</span>}
       </div>
+      {progress && <p className="helper">You can go on using the site. Stop keeps what is planned so far.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {done && outcome && <>
         <p><strong>{done.stops === null ? `${count(done.battles.length, "battle")} with ${count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}` : `Tickets run out at C${done.stops}`}</strong>
           {done.stops !== null && <> · {count(done.battles.length, "battle")} with {count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}</>}
           {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
+        {made?.upTo && <p className="helper">Stopped before {leader(made.upTo.slot)} C{made.upTo.circuit}. Nothing after that is planned.</p>}
+        {outcome.noDay > 0 && <p className="helper">Seven days are too short for all of them. More attacks per player per day (Battle Plan, Event settings) or a lower circuit here helps.</p>}
+        {outcome.behind > 0 && <p className="helper">{count(outcome.behind, "attack")} wait{outcome.behind === 1 ? "s" : ""} for an earlier circuit of the same leader that has nothing planned.</p>}
         <Gaps gaps={done.gaps} leader={leader} />
         <div className="button-row">
-          <button type="button" className="primary-button" disabled={disabled || old || !done.battles.length} onClick={() => { running.current?.abort(); onApply(outcome.next, `Planned ${count(done.battles.length, "battle")}. Review, then Save plan.`); setMade(null); }}>Put in the battle plan</button>
-          {old && <span className="helper">The plan has changed since. Work it out again.</span>}
+          <button type="button" className="primary-button" disabled={disabled || !outcome.battles} onClick={() => { stop(); onApply(outcome.next, `Planned ${count(outcome.battles, "battle")}. Review, then Save plan.`); clear(); }}>Put in the battle plan</button>
+          {outcome.changed.length > 0 && <span className="helper">{outcome.changed.map((b) => `${leader(b.slot)} C${b.circuit}`).join(", ")} changed since and {outcome.changed.length === 1 ? "stays as it is" : "stay as they are"}.</span>}
         </div>
         <ol className="clear-lines">{[...new Set(done.battles.map((b) => b.circuit))].map((circuit) => (
           <li key={circuit} className="clear-line">

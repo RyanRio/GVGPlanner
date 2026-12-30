@@ -155,7 +155,7 @@ export function TypePairCatalog({
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pair name or notes" />
       </label>
       <div className="catalog-table-wrap">
-        <table className="catalog-table">
+        <table className="catalog-table phone-cards">
           <thead>
             <tr><th>Pair</th><th>Native type</th>{!generalist || section === "Off-type" ? <th>Role</th> : null}<th>Notes</th><th>Actions</th></tr>
           </thead>
@@ -178,7 +178,7 @@ export function TypePairCatalog({
                         setExtras(extraRolesOf(entry));
                       }}>Edit</button>
                       <button className="ghost-button" type="button" disabled={busy}
-                        onClick={() => void run(() => onDelete(entry), `Removed from ${section}. Challenges updated.`)}>Remove</button>
+                        onClick={() => window.confirm(`Remove this pair from ${section}? Every challenge that uses the list changes too.`) && void run(() => onDelete(entry), `Removed from ${section}. Challenges updated.`)}>Remove</button>
                     </div>
                   </td>
                 </tr>

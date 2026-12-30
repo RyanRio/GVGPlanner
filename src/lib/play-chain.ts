@@ -5,7 +5,7 @@
 import type { BattleSession } from "@battleplanner/engine";
 import type { ChallengeExport, TicketRow } from "../../shared/challenge-export.mjs";
 import type { CatalogPair, GymChallenge, ImportedMember, PairCatalog } from "../types";
-import { damageOfAttack, fieldIn, luckOfAttack, stageOutcome, type ChainAttack, type ChainField, type StageOutcome } from "./attack-chain";
+import { damageOfAttack, fieldIn, luckOfAttack, outcomeOf, stageOutcome, type ChainAttack, type ChainField, type StageOutcome } from "./attack-chain";
 import { playKind, readPlay, type RotationOption } from "./attempt-play";
 import type { BattleKit } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
@@ -107,6 +107,8 @@ export interface PlayedStep {
   health: EnemyHealth[];
   /** Moves that were played, and what they count on by chance; only for an attack. */
   actions?: number; luck?: string[];
+  /** Moves the player's levels and builds don't allow. */
+  skipped?: number;
   notes: string[];
   /** Nobody knows what it does, so it counts as nothing. */
   open: boolean;
@@ -144,16 +146,18 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
   const context: MaxContext = { battles: [{ ...field.battle, circuit, slot, units: [field.center, ...(field.side ? [field.side] : [])] } as MaxContext["battles"][number]], slot, circuit, ticketTable, leaderType, access, catalog, cheer: false, opponentCount: field.side ? 3 : 1 };
   let now: BattleSession | null = null, ends: ChainEnds | null = null;
   let real: BattleSession | null = null;
-  const out: PlayedStep[] = [], attacks: ChainAttack[] = [], before: PlayedAttempts["before"] = {}, luck: string[] = [];
+  const out: PlayedStep[] = [], attacks: ChainAttack[] = [], before: PlayedAttempts["before"] = {};
   const healthNow = () => { const s = now ?? untouched(field); return s.history.length ? healthAtEnd(s) : startHealth(s); };
   /** The attack on what is there now, with the planned player's own builds if there is one. */
-  async function attackNow(step: ReadyAttack): Promise<{ attack: ChainAttack; notes: string[] }> {
+  async function attackNow(step: ReadyAttack): Promise<{ attack: ChainAttack; notes: string[]; skipped: number }> {
+    let skipped = 0;
     const { member } = step, name = (id: string) => catalog.byId.get(id)?.label ?? id, notes = [...step.notes];
     let [attack] = (await openAttacks([attackRun(step, circuit)], { ...context, after: now }, kit)).attacks as [ChainAttack];
     attack = { ...attack, after: now, ends: attacks.length ? ends : null };
     if (member && canPlay([attack], member)) {
       const own = await playedBy(member, [attack], { kit, field, leaderType: step.shared?.attackType ?? leaderType, teams: step.team ? [step.team] : [], access, catalog });
       attack = own.attacks[0]!;
+      skipped = own.skipped;
       notes.push(...own.notes);
     } else {
       if (member) notes.push(`${member.displayName} doesn't have ${step.recipe.builds.filter((b) => !member.pairs.some((p) => p.pairId === b.pairId)).map((b) => name(b.pairId)).join(" and ")}, so this counts everyone at full investment`);
@@ -161,7 +165,7 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
       if (lost > 0) notes.push(`${lost} ${lost === 1 ? "move isn't" : "moves aren't"} possible`);
       notes.push(...(attack.details?.gridProblems ?? []).map((p) => p.replace(/\.$/, "")));
     }
-    return { attack, notes };
+    return { attack, notes, skipped };
   }
   for (const [i, step] of steps.entries()) {
     const start = healthNow(), over = start.every((e) => e.down), done = (rest: Partial<PlayedStep>) => out.push({ id: step.id, damage: null, notes: [], open: false, over, ...rest, health: healthNow() });
@@ -184,15 +188,13 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
     if (step.kind === "open") { done({ open: true, notes: [step.why] }); continue; }
     if (step.kind === "ends") { now = leaveOn(now ?? untouched(field), step.ends); ends = mergeEnds(ends, step.ends); done(step.by ? { by: step.by, damage: lost() } : {}); continue; }
     if (step.kind === "reported") continue;
-    const { attack, notes } = await attackNow(step);
+    const { attack, notes, skipped } = await attackNow(step);
     now = attack.session; ends = null;
-    const lucky = luckOfAttack(now);
-    luck.push(...lucky);
-    if (!brief) attacks.push(attack);
-    done({ damage: damageOfAttack(now), notes, actions: now.history.length, luck: lucky });
+    attacks.push(attack);
+    done({ damage: damageOfAttack(now), notes, actions: now.history.length, luck: luckOfAttack(now), ...(skipped ? { skipped } : {}) });
   }
-  const health = healthNow();
+  const health = healthNow(), { outcome, luck } = attacks.length ? outcomeOf(kit, attacks, field, ends) : { outcome: stageOutcome(health, []), luck: [] };
   // The spreads are only needed to go on from here.
   const light = (list: EnemyHealth[]) => (brief ? list.map((e) => ({ ...e, spread: null })) : list);
-  return { steps: out.map((s) => ({ ...s, health: light(s.health) })), health: light(health), outcome: stageOutcome(health, luck), luck, attacks, ends, before, real };
+  return { steps: out.map((s) => ({ ...s, health: light(s.health) })), health: light(health), outcome, luck, attacks: brief ? [] : attacks, ends, before, real };
 }

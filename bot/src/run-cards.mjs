@@ -1,7 +1,7 @@
 // Cards for reporting runs: the one to check before saving, the saved report with Fix, Remove and Share, and a player's own reports.
 // Cards of saved reports carry the report's id (`gvgrun:<action>:<report id>`), so they keep working after a restart; a draft's card
 // carries its token (`gvgrun:<action>:<token>`) and expires with it.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, FileUploadBuilder, LabelBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import { hpPercents, nameOfLeader, whatsNext } from "./battle-state.mjs";
 import { mapWorkspace, memberName } from "./domain.mjs";
 import { card, COLORS } from "./embeds.mjs";
@@ -10,6 +10,7 @@ import { comparisonLines, draftSetupBefore, draftTentative } from "./run.mjs";
 import { rotationLine, rotationMenu, teamMenu, teamOf, teamText } from "./run-team.mjs";
 import { isTeam } from "../../shared/report-rotations.mjs";
 import { leavesText } from "../../shared/attempt-play-text.mjs";
+import { EVENT_TICKETS } from "../../shared/ticket-rules.mjs";
 
 export const RUN_PREFIX = "gvgrun:";
 /** Actions on saved reports; every other one is about a draft. */
@@ -28,6 +29,20 @@ export function hpBars(percent, estimated = []) {
     const full = p > 0 ? Math.min(10, Math.max(1, Math.round(p / 10))) : 0;
     return `${"▰".repeat(full)}${"▱".repeat(10 - full)} **${p === 0 ? "down" : `${estimated.includes(key) ? "~" : ""}${p}%`}** ${label}`;
   }).join("\n");
+}
+
+/** What about a run suggests a slip: more tickets than the event gives, a battle that is down already, or a circuit that can't be open. */
+function doubts(draft, context, workspace, used) {
+  if (draft.skipped) return [];
+  const { leaderSlot, circuit } = draft.run, counted = workspace.reports.filter((r) => r.status === "completed" || r.status === "in_progress"), down = new Set(counted.filter((r) => r.cleared).map((r) => `${r.leader_slot}:${r.circuit}`));
+  const spent = counted.filter((r) => r.memberId === draft.memberId && r.attemptId !== draft.attemptId).reduce((sum, r) => sum + r.tickets, 0) + (used ?? 0);
+  const first = Math.min(...context.challenge.leaders.map((l) => { let c = 1; while (down.has(`${l.slot}:${c}`)) c++; return c; }));
+  return [
+    spent > EVENT_TICKETS && `This makes ${spent} tickets for ${memberName(context, draft.memberId)}. The event gives ${EVENT_TICKETS}.`,
+    down.has(`${leaderSlot}:${circuit}`) && `${nameOfLeader(context, leaderSlot)} C${circuit} is already reported as cleared.`,
+    // A planned one was meant; the plan can also be ahead of the reports.
+    !draft.attemptId && !draft.lineup && circuit > first && `C${circuit} opens after C${circuit - 1}, but C${first} still has leaders standing in the reports.`,
+  ].filter(Boolean);
 }
 
 /** What to check before a run is saved. */
@@ -55,7 +70,7 @@ export function runCard(draft, context) {
       ["The plan counts on it leaving", leaves && !draft.skipped ? `${leaves}\nIf you got less, say so under **Add details**.` : ""],
       ["Team", draft.skipped || !draft.known ? "" : [isTeam(teamOf(draft)) ? teamText(draft.known.catalog, teamOf(draft)) : "Not known. Pick it below, so the run counts for that team.", rotationLine(draft)].filter(Boolean).join("\n")],
       ["Details", draft.skipped ? "" : extra],
-      ["⚠ Please check", [...run.warnings.filter(warnings), ...(!draft.compare && tentative ? [`Saved, but not used for team damage: ${tentative.text}.`] : [])].map((w) => `- ${w}`).join("\n")],
+      ["⚠ Please check", [...run.warnings.filter(warnings), ...doubts(draft, context, workspace, run.tickets ?? choice?.attempt.tickets), ...(!draft.compare && tentative ? [`Saved, but not used for team damage: ${tentative.text}.`] : [])].map((w) => `- ${w}`).join("\n")],
       ["Compared with earlier runs", draft.compare ? comparisonLines(draft, context, workspace, draft.compare.templates, draft.compare.history).join("\n") : ""],
     ],
   });
@@ -111,6 +126,20 @@ export function hpModal(customId, title, { percent = null, tickets: used = "", n
     field("note", "Note for whoever goes next (optional)", { value: note, placeholder: "e.g. Def is only −4, no rebuff", long: true, max: 800 }),
   );
 }
+/** A results screenshot as a form: on a phone a lot easier than a command's attachment. */
+export function shotModal(customId) {
+  return new ModalBuilder().setCustomId(customId).setTitle("Report with a screenshot").addLabelComponents(
+    new LabelBuilder().setLabel("The results screen").setDescription("The one with Score Details and the HP that is left")
+      .setFileUploadComponent(new FileUploadBuilder().setCustomId("shot").setMinValues(1).setMaxValues(1).setRequired(true)),
+    new LabelBuilder().setLabel("Note for whoever goes next (optional)")
+      .setTextInputComponent(new TextInputBuilder().setCustomId("note").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(800).setPlaceholder("e.g. Def is only −4, no rebuff")));
+}
+/** Its answers: { url, note }. */
+export function readShotModal(fields) {
+  const file = [...(fields.getUploadedFiles("shot")?.values() ?? [])][0];
+  if (!file || !String(file.contentType ?? "").startsWith("image/")) throw new Error("That isn't an image. Press Report with a screenshot again and pick the results screen.");
+  return { url: file.url, note: fields.getTextInputValue("note").trim() };
+}
 /** The form's answers: { percent, tickets, note }. */
 export function readHpModal(fields) {
   const percent = Object.fromEntries(SIDES.map(([key, label]) => {
@@ -162,7 +191,7 @@ export function reportCard(context, reportId, { notice = "", shared = false } = 
   return { content: notice, embeds: [embed], components: buttons.length ? [row(...buttons)] : [], allowedMentions: NONE };
 }
 export const fixModal = (context, r) => hpModal(`${RUN_PREFIX}fixed:${r.id}:${r.revision}`, `Fix ${nameOfLeader(context, r.leader_slot)} C${r.circuit}`,
-  { percent: hpPercents(r.hp, context.challenge.roundStats ?? [], r.circuit), tickets: r.tickets || "", note: r.notes ?? "" });
+  { percent: hpPercents(r.hp, context.challenge.roundStats ?? [], r.circuit), tickets: r.tickets || "", note: ownNote(r.notes) });
 export const removeCard = (context, r) => ({ content: `Remove your report of **${nameOfLeader(context, r.leader_slot)} C${r.circuit}**? Its tickets and its HP no longer count. You can report the run again.`,
   embeds: [], allowedMentions: NONE, components: [row(button("removeok", r.id, "Remove it", ButtonStyle.Danger), button("open", r.id, "Keep it"))] });
 

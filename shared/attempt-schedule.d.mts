@@ -52,7 +52,7 @@ export interface ScheduledDay {
    * Why day is null, when tickets aren't the cause: the member has no available day left, no day left
    * within the daily limit, or an earlier attempt is stuck.
    */
-  reason?: "availability" | "limit" | "waiting";
+  reason?: "availability" | "limit" | "waiting" | "unplanned";
   /** In a circuit after the goal. */
   tentative?: boolean;
 }

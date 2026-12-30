@@ -155,7 +155,7 @@ declare module "@battleplanner/engine" {
   export function searchRotationAndGrids(setup: SessionSetup, options: RotationSearchOptions & { rounds?: number; gridTries?: number; seed?: number; luckySkills?: readonly number[] | ((pair: { luckyCookies?: LuckyCookieSkill[] }) => readonly number[]) }): RotationResult & { builds: SessionBuild[] };
   export function previewAction(s: BattleSession, action: SessionAction): ActionPreview;
   export function defaultSelection(preview: ActionPreview): string[];
-  export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string }): BattleSession;
+  export function commitAction(s: BattleSession, preview: ActionPreview, pick: { selected: readonly string[]; observedDamage?: number | null; durationSeconds?: number; note?: string; record?: boolean }): BattleSession;
   export function recordHp(s: BattleSession, pairId: string, percent: number): BattleSession;
   export function recordForm(s: BattleSession, pairId: string, form: string): BattleSession;
   export function recordInterference(s: BattleSession, pairId: string, condition: "confused" | "trapped", event: "inflicted" | "end"): BattleSession;

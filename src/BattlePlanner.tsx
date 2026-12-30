@@ -62,11 +62,12 @@ import { fetchEarlierDamage } from "./lib/damage-history-data";
 import { endsOf } from "./lib/chain-ends";
 import { readPlay } from "./lib/attempt-play";
 import { knownDamage, reportedRuns, type ChainReality } from "./lib/chain-reality";
-import { clearChecker, clearLabel } from "./lib/clear-check";
+import { clearChecker, clearLabel, type ClearCheck } from "./lib/clear-check";
 import { ClearBadge, ClearCheckPanel, ClearSummary } from "./ClearCheckPanel";
 import { suggestedAttempt } from "./lib/attack-suggestions";
+import { conflictKey, mergePlans, PARTS, samePlan, stillDiffers, takeTheirs, type PlanConflict } from "./lib/plan-merge";
 import { AttackSuggestionsPanel } from "./AttackSuggestionsPanel";
-import { GymPlanPanel } from "./GymPlanPanel";
+import { GymPlanPanel, useGymPlanWork } from "./GymPlanPanel";
 import { LeftoverTicketsPanel } from "./LeftoverTicketsPanel";
 import { setupRanBefore } from "../shared/damage-chain.mjs";
 import { fetchTeamTemplates } from "./lib/team-templates-data";
@@ -92,12 +93,17 @@ import {
 } from "./lib/live";
 import { AttemptEditor, ReportEditor } from "./BattleAttemptEditor";
 import { FillForwardPanel } from "./FillForwardPanel";
-import { exportBattlePlan } from "./lib/battle-plan-workbook";
 import { ReportBadge, verdictText } from "./ReportedRotations";
 import { withReportedGear } from "./lib/reported-gear";
 import { markOf, playedRotation, reportedAttacks } from "./lib/reported-rotations";
 import { useReportReviews, useReportVerdicts } from "./lib/report-verdicts";
 import { TeamPreview } from "./TeamPreview";
+import { MyAttacks } from "./MyAttacks";
+import { useMedia } from "./usePhone";
+import { usePhoneBattle } from "./usePhoneBattle";
+
+const scrollBehavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+const scrollPage = (top: number) => window.scrollTo({ top, behavior: scrollBehavior() });
 
 export type BattleView = "battle-plan" | "teams" | "tools" | "player-tickets" | "battle-progress" | "outlook" | "damage-log";
 export default function BattlePlanner({
@@ -172,6 +178,35 @@ export default function BattlePlanner({
     typeof applyBulk
   > | null>(null);
   const [report, setReport] = useState<BattleReport | null>(null);
+  /** Circuits side by side on the board. */
+  const shownCircuits = useMedia("(min-width: 1600px)") ? 6 : 4;
+  const phoneBattle = usePhoneBattle(visible ? view : "");
+  const columns = useRef(1);
+  columns.current = phoneBattle.phone ? 1 : shownCircuits;
+  /** Counts the battles picked, so that each pick brings its details into view. */
+  const [jump, setJump] = useState(0);
+  const detail = useRef<HTMLElement>(null);
+  const reportBox = useRef<HTMLDivElement>(null);
+  /** Where the list was scrolled to when a battle was picked from it. */
+  const [backTo, setBackTo] = useState<number | null>(null);
+  /** Outside the Battle Plan the details show once a battle was picked there. */
+  const [pickedOn, setPickedOn] = useState<BattleView | null>(null);
+  useEffect(() => {
+    if (!jump) return;
+    setPickedOn(view);
+  }, [jump]);
+  const jumped = useRef(0);
+  useEffect(() => {
+    const top = detail.current?.getBoundingClientRect().top;
+    if (jumped.current === jump || top === undefined) return;
+    jumped.current = jump;
+    if (phoneBattle.phone || (top >= 0 && top < window.innerHeight * 0.6)) return;
+    if (view !== "battle-plan") setBackTo((from) => from ?? window.scrollY);
+    // The board stays partly in sight, so another cell can be picked without scrolling back.
+    scrollPage(window.scrollY + top - (view === "battle-plan" ? window.innerHeight * 0.4 : 16));
+  }, [jump, pickedOn]);
+  useEffect(() => { jumped.current = jump; setPickedOn(null); setBackTo(null); }, [view]);
+  useEffect(() => { if (report) reportBox.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() }); }, [report?.id]);
   // Saved simulator battles for the open report's leader (the rotation it used).
   const [reportSimulations, setReportSimulations] = useState<SavedSimulation[]>([]);
   const reportSlot = report?.leaderSlot ?? null;
@@ -229,34 +264,33 @@ export default function BattlePlanner({
     }
     await load();
   }
-  const editEpoch = useRef(0);
-  const interaction = useRef(false);
+  /** Counts loads and saves of our own: what was asked for before one of them is out of date. */
+  const loads = useRef(0);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved);
   useEffect(() => {
     onDirtyChange?.(dirty || Boolean(report));
     return () => onDirtyChange?.(false);
   }, [dirty, report, onDirtyChange]);
-  interaction.current = dirty || busy || Boolean(report);
+  /** What a reload that comes back later has to look at. */
+  const now = useRef({ plan, saved, reports, busy, dirty });
+  now.current = { plan, saved, reports, busy, dirty };
+  /** Somebody else recorded the attempt of the open report, or corrected it. */
+  const overtaken = report !== null && reports.some((r) => r.attemptId === report.attemptId && (r.id !== report.id || r.revision !== report.revision));
+  /** What somebody else changed while it was changed here too; saving keeps ours. */
+  const [clashes, setClashes] = useState<PlanConflict[]>([]);
+  const conflicts = dirty ? clashes.filter((c) => stillDiffers(plan, saved, c)) : [];
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function handleLiveChange(change: LiveChange) {
-    if (change.table === "gym_battle_comments") {
-      void fetchBattleComments(challenge.id).then(setComments).catch(() => {});
-      return;
-    }
-    if (interaction.current) {
-      if (change.by !== viewer.profileId || change.table !== "gym_battle_plans")
-        setRemoteNotice(
-          change.table === "gym_battle_plans"
-            ? `Someone saved plan version ${change.version ?? "?"} while you were editing. Saving your draft will be rejected; copy what you need, then Refresh.`
-            : "A new battle report arrived while you were editing. Refresh after saving or closing your draft.",
-        );
-      return;
-    }
+  useEffect(() => () => { if (reloadTimer.current) clearTimeout(reloadTimer.current); }, []);
+  function syncSoon() {
     if (reloadTimer.current) clearTimeout(reloadTimer.current);
-    reloadTimer.current = setTimeout(
-      () => void load(true).catch((e) => setError(e.message)),
-      400,
-    );
+    reloadTimer.current = setTimeout(() => {
+      if (now.current.busy) syncSoon();
+      else void sync().catch((e) => setError(e.message));
+    }, 400);
+  }
+  function handleLiveChange(change: LiveChange) {
+    if (change.table === "gym_battle_comments") void fetchBattleComments(challenge.id).then(setComments).catch(() => {});
+    else syncSoon();
   }
   const live = useLiveChallenge(
     challenge.id,
@@ -291,15 +325,11 @@ export default function BattlePlanner({
       })
       .catch(() => setAvailabilityError(true));
   useEffect(() => void loadAvailability(), [challenge.id]);
-  async function load(onlyIfUnchanged = false) {
+  /** Shows the saved plan, without the draft. */
+  async function load() {
     void loadAvailability();
-    const startedAtEpoch = editEpoch.current;
+    loads.current++;
     const workspace = await fetchBattleWorkspace(challenge);
-    if (
-      onlyIfUnchanged &&
-      (interaction.current || startedAtEpoch !== editEpoch.current)
-    )
-      return;
     setPlan(workspace.plan);
     setSaved(workspace.plan);
     setReports(workspace.reports);
@@ -307,6 +337,48 @@ export default function BattlePlanner({
     setHistory([]);
     setBulkPreview(null);
     setRemoteNotice("");
+    setClashes([]);
+  }
+  /** Fetches what others saved and puts it under the draft. Null when something of ours overtook it. */
+  async function sync() {
+    void loadAvailability();
+    const started = loads.current;
+    const workspace = await fetchBattleWorkspace(challenge);
+    const { plan: mine, saved: base, reports: old, dirty: edited } = now.current;
+    if (started !== loads.current || workspace.plan.version < base.version) return null;
+    if (JSON.stringify(old) !== JSON.stringify(workspace.reports)) setReports(workspace.reports);
+    // Nothing new: what was worked out from the plan stays valid, such as an open preview or a plan by tickets.
+    const fresh = JSON.stringify(base) !== JSON.stringify(workspace.plan);
+    const merged = mergePlans(base, mine, workspace.plan, workspace.reports);
+    if (!edited) merged.plan = workspace.plan;
+    else if (merged.plan.version === mine.version && samePlan(merged.plan, mine)) merged.plan = mine;
+    if (fresh) { setSaved(workspace.plan); setBulkPreview(null); }
+    if (merged.plan !== mine && (fresh || edited)) {
+      setPlan(merged.plan);
+      // Undo takes back our own steps only.
+      setHistory((steps) => steps.map((step) => mergePlans(base, step, workspace.plan, workspace.reports).plan));
+    }
+    if (edited && fresh) {
+      setClashes((known) => [...known.filter((c) => !merged.conflicts.some((x) => conflictKey(x) === conflictKey(c))), ...merged.conflicts]);
+      setRemoteNotice("Somebody else saved the plan. Their changes are in your draft now.");
+    }
+    // The next step of a save may come before the page is drawn again.
+    now.current = { ...now.current, plan: merged.plan, saved: workspace.plan, reports: workspace.reports };
+    return { ...merged, edited };
+  }
+  /** Saves the draft, on top of what others saved in the meantime. */
+  async function save() {
+    for (let tries = 0; ; tries++) {
+      try {
+        await saveBattlePlan(challenge.id, now.current.plan);
+        break;
+      } catch (e) {
+        const before = now.current, merged = await sync();
+        if (!merged || tries >= 3 || (merged.plan === before.plan && before.saved.version === now.current.saved.version)) throw e;
+        if (merged.conflicts.length) throw new Error("Not saved yet: somebody else changed the same thing.");
+      }
+    }
+    await load();
   }
   useEffect(() => {
     let disposed = false;
@@ -317,6 +389,10 @@ export default function BattlePlanner({
           setSaved(data.plan);
           setReports(data.reports);
           setLoaded(true);
+          // Opens at the circuit the gym is on: the first one a leader still has to clear.
+          const next = challenge.leaders.flatMap((l) => { const c = nextCircuit(data.plan, data.reports, l.slotNumber); return c ? [{ slot: l.slotNumber, circuit: c }] : []; })
+            .sort((a, b) => a.circuit - b.circuit)[0];
+          if (next) { setSlot(next.slot); setCircuit(next.circuit); setRangeStart(Math.max(1, Math.min(next.circuit, data.plan.circuitCount - columns.current + 1))); }
         }
       })
       .catch((e) => {
@@ -335,11 +411,11 @@ export default function BattlePlanner({
     const timer = setInterval(() => {
       setClock(Date.now());
       // Realtime pushes changes; polling is only the fallback when the channel is down.
-      if (live.status !== "live" && visible && loaded && !dirty && !busy && !report)
-        void load(true).catch((e) => setError(e.message));
+      if (live.status !== "live" && visible && loaded && !busy)
+        void sync().catch((e) => setError(e.message));
     }, 30000);
     return () => clearInterval(timer);
-  }, [visible, loaded, dirty, busy, report, challenge.id, live.status]);
+  }, [visible, loaded, busy, challenge.id, live.status]);
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirty || report) {
@@ -356,7 +432,6 @@ export default function BattlePlanner({
       setError("Save or close the open report before editing the plan.");
       return;
     }
-    editEpoch.current++;
     setHistory((old) => [...old.slice(-29), plan]);
     setPlan(next);
     setBulkPreview(null);
@@ -370,7 +445,7 @@ export default function BattlePlanner({
       await action();
       setMessage(success);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Operation failed.");
+      setError(!(e instanceof Error) ? "Operation failed." : /fetch|NetworkError|Load failed/i.test(e.message) ? "No connection. Try again in a moment." : e.message);
     } finally {
       setBusy(false);
     }
@@ -379,11 +454,15 @@ export default function BattlePlanner({
     if (busy) return;
     if (report) {
       setError("Save or close the open report before changing battles.");
+      // On a phone the report is on the battle's own screen, which Back may have closed.
+      if (view !== "teams" && view !== "tools") phoneBattle.show();
       return;
     }
     setSlot(nextSlot);
     setCircuit(nextCircuit);
     setBulkPreview(null);
+    setJump((n) => n + 1);
+    if (view !== "teams" && view !== "tools") phoneBattle.show();
   }
   /** Did a setup run before this report in its battle, from the battle's reports? */
   function setupBeforeFromReports(r: Pick<BattleReport, "leaderSlot" | "circuit" | "attemptId">) {
@@ -391,7 +470,6 @@ export default function BattlePlanner({
     return setupRanBefore(cell?.attempts.map((a) => a.id) ?? [], reports, r);
   }
   function openReport(attempt?: BattleAttempt) {
-    editEpoch.current++;
     const existing = attempt && reports.find((r) => r.attemptId === attempt.id);
     const attemptId = attempt?.id ?? crypto.randomUUID();
     setReport(
@@ -462,10 +540,13 @@ export default function BattlePlanner({
   const realityOf = (leaderSlot: number, c: number, attempts: readonly BattleAttempt[]): ChainReality => ({
     known: checker ? knownDamage(checker.project(leaderSlot, c, [...attempts]).runs) : {}, reported: reportedRuns(attempts, orderedCellReports(plan, reports, leaderSlot, c)),
   });
+  const gymPlanWork = useGymPlanWork(challenge.id);
   const boardJobs = useMemo((): ChainJob[] => (sources && view === "battle-plan" ? plan.cells.flatMap(({ leaderSlot, circuit: c, attempts }) => (worthPlaying(attempts) && sources.has(leaderSlot) && fieldIn(exported!, leaderSlot, c)
     && !cellReports(reports, leaderSlot, c).some((r) => r.cleared && r.status === "completed")
     ? [{ key: `${leaderSlot}:${c}`, attempts, sources: sources.get(leaderSlot)!, slot: leaderSlot, circuit: c, players: true, brief: true, reality: realityOf(leaderSlot, c, attempts) }] : [])) : []), [sources, exported, plan.cells, reports, view, checker]);
   const { answers: boardChains } = useChainResults(boardJobs);
+  /** The clear check can't tell, but the planned rotations were played: their badge on the board answers it. */
+  const calculatedInstead = (check: ClearCheck) => check.status === "unknown" && chainOf(boardChains.get(`${check.leaderSlot}:${check.circuit}`)) !== null;
   const noLonger = boardJobs.filter((j) => chainOf(boardChains.get(j.key))?.since);
   const reality = useMemo(() => realityOf(slot, circuit, selected.attempts), [slot, circuit, plan.cells, reports, checker]);
   /** Without any, the clear check says it all. */
@@ -532,6 +613,14 @@ export default function BattlePlanner({
   ].filter(Boolean);
   const [bulkRule, setBulkRule] = useState("");
   const developer = useDeveloperMode();
+  /** Pages where the plan itself is worked on; Outlook and Damage Log only show it. */
+  const planning = view !== "outlook" && view !== "damage-log";
+  useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(""), 8000); return () => clearTimeout(timer); }, [message]);
+  // The circuit the gym is on: the first one a leader still stands in.
+  const gymCircuit = useMemo(() => Math.min(plan.circuitCount, ...challenge.leaders.map((l) => nextCircuit(plan, reports, l.slotNumber) ?? plan.circuitCount)), [plan, reports, challenge.leaders]);
+  // Phones show one circuit at a time, so the board starts there.
+  const started = useRef(false);
+  useEffect(() => { if (loaded && !started.current) { started.current = true; if (phoneBattle.phone) setRangeStart(gymCircuit); } }, [loaded, gymCircuit, phoneBattle.phone]);
   if (!visible) return null;
   if (!loaded)
     return (
@@ -561,20 +650,146 @@ export default function BattlePlanner({
     (l) => !leaderFilter || l.slotNumber === leaderFilter,
   );
   const circuits = Array.from(
-    { length: Math.min(4, plan.circuitCount - rangeStart + 1) },
+    { length: Math.min(shownCircuits, plan.circuitCount - rangeStart + 1) },
     (_, i) => rangeStart + i,
   );
+  /** What stands in the way of an open attempt, beyond the day it is listed under. */
+  const upcomingNote = (a: BattleAttempt) => {
+    const label = dayLabel(a, schedule), plain = /^day \d+( \(auto\))?$/.test(label) ? "" : label;
+    const earliest = playerBudget(plan, reports, a.memberId, day, schedule).affordableFrom(a.tickets);
+    const tickets = earliest === null ? "Beyond event budget" : rules.release !== "all" && earliest > day ? `Needs day ${earliest} income` : "";
+    return [plain, tickets].filter(Boolean).join(" · ");
+  };
   const unassigned = pendingBattleAttempts(plan, reports).filter(({ attempt }) => !attempt.memberId).reduce((sum, { attempt }) => sum + attempt.tickets, 0);
   // Columns of the ticket table with nothing to say are left out.
   const shownBudgets = playerRows.filter(({ member }) => !playerFilter || playerFilter === member.id).map((r) => r.budget);
   const anyUnscheduled = shownBudgets.some((b) => b.unscheduled > 0);
   const anyTarget = (plan.strategy?.allocations ?? []).some((a) => !a.conditional && a.ticketBudget);
   const anyWarning = anyUnscheduled || shownBudgets.some((b) => b.breaches.length > 0 || b.eventRemaining < 0);
+  const savePlan = () => void run(save, "Battle plan saved.");
+  const conflictName = (c: PlanConflict) => ("part" in c ? PARTS[c.part] : `${challenge.leaders.find((l) => l.slotNumber === c.slot)?.leaderName ?? `Leader ${c.slot}`} C${c.circuit}`);
+  const conflictList = conflicts.length > 0 && (
+    <div className="plan-conflicts" role="alert">
+      <span>Changed by somebody else too. Save plan keeps yours.</span>
+      {conflicts.map((c) => (
+        <span key={conflictKey(c)}>
+          {"part" in c ? <strong>{conflictName(c)}</strong> : <button className="inline-link" type="button" onClick={() => selectBattle(c.slot, c.circuit)}>{conflictName(c)}</button>}{" "}
+          <button className="ghost-button" type="button" disabled={busy || Boolean(report)} aria-label={`Use their ${conflictName(c)}`} onClick={() => change(takeTheirs(plan, saved, c))}>Use theirs</button>
+        </span>
+      ))}
+    </div>
+  );
+  const undo = () => { setPlan(history.at(-1)!); setHistory(history.slice(0, -1)); setBulkPreview(null); };
+  const stepLeader = (by: number) => { const next = challenge.leaders[challenge.leaders.findIndex((l) => l.slotNumber === slot) + by]; if (next) { selectBattle(next.slotNumber, circuit); window.scrollTo(0, 0); } };
+  /** One battle of the board. */
+  const boardCell = (l: GymChallenge["leaders"][number], c: number) => {
+    const cell = getCell(plan, l.slotNumber, c);
+    const results = cellReports(reports, l.slotNumber, c);
+    const cleared = results.some(
+      (r) => r.cleared && r.status === "completed",
+    );
+    const inProgress = results.some(
+      (r) => r.status === "in_progress",
+    );
+    // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
+    const stalled = !cleared && isStalled(cell.attempts, results);
+    const check = clearChecks?.get(`${l.slotNumber}:${c}`);
+    const checkLabel = check ? clearLabel(check) : "";
+    const filtered = cell.attempts.filter(
+      (a) => !playerFilter || a.memberId === playerFilter,
+    );
+    // Runs reported without a planned attempt here (e.g. an extra run): shown, not added to the plan.
+    const planned = new Set(cell.attempts.map((a) => a.id));
+    const extra = results.filter(
+      (r) => !planned.has(r.attemptId) && r.status !== "void" && (!playerFilter || r.memberId === playerFilter),
+    );
+    return (
+        <button
+          className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
+          type="button"
+          aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}${checkLabel ? `, ${checkLabel}` : ""}`}
+          title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
+          onClick={() => {
+            selectBattle(l.slotNumber, c);
+          }}
+        >
+          <span className="cell-topline">
+            <span className="rule-label">
+              {shortRuleLabel(battleRuleKey(challenge, c, l.slotNumber)) ? battleRule(challenge, c, l.slotNumber).replace(/ \(zero (special|physical) damage\)/i, "") : ""}
+            </span>
+            <span className="cell-social">
+              {otherViewers
+                .filter((v) => v.leaderSlot === l.slotNumber && v.circuit === c)
+                .slice(0, 3)
+                .map((v) => (
+                  <span key={v.key} className={`avatar tiny ${v.editing ? "editing" : ""}`} title={`${v.name} is ${v.editing ? "editing" : "viewing"} this battle`}>
+                    {initials(v.name)}
+                  </span>
+                ))}
+              {(counts.get(`${l.slotNumber}:${c}`) ?? 0) > 0 && (
+                <span className="comment-count" title="Discussion messages">
+                  💬 {counts.get(`${l.slotNumber}:${c}`)}
+                </span>
+              )}
+            </span>
+          </span>
+          <strong>
+            {cleared
+              ? "Cleared"
+              : stalled
+                ? "Needs another attack"
+                : inProgress
+                ? "In progress"
+                : cell.attempts.length
+                  ? "Planned"
+                  : "Unplanned"}
+            {isAdmin && cell.overridden ? " · Override" : ""}
+          </strong>
+          {check && !calculatedInstead(check) && <ClearBadge check={check} />}
+          <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
+          {filtered.map((a) => {
+            const done = activeReport(reports, a.id);
+            // A report that used a different ticket count shows the actual count in red.
+            const changed = done && done.tickets !== a.tickets;
+            return (
+              <span className="cell-attempt" key={a.id}>
+                {cell.attempts.findIndex((attempt) => attempt.id === a.id) + 1}
+                . {a.purpose === "setup" ? "S" : "A"} · {memberName(a.memberId)} ·{" "}
+                {changed ? (
+                  <span className="ticket-diff" title={`Planned ${a.tickets}t, reported ${done.tickets}t`}>
+                    <s>{a.tickets}t</s> {done.status === "skipped" ? "skipped" : `${done.tickets}t`}
+                  </span>
+                ) : (
+                  `${a.tickets}t`
+                )}{" "}
+                {done ? "✓" : ""}
+                <TeamPreview team={a.team} catalog={catalog} />
+              </span>
+            );
+          })}
+          {extra.map((r) => (
+            <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
+              + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
+              {r.status === "skipped" ? "skipped" : `${r.tickets}t`} (unplanned){" "}
+              {r.status === "in_progress" ? "…" : "✓"}
+            </span>
+          ))}
+          {!filtered.length && !extra.length && (
+            <span>
+              {playerFilter
+                ? "No matching planned attempts"
+                : isAdmin ? "Add rotation" : ""}
+            </span>
+          )}
+          <CellTickets attempts={cell.attempts} reports={reports} />
+        </button>
+    );
+  };
   return (
-    <div className="battle-workspace">
+    <div className={`battle-workspace${phoneBattle.shown ? " battle-shown" : ""}`}>
       {/* The teams, build and damage pages have nothing to do with the plan; its bar stays only while there is something to save. */}
-      {((view !== "tools" && view !== "teams") || dirty) && <section className="panel battle-toolbar">
-        <div>
+      {view !== "tools" && view !== "teams" && <section className="panel battle-toolbar">
+        <div className="toolbar-title">
           <p className="section-kicker">{challenge.name}</p>
           <h2>
             {view === "battle-plan"
@@ -585,10 +800,6 @@ export default function BattlePlanner({
                   ? "Damage Log"
                   : view === "outlook"
                     ? "Outlook"
-                  : view === "teams"
-                    ? "Teams"
-                  : view === "tools"
-                    ? "Builds & Damage"
                   : "Battle Progress"}
           </h2>
           {(dirty || developer) && <p className="helper">
@@ -624,11 +835,11 @@ export default function BattlePlanner({
               </span>
             )}
           </div>}
-          {remoteNotice && <p className="remote-notice" role="status">{remoteNotice}</p>}
+          {remoteNotice && dirty && <p className="remote-notice" role="status">{remoteNotice}</p>}
         </div>
         <div className="button-row">
           {/* The bot posts the plan for members. */}
-          {(isAdmin || developer) && <><span className="post-range" title="Only these circuits in the Discord post">
+          {planning && (isAdmin || developer) && <><span className="post-range" title="Only these circuits in the Discord post">
             <select aria-label="Post from circuit" value={postFrom} onChange={(e) => { const v = Number(e.target.value); setPostFrom(v); if (v && postTo && postTo < v) setPostTo(v); }}>
               <option value={0}>All circuits</option>
               {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>From C{c}</option>)}
@@ -672,59 +883,26 @@ export default function BattlePlanner({
           >
             Copy day {day} Discord post
           </button></>}
-          {isAdmin && (
-            <>
-              <button
-                className="primary-button"
-                type="button"
-                disabled={busy || !dirty}
-                onClick={() =>
-                  void run(async () => {
-                    await saveBattlePlan(challenge.id, plan);
-                    await load();
-                  }, "Battle plan saved.")
-                }
-              >
-                Save plan
-              </button>
-              <button
-                className="ghost-button"
-                type="button"
-                disabled={busy || !history.length}
-                onClick={() => {
-                  setPlan(history.at(-1)!);
-                  setHistory(history.slice(0, -1));
-                  setBulkPreview(null);
-                }}
-              >
-                Undo
-              </button>
-            </>
-          )}
           <button
             className="ghost-button"
             type="button"
             disabled={busy}
-            onClick={() => void run(refresh, "Loaded latest plan.")}
+            onClick={() => { if (!dirty || window.confirm("Discard your unsaved changes and load the saved plan?")) void run(refresh, "Loaded latest plan."); }}
           >
             {dirty ? "Reload (discard draft)" : "Refresh"}
           </button>
-          {(isAdmin || developer) && <button
-            className="ghost-button"
+          {planning && (isAdmin || developer) && <button
+            className="ghost-button not-on-phones"
             type="button"
             onClick={() =>
-              exportBattlePlan(challenge, plan, reports, members, catalog)
+              // Fetched when needed: the spreadsheet code is as large as the rest of the site.
+              void import("./lib/battle-plan-workbook").then((m) => m.exportBattlePlan(challenge, plan, reports, members, catalog))
+                .catch(() => setError("The export couldn't be loaded."))
             }
           >
             Export plan .xlsx
           </button>}
         </div>
-        {message && <p role="status">{message}</p>}
-        {error && (
-          <p role="alert" className="warning">
-            {error} Your draft has been kept.
-          </p>
-        )}
         {view !== "outlook" && view !== "damage-log" && <div className="battle-controls">
           <label className="field">
             <span>{isAdmin ? "Budget day" : "Day"}</span>
@@ -769,7 +947,7 @@ export default function BattlePlanner({
             </select>
           </label>
         </div>}
-        {isAdmin && (
+        {isAdmin && planning && (
           <details>
             <summary>Event settings</summary>
             <div className="battle-controls">
@@ -912,6 +1090,10 @@ export default function BattlePlanner({
           onChange={(strategy, summary) => { change({ ...plan, strategy }); if (summary) setMessage(summary); }}
         />
       )}
+      {phoneBattle.phone && view === "battle-plan" && builds?.mySlug && (
+        <MyAttacks mySlug={builds.mySlug} challenge={challenge} plan={plan} reports={reports} schedule={schedule} catalog={catalog} openCircuit={gymCircuit} onSelect={selectBattle}
+          onAll={() => { setPlayerFilter(builds.mySlug!); onView("player-tickets"); window.scrollTo(0, 0); }} />
+      )}
       {view === "teams" || view === "tools" ? (
         <TeamsWorkbench
           page={view}
@@ -935,7 +1117,7 @@ export default function BattlePlanner({
           onChainPicked={() => setChainPick(null)}
           onReport={!isAdmin || busy ? null : (r) => {
             if (dirty) { setError("Save the plan before correcting a report."); return; }
-            selectBattle(r.leaderSlot, r.circuit); setReport(r); onView("battle-plan");
+            selectBattle(r.leaderSlot, r.circuit); setReport(r); phoneBattle.showNext(); onView("battle-plan");
           }}
           onPlanChain={!isAdmin || busy ? null : (toSlot, toCircuit, attempts) => {
             const cell = getCell(plan, toSlot, toCircuit), own = new Set(cell.attempts.map((a) => a.id));
@@ -945,6 +1127,7 @@ export default function BattlePlanner({
             // An attempt that came from this battle stays the same one, with its day.
             change(replaceCell(plan, { ...cell, overridden: true, attempts: attempts.map((a) => ({ ...(own.has(a.id) ? a : cloneAttempts([a])[0]!), memberId: names.has(a.memberId) ? a.memberId : "" })) }));
             setSlot(toSlot); setCircuit(toCircuit); setRangeStart(toCircuit); setLeaderFilter(0);
+            phoneBattle.showNext();
             onView("battle-plan");
             setMessage(`Put in the plan for C${toCircuit}. Review it, then Save plan.`);
             return null;
@@ -1003,6 +1186,7 @@ export default function BattlePlanner({
           </p>}
           {suggestionInput && leftoverInput && (
             <GymPlanPanel
+              work={gymPlanWork}
               sources={sources}
               plan={plan}
               reports={reports}
@@ -1035,7 +1219,7 @@ export default function BattlePlanner({
             />
           )}
           <div className="battle-table-scroll">
-            <table className="budget-table">
+            <table className="budget-table phone-cards">
               <thead>
                 <tr>
                   <th>Player</th>
@@ -1062,19 +1246,19 @@ export default function BattlePlanner({
                   .map(({ member, budget: b }) => (
                     <tr key={member.id}>
                       <th>{member.displayName}</th>
-                      <td>{b.released}</td>
-                      <td>{b.spent}</td>
-                      <td>{b.available}</td>
-                      <td>{b.scheduled}</td>
-                      <td
+                      <td data-label="Received">{b.released}</td>
+                      <td data-label="Spent">{b.spent}</td>
+                      <td data-label="Available">{b.available}</td>
+                      <td data-label={`Planned by day ${day}`}>{b.scheduled}</td>
+                      <td data-label="After that"
                         className={b.afterScheduled < 0 ? "budget-danger" : ""}
                       >
                         {b.afterScheduled}
                       </td>
-                      <td className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
+                      <td data-label="Attacks that day" className={b.attacksToday > (attackLimit(rules, member.id) ?? Infinity) ? "budget-danger" : ""}>
                         {b.attacksToday}
                       </td>
-                      <td>
+                      <td data-label="Daily limit">
                         {isAdmin ? (
                           <input
                             aria-label={`Daily attack limit for ${member.displayName}`}
@@ -1094,8 +1278,8 @@ export default function BattlePlanner({
                           />
                         ) : attackLimit(rules, member.id) ?? "None"}
                       </td>
-                      {anyUnscheduled && <td>{b.unscheduled}</td>}
-                      {anyTarget && <td>
+                      {anyUnscheduled && <td data-label="Unscheduled">{b.unscheduled}</td>}
+                      {anyTarget && <td data-label="Target">
                         {(plan.strategy?.allocations ?? [])
                           .filter(
                             (a) => a.memberId === member.id && !a.conditional,
@@ -1103,16 +1287,16 @@ export default function BattlePlanner({
                           .reduce((sum, a) => sum + (a.ticketBudget ?? 0), 0) ||
                           "–"}
                       </td>}
-                      <td>{b.totalCommitted} / 30</td>
+                      <td data-label="Committed">{b.totalCommitted} / 30</td>
                       {tentativeShown && (
-                        <td className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
+                        <td data-label="Tentative" className="tentative-cell" title={b.tentativeUnfit ? `${b.tentativeUnfit} tentative tickets don't fit` : undefined}>
                           {b.tentativeTotal}{b.tentativeUnfit ? ` (${b.tentativeUnfit} don't fit)` : ""}
                         </td>
                       )}
                       {tentativeShown && (
-                        <td className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
+                        <td data-label="Left after" className={b.afterTentative < 0 ? "budget-danger" : ""}>{b.afterTentative}</td>
                       )}
-                      {anyWarning && <td>
+                      {anyWarning && <td className="wide">
                         {b.breaches.length
                           ? `Over budget on days ${b.breaches.join(", ")}. `
                           : ""}
@@ -1134,53 +1318,37 @@ export default function BattlePlanner({
             player's availability{rules.attacksPerDay !== null ? `, up to ${rules.attacksPerDay} attacks a day unless they have their own limit` : ""} ({describeRelease(rules.release)}).
             Tickets below consider actual spending through the selected day.
           </DevNote>
-          {(["goal", "tentative"] as const).flatMap((scope) => [
-            scope === "tentative" && pendingBattleAttempts(plan, reports, "tentative").length ? (
-              <h3 key="tentative-heading">Tentative work (after C{goalCircuit(plan)})</h3>
-            ) : null,
-            ...pendingBattleAttempts(plan, reports, scope)
-            .filter(
-              ({ attempt }) =>
-                !playerFilter || attempt.memberId === playerFilter,
-            )
-            .map(({ cell, attempt: a }) => {
-              const b = playerBudget(plan, reports, a.memberId, day, schedule);
-              const earliest = b.affordableFrom(a.tickets);
-              return (
-                <button
-                  className="upcoming-row"
-                  type="button"
-                  key={a.id}
-                  onClick={() => {
-                    setSlot(cell.leaderSlot);
-                    setCircuit(cell.circuit);
-                  }}
-                >
-                  <strong>{memberName(a.memberId)}</strong>
-                  <span>
-                    {
-                      challenge.leaders.find(
-                        (l) => l.slotNumber === cell.leaderSlot,
-                      )?.leaderName
-                    }{" "}
-                    · C{cell.circuit} · {a.purpose} · {a.tickets} {a.tickets === 1 ? "ticket" : "tickets"}
-                  </span>
-                  <span>
-                    {dayLabel(a, schedule)}
-                    {!a.memberId
-                      ? " · Assign a player"
-                      : earliest === null
-                        ? " · Beyond event budget"
-                        : rules.release === "all"
-                          ? ""
-                          : earliest <= day
-                            ? " · Affordable now"
-                            : ` · Needs day ${earliest} income`}
-                  </span>
-                </button>
-              );
-            }),
-          ])}
+          {(["goal", "tentative"] as const).map((scope) => {
+            const open = pendingBattleAttempts(plan, reports, scope).filter(({ attempt }) => !playerFilter || attempt.memberId === playerFilter);
+            if (!open.length) return null;
+            const days = [...new Set(open.map(({ attempt }) => attemptDay(attempt, schedule)))].sort((a, b) => (a ?? 99) - (b ?? 99));
+            const list = days.map((d) => (
+              <section className="upcoming-day" key={d ?? "none"}>
+                <h4>{d === null ? "No day" : `Day ${d}`}{d !== null && d === currentDay ? " · today" : ""}</h4>
+                <ul>
+                  {open.filter(({ attempt }) => attemptDay(attempt, schedule) === d).map(({ cell, attempt: a }) => {
+                    const note = !a.memberId ? "Assign a player" : upcomingNote(a);
+                    return (
+                      <li key={a.id}>
+                        <button className="upcoming-row" type="button" onClick={() => selectBattle(cell.leaderSlot, cell.circuit)}>
+                          <strong>{memberName(a.memberId)}</strong>
+                          <span>
+                            {challenge.leaders.find((l) => l.slotNumber === cell.leaderSlot)?.leaderName} C{cell.circuit} · {a.purpose} · {a.tickets} {a.tickets === 1 ? "ticket" : "tickets"}
+                          </span>
+                          {note && <small className="upcoming-note">{note}</small>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ));
+            return scope === "goal" ? <div key={scope}>{list}</div> : (
+              <details key={scope} className="upcoming-tentative">
+                <summary>Tentative work after C{goalCircuit(plan)} ({open.length})</summary>{list}
+              </details>
+            );
+          })}
         </section>
       ) : view === "battle-progress" ? (
         <section className="panel">
@@ -1235,6 +1403,21 @@ export default function BattlePlanner({
         </section>
       ) : (
         <section className="panel board-panel">
+          {phoneBattle.phone && (
+            <div className="phone-board-nav">
+              <select aria-label="Leader filter" value={leaderFilter} onChange={(e) => setLeaderFilter(Number(e.target.value))}>
+                <option value="0">All leaders</option>
+                {challenge.leaders.map((l) => <option key={l.slotNumber} value={l.slotNumber}>{l.leaderName}</option>)}
+              </select>
+              {!leaderFilter && <span className="phone-stepper">
+                <button type="button" aria-label="Previous circuit" disabled={rangeStart <= 1} onClick={() => setRangeStart(rangeStart - 1)}>‹</button>
+                <select aria-label="Circuit" value={rangeStart} onChange={(e) => setRangeStart(Number(e.target.value))}>
+                  {Array.from({ length: plan.circuitCount }, (_, i) => i + 1).map((c) => <option key={c} value={c}>C{c}{c === gymCircuit ? " · now" : isTentativeCircuit(plan, c) ? " · maybe" : ""}</option>)}
+                </select>
+                <button type="button" aria-label="Next circuit" disabled={rangeStart >= plan.circuitCount} onClick={() => setRangeStart(rangeStart + 1)}>›</button>
+              </span>}
+            </div>
+          )}
           <div className="board-nav">
             <label className="field">
               <span>Leader filter</span>
@@ -1256,7 +1439,7 @@ export default function BattlePlanner({
                 className="ghost-button"
                 type="button"
                 disabled={rangeStart <= 1}
-                onClick={() => setRangeStart(Math.max(1, rangeStart - 4))}
+                onClick={() => setRangeStart(Math.max(1, rangeStart - shownCircuits))}
               >
                 ← Earlier circuits
               </button>
@@ -1277,9 +1460,9 @@ export default function BattlePlanner({
               <button
                 className="ghost-button"
                 type="button"
-                disabled={rangeStart + 4 > plan.circuitCount}
+                disabled={rangeStart + shownCircuits > plan.circuitCount}
                 onClick={() =>
-                  setRangeStart(Math.min(plan.circuitCount, rangeStart + 4))
+                  setRangeStart(Math.min(plan.circuitCount, rangeStart + shownCircuits))
                 }
               >
                 Later circuits →
@@ -1288,7 +1471,7 @@ export default function BattlePlanner({
           </div>
           {clearChecks && (
             <ClearSummary
-              checks={[...clearChecks.values()]}
+              checks={[...clearChecks.values()].filter((c) => !calculatedInstead(c))}
               leaderName={(s) => challenge.leaders.find((l) => l.slotNumber === s)?.leaderName ?? `Leader ${s}`}
               onSelect={(s, c) => {
                 selectBattle(s, c);
@@ -1304,7 +1487,19 @@ export default function BattlePlanner({
                 {challenge.leaders.find((l) => l.slotNumber === j.slot)?.leaderName} C{j.circuit}</button>)}</div>
             </div>
           )}
-          <div className="battle-table-scroll">
+          {phoneBattle.phone ? (
+            <ul className="phone-board">
+              {(leaderFilter
+                ? Array.from({ length: plan.circuitCount }, (_, i) => ({ l: shownLeaders[0]!, c: i + 1 }))
+                : shownLeaders.map((l) => ({ l, c: rangeStart }))
+              ).map(({ l, c }) => (
+                <li key={`${l.slotNumber}:${c}`}>
+                  <h3>{leaderFilter ? `Circuit ${c}` : l.leaderName}<small>{leaderFilter ? (isTentativeCircuit(plan, c) ? "Tentative" : "") : `${l.weaknessType} weak`}</small></h3>
+                  {boardCell(l, c)}
+                </li>
+              ))}
+            </ul>
+          ) : <div className="battle-table-scroll">
             <table className="battle-board">
               <thead>
                 <tr>
@@ -1330,121 +1525,28 @@ export default function BattlePlanner({
                       {l.leaderName}
                       <small>{l.weaknessType} weak</small>
                     </th>
-                    {circuits.map((c) => {
-                      const cell = getCell(plan, l.slotNumber, c);
-                      const results = cellReports(reports, l.slotNumber, c);
-                      const cleared = results.some(
-                        (r) => r.cleared && r.status === "completed",
-                      );
-                      const inProgress = results.some(
-                        (r) => r.status === "in_progress",
-                      );
-                      // Every planned attempt is used up but the battle isn't cleared: it needs another attack.
-                      const stalled = !cleared && isStalled(cell.attempts, results);
-                      const check = clearChecks?.get(`${l.slotNumber}:${c}`);
-                      const checkLabel = check ? clearLabel(check) : "";
-                      const filtered = cell.attempts.filter(
-                        (a) => !playerFilter || a.memberId === playerFilter,
-                      );
-                      // Runs reported without a planned attempt here (e.g. an extra run): shown, not added to the plan.
-                      const planned = new Set(cell.attempts.map((a) => a.id));
-                      const extra = results.filter(
-                        (r) => !planned.has(r.attemptId) && r.status !== "void" && (!playerFilter || r.memberId === playerFilter),
-                      );
-                      return (
-                        <td key={c}>
-                          <button
-                            className={`battle-cell ${slot === l.slotNumber && circuit === c ? "selected" : ""} ${cleared ? "cleared" : ""} ${stalled ? "stalled" : ""} ${isTentativeCircuit(plan, c) ? "tentative" : ""}`}
-                            type="button"
-                            aria-label={`${l.leaderName} circuit ${c}${stalled ? ", needs another attack" : ""}${checkLabel ? `, ${checkLabel}` : ""}`}
-                            title={stalled ? "All planned attempts are done but it isn't cleared: plan another attack." : undefined}
-                            onClick={() => {
-                              selectBattle(l.slotNumber, c);
-                            }}
-                          >
-                            <span className="cell-topline">
-                              <span className="rule-label">
-                                {shortRuleLabel(battleRuleKey(challenge, c, l.slotNumber)) ? battleRule(challenge, c, l.slotNumber).replace(/ \(zero (special|physical) damage\)/i, "") : ""}
-                              </span>
-                              <span className="cell-social">
-                                {otherViewers
-                                  .filter((v) => v.leaderSlot === l.slotNumber && v.circuit === c)
-                                  .slice(0, 3)
-                                  .map((v) => (
-                                    <span key={v.key} className={`avatar tiny ${v.editing ? "editing" : ""}`} title={`${v.name} is ${v.editing ? "editing" : "viewing"} this battle`}>
-                                      {initials(v.name)}
-                                    </span>
-                                  ))}
-                                {(counts.get(`${l.slotNumber}:${c}`) ?? 0) > 0 && (
-                                  <span className="comment-count" title="Discussion messages">
-                                    💬 {counts.get(`${l.slotNumber}:${c}`)}
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                            <strong>
-                              {cleared
-                                ? "Cleared"
-                                : stalled
-                                  ? "Needs another attack"
-                                  : inProgress
-                                  ? "In progress"
-                                  : cell.attempts.length
-                                    ? "Planned"
-                                    : "Unplanned"}
-                              {isAdmin && cell.overridden ? " · Override" : ""}
-                            </strong>
-                            {check && !(check.status === "unknown" && chainOf(boardChains.get(`${l.slotNumber}:${c}`))) && <ClearBadge check={check} />}
-                            <ChainBadge answer={boardChains.get(`${l.slotNumber}:${c}`)} />
-                            {filtered.map((a) => {
-                              const done = activeReport(reports, a.id);
-                              // A report that used a different ticket count shows the actual count in red.
-                              const changed = done && done.tickets !== a.tickets;
-                              return (
-                                <span className="cell-attempt" key={a.id}>
-                                  {cell.attempts.findIndex((attempt) => attempt.id === a.id) + 1}
-                                  . {a.purpose === "setup" ? "S" : "A"} · {memberName(a.memberId)} ·{" "}
-                                  {changed ? (
-                                    <span className="ticket-diff" title={`Planned ${a.tickets}t, reported ${done.tickets}t`}>
-                                      <s>{a.tickets}t</s> {done.status === "skipped" ? "skipped" : `${done.tickets}t`}
-                                    </span>
-                                  ) : (
-                                    `${a.tickets}t`
-                                  )}{" "}
-                                  {done ? "✓" : ""}
-                                  <TeamPreview team={a.team} catalog={catalog} />
-                                </span>
-                              );
-                            })}
-                            {extra.map((r) => (
-                              <span className="cell-attempt unplanned" key={r.id} title="Reported without a planned attempt">
-                                + {r.purpose === "setup" ? "S" : "A"} · {memberName(r.memberId)} ·{" "}
-                                {r.status === "skipped" ? "skipped" : `${r.tickets}t`} (unplanned){" "}
-                                {r.status === "in_progress" ? "…" : "✓"}
-                              </span>
-                            ))}
-                            {!filtered.length && !extra.length && (
-                              <span>
-                                {playerFilter
-                                  ? "No matching planned attempts"
-                                  : isAdmin ? "Add rotation" : ""}
-                              </span>
-                            )}
-                            <CellTickets attempts={cell.attempts} reports={reports} />
-                          </button>
-                        </td>
-                      );
-                    })}
+                    {circuits.map((c) => <td key={c}>{boardCell(l, c)}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>
       )}
 
-      {view !== "outlook" && view !== "tools" && view !== "teams" && (<>
-      <section className="panel rotation-panel">
+      {(view === "battle-plan" || (view !== "outlook" && view !== "tools" && view !== "teams" && (pickedOn === view || report))) && (<>
+      {phoneBattle.shown && (
+        <div className="phone-battle-bar">
+          <button type="button" onClick={phoneBattle.close}>‹ Back</button>
+          <strong>{leader.leaderName} C{circuit}</strong>
+          <span className="phone-stepper">
+            <button type="button" aria-label="Previous leader" disabled={slot === challenge.leaders[0]?.slotNumber} onClick={() => stepLeader(-1)}>‹</button>
+            <button type="button" aria-label="Next leader" disabled={slot === challenge.leaders.at(-1)?.slotNumber} onClick={() => stepLeader(1)}>›</button>
+          </span>
+        </div>
+      )}
+      <section className="panel rotation-panel" ref={detail} aria-label="Selected battle">
+        {backTo !== null && <button className="ghost-button back-to-list" type="button" onClick={() => { scrollPage(backTo); setBackTo(null); }}>↑ Back to where you were</button>}
         <div className="panel-header">
           <div>
             <h2>
@@ -1728,7 +1830,7 @@ export default function BattlePlanner({
           </div>
         )}
         {report && (
-          <ReportEditor
+          <div ref={reportBox} className="report-box">{overtaken && <p className="remote-notice" role="alert">Somebody else just recorded this attempt. Close this and open it again to see theirs.</p>}<ReportEditor
             report={report}
             members={members}
             catalog={catalog}
@@ -1742,12 +1844,12 @@ export default function BattlePlanner({
             onClose={() => setReport(null)}
             onSave={() =>
               void run(async () => {
-                await recordBattleReport(challenge.id, report);
+                await recordBattleReport(challenge.id, report).catch(async (e) => { await sync(); throw e; });
                 setReport(null);
                 await load();
               }, "Battle report saved.")
             }
-          />
+          /></div>
         )}
         {unsavedReports.length > 0 && <h3>Recorded attempts</h3>}
         {unsavedReports.map((r) => (
@@ -1825,7 +1927,7 @@ export default function BattlePlanner({
         )}
       </section>
 
-      {isAdmin && (
+      {isAdmin && view === "battle-plan" && (
         <section className="panel bulk-panel"><details>
           <summary><strong>Leader defaults & bulk editing</strong></summary>
           <p className="helper">
@@ -2099,6 +2201,31 @@ export default function BattlePlanner({
         </details></section>
       )}
       </>)}
+      {/* The toolbar with Save plan and its messages is out of sight on a phone. */}
+      {phoneBattle.phone && (dirty || busy || message || error) && (
+        <div className={`phone-save${error ? " error" : ""}`} role="status">
+          {conflictList}
+          <span>{error || message || (busy ? "Saving…" : "Unsaved draft")}</span>
+          {!dirty && (message || error) && <button className="ghost-button" type="button" onClick={() => { setMessage(""); setError(""); }}>OK</button>}
+          {isAdmin && dirty && <button className="ghost-button" type="button" disabled={busy || !history.length} onClick={undo}>Undo</button>}
+          {isAdmin && dirty && <button className="primary-button" type="button" disabled={busy || Boolean(report)} onClick={savePlan}>Save plan</button>}
+        </div>
+      )}
+      {!phoneBattle.phone && (dirty || message || error) && (
+        <div className="plan-bar">
+          <div className="plan-bar-text">
+            {conflictList}
+            {error ? <p role="alert" className="warning">{error}{dirty ? " Your draft has been kept." : ""}</p>
+              : <p role="status">{message || "Unsaved changes to the plan"}</p>}
+          </div>
+          {dirty && isAdmin && <>
+            <button className="ghost-button" type="button" disabled={busy || !history.length} onClick={() => { undo(); setMessage(""); }}>Undo</button>
+            <button className="primary-button" type="button" disabled={busy || Boolean(report)} title={report ? "Save or close the open report first" : undefined}
+              onClick={savePlan}>{busy ? "Saving…" : "Save plan"}</button>
+          </>}
+          {(error || (message && !dirty)) && <button className="ghost-button icon-button" type="button" aria-label="Dismiss" onClick={() => { setError(""); setMessage(""); }}>×</button>}
+        </div>
+      )}
     </div>
   );
 }

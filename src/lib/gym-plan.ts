@@ -14,7 +14,7 @@ import { CLEARS, MOST_TICKETS } from "./clear-table";
 /** An attack of a leader's rotations and who has its pairs. */
 export interface PlanAttack {
   tickets: number;
-  /** `power` = share of the last battle's enemies it takes for them alone; only compared within one attack. */
+  /** `power` = share of the enemies of the leader's last circuit it takes for them alone; only compared within one attack. */
   players: { id: string; power: number }[];
 }
 export interface PlanBattle { slot: number; circuit: number }
@@ -23,7 +23,7 @@ export interface PlanPlayer {
   tickets: number;
   /** Attacks they can still make by days and daily limit. */
   attacks: number;
-  /** What a ticket of theirs does at best in the last battles. */
+  /** What a ticket of theirs does at best on the last circuit. */
   worth: number;
 }
 /** `attack` = its place among the leader's. */
@@ -32,6 +32,8 @@ export interface Oracle {
   /** Orders of these attacks that clear with the fewest tickets, each used as often as it helps. `left` = within what their players have left. */
   ways(battle: PlanBattle, from: readonly PlanPick[], left?: Left): Promise<PlanPick[][]>;
   chance(battle: PlanBattle, picks: readonly PlanPick[]): Promise<number>;
+  /** `ways` that will probably be asked for, the next one first, so that they can be worked out meanwhile. */
+  expect?(questions: { battle: PlanBattle; from: PlanPick[] }[]): void;
 }
 export interface PlannedBattle extends PlanBattle {
   picks: PlanPick[];
@@ -61,12 +63,14 @@ const AGAIN = 2;
 const DEARER = 1.5;
 /** Players per attack when the strongest alone don't have the tickets. */
 const TOGETHER = 3;
+/** Battles looked ahead at, for workers with nothing else to do. */
+const AHEAD = 16;
 
-export async function gymPlan(input: GymPlanInput, oracle: Oracle, { onProgress = () => {}, onPlan = () => {} }: { onProgress?: (done: { round: number; battle: number }) => void; /** A plan that gets further than the last one. */ onPlan?: (plan: GymPlan) => void } = {}): Promise<GymPlan> {
+export async function gymPlan(input: GymPlanInput, oracle: Oracle, { onProgress = () => {}, onPlan = () => {} }: { /** `soFar` = the plan up to this battle. */ onProgress?: (done: { round: number; battle: number; soFar: GymPlan }) => void; /** A plan that gets further than the last one. */ onPlan?: (plan: GymPlan) => void } = {}): Promise<GymPlan> {
   const price = new Map<string, number>();
   let best: GymPlan | null = null;
   for (let round = 0; round <= AGAIN; round++) {
-    const { missing, ...plan } = await fill(input, oracle, price, (battle) => onProgress({ round, battle }));
+    const { missing, ...plan } = await fill(input, oracle, price, (battle, soFar) => onProgress({ round, battle, soFar }));
     if (!best || further(plan, best)) onPlan((best = plan));
     if (!missing.size) break;
     for (const id of missing) price.set(id, (price.get(id) ?? 1) * DEARER);
@@ -81,19 +85,27 @@ function further(a: GymPlan, b: GymPlan) {
   return a.battles.length !== b.battles.length ? a.battles.length > b.battles.length : total(a) < total(b);
 }
 
-async function fill({ battles, attacks, players }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, onBattle: (n: number) => void): Promise<GymPlan & { missing: Set<string> }> {
+async function fill({ battles, attacks, players }: GymPlanInput, oracle: Oracle, price: ReadonlyMap<string, number>, onBattle: (n: number, soFar: GymPlan) => void): Promise<GymPlan & { missing: Set<string> }> {
   const byId = new Map(players.map((p) => [p.id, p])), spent = new Map<string, number>(), made = new Map<string, number>(), missing = new Set<string>();
   const circuits = [...new Set(battles.map((b) => b.circuit))], out: PlannedBattle[] = [], gaps: PlanGap[] = [];
   let stops: number | null = null;
   const settling = { byId, price, oracle };
   for (const [n, battle] of battles.entries()) {
     if (stops !== null && battle.circuit > stops) break;
-    onBattle(n);
+    onBattle(n, { battles: [...out], gaps: [...gaps], stops, spent: new Map(spent) });
     const list = attacks.get(battle.slot) ?? [];
     // Nobody can make all attacks of the first circuits, because the later ones only open after them: a share of their attacks per circuit.
-    const share = (circuits.indexOf(battle.circuit) + 1) / circuits.length;
-    const left = (paced: boolean): Left => new Map(players.map((p) => [p.id, { tickets: p.tickets - (spent.get(p.id) ?? 0), attacks: (paced ? Math.max(2, Math.floor(p.attacks * share)) : p.attacks) - (made.get(p.id) ?? 0) }]));
-    const found = (await cheapest(battle, list, left(true), settling)) ?? (await cheapest(battle, list, left(false), settling));
+    const leftFor = ({ circuit }: PlanBattle, paced: boolean): Left => {
+      const share = (circuits.indexOf(circuit) + 1) / circuits.length;
+      return new Map(players.map((p) => [p.id, { tickets: p.tickets - (spent.get(p.id) ?? 0), attacks: (paced ? Math.max(2, Math.floor(p.attacks * share)) : p.attacks) - (made.get(p.id) ?? 0) }]));
+    }, left = (paced: boolean) => leftFor(battle, paced);
+    // Mostly the same until someone runs out of tickets.
+    oracle.expect?.(battles.slice(n, n + AHEAD).filter((b) => stops === null || b.circuit <= stops).flatMap((b) => {
+      const strongest = strongestFor(attacks.get(b.slot) ?? [], leftFor(b, true));
+      return strongest.length ? [{ battle: b, from: strongest }] : [];
+    }));
+    let found = await cheapest(battle, list, left(true), settling);
+    if (!found) found = await cheapest(battle, list, left(false), settling);
     if (found) {
       out.push({ ...battle, ...found });
       for (const { attack, player } of found.picks) { spent.set(player, (spent.get(player) ?? 0) + list[attack]!.tickets); made.set(player, (made.get(player) ?? 0) + 1); }
@@ -120,16 +132,17 @@ type Found = Pick<PlannedBattle, "picks" | "tickets" | "chance">;
 async function cheapest(battle: PlanBattle, attacks: readonly PlanAttack[], left: Left, settling: Settling): Promise<Found | null> {
   const { price, oracle } = settling;
   const strongest = (allowed: (id: string) => boolean) => strongestFor(attacks, left, allowed);
-  const settled = async (from: PlanPick[], within?: Left) => Promise.all((await oracle.ways(battle, from, within)).map((way) => settle(battle, attacks, way.map((p) => p.attack), left, settling, within && way)));
+  const settled = async (ways: PlanPick[][], known = false) => Promise.all(ways.map((way) => settle(battle, attacks, way.map((p) => p.attack), left, settling, known ? way : undefined)));
   const clears = (list: (Found | null)[][]) => list.flat().filter((f): f is Found => f !== null);
   const all = strongest(() => true);
   if (!all.length) return null;
-  let found = clears([await settled(all)]);
+  const ways = await oracle.ways(battle, all);
+  let found = clears([await settled(ways)]);
   // Dear players are also left out altogether, since a way without them may be worth more tickets.
   const without = strongest((id) => !price.has(id));
-  if (without.length && found.length && found.every((f) => f.picks.some((p) => price.has(p.player)))) found = [...found, ...clears([await settled(without)])];
+  if (without.length && found.length && found.every((f) => f.picks.some((p) => price.has(p.player)))) found = [...found, ...clears([await settled(await oracle.ways(battle, without))])];
   // The strongest don't have the tickets for as many attacks as that takes, and those who would stand in aren't enough: more tickets, together.
-  if (!found.length) found = clears([await settled(together(attacks, left), left)]);
+  if (!found.length) found = clears([await settled(await oracle.ways(battle, together(attacks, left), left), true)]);
   const cost = (f: Found) => f.picks.reduce((s, { attack, player }) => s + attacks[attack]!.tickets * (price.get(player) ?? 1), 0);
   const worth = (f: Found) => f.picks.reduce((s, { attack, player }) => s + attacks[attack]!.tickets * settling.byId.get(player)!.worth, 0);
   return found.sort((a, b) => cost(a) - cost(b) || near(worth(a), worth(b)) || a.picks.length - b.picks.length || b.chance - a.chance)[0] ?? null;

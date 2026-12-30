@@ -57,6 +57,9 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin, r
     return () => { live = false; };
   }, [challenge]);
 
+  // On a phone the chosen battle opens far below the table it was picked in.
+  const chosen = useRef<HTMLElement>(null);
+  useEffect(() => { if (selected && window.matchMedia("(max-width: 720px)").matches) chosen.current?.scrollIntoView({ behavior: "smooth" }); }, [selected]);
   const own = cells?.challengeId === challengeId ? cells.list : [];
   const battles = useMemo(() => bestClears((records ?? []).filter((r) => r.challengeId === challengeId), own), [records, challengeId, own]);
   if (records === undefined || !challenges) return <section className="panel"><p className="empty-state">Loading records…</p></section>;
@@ -121,7 +124,7 @@ export default function ClearRecords({ catalog, startWith, profileId, isAdmin, r
       </section>
 
       {challenge && selected && current && (
-        <section className="panel" aria-label="Chosen battle">
+        <section className="panel" aria-label="Chosen battle" ref={chosen}>
           <div className="panel-header">
             <div>
               <p className="section-kicker">{battleRule(challenge, selected.circuit, selected.slot)}</p>

@@ -51,12 +51,19 @@ export const isGamble = (call: FaintCall) => !call.certain && !call.open;
 /** As a lucky effect, like those of moves (`luckText` in rotation-replay.ts). */
 export const faintLuck = (call: FaintCall) => `${Math.round((call.down ? call.chance : 1 - call.chance) * 100)}% chance: ${call.label} ${call.down ? "faints" : "survives"}`;
 
+export const isFaintLuck = (luck: string) => /chance: .+ (faints|survives)$/.test(luck);
+/** What a step goes by, in words. Whether the stage falls doesn't hang on an enemy fainting here (outcomeOf in attack-chain.ts), so it is no lucky effect. */
+export const luckLine = (luck: string) => { const [, odds, what] = (isFaintLuck(luck) && luck.match(/^(.+?%) chance: (.+)$/)) || []; return what ? `Goes on as if ${what}, ${odds} likely` : `Counts on a ${luck}`; };
+
+/** Nobody changes a spread, so enemies without damage share one, and both sides stay together as long as they take the same (hitSpread). */
+const UNHURT = new Float64Array(STEPS);
+UNHURT[0] = 1;
+
 /** What an earlier attack left of the enemies. It is kept on the session, which the engine hands on as it is, so everything that reads health starts from it. */
 export interface Carried { carried?: readonly EnemyHealth[] }
 
 export const startHealth = (session: Pick<BattleSession, "initialEnemies"> & Carried): EnemyHealth[] => session.carried ? [...session.carried] : session.initialEnemies.map((e) => {
-  const maxHp = e.maxHp || null, spread = maxHp ? new Float64Array(STEPS) : null;
-  if (spread) spread[0] = 1;
+  const maxHp = e.maxHp || null, spread = maxHp ? UNHURT : null;
   return { id: e.id, label: e.label, maxHp, left: maxHp ? { mean: maxHp, low: maxHp, high: maxHp } : null, dealt: 0, down: Boolean(e.fainted), spread, gone: 0, range: [0, 0] };
 });
 
@@ -82,6 +89,16 @@ function hitSpread(spread: Float64Array, maxHp: number, rolls: readonly number[]
 const total = (spread: Float64Array) => { let sum = 0; for (let i = 0; i < STEPS; i++) sum += spread[i]!; return sum; };
 const downed = (e: EnemyHealth): EnemyHealth => ({ ...e, down: true, gone: 0, left: e.maxHp ? { mean: 0, low: 0, high: 0 } : null });
 
+/** The last few answers, for the sides, which mostly take the same hits from the same start. */
+let lastHits: { spread: Float64Array; maxHp: number; rolls: string; is: ReturnType<typeof hitSpread> }[] = [];
+function sameHit(spread: Float64Array, maxHp: number, rolls: readonly number[]): ReturnType<typeof hitSpread> {
+  const key = rolls.join(), known = lastHits.find((h) => h.spread === spread && h.maxHp === maxHp && h.rolls === key);
+  if (known) return known.is;
+  const is = hitSpread(spread, maxHp, rolls);
+  lastHits = [{ spread, maxHp, rolls: key, is }, ...lastHits.slice(0, 2)];
+  return is;
+}
+
 /** Health after a turn. `decide` says for each enemy it may bring down which way to count it. */
 function afterTurn(health: readonly EnemyHealth[], turn: Pick<SessionTurn, "perEnemy">, decide: (id: string, chance: number) => Pick<FaintCall, "down" | "certain" | "picked">): TurnHealth {
   const hits = health.map((e) => {
@@ -91,7 +108,7 @@ function afterTurn(health: readonly EnemyHealth[], turn: Pick<SessionTurn, "perE
     const range: [number, number] = [e.range[0] + Math.min(...rolls), e.range[1] + Math.max(...rolls)];
     const next = { ...e, range, dealt: e.dealt + rolls.reduce((s, r) => s + r, 0) / rolls.length };
     if (!e.maxHp || !e.spread) return { e: next, chance: 0, call: null };
-    const { spread, chance: found } = hitSpread(e.spread, e.maxHp, rolls);
+    const { spread, chance: found } = sameHit(e.spread, e.maxHp, rolls);
     const chance = range[0] >= e.maxHp ? 1 : range[1] < e.maxHp ? 0 : Math.min(1, e.gone + found);
     return { e: { ...next, spread }, chance, call: chance > 0 ? { enemyId: e.id, label: e.label, chance, ...decide(e.id, chance) } : null };
   });
@@ -149,6 +166,12 @@ export function healthOf(session: Pick<BattleSession, "initialEnemies" | "histor
   worked.set(history, { length: history.length, last, initialEnemies, carried, turns });
   return turns;
 }
+/** Notes the health after each turn that whoever played the battle worked out already. The history has to be its own. Only the last turn keeps the spread of the damage, which is most of the memory. */
+export function keepHealth<S extends Pick<BattleSession, "initialEnemies" | "history"> & Carried>(session: S, turns: TurnHealth[]): S {
+  const { history, initialEnemies, carried } = session;
+  worked.set(history, { length: history.length, last: history.at(-1), initialEnemies, carried, turns: turns.map((t, i) => (i === turns.length - 1 ? t : { ...t, health: t.health.map((e) => ({ ...e, spread: null })) })) });
+  return session;
+}
 /** What the enemies have left after the last turn. */
 export const healthAtEnd = (session: Pick<BattleSession, "initialEnemies" | "history"> & Carried): EnemyHealth[] => healthOf(session).at(-1)?.health ?? startHealth(session);
 /** Average HP each enemy starts this attack with, in the session's order; null when its HP isn't known. */
@@ -179,11 +202,11 @@ export function faintEnemies(session: BattleSession, ids: readonly string[]): Ba
   };
 }
 
-/** The rule for the action played last: whoever it brings down leaves the field. `health` = before that action. */
-export function settleTurn(session: BattleSession, health: readonly EnemyHealth[]): TurnHealth & { session: BattleSession } {
+/** The rule for the action played last: whoever it brings down leaves the field. `health` = before that action, `picks` = the picked outcomes, when the turn doesn't have them all. */
+export function settleTurn(session: BattleSession, health: readonly EnemyHealth[], { picks, faint = faintEnemies }: { picks?: readonly string[]; faint?: typeof faintEnemies } = {}): TurnHealth & { session: BattleSession } {
   const turn = session.history.at(-1)!;
-  const now = afterTurn(health, turn, (id, chance) => rule(chance, turn.selectedOutcomeIds, id));
-  return { ...now, session: faintEnemies(session, now.health.filter((e, i) => e.down && !health[i]!.down).map((e) => e.id)) };
+  const now = afterTurn(health, turn, (id, chance) => rule(chance, picks ?? turn.selectedOutcomeIds, id)), ids = now.health.filter((e, i) => e.down && !health[i]!.down).map((e) => e.id);
+  return { ...now, session: ids.length ? faint(session, ids) : session };
 }
 
 /** The same rule by averages, for the rotation search: `dealt` = average damage so far to each enemy, in the session's order. */

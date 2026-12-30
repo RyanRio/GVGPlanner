@@ -1,4 +1,4 @@
--- Run against local Supabase after importing No. 4 (uses its datamine as a fixture). All changes roll back.
+-- Run against local Supabase after importing a datamine, which is used as a fixture. All changes roll back.
 begin;
 do $$
 declare
@@ -10,7 +10,7 @@ declare
   returned_id uuid;
 begin
   select * into strict source_challenge from public.gym_challenges
-    where datamine->'source'->>'path' = '2.73/🥊 Pasio Gym Battle No. 4.txt';
+    where datamine is not null and datamine->'source'->>'path' not like 'practice%' order by created_at limit 1;
   meta := jsonb_set(source_challenge.datamine, '{source,path}', '"test/Pasio Gym Battle No. 99.txt"');
   meta := jsonb_set(meta, '{name}', '"Adopt fixture"');
 

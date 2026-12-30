@@ -5,20 +5,21 @@
 // clear can therefore be missed, but one that is shown is real as far as the damage engine goes. It takes seconds per circuit, so it runs
 // in workers (clear-table-worker.ts).
 import type { BattleSession } from "@battleplanner/engine";
-import type { ExportBattle, TicketRow } from "../../shared/challenge-export.mjs";
+import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import { gearTypeId, gymGearTypeId } from "../../shared/gear-sets.mjs";
 import type { CatalogPair, ImportedMember, ImportedPair, PairCatalog } from "../types";
-import { luckOfAttack, type ChainField } from "./attack-chain";
+import { countedUp, fallsCounted, luckOfAttack, type ChainField } from "./attack-chain";
 import { defaultBuildFor, hasGear } from "./battle-builds";
 import { prepareTeam, startPreparedSimulation, type BattleKit, type GearedBuild } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
-import { countedUp, fallsCounted, gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
+import { gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
 import { leaveOn, untouched as unhurt } from "./chain-ends";
-import { allDown, healthAtEnd } from "./enemy-health";
+import { allDown, healthAtEnd, startHealth } from "./enemy-health";
+import { atItsEnd } from "./move-breaks";
 import { maxSlot } from "./max-rotation";
 import type { BuildAccess } from "./member-builds-data";
 import { atLevel, playerGear } from "./rotation-compare";
-import { luckOdds, replayRotation, type NextAttack, type RotationStep } from "./rotation-replay";
+import { luckOdds, Replays, replayRotation, type NextAttack, type RotationStep } from "./rotation-replay";
 import type { TeamTemplate, TicketCount } from "./team-planning";
 
 /** From this chance on, a way counts as clearing. */
@@ -128,19 +129,54 @@ export function openPool(kit: BattleKit, pool: ClearPool, player: ClearPlayer | 
   return { pool, all: (field) => (opened ??= Promise.all(pool.attacks.map((a) => open(a, field)))) };
 }
 
+/**
+ * Attacks that were played before, per page or worker: on the same enemies in the same state one is only looked up, whatever HP they have
+ * (Replays). Those not used for the longest go first, so that they don't fill the memory: a step takes about 25 kB.
+ */
+const played = new Map<string, { start: BattleSession; replays: Replays }>(), MOST_STEPS = 10_000;
+let steps = 0;
+const ids = new WeakMap<Opened, number>();
+let nextId = 0;
+/** All the engine reads of a stage: not the HP, which it leaves to enemy-health.ts, and not what only counts when an enemy attacks. */
+const stageKey = ({ center, side, battle }: ChainField) => {
+  const read = (u: ExportUnit | null) => u && { ...u, hp: Boolean(u.hp), attack: 0, specialAttack: 0, speed: 0 };
+  return [read(center), read(side), battle.rule, battle.units.map(read)];
+};
+const stageKeys = new WeakMap<ChainField, string>();
+/** All an attack finds of the one before, except HP (leftOn and goOn in battle-engine.ts). */
+const leftKey = (after: BattleSession | null) => {
+  if (!after) return null;
+  const health = healthAtEnd(after), breaks = atItsEnd(after).battle.opponentBreaks;
+  return after.enemies.map((e, i) => [e.attackRank, e.defenseRank, e.specialAttackRank, e.specialDefenseRank, e.speedRank, e.accuracyRank, e.evasivenessRank, e.criticalRateRank, e.typeRebuffRanks, e.conditions, Boolean(e.fainted || health[i]?.down), breaks?.[e.id]]);
+};
+
 /** One attack on what is there now; null = nobody attacked yet. */
 export function attackOn(kit: BattleKit, field: ChainField, attack: Opened, after: BattleSession | null, { cheer, gear, change }: { cheer: boolean; gear?: number; change?: (plan: RotationStep[]) => RotationStep[] }): BattleSession {
   // What else it left isn't known, so the next attack only finds what was there before.
   if (attack.reported) return leaveOn(after ?? unhurt(field), { defenseRank: 0, specialDefenseRank: 0, rebuffRanks: 0, damage: attack.reported.damage });
-  const builds = gear === undefined ? attack.builds : withGear(attack.gear, { move: gear, sync: 0 });
-  const { session } = startPreparedSimulation({ kit, builds: builds as unknown as GearedBuild[], labels: attack.labels, assumptions: [], gridProblems: [] },
-    { ...field, opponentCount: field.side ? 3 : 1, tickets: attack.tickets, setup: { ...attack.setup, ...(cheer ? { cheer } : {}) }, after });
-  return replayRotation(kit.engine, session, change ? change(attack.plan) : attack.plan, { delaySync: true }).session;
+  if (!stageKeys.has(field)) stageKeys.set(field, JSON.stringify(stageKey(field)));
+  if (!ids.has(attack)) ids.set(attack, nextId++);
+  const key = JSON.stringify([ids.get(attack), stageKeys.get(field), cheer, gear ?? null, leftKey(after)]);
+  let known = played.get(key);
+  if (known) played.delete(key);
+  else {
+    const builds = gear === undefined ? attack.builds : withGear(attack.gear, { move: gear, sync: 0 });
+    known = { replays: new Replays(), start: startPreparedSimulation({ kit, builds: builds as unknown as GearedBuild[], labels: attack.labels, assumptions: [], gridProblems: [] },
+      { ...field, opponentCount: field.side ? 3 : 1, tickets: attack.tickets, setup: { ...attack.setup, ...(cheer ? { cheer } : {}) }, after }).session };
+  }
+  played.set(key, known);
+  const { start, replays } = known, before = replays.steps, hp = [field.center.hp, field.side?.hp, field.side?.hp];
+  const health = after ? healthAtEnd(after) : startHealth({ initialEnemies: start.initialEnemies.map((e, i) => ({ ...e, maxHp: hp[i] ?? 0 })) });
+  const { session } = replayRotation(kit.engine, start, change ? change(attack.plan) : attack.plan, { delaySync: true, replays, health });
+  steps += replays.steps - before;
+  for (const [oldest, { replays: { steps: its } }] of played) {
+    if (steps <= MOST_STEPS || oldest === key) break;
+    played.delete(oldest);
+    steps -= its;
+  }
+  return session;
 }
 
-const isFaint = (text: string) => /(faints|survives)$/.test(text);
-/** Lucky effects of moves and passives; which enemy falls when is in the chance already. */
-const luckIn = (session: BattleSession) => luckOfAttack(session).filter((l) => !isFaint(l));
 const downChance = (session: BattleSession) => healthAtEnd(session).reduce((p, e) => p * (e.down ? 1 : e.gone), 1);
 const standing = (session: BattleSession) => healthAtEnd(session).filter((e) => e.left && !e.down).map((e) => ({ label: e.label, mean: e.left!.mean }));
 
@@ -157,7 +193,7 @@ function playWay(kit: BattleKit, field: ChainField, attacks: readonly Opened[], 
         return up ? countedUp(steps, [{ id: "enemy" }, { id: "enemy-2" }, { id: "enemy-3" }]) : steps;
       } });
       counted *= fallsCounted(session);
-      luck.push(...luckIn(session));
+      luck.push(...luckOfAttack(session));
     }
     return [{ chance: counted * downChance(session!), left: standing(session!), luck }, counted];
   };
@@ -167,55 +203,92 @@ function playWay(kit: BattleKit, field: ChainField, attacks: readonly Opened[], 
   return up.chance > usual.chance ? up : usual;
 }
 
-interface State { path: number[]; session: BattleSession | null; counted: number; odds: number }
-interface Tried { state: State; chance: number; left: number }
+interface State { session: BattleSession | null; counted: number; odds: number }
+/** What an order of attacks does. */
+export interface PathDone { chance: number; /** Shares of the enemies' HP that are left, added up. */ left: number; /** How likely its lucky effects are together. */ odds: number; /** Everyone is down, so nothing comes after it. */ over: boolean }
+interface Tried extends PathDone { path: number[] }
 const patternOf = (pool: ClearPool, path: readonly number[]) => path.map((i) => pool.attacks[i]!.tickets).join("-");
 
-/** The cheapest ways to clear a battle. `onTickets` hears how many tickets are being looked at. */
-export async function clearRow(kit: BattleKit, open: OpenPool, field: ChainField, { brief = false, several = false, allowed = () => true, start = null, onTickets = () => {} }: { /** What was already done in this battle; left out: nothing. */ start?: BattleSession | null; /** With `brief`: every way found with that many tickets that clears, at most SHOWN. */ several?: boolean; /** Whether these attacks can be made in one battle, such as by the tickets of who plays them. */ allowed?: (path: readonly number[]) => boolean; /** Only how many tickets it takes, and one way to do it. */ brief?: boolean; onTickets?: (tickets: number) => void } = {}): Promise<ClearRow> {
-  const { pool } = open, { settings } = pool, { cheers } = settings, everyone = await open.all(field), here = battleKey(field.battle as ExportBattle);
-  /** Reported damage only counts where it was done, and where in the battle. */
-  const fits = ({ reported }: Opened, first: boolean) => !reported || (reported.battle === here && reported.first === first);
-  const maxHp = [field.center.hp ?? 0, field.side?.hp ?? 0, field.side?.hp ?? 0];
+const MOST_STATES = 1500;
+/** Plays orders of attacks on one battle. `opened` = the attacks, `keyOf` tells them apart in what is remembered; the ones an order goes on from mostly still are. */
+export function pathPlayer<A extends PropertyKey>(kit: BattleKit, field: ChainField, cheers: Cheers, start: BattleSession | null, opened: (attack: A) => Opened) {
+  const maxHp = [field.center.hp ?? 0, field.side?.hp ?? 0, field.side?.hp ?? 0], states = new Map<string, State>();
   if (!maxHp[0]) throw new Error("Enemy HP isn't known yet.");
   const share = (session: BattleSession) => healthAtEnd(session).reduce((sum, e, i) => sum + (e.down || !maxHp[i] ? 0 : (e.left?.mean ?? 0) / maxHp[i]!), 0);
   const untouched = start ? share(start) : maxHp.filter((hp) => hp > 0).length;
-  const beams = new Map<number, State[]>([[0, [{ path: [], session: start, counted: 1, odds: 1 }]]]), found = new Map<number, Tried[]>();
-  let tried = 0, enough: number | null = null;
-  const clearing: ClearWay[] = [];
-  for (let tickets = 1; tickets <= MOST_TICKETS && enough === null; tickets++) {
+  const stateOf = (path: readonly A[]): State => {
+    if (!path.length) return { session: start, counted: 1, odds: 1 };
+    const key = path.join("|"), known = states.get(key);
+    if (known) return known;
+    const from = stateOf(path.slice(0, -1)), session = attackOn(kit, field, opened(path.at(-1)!), from.session, { cheer: cheers === "all" });
+    const state: State = { session, counted: from.counted * fallsCounted(session), odds: from.odds * (luckOdds([{ luck: luckOfAttack(session) }]) ?? 0) };
+    states.set(key, state);
+    if (states.size > MOST_STATES) states.delete(states.keys().next().value!);
+    return state;
+  };
+  return (path: readonly A[]): PathDone => {
+    if (!path.length) return { chance: 0, left: untouched, odds: 1, over: Boolean(start && allDown(start)) };
+    const from = stateOf(path.slice(0, -1)), { session, odds } = stateOf(path);
+    // The cheer for the last attack only counts for whether this one finishes.
+    const last = cheers === "last" ? attackOn(kit, field, opened(path.at(-1)!), from.session, { cheer: true }) : session!;
+    return { chance: from.counted * fallsCounted(last) * downChance(last) * odds, left: share(session!), odds, over: allDown(session!) };
+  };
+}
+
+/** Whoever plays the attacks for `searchWays`: here (clearRow), or shared out over workers (gym-plan-runs.ts). Orders are places in the list of attacks. */
+export interface WaySearch<W> {
+  /** Null for one that can't be used in this place. */
+  attacks: readonly ({ tickets: number; reported?: PoolAttack["reported"] } | null)[];
+  battle: string; /** Whether something was done in this battle before. */ started: boolean;
+  allowed: (path: readonly number[]) => boolean;
+  play: (paths: number[][]) => Promise<PathDone[]> | PathDone[];
+  /** Worked out exactly, and whether it clears. */
+  exact: (path: number[]) => Promise<{ way: W; clears: boolean }> | { way: W; clears: boolean };
+  /** Every way found with that many tickets that clears, at most SHOWN, instead of the first one. */ several: boolean;
+  onTickets?: (tickets: number) => void;
+}
+/** Ticket by ticket, until something clears it. `found` = what was tried, best first, by tickets. */
+export async function searchWays<W>({ attacks, battle, started, allowed, play, exact, several, onTickets = () => {} }: WaySearch<W>): Promise<{ tickets: number | null; ways: W[]; tried: number; hopeless: boolean; found: Map<number, Tried[]> }> {
+  /** Reported damage only counts where it was done, and where in the battle. */
+  const fits = (reported: PoolAttack["reported"], first: boolean) => !reported || (reported.battle === battle && reported.first === first);
+  const [untouched] = await play([[]]);
+  const beams = new Map<number, Tried[]>([[0, [{ path: [], ...untouched! }]]]), found = new Map<number, Tried[]>();
+  let tried = 0;
+  for (let tickets = 1; tickets <= MOST_TICKETS; tickets++) {
     onTickets(tickets);
-    const tries: Tried[] = [];
-    for (const [i, attack] of everyone.entries()) for (const from of (attack && beams.get(tickets - attack.tickets)) || []) {
-      if (!attack || !fits(attack, from.path.length === 0 && !start)) continue;
-      if (from.session && allDown(from.session)) continue;
-      if (!allowed([...from.path, i])) continue;
-      const played = attackOn(kit, field, attack, from.session, { cheer: cheers === "all" });
-      // The cheer for the last attack only counts for whether this one finishes.
-      const last = cheers === "last" ? attackOn(kit, field, attack, from.session, { cheer: true }) : played;
-      const state: State = { path: [...from.path, i], session: played, counted: from.counted * fallsCounted(played), odds: from.odds * (luckOdds([{ luck: luckIn(played) }]) ?? 0) };
-      tries.push({ state, chance: from.counted * fallsCounted(last) * downChance(last) * state.odds, left: share(played) });
-      tried++;
-    }
+    const paths = attacks.flatMap((attack, i) => (!attack ? [] : (beams.get(tickets - attack.tickets) ?? []).flatMap(({ path, over }) => (over || !fits(attack.reported, path.length === 0 && !started) || !allowed([...path, i]) ? [] : [[...path, i]]))));
+    const done = paths.length ? await play(paths) : [], tries = paths.map((path, n): Tried => ({ path, ...done[n]! }));
+    tried += tries.length;
     tries.sort((a, b) => b.chance - a.chance || a.left - b.left);
     found.set(tickets, tries);
     // Nothing hurts them, such as special attacks where only physical ones count: more of the same doesn't either.
-    if (tickets === 3 && [1, 2, 3].every((t) => (found.get(t) ?? []).every((x) => x.left > untouched - 0.01))) return { tickets: null, tried, ways: [] };
+    if (tickets === 3 && [1, 2, 3].every((t) => found.get(t)!.every((x) => x.left > untouched!.left - 0.01))) return { tickets: null, ways: [], tried, hopeless: true, found };
     // A sure finish isn't needed to go on, so those with the least left are; a lucky order only as far as it is likely.
-    beams.set(tickets, [...tries].sort((a, b) => a.left / Math.max(0.05, a.state.odds) - b.left / Math.max(0.05, b.state.odds)).slice(0, tickets === 1 ? FIRST_BEAM : BEAM).map((t) => t.state));
+    beams.set(tickets, [...tries].sort((a, b) => a.left / Math.max(0.05, a.odds) - b.left / Math.max(0.05, b.odds)).slice(0, tickets === 1 ? FIRST_BEAM : BEAM));
     // Only the best few are worked out exactly, which can also show that one clears that didn't seem to.
-    for (const t of tries.slice(0, SHOWN)) if ((enough === null || several) && t.chance > 0.2) {
-      const way = wayOf(kit, pool, field, everyone, t.state.path, false, start);
-      if (overall(way) >= CLEARS) { enough = tickets; clearing.push(way); }
-    }
+    const best = tries.slice(0, SHOWN).filter((t) => t.chance > 0.2), ways: W[] = [];
+    if (several) for (const { way, clears } of await Promise.all(best.map((t) => exact(t.path)))) { if (clears) ways.push(way); }
+    else for (const t of best) { const { way, clears } = await exact(t.path); if (clears) { ways.push(way); break; } }
+    if (ways.length) return { tickets, ways, tried, hopeless: false, found };
   }
+  return { tickets: null, ways: [], tried, hopeless: false, found };
+}
+
+/** The cheapest ways to clear a battle. `onTickets` hears how many tickets are being looked at. */
+export async function clearRow(kit: BattleKit, open: OpenPool, field: ChainField, { brief = false, onTickets }: { /** Only how many tickets it takes, and one way to do it. */ brief?: boolean; onTickets?: (tickets: number) => void } = {}): Promise<ClearRow> {
+  const { pool } = open, everyone = await open.all(field), player = pathPlayer<number>(kit, field, pool.settings.cheers, null, (i) => everyone[i]!);
+  const { tickets: enough, ways: clearing, tried, hopeless, found } = await searchWays({
+    attacks: everyone, battle: battleKey(field.battle as ExportBattle), started: false, allowed: () => true, several: false, onTickets, play: (paths) => paths.map(player),
+    exact: (path) => { const way = wayOf(kit, pool, field, everyone, path, false); return { way, clears: overall(way) >= CLEARS }; },
+  });
+  if (hopeless) return { tickets: null, tried, ways: [] };
   if (brief) return { tickets: enough, tried, ways: clearing };
   const most = enough ?? MOST_TICKETS, ways: ClearWay[] = [];
   // One of each ticket split before a second one of any, and never the same attacks in another order.
   const pick = (list: readonly Tried[], n: number) => {
     const splits = new Set<string>(), sets = new Set<string>(), one: Tried[] = [], more: Tried[] = [];
     for (const t of list) {
-      const set = t.state.path.map((i) => pool.attacks[i]!.pairIds.slice().sort().join()).sort().join("|"), split = patternOf(pool, t.state.path);
+      const set = t.path.map((i) => pool.attacks[i]!.pairIds.slice().sort().join()).sort().join("|"), split = patternOf(pool, t.path);
       if (sets.has(`${split} ${set}`)) continue;
       sets.add(`${split} ${set}`);
       (splits.has(split) ? more : one).push(t);
@@ -223,9 +296,9 @@ export async function clearRow(kit: BattleKit, open: OpenPool, field: ChainField
     }
     return [...one, ...more].slice(0, n);
   };
-  for (const t of pick(found.get(most - 1) ?? [], NEARLY)) { const way = wayOf(kit, pool, field, everyone, t.state.path, true, start); if (way.gear !== null) ways.push(way); }
+  for (const t of pick(found.get(most - 1) ?? [], NEARLY)) { const way = wayOf(kit, pool, field, everyone, t.path, true); if (way.gear !== null) ways.push(way); }
   const last: ClearWay[] = [];
-  for (const t of pick((found.get(most) ?? []).filter((x) => enough === null || x.chance > 0.2), SHOWN)) { const way = wayOf(kit, pool, field, everyone, t.state.path, true, start); if (way.gear !== null || overall(way) >= 0.01) last.push(way); }
+  for (const t of pick((found.get(most) ?? []).filter((x) => enough === null || x.chance > 0.2), SHOWN)) { const way = wayOf(kit, pool, field, everyone, t.path, true); if (way.gear !== null || overall(way) >= 0.01) last.push(way); }
   return { tickets: enough, tried, ways: [...ways, ...last].sort((a, b) => a.tickets - b.tickets || Number(overall(b) >= CLEARS) - Number(overall(a) >= CLEARS) || a.attacks.length - b.attacks.length || overall(b) - overall(a)) };
 }
 

@@ -1,7 +1,5 @@
-import { MessageFlags } from "discord.js";
 import {
   correctReport,
-  dayFor,
   viewDay,
   mapWorkspace,
   memberName,
@@ -12,7 +10,7 @@ import {
   truncate,
   workspaceSchedule,
 } from "./domain.mjs";
-import { interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
+import { HELP_COMMAND, interactionOptions, RUN_MENU_NAME } from "./commands.mjs";
 import { cheerChoices, createDraftStore, draftRun, draftTentative, finalizeRun, leaderChoices, openCircuit, openLeadersFor, quickExtraction, resolveLeaderSlot, setCheerPairs } from "./run.mjs";
 import { hpFromPercent, unitMaxHp } from "../../shared/run-result.mjs";
 import { describeUnfit } from "../../shared/attempt-schedule.mjs";
@@ -35,7 +33,7 @@ import { eventDayEnd, planPings } from "./pings.mjs";
 import { memberListChoices, resolveMembers } from "./purpose.mjs";
 import { createBattleData } from "./battle-data.mjs";
 import { createBuildFlow } from "./builds.mjs";
-import { createJobsFlow, jobButtons, JOBS_PREFIX, jobsButton, teamNoteFor } from "./jobs.mjs";
+import { createJobsFlow, jobButtons, JOBS_PREFIX, jobsButton, reportButtons, startButtons, teamNoteFor } from "./jobs.mjs";
 import { hpPercents, jobState, rotationNames, whatToDo } from "./battle-state.mjs";
 import { card, COLORS, planMessages, textCard } from "./embeds.mjs";
 import { applyDetails, detailsModal, fixModal, movesModal, readHpModal, removeCard, REPORT_ACTIONS, reportCard, RUN_PREFIX, runCard, runsCard, teamCard } from "./run-cards.mjs";
@@ -45,7 +43,10 @@ import { createGearFlow } from "./gear.mjs";
 import { createDatamineFlow, DATAMINE_COMMAND } from "./datamine.mjs";
 import { COMPARE_COMMAND, createCompareFlow } from "./compare.mjs";
 import { createRotationFlow, ROTATION_COMMAND, ROTATION_PREFIX } from "./rotations.mjs";
-import { pairChoices, pairListChoices } from "./pairs.mjs";
+import { createScheduleFlow, SCHEDULE_PREFIX, scheduleButtons } from "./schedule-card.mjs";
+import { memberMessage } from "./errors.mjs";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
+import { pairChoices, pairListChoices, shortPair } from "./pairs.mjs";
 import { createFun, FUN_COMMANDS, PINEAPPLE_MESSAGE, postPublicly, SUMMON_PREFIX } from "./fun.mjs";
 import { samuelReply } from "./samuel.mjs";
 
@@ -85,37 +86,47 @@ function requireGuildChannel(interaction, config) {
     throw new Error("Use /gvg in an approved gym reporting channel.");
 }
 /** Card components of /gvg build, /gvg team, /gvg gear, /gvg next and /rotation: `gvgb<version>:`, `gvgt…`, `gvgg…`, `gvgj…`, `gvgr…` custom ids. */
-const CARD_ID = /^gvg[btgjr]\d+:/;
+const CARD_ID = /^gvg[abtgjr]\d+:/;
 const isComponent = (i) => Boolean(i.isButton?.() || i.isStringSelectMenu?.() || i.isUserSelectMenu?.() || i.isModalSubmit?.());
 
 export function createHandler(config, backend, drafts = createDraftStore(), { battle = createBattleData(config), fun = createFun() } = {}) {
   const gear = createGearFlow({ backend, battle });
   const builds = createBuildFlow({ backend, battle, gear, gridActivity: Boolean(config.gridActivity) });
   const teams = createTeamFlow({ backend, gear, battle });
-    const datamine = createDatamineFlow({ backend, config });
+  const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
   const rotations = createRotationFlow(backend);
-  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, report: reportJob });
+  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, report: reportJob, menu: {
+    ask: (interaction, context) => { needPlan(context); return askForRun(interaction, context, mapWorkspace(context.workspace), resolveMember(context, interaction.user.id)); },
+    plan: (interaction, context) => showPlan(interaction, context, {}),
+    page: (interaction, context, [day, from, to, leader, mine, at]) => showPlan(interaction, context, { day: day ? Number(day) : undefined, from: from ? Number(from) : undefined, to: to ? Number(to) : undefined, leader: leader || undefined, mine: mine === "1" }, Number(at)),
+    online: async (interaction, context) => interaction.editReply(textCard(await availabilityReply("online", interaction, context, {}, null))),
+    rotations: (interaction, context) => rotations.command(interaction, context, actorArguments(interaction)),
+    shot: (interaction, context, { url, note }) => startRun(interaction, context, { imageUrl: url, options: note ? { notes: note } : {} }),
+  } });
+  const schedules = createScheduleFlow({ reply: availabilityReply });
+  const needPlan = (context) => { if (!context.challenge || !context.workspace) throw new Error("No Gym Battle is set up yet. An officer chooses it on the site."); };
 
   /** A click/select/modal on a build or team card. Each one reloads what it shows; errors go privately to the clicker. */
   async function cardComponent(interaction) {
     const flow = interaction.customId.startsWith("gvgb1:") ? builds : interaction.customId.startsWith("gvgt1:") ? teams
       : interaction.customId.startsWith("gvgg1:") ? gear
         : interaction.customId.startsWith(JOBS_PREFIX) ? jobs
-          : interaction.customId.startsWith(ROTATION_PREFIX) ? rotations : null;
+          : interaction.customId.startsWith(ROTATION_PREFIX) ? rotations : interaction.customId.startsWith(SCHEDULE_PREFIX) ? schedules : null;
+    let officer = false;
     try {
       if (!flow) throw new Error("This card is from an older version of the bot. Run the command again.");
       requireGuildChannel(interaction, config);
       const actor = actorArguments(interaction);
       let context = null;
-      await flow.component(interaction, { actor, context: async () => (context ??= await backend.context(actor)) });
+      await flow.component(interaction, { actor, context: async ({ fresh = false } = {}) => { if (fresh) context = null; context ??= await backend.context(actor); officer = Boolean(context.actor?.officer); return context; } });
     } catch (error) {
       if (error?.code === 10062 || error?.code === 40060) {
         console.warn(`Card ${interaction.customId} by ${interaction.user?.id ?? "?"}: interaction expired or already answered.`);
         return;
       }
-      const content = truncate(error?.message || "That didn't work.");
-      console.warn(`Card ${interaction.customId} by ${interaction.user?.id ?? "?"} failed: ${content}`);
+      const content = truncate(memberMessage(error, { officer }));
+      console.warn(`Card ${interaction.customId} by ${interaction.user?.id ?? "?"} failed: ${error?.message ?? error}`);
       try {
         if (interaction.deferred || interaction.replied) await interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
@@ -150,19 +161,27 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const budget = ticketBudget(workspace, memberId, day, schedule);
     const planned = pendingAttempts(workspace, memberId).reduce((sum, { attempt }) => sum + attempt.tickets, 0);
     const lines = [`**${playerName(context, memberId)} · day ${day}**`,
-      `🎟️ **${budget.available} of ${budget.received} tickets left** · ${planned ? `${planned} planned for open jobs` : "none planned"}`];
+      `🎟️ **${budget.available < 0 ? `${budget.spent} tickets reported, ${budget.received} received` : `${budget.available} of ${budget.received} tickets left`}** · ${planned ? `${planned} planned for open jobs` : "none planned"}`];
     if (budget.available - budget.scheduled < 0) lines.push(`⚠ The jobs up to day ${day} need ${budget.scheduled - budget.available} more tickets than that.`);
     if (budget.total > EVENT_TICKETS) lines.push(`⚠ The plan uses ${budget.total} tickets for the whole event, more than the 30 there are.`);
     return lines.join("\n");
   }
 
-  /** /gvg status: who you are here, and which command does what. */
-  function statusText(context) {
-    const { memberId, officer } = context.actor;
-    return [`**${context.challenge?.name ?? "No Gym Battle chosen yet"}**`,
-      memberId ? `You are **${playerName(context, memberId)}**${officer ? ", an officer" : ""}.` : "You aren't linked to a player yet. Ask an officer to use /gvg link for you.", "",
-      "`/gvg next` your jobs: whose turn it is, what to play, your builds, and buttons to report", "`/gvg run` report a run, from a screenshot or typed", "`/gvg plan` everyone's jobs today",
-      "`/rotation` the gym's rotations, move by move", "`/gvg build` and `/gvg gear` your builds and gear", "`/compare` how much damage pairs can do", "`/gvg free`, `/gvg busy` and `/gvg online` when you and others can play"].join("\n");
+  /** /help and /gvg status: who you are here, and which command does what. Only what this person can use is named. */
+  function startCard(context, channelId, userId) {
+    const { officer } = context.actor, guest = context.guests?.find((g) => g.userId === userId);
+    // A linked guest has a profile of their own, so a memberId alone doesn't make someone a player.
+    const memberId = guest ? null : context.actor.memberId;
+    const rotationsAndDamage = ["`/rotation` the gym's rotations, move by move", "`/compare` how much damage pairs can do"];
+    const body = memberId ? [`You are **${playerName(context, memberId)}**${officer ? ", an officer" : ""}. The buttons do the same as the commands.`, "",
+      "**Play**", "`/gvg next` your jobs: whose turn it is, what to play, and your builds", "`/gvg run` report a run, from a screenshot or typed", "`/gvg plan` everyone's jobs today", "",
+      "**Prepare**", rotationsAndDamage[0], "`/gvg build` `/gvg team` `/gvg gear` your builds, the gym's teams, your gear", rotationsAndDamage[1], "",
+      "**When you can play**", "`/gvg schedule` your times, with buttons to add some", "`/gvg online` who's on now",
+      ...(officer ? ["", "**Officers**", "`/gvg plan post:True` post the plan (`ping`, `leader_pings`, `ping_online`)", "`/gvg channels` a channel per leader", "`/gvg link` connect a Discord account to a player or guest"] : [])]
+      : guest ? [`You are **${guest.name}**, a guest. The gym's plan and reports are only for its members.`, "", ...rotationsAndDamage, "`/datamine when` the next datamine", "", "On the site you can sign in with Discord and make your own builds, teams and rotations."]
+        : ["You aren't linked to a player yet, so I don't know which jobs are yours. **Ask an officer to link you**; they use `/gvg link`.", "", "Until then:", ...rotationsAndDamage, "`/datamine when` the next datamine"];
+    const answers = jobsButton(config, channelId).length > 0;
+    return { content: "", embeds: [card({ title: context.challenge?.name ?? "No Gym Battle chosen yet", body: body.join("\n") })], components: memberId && context.challenge && answers ? startButtons() : [], allowedMentions: { parse: [] } };
   }
 
   /** Names of the rotations the plan uses, or null when they can't be read; nothing is asked when it uses none. */
@@ -171,9 +190,54 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     return backend.rotationTitles(context.challenge.id).then(rotationNames).catch((error) => { console.warn(`Rotation names unavailable: ${error?.message ?? error}`); return null; });
   }
 
+  /** Which part of the plan is meant: a circuit range without a day is every day (e.g. the C1–C3 opening lineup). */
+  function planScope(workspace, options) {
+    const ranged = options.from != null || options.to != null, from = options.from ?? 1, to = options.to ?? (options.from != null ? options.from : undefined);
+    if (to !== undefined && to < from) throw new Error("`to` must be at least `from`.");
+    return { day: ranged && options.day == null ? null : viewDay(workspace, options.day), ranged, from, to };
+  }
+  /** Writes a part of the plan as text (shared/discord-plan-post.mjs). Teams are their trainers, which fits on a phone. */
+  async function planWriter(context, workspace, schedule, { day, ranged, from, to }) {
+    const names = await playNames(context, workspace), catalog = await Promise.resolve().then(() => backend.pairCatalog()).catch(() => []);
+    return ({ memberLabel, memberIds, leaderSlots, teamNotes }) => buildPlanPost({
+      challengeName: context.challenge.name,
+      day,
+      circuits: ranged ? { from, to } : undefined,
+      leaders: (context.challenge.leaders ?? []).map((l) => ({ slot: l.slot, name: l.name, weakness: l.weakness })),
+      cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
+      reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
+      dayOf: (a) => scheduledDay(schedule, a),
+      ruleFor: (slot, circuit) => battleRuleText(context.challenge, circuit, slot),
+      pairLabel: (id) => shortPair(catalog, id, catalog.find((p) => p.id === id)?.label ?? context.challenge.pairLabels?.[id] ?? id),
+      teamNames: context.challenge.teamNames ?? [],
+      teamNotes,
+      playOf: (a, cell) => whatToDo(context, cell.leaderSlot, a, names),
+      memberIds,
+      leaderSlots,
+      memberLabel,
+    });
+  }
+  /** The plan, only for whoever asked, a page at a time. */
+  async function showPlan(interaction, context, options, page = 0) {
+    needPlan(context);
+    if (context.actor.planPrivate) throw new Error("The plan is private to gym members. If you are one, ask an officer to link you with /gvg link.");
+    const workspace = mapWorkspace(context.workspace), schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context)), scope = planScope(workspace, options), { memberId: me } = context.actor;
+    const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined, leader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
+    const plan = (await planWriter(context, workspace, schedule, scope))({ memberLabel: (id) => (id === me && !mine ? `**${playerName(context, id)} (you)**` : playerName(context, id)), memberIds: mine, leaderSlots: leader === null ? undefined : [leader] });
+    const shown = planMessages(plan, { limit: 2000 }), at = Math.min(Math.max(0, page || 0), shown.length - 1);
+    // Attempts availability keeps off every day never show in a day's plan, so name them here.
+    const noDay = pendingAttempts(workspace)
+      .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.reason === "availability" && (!mine || mine.includes(a.memberId)) && (leader === null || cell.leader_slot === leader))
+      .map(({ cell, attempt: a }) => `${playerName(context, a.memberId)} (${leaderName(context, cell.leader_slot)} C${cell.circuit})`);
+    const turn = (to, label, off) => new ButtonBuilder().setCustomId([`${JOBS_PREFIX}page`, options.day ?? "", options.from ?? "", options.to ?? "", leader ?? "", mine ? 1 : 0, to].join(":")).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(off);
+    const rows = me ? jobsButton(config, interaction.channelId) : [];
+    if (shown.length > 1) rows.push(new ActionRowBuilder().addComponents(turn(at - 1, "Previous", at === 0), turn(at + 1, `Next (${at + 1} of ${shown.length})`, at === shown.length - 1)));
+    await interaction.editReply({ content: noDay.length ? `⚠ No available day for: ${truncate(noDay.join(", "), 300)}` : "", embeds: shown[at].embeds, components: rows, allowedMentions: { parse: [] } });
+  }
+
   /** /gvg next, and the "My jobs & builds" button on posted plans: tickets, attacks in progress, and the open jobs with builds. */
   async function showJobs(interaction, context, options = {}) {
-    if (!context.challenge || !context.workspace) throw new Error("Choose a current challenge in the planner first.");
+    needPlan(context);
     const workspace = mapWorkspace(context.workspace);
     const schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context));
     const memberId = resolveMember(context, interaction.user.id, options.player);
@@ -200,7 +264,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         return {
           ...jobState(context, workspace, { cell, attempt, index }, open), play: whatToDo(context, cell.leader_slot, attempt, names), hasMoves: Boolean(attempt.play && !attempt.play.ends),
           slot: cell.leader_slot, attempt, leader: leaderName(context, cell.leader_slot), weakness: context.challenge.leaders?.find((l) => l.slot === cell.leader_slot)?.weakness ?? "",
-          circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [],
+          circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [], labels: context.challenge.pairLabels ?? {},
           rule: battleRuleText(context.challenge, cell.circuit, cell.leader_slot),
           when: onDay ? `day ${onDay}${planned?.away ? " ⚠ not available that day" : ""}` : planned?.reason || overBudget ? describeUnfit(planned) : "no day yet",
           warn: onDay ? Boolean(planned?.away) : Boolean(planned?.reason) || overBudget,
@@ -229,7 +293,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     await startRun(interaction, context, { options: { leader: String(slot), circuit, attemptId, tickets, notes: note, hp: `${percent.center}/${percent.left}/${percent.right}` } });
   }
   async function showRuns(interaction, context) {
-    if (!context.challenge || !context.workspace) throw new Error("Choose a current challenge in the planner first.");
+    needPlan(context);
     await interaction.editReply(runsCard(context, resolveMember(context, interaction.user.id)));
   }
 
@@ -251,7 +315,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       if (!entry) throw new Error("Pick the entry to remove from the list as you type.");
       await backend.removeScheduleEntry(actor, entry.id);
       context.scheduleEntries = (context.scheduleEntries ?? []).filter((e) => e.id !== entry.id);
-      return `Removed: ${describeEntry(entry, timeZoneOf(context, memberId), now)}\n\n${formatSchedule(context, memberId, name, now)}`;
+      return `${formatSchedule(context, memberId, name, now)}\n\nRemoved: ${describeEntry(entry, timeZoneOf(context, memberId), now, { utc: false })}`;
     }
     if (sub === "timezone") {
       let zone = null;
@@ -275,17 +339,16 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const s = memberStatus({ timezone: timeZone }, [...entries, saved], now);
     const dated = sub === "free" && (entry.startAt || entry.startDate || entry.endDate);
     return [
-      `Added for **${name}**: ${describeEntry(saved, timeZone, now)}`,
+      `Added for **${name}**: ${describeEntry(saved, timeZone, now, { utc: false })}`,
       options.replace ? `Replaced the usual ${sub} windows.` : null,
-      dated ? "On the day(s) this covers, only dated free windows count — anything else that day reads as unavailable." : null,
+      dated ? "On the day(s) this covers, only these times count: the rest of that day reads as away." : null,
       `Now: ${{ free: "available", tentative: "maybe available", busy: "away", off: "outside usual hours", unknown: "no schedule set" }[s.status]}${s.until ? ` until ${formatLocal(s.until, timeZone, now)}` : ""}. See everything with /gvg schedule.`,
     ]
       .filter(Boolean)
       .join("\n");
   }
   async function startRun(interaction, context, { imageUrl, options, forUserId, messageUrl = null }) {
-    if (!context.challenge || !context.workspace)
-      throw new Error("Choose a current challenge in the planner first.");
+    needPlan(context);
     const workspace = mapWorkspace(context.workspace);
     // leader: is picked by name (autocomplete sends the slot); typed names and weakness types work too.
     options = { ...options, leader: resolveLeaderSlot(context, options.leader) ?? undefined };
@@ -346,10 +409,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const open = memberId !== context.actor.memberId ? [] : openLeadersFor(context, workspace, memberId).filter((o) => !slot || o.slot === slot)
       .flatMap((o) => o.attempts.map(({ cell, attempt, index }) => ({ ...jobState(context, workspace, { cell, attempt, index }), attempt, slot: o.slot, circuit: o.circuit, leader: leaderName(context, o.slot), purpose: attempt.purpose, tickets: attempt.tickets })))
       .sort((a, b) => Number(b.ready) - Number(a.ready)).slice(0, 5);
-    const body = [open.length ? "Press the battle you played and fill in the HP that is left." : "", `${open.length ? "Or" : "To report a run,"} use \`/gvg run\` with one of these:`,
-      "- `screenshot`: the results screen, and everything is read from it", "- `leader` and `hp`: % left of center, left and right, such as `41/23/33`", "- `leader` and `cleared` when every enemy is down",
-      "", "You can also right-click (or hold) a posted screenshot, then **Apps** and **Report GVG run**."].filter((l, i) => l || i).join("\n");
-    await interaction.editReply({ content: "", embeds: [card({ title: "Report a run", body })], components: jobButtons(open), allowedMentions: { parse: [] } });
+    const body = [open.length ? "**Press the battle you played** and fill in the HP that is left. Or **upload the results screen**, and everything is read from it." : "**Upload the results screen**, and everything is read from it.",
+      "", "Typing works too: `/gvg run` with `leader` and `hp` (% left of center, left and right, such as `41/23/33`), or with `cleared`.",
+      "-# Somebody posted their screenshot? Hold or right-click the message, then Apps, then Report GVG run."].join("\n");
+    await interaction.editReply({ content: "", embeds: [card({ title: "Report a run", body })], components: [...jobButtons(open), new ActionRowBuilder().addComponents(...reportButtons())], allowedMentions: { parse: [] } });
   }
 
   /** Buttons under a saved report. They work after a restart, because everything is read again. */
@@ -520,8 +583,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       if (interaction.commandName === "samuel") await samuelReply(interaction, context, backend.samuel);
       else await fun.command(interaction);
     } catch (error) {
-      const content = truncate(error?.message || "That didn't work.");
-      console.warn(`${button ? "Summoning circle button" : `/${interaction.commandName}`} by ${interaction.user?.id ?? "?"} failed: ${content}`);
+      const content = truncate(memberMessage(error));
+      console.warn(`${button ? "Summoning circle button" : `/${interaction.commandName}`} by ${interaction.user?.id ?? "?"} failed: ${error?.message ?? error}`);
       try {
         if (interaction.deferred || interaction.replied) await interaction.editReply({ content, allowedMentions: { parse: [] } });
         else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
@@ -542,7 +605,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       try {
         await runComponent(interaction);
       } catch (error) {
-        const content = truncate(error.code === "PT409" ? "This report or the plan changed meanwhile. Open it again and retry." : error.message || "Saving the run failed.");
+        const content = truncate(error.code === "PT409" ? "This report or the plan changed meanwhile. Open it again and retry." : memberMessage(error, { fallback: "Saving the run failed. Please try again." }));
+        console.warn(`Report button ${interaction.customId} by ${interaction.user?.id ?? "?"} failed: ${error?.message ?? error}`);
         try {
           if (interaction.deferred || interaction.replied) await interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
           else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
@@ -561,7 +625,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         const context = await backend.context(actorArguments(interaction));
         await startRun(interaction, context, { imageUrl: image.url, options: {}, forUserId: message.author?.id, messageUrl: message.url ?? null });
       } catch (error) {
-        const content = truncate(error.message || "Reading the screenshot failed.");
+        const content = truncate(memberMessage(error, { fallback: "Reading the screenshot failed. Please try again." }));
+        console.warn(`${RUN_MENU_NAME} by ${interaction.user?.id ?? "?"} failed: ${error?.message ?? error}`);
         try {
           if (interaction.deferred || interaction.replied) await interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
           else await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
@@ -570,10 +635,11 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       return;
     }
     if (
-      !["gvg", DATAMINE_COMMAND, COMPARE_COMMAND, ROTATION_COMMAND].includes(interaction.commandName) ||
+      !["gvg", HELP_COMMAND, DATAMINE_COMMAND, COMPARE_COMMAND, ROTATION_COMMAND].includes(interaction.commandName) ||
       (!interaction.isChatInputCommand() && !interaction.isAutocomplete())
     )
       return;
+    let officer = false;
     try {
       requireGuildChannel(interaction, config);
       const actor = actorArguments(interaction);
@@ -621,6 +687,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await backend.context(actor);
+      officer = Boolean(context.actor?.officer);
       const options = interactionOptions(interaction);
       if (interaction.commandName === DATAMINE_COMMAND) {
         await datamine.command(interaction, context, options);
@@ -634,7 +701,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         await rotations.command(interaction, context, actor);
         return;
       }
-      const sub = interaction.options.getSubcommand();
+      const sub = interaction.commandName === HELP_COMMAND ? "status" : interaction.options.getSubcommand();
       if (sub === "build") {
         await builds.command(interaction, context, options, actor);
         return;
@@ -722,10 +789,12 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           return;
         }
       }
+      if (sub === "status") {
+        await interaction.editReply(startCard(context, interaction.channelId, interaction.user.id));
+        return;
+      }
       let reply;
-      if (sub === "status")
-        reply = statusText(context);
-      else if (sub === "link" || sub === "unlink") {
+      if (sub === "link" || sub === "unlink") {
         if (!context.actor.officer)
           throw new Error(
             "Only gym officers may link or unlink roster identities.",
@@ -734,8 +803,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       } else if (AVAILABILITY_COMMANDS.includes(sub)) {
         reply = await availabilityReply(sub, interaction, context, options, actor);
       } else {
-        if (!context.challenge || !context.workspace)
-          throw new Error("Choose a current challenge in the planner first.");
+        needPlan(context);
         const workspace = mapWorkspace(context.workspace);
         const schedule = workspaceSchedule(workspace, Date.now(), availabilityOf(context));
         if (sub === "tickets" || sub === "next") {
@@ -746,13 +814,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           const memberId = resolveMember(context, interaction.user.id, options.player);
           reply = ticketsText(context, workspace, schedule, memberId, viewDay(workspace, options.day));
         } else if (sub === "plan") {
-          if (context.actor.planPrivate) throw new Error("The plan is private to gym members. If you are one, ask an officer to link you with /gvg link.");
-          // A circuit range without a day shows every day (e.g. the C1–C3 opening lineup).
-          const ranged = options.from != null || options.to != null;
-          const from = options.from ?? 1;
-          const to = options.to ?? (options.from != null ? options.from : undefined);
-          if (to !== undefined && to < from) throw new Error("`to` must be at least `from`.");
-          const day = ranged && options.day == null ? null : viewDay(workspace, options.day);
+          const { day, ranged, from, to } = planScope(workspace, options);
           // channel: post into a (new) channel under the challenge's gvg category instead of here.
           const target = options.channel ? channelName(options.channel) : null;
           // leader_pings: post the plan without mentions; ping each player in their leader's channel
@@ -771,126 +833,102 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
           if (leaderChannels && !interaction.guild) throw new Error("Run this inside the gym's server.");
           if (ping && !post) throw new Error("Set post:true (or channel:) to ping players.");
           if (options.mine && publish) throw new Error("mine:true is a private view; leave post/channel/ping/leader_channels off.");
-          const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined;
+          if (!publish) {
+            await showPlan(interaction, context, options);
+            return;
+          }
           // leader: only that leader's battles (and, with leader_pings, only its channel).
           const onlyLeader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
           const userFor = new Map(context.links.map((l) => [l.memberId, l.userId]));
           const now = Date.now();
-          const names = await playNames(context, workspace);
-          const postFor = (memberLabel, memberIds, leaderSlots = onlyLeader === null ? undefined : [onlyLeader], teamNotes = undefined) => buildPlanPost({
-            challengeName: context.challenge.name,
-            day,
-            circuits: ranged ? { from, to } : undefined,
-            leaders: (context.challenge.leaders ?? []).map((l) => ({ slot: l.slot, name: l.name, weakness: l.weakness })),
-            cells: workspace.cells.map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, notes: c.notes, attempts: c.attempts })),
-            reports: workspace.reports.map((r) => ({ attemptId: r.attemptId, leaderSlot: r.leader_slot, circuit: r.circuit, status: r.status, cleared: r.cleared })),
-            dayOf: (a) => scheduledDay(schedule, a),
-            ruleFor: (slot, circuit) => battleRuleText(context.challenge, circuit, slot),
-            pairLabel: (id) => context.challenge.pairLabels?.[id] ?? id,
-            teamNames: context.challenge.teamNames ?? [],
-            teamNotes,
-            playOf: (a, cell) => whatToDo(context, cell.leaderSlot, a, names),
-            memberIds,
-            leaderSlots,
-            memberLabel,
-          });
+          const write = await planWriter(context, workspace, schedule, { day, ranged, from, to });
+          const postFor = (memberLabel, memberIds, leaderSlots = onlyLeader === null ? undefined : [onlyLeader], teamNotes = undefined) => write({ memberLabel, memberIds, leaderSlots, teamNotes });
           const plain = (id) => playerName(context, id);
-          const assignees = postFor(plain, mine).memberIds;
+          const assignees = postFor(plain).memberIds;
           const timing = pingOnline
             ? planPings(context, assignees.filter((id) => userFor.has(id)), { now, deadline: day === null ? null : eventDayEnd(workspace, day) })
             : null;
           const pingNow = new Set(timing ? timing.now.map((p) => p.memberId) : ping ? assignees : []);
           const mention = (id) => (pingNow.has(id) && userFor.has(id) ? `<@${userFor.get(id)}>` : playerName(context, id));
           // With leader_pings the main post names players; the mentions go to the leader channels.
-          const plan = postFor(leaderPings ? plain : mention, mine);
-          if (!publish) {
-            const shown = planMessages(plan);
-            // Attempts availability keeps off every day never show in a day's plan, so name them here.
-            const noDay = pendingAttempts(workspace)
-              .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.reason === "availability" && (!mine || mine.includes(a.memberId)) && (onlyLeader === null || cell.leader_slot === onlyLeader))
-              .map(({ cell, attempt: a }) => `${plain(a.memberId)} (${leaderName(context, cell.leader_slot)} C${cell.circuit})`);
-            await interaction.editReply({ content: [noDay.length ? `⚠ No available day for: ${truncate(noDay.join(", "), 300)}` : "", shown.length > 1 ? `This is part 1 of ${shown.length}. Pick a day, leader or circuits to see less.` : ""].filter(Boolean).join("\n"),
-              embeds: shown[0].embeds, components: context.actor.memberId ? jobsButton(config, interaction.channelId) : [], allowedMentions: { parse: [] } });
-            return;
-          } else {
-            const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
-            const users = leaderPings ? [] : linkedUsers([...pingNow]);
-            const messages = planMessages(plan, { users });
-            await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
-            // Leader channel posts add each attempt's saved-team notes (order, sync timing…).
-            // Without the team library the posts still go out, just without team notes.
-            const templates = leaderChannels ? await Promise.resolve().then(() => backend.teams()).catch(() => []) ?? [] : [];
-            const noteOf = (a) => teamNoteFor(a, templates);
-            // The last message of each post carries a button that shows whoever presses it their own jobs, privately.
-            const jobsRow = (channelId, last) => { const components = last ? jobsButton(config, channelId) : []; return components.length ? { components } : {}; };
-            // Leader channels first: if Discord refuses (permissions), nothing is posted half-way.
-            const sync = leaderChannels
-              ? await syncLeaderChannels({
-                  guild: interaction.guild, botId: interaction.client.user.id, config, context, workspace,
-                  categoryName: categoryNameFor(context.challenge), apply: true,
-                })
-              : null;
-            let where = "";
-            let postedIn = post ? interaction.channelId : null;
-            if (target) {
-              const category = categoryNameFor(context.challenge);
-              const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
-              for (const [i, message] of messages.entries()) await channel.send({ ...message, ...jobsRow(channel.id, i === messages.length - 1), allowedMentions: { parse: [], users } });
-              where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
-              postedIn = channel.id;
-            } else if (post)
-              for (const [i, message] of messages.entries())
-                await interaction.followUp({ ...message, ...jobsRow(interaction.channelId, i === messages.length - 1), flags: 0, allowedMentions: { parse: [], users } });
-            // Each leader channel gets that leader's assignments, mentioning its players.
-            const leaderPosts = [];
-            for (const l of sync?.leaders ?? []) {
-              if (!l.channel || (onlyLeader !== null && l.slot !== onlyLeader)) continue;
-              const lp = postFor(mention, mine, [l.slot], noteOf);
-              if (!lp.attemptCount && !lp.stalledCount) continue;
-              const pinged = linkedUsers(lp.memberIds);
-              const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with the button or /gvg run`;
-              const messages = planMessages(lp, { intro: truncate(intro) });
-              for (const [i, message] of messages.entries()) await l.channel.send({ ...message, ...jobsRow(l.channel.id, i === messages.length - 1), allowedMentions: { parse: [], users: pinged } });
-              leaderPosts.push({ slot: l.slot, channelId: l.channel.id, pinged: pinged.length });
-            }
-            let queued = "";
-            if (timing) {
-              // Later pings go where this post pinged: the player's leader channels with leader_pings, else the plan channel.
-              const rows = timing.later.flatMap(({ memberId, at }) => {
-                const targets = leaderPings
-                  ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot], noteOf) })).filter((t) => t.own.attemptCount)
-                  : [{ channelId: postedIn, own: postFor(plain, [memberId]) }];
-                return targets.map(({ channelId, own }) => ({
-                  guild_id: interaction.guildId,
-                  channel_id: channelId,
-                  challenge_id: context.challenge.id,
-                  member_slug: memberId,
-                  discord_user_id: userFor.get(memberId),
-                  due_at: new Date(at).toISOString(),
-                  content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now. Your jobs:\n${own.chunks.join("\n")}`),
-                  attempt_ids: own.attemptIds,
-                  created_by: interaction.user.id,
-                }));
-              });
-              await backend.schedulePings(rows, { guild_id: interaction.guildId, challenge_id: context.challenge.id, member_slugs: [...timing.now, ...timing.later].map((p) => p.memberId) });
-              if (timing.later.length) queued = `\nScheduled pings: ${timing.later
-                .sort((a, b) => a.at - b.at)
-                .map((p) => `${playerName(context, p.memberId)} <t:${Math.floor(p.at / 1000)}:R>${p.tentative ? " (maybe on)" : ""}`)
-                .join(", ")}. They're skipped if those attempts are reported first.`;
-            }
-            const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
-            const pingedCount = leaderPings ? linkedUsers(plan.memberIds).length : users.length;
-            const leaderWhere = ` ${leaderPosts.length} leader channel${leaderPosts.length === 1 ? "" : "s"} (${leaderPosts.map((p) => `<#${p.channelId}>`).join(" ") || "none had assignments"})`;
-            const pingWhere = leaderPings ? ` in${leaderWhere}` : "";
-            if (!post) where = ` to${leaderWhere}, without pings`;
-            reply = `Posted the ${[onlyLeader !== null ? leaderName(context, onlyLeader) : "", day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${post && leaderChannels && !leaderPings ? `, and each leader's part to${leaderWhere} without pings` : ""}${ping ? `, pinging ${pingedCount} linked player${pingedCount === 1 ? "" : "s"}${pingOnline ? " now" : ""}${pingWhere}` : ""}.${queued}`;
-            if (sync) {
-              const access = sync.leaders.filter((l) => l.added.length || l.removed.length || l.action === "create")
-                .map((l) => `#${l.name}${l.action === "create" ? " (created)" : ""}${l.added.length ? ` +${l.added.map((u) => `<@${u}>`).join(" +")}` : ""}${l.removed.length ? ` −${l.removed.map((u) => `<@${u}>`).join(" −")}` : ""}`);
-              reply += `\nLeader channel access ${access.length ? `updated: ${access.join(" · ")}` : "already up to date"}.`;
-            }
-            if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
+          const plan = postFor(leaderPings ? plain : mention);
+          const linkedUsers = (ids) => [...new Set(ids.filter((id) => pingNow.has(id)).map((id) => userFor.get(id)).filter(Boolean))].slice(0, 100);
+          const users = leaderPings ? [] : linkedUsers([...pingNow]);
+          const messages = planMessages(plan, { users });
+          await interaction.editReply({ content: "Posting plan…", allowedMentions: { parse: [] } });
+          // Leader channel posts add each attempt's saved-team notes (order, sync timing…).
+          // Without the team library the posts still go out, just without team notes.
+          const templates = leaderChannels ? await Promise.resolve().then(() => backend.teams()).catch(() => []) ?? [] : [];
+          const noteOf = (a) => teamNoteFor(a, templates);
+          // The last message of each post carries a button that shows whoever presses it their own jobs, privately.
+          const jobsRow = (channelId, last) => { const components = last ? jobsButton(config, channelId) : []; return components.length ? { components } : {}; };
+          // Leader channels first: if Discord refuses (permissions), nothing is posted half-way.
+          const sync = leaderChannels
+            ? await syncLeaderChannels({
+                guild: interaction.guild, botId: interaction.client.user.id, config, context, workspace,
+                categoryName: categoryNameFor(context.challenge), apply: true,
+              })
+            : null;
+          let where = "";
+          let postedIn = post ? interaction.channelId : null;
+          if (target) {
+            const category = categoryNameFor(context.challenge);
+            const { channel, created } = await ensurePlanChannel({ guild: interaction.guild, categoryName: category, name: target });
+            for (const [i, message] of messages.entries()) await channel.send({ ...message, ...jobsRow(channel.id, i === messages.length - 1), allowedMentions: { parse: [], users } });
+            where = ` in ${created ? "new channel " : ""}<#${channel.id}> (${category})`;
+            postedIn = channel.id;
+          } else if (post)
+            for (const [i, message] of messages.entries())
+              await interaction.followUp({ ...message, ...jobsRow(interaction.channelId, i === messages.length - 1), flags: 0, allowedMentions: { parse: [], users } });
+          // Each leader channel gets that leader's assignments, mentioning its players.
+          const leaderPosts = [];
+          for (const l of sync?.leaders ?? []) {
+            if (!l.channel || (onlyLeader !== null && l.slot !== onlyLeader)) continue;
+            const lp = postFor(mention, undefined, [l.slot], noteOf);
+            if (!lp.attemptCount && !lp.stalledCount) continue;
+            const pinged = linkedUsers(lp.memberIds);
+            const intro = `📣 **Assignments on ${leaderName(context, l.slot)}**${pinged.length ? ` for ${pinged.map((u) => `<@${u}>`).join(" ")}` : ""}${postedIn ? ` · full plan in <#${postedIn}>` : ""} · report with the button or /gvg run`;
+            const messages = planMessages(lp, { intro: truncate(intro) });
+            for (const [i, message] of messages.entries()) await l.channel.send({ ...message, ...jobsRow(l.channel.id, i === messages.length - 1), allowedMentions: { parse: [], users: pinged } });
+            leaderPosts.push({ slot: l.slot, channelId: l.channel.id, pinged: pinged.length });
           }
+          let queued = "";
+          if (timing) {
+            // Later pings go where this post pinged: the player's leader channels with leader_pings, else the plan channel.
+            const rows = timing.later.flatMap(({ memberId, at }) => {
+              const targets = leaderPings
+                ? leaderPosts.map((p) => ({ channelId: p.channelId, own: postFor(plain, [memberId], [p.slot], noteOf) })).filter((t) => t.own.attemptCount)
+                : [{ channelId: postedIn, own: postFor(plain, [memberId]) }];
+              return targets.map(({ channelId, own }) => ({
+                guild_id: interaction.guildId,
+                channel_id: channelId,
+                challenge_id: context.challenge.id,
+                member_slug: memberId,
+                discord_user_id: userFor.get(memberId),
+                due_at: new Date(at).toISOString(),
+                content: truncate(`⏰ <@${userFor.get(memberId)}> you're usually on now. Your jobs:\n${own.chunks.join("\n")}`),
+                attempt_ids: own.attemptIds,
+                created_by: interaction.user.id,
+              }));
+            });
+            await backend.schedulePings(rows, { guild_id: interaction.guildId, challenge_id: context.challenge.id, member_slugs: [...timing.now, ...timing.later].map((p) => p.memberId) });
+            if (timing.later.length) queued = `\nScheduled pings: ${timing.later
+              .sort((a, b) => a.at - b.at)
+              .map((p) => `${playerName(context, p.memberId)} <t:${Math.floor(p.at / 1000)}:R>${p.tentative ? " (maybe on)" : ""}`)
+              .join(", ")}. They're skipped if those attempts are reported first.`;
+          }
+          const unlinked = ping ? plan.memberIds.filter((id) => !userFor.has(id)).map((id) => playerName(context, id)) : [];
+          const pingedCount = leaderPings ? linkedUsers(plan.memberIds).length : users.length;
+          const leaderWhere = ` ${leaderPosts.length} leader channel${leaderPosts.length === 1 ? "" : "s"} (${leaderPosts.map((p) => `<#${p.channelId}>`).join(" ") || "none had assignments"})`;
+          const pingWhere = leaderPings ? ` in${leaderWhere}` : "";
+          if (!post) where = ` to${leaderWhere}, without pings`;
+          reply = `Posted the ${[onlyLeader !== null ? leaderName(context, onlyLeader) : "", day !== null ? `day ${day}` : "", ranged ? (to === undefined ? `C${from}+` : from === to ? `C${from}` : `C${from}–C${to}`) : ""].filter(Boolean).join(" ")} plan${where} (${plan.attemptCount} attempts, ${plan.tickets} tickets)${post && leaderChannels && !leaderPings ? `, and each leader's part to${leaderWhere} without pings` : ""}${ping ? `, pinging ${pingedCount} linked player${pingedCount === 1 ? "" : "s"}${pingOnline ? " now" : ""}${pingWhere}` : ""}.${queued}`;
+          if (sync) {
+            const access = sync.leaders.filter((l) => l.added.length || l.removed.length || l.action === "create")
+              .map((l) => `#${l.name}${l.action === "create" ? " (created)" : ""}${l.added.length ? ` +${l.added.map((u) => `<@${u}>`).join(" +")}` : ""}${l.removed.length ? ` −${l.removed.map((u) => `<@${u}>`).join(" −")}` : ""}`);
+            reply += `\nLeader channel access ${access.length ? `updated: ${access.join(" · ")}` : "already up to date"}.`;
+          }
+          if (unlinked.length) reply += `\nNot linked, so not pinged: ${unlinked.join(", ")}. Use /gvg link.`;
         } else if (sub === "channels") {
           if (!context.actor.officer) throw new Error("Only gym officers may create or update planning channels.");
           if (!interaction.guild) throw new Error("Run this inside the gym's server.");
@@ -915,19 +953,19 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         }
       }
       // Answers to read are cards; a line that something was done stays a plain message.
-      const reads = ["status", "tickets", "next", ...AVAILABILITY_COMMANDS].includes(sub);
-      const components = sub === "status" && context.actor.memberId && context.challenge ? jobsButton(config, interaction.channelId) : [];
-      await interaction.editReply(reads ? { ...textCard(reply, COLORS.info), components } : { content: truncate(reply), allowedMentions: { parse: [] } });
+      const reads = ["tickets", ...AVAILABILITY_COMMANDS].includes(sub);
+      const own = sub === "schedule" && context.actor.memberId && resolveMember(context, interaction.user.id, options.player) === context.actor.memberId && jobsButton(config, interaction.channelId).length;
+      await interaction.editReply(reads ? { ...textCard(reply, COLORS.info), ...(own ? { components: scheduleButtons(context, context.actor.memberId) } : {}) } : { content: truncate(reply), allowedMentions: { parse: [] } });
     } catch (error) {
       const message =
         error.code === "PT409"
           ? "The plan/report changed. Check /gvg next or the report's latest revision, then try again."
-          : error.message || "The planner request failed.";
+          : memberMessage(error, { officer });
       let sub = "";
       try {
         sub = interaction.options?.getSubcommand?.(false) ?? "";
       } catch {}
-      console.warn(`/${interaction.commandName ?? "?"}${sub ? ` ${sub}` : ""} by ${interaction.user?.id ?? "?"} failed: ${message}`);
+      console.warn(`/${interaction.commandName ?? "?"}${sub ? ` ${sub}` : ""} by ${interaction.user?.id ?? "?"} failed: ${error?.message ?? error}`);
       if (interaction.isAutocomplete()) {
         try {
           await interaction.respond([]);

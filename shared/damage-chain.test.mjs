@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { challengeEntries, challengeShortName, chainDamage, compareRun, describeComparison, describeHits, enemySummary, markTentative, setupRanBefore, tentativeReason } from "./damage-chain.mjs";
+import { challengeEntries, challengeShortName, chainDamage, compareRun, describeComparison, describeHits, enemySummary, markTentative, orderCellReports, setupRanBefore, tentativeReason } from "./damage-chain.mjs";
 
 // C1: 2M total HP for 100k points; C2: 4M total HP for 150k points.
 const roundStats = [
@@ -88,6 +88,16 @@ test("sides that died cap total damage, so the comparison uses center damage per
   assert.equal(plain.mode, "total");
 });
 
+test("play order: enemies never get HP back, so the HP left decides where the plan or a later correction says otherwise", () => {
+  const at = (id, day, hp, extra = {}) => report({ id, attemptId: id, leaderSlot: 4, updatedAt: `2026-12-${day + 10}T00:00:00Z`, hp: { center: hp, left: hp, right: hp }, ...extra });
+  const setup = at("setup", 10, 9), attack = at("attack", 9, 5), unknown = at("unknown", 8, null), last = at("last", 7, null, { cleared: true });
+  const order = (plan, list) => orderCellReports(plan, list, 4, 1).map((r) => r.id);
+  assert.deepEqual(order([], [attack, setup]), ["setup", "attack"], "the setup was corrected a day later");
+  assert.deepEqual(order(["attack", "setup"], [attack, setup]), ["setup", "attack"], "played in another order than planned");
+  assert.deepEqual(order([], [last, unknown, attack, setup]), ["setup", "unknown", "attack", "last"], "without HP a run keeps its place");
+  assert.deepEqual(order(["b", "a"], [at("a", 1, 5), at("b", 2, 5)]), ["b", "a"], "the same HP says nothing");
+});
+
 test("setup before: a counted setup earlier in the battle's play order", () => {
   const setup = report({ leaderSlot: 3, attemptId: "s1", purpose: "setup", tickets: 1, hp: { center: 9, left: 9, right: 9 } });
   const voided = report({ leaderSlot: 3, attemptId: "s2", purpose: "setup", status: "void", tickets: 0 });
@@ -97,7 +107,8 @@ test("setup before: a counted setup earlier in the battle's play order", () => {
   assert.equal(setupRanBefore([], [setup, attack], { ...battle, attemptId: "new" }), true);
   assert.equal(setupRanBefore([], [voided, attack], { ...battle, attemptId: "new" }), false);
   // An existing report keeps its place: the attack is planned before the setup, so no setup ran before it.
-  assert.equal(setupRanBefore(["k1", "s1"], [setup, attack], { ...battle, attemptId: "k1" }), false);
+  const late = { ...setup, hp: { center: 4, left: 5, right: 5 } };
+  assert.equal(setupRanBefore(["k1", "s1"], [late, attack], { ...battle, attemptId: "k1" }), false);
   assert.equal(setupRanBefore(["s1", "k1"], [setup, attack], { ...battle, attemptId: "k1" }), true);
   // The setup run itself doesn't count; other battles don't either.
   assert.equal(setupRanBefore([], [setup], { ...battle, attemptId: "s1" }), false);

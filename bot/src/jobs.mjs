@@ -1,15 +1,16 @@
-// A member's jobs (/gvg next and the "My jobs & builds" button on posted plans): a picture of their next attacks, each pair with a build
-// that's ready to use, and a dropdown that opens the build so they can make it their own. Custom ids: `gvgj1:<action>[:<member slug>]`.
+// A member's jobs (/gvg next and the "My jobs & builds" button on posted plans): a card per attack with what to do and a picture of its
+// pairs, each with the build that's ready to use, and a dropdown that opens the build so they can make it their own. Custom ids: `gvgj1:<action>[:<member slug>]`.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
 import { reportMatchesTeam, savedTeamFor } from "../../shared/damage-chain.mjs";
-import { bold, clampText, GRID, INK, loadIcons, MUTED, renderPng, svgPage, text, WARN, wrapText } from "./card-kit.mjs";
+import { loadIcons, renderPng } from "./card-kit.mjs";
 import { truncate } from "./domain.mjs";
-import { hpModal, readHpModal } from "./run-cards.mjs";
-import { buildSelect, drawTiles, JOBS_PREFIX, loadTiles, TILE_HEIGHT, tileText } from "./pair-tiles.mjs";
+import { card, COLORS } from "./embeds.mjs";
+import { hpModal, readHpModal, readShotModal, shotModal } from "./run-cards.mjs";
+import { buildSelect, JOBS_PREFIX, loadTiles, stripSvg, tileText } from "./pair-tiles.mjs";
+import { shortPair } from "./pairs.mjs";
 
 export { JOBS_PREFIX };
-const W = 1080, PAD = 40;
-/** Jobs drawn in the picture; the reply lists the others. */
+/** Jobs with a card of their own; the others are listed. */
 export const DRAWN = 3;
 const LISTED = 8;
 
@@ -29,9 +30,12 @@ const purposeText = (job) => ({ setup: "Setup", cheer: "Cheer" })[job.purpose] ?
 const jobTitle = (job) => `${job.leader} C${job.circuit}`;
 const ticketText = (job) => `${job.tickets} ticket${job.tickets === 1 ? "" : "s"}`;
 const jobLine = (job) => `**${jobTitle(job)}** ${purposeText(job).toLowerCase()} · ${ticketText(job)} · ${job.when}`;
-/** A job's lines when there is no picture that says it. */
-const jobDetails = (job) => [`${jobLine(job)}`, `   ${job.ready ? "🟢" : "⏳"} ${job.status}`, ...[job.play, job.expects && `Before it, the enemies should have ${job.expects}`].filter(Boolean).map((t) => `   ▸ ${t}`)].join("\n");
-const READY = "#8fd19e";
+
+const button = (action, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`${JOBS_PREFIX}${action}`).setLabel(label).setStyle(style);
+/** Reporting without a job's own button, which works for every run. */
+export const reportButtons = () => [button("shot", "Report with a screenshot"), button("runs", "My reported runs")];
+/** What the start card offers. On a phone a button is a lot easier than a command. */
+export const startButtons = () => [new ActionRowBuilder().addComponents(button("mine", "My jobs", ButtonStyle.Primary), button("ask", "Report a run", ButtonStyle.Success), button("plan", "Today's plan"), button("online", "Who's on"), button("rotations", "Rotations"))];
 
 /** Buttons for the jobs shown: report one, or read its moves. Only for the player whose jobs they are. */
 export function jobButtons(jobs) {
@@ -47,69 +51,55 @@ export function jobButtons(jobs) {
   return [report, moves].filter((r) => r.length).map((r) => new ActionRowBuilder().addComponents(...r));
 }
 
-/** `jobs`: [{ leader, weakness, circuit, number, purpose, tickets, when, warn, ready, status, play, expects, rule, notes: [text], team: [pair id] }]; `tiles` from loadTiles(). */
-export function jobsSvg({ title, subtitle, jobs, tiles, icons = new Map() }) {
-  const out = [text(PAD, 60, 30, INK, clampText(title, 30, W - 2 * PAD)[0], bold), text(PAD, 90, 18, MUTED, subtitle)];
-  let y = 120;
-  for (const job of jobs) {
-    out.push(`<line x1="${PAD}" x2="${W - PAD}" y1="${y}" y2="${y}" stroke="${GRID}"/>`);
-    y += 40;
-    out.push(text(PAD, y, 25, INK, jobTitle(job), bold), text(W - PAD, y, 19, job.warn ? WARN : INK, `${ticketText(job)} · ${job.when}`, `text-anchor="end" ${bold}`));
-    y += 27;
-    out.push(text(PAD, y, 17, MUTED, [purposeText(job), job.weakness ? `weak to ${job.weakness}` : "", job.rule].filter(Boolean).join(" · ")));
-    y += 26;
-    if (job.status) { out.push(text(PAD, y, 18, job.ready ? READY : WARN, clampText(job.status, 18, W - 2 * PAD)[0], bold)); y += 26; }
-    if (job.play) for (const line of clampText(job.play, 18, W - 2 * PAD, 2)) { out.push(text(PAD, y, 18, INK, line, bold)); y += 25; }
-    if (job.expects) for (const line of clampText(`Before it, the enemies should have ${job.expects}`, 16, W - 2 * PAD, 2)) { out.push(text(PAD, y, 16, MUTED, line)); y += 23; }
-    for (const note of job.notes) for (const line of clampText(note, 16, W - 2 * PAD, 2)) { out.push(text(PAD, y, 16, INK, line)); y += 23; }
-    y -= 8;
-    if (job.team.length) { out.push(drawTiles(job.team.map((id) => tiles.get(id)).filter(Boolean), PAD, y, W - 2 * PAD, icons)); y += TILE_HEIGHT; }
-    else { out.push(text(PAD, y + 16, 17, WARN, job.play ? "No team picked: any team that does this is fine." : "No team picked for this job yet.")); y += 40; }
-  }
-  const gym = jobs.some((job) => job.team.some((id) => tiles.get(id)?.ready?.source === "gym"));
-  const legend = `${gym ? "Gym build = the gym's build, fitted to your move level. " : ""}Open a build from the menu below to see every cell${gym ? ", or to make it your own" : ""}.`;
-  for (const line of wrapText(legend, 15, W - 2 * PAD)) { out.push(text(PAD, y + 14, 15, MUTED, line)); y += 21; }
-  return svgPage(W, y + 24, out);
+/** A job as a card. Everything to read is text: a picture is too small for it on a phone. `job` as showJobs() makes it. */
+export function jobCard(job, { team = [], picture = null } = {}) {
+  const [state, ...more] = job.status.split(" · ");
+  const pairs = team.length ? `**Team** ${team.join(", ")}` : job.play ? "Any team that does this is fine." : "No team picked for this job yet.";
+  const embed = card({
+    color: job.ready ? COLORS.good : COLORS.check, title: `${job.ready ? "🟢" : "⏳"} ${jobTitle(job)} · ${purposeText(job).toLowerCase()} · ${ticketText(job)}`,
+    body: [[job.weakness ? `${job.weakness} weak` : "", job.rule, `${job.warn && !job.when.includes("⚠") ? "⚠ " : ""}${job.when}`].filter(Boolean).join(" · "),
+      `**${state}**${more.length ? ` · ${more.join(" · ")}` : ""}`, job.play ? `▸ **${job.play}**` : "", job.expects ? `Before it, the enemies should have ${job.expects}` : "",
+      ...job.notes.map((n) => `> ${n.length > 300 ? `${n.slice(0, 299)}…` : n}`), pairs].filter(Boolean).join("\n"),
+  });
+  return picture ? embed.setImage(`attachment://${picture}`) : embed;
 }
 
-export function createJobsFlow({ backend, battle, builds, show, showRuns, moves, report, icons = loadIcons, render = renderPng }) {
-  /** Picture of `jobs` for a member, as Discord files + dropdown; both empty when something it needs is missing. */
-  async function picture({ memberSlug, name, day, jobs }) {
+export function createJobsFlow({ backend, battle, builds, show, showRuns, moves, report, menu = {}, icons = loadIcons, render = renderPng }) {
+  /** The cards of `jobs` for a member, each with a picture of its pairs, and the dropdown that opens a build. Without the builds or the pictures the cards still say what to do. */
+  async function cards(memberSlug, jobs) {
+    const drawn = jobs.slice(0, DRAWN), files = [];
+    let tiles = new Map(), select = null, templates = [], images = new Map(), catalog = [];
     try {
-      const drawn = jobs.slice(0, DRAWN);
-      const templates = await backend.teams().catch(() => []) ?? [];
-      const tiles = await loadTiles({ backend, battle }, memberSlug, jobs.flatMap((j) => j.team));
-      const withNotes = drawn.map((job) => {
-        const note = teamNoteFor(job.attempt, templates).trim();
-        return { ...job, notes: note && !job.notes.some((n) => n.toLowerCase().includes(note.toLowerCase())) ? [...job.notes, note] : job.notes };
-      });
-      const select = buildSelect(memberSlug, [...tiles.values()]);
-      const components = select ? [select] : [];
-      try {
-        const images = await icons([...new Set(drawn.flatMap((j) => j.team))].map((id) => [id, tiles.get(id)?.image]));
-        const svg = jobsSvg({ title: `${name}'s next jobs`, subtitle: `Day ${day} · ${jobs.length} job${jobs.length === 1 ? "" : "s"} left`, jobs: withNotes, tiles, icons: images });
-        const alt = drawn.map((j) => `${jobTitle(j)}, ${purposeText(j)}, ${ticketText(j)}, ${j.when}${j.status ? `, ${j.status}` : ""}${j.play ? `, ${j.play}` : ""}: ${j.team.map((id) => `${tiles.get(id).name} (${tileText(tiles.get(id))})`).join("; ") || "no team yet"}`).join(". ");
-        return { files: [{ attachment: await render(svg), name: "jobs.png", description: alt.slice(0, 1000) }], components };
-      } catch (error) {
-        console.error(`Jobs picture failed: ${error?.message ?? error}`);
-        return { files: [], components };
-      }
+      [templates, tiles, catalog] = await Promise.all([backend.teams().then((t) => t ?? [], () => []), loadTiles({ backend, battle }, memberSlug, jobs.flatMap((j) => j.team)), backend.pairCatalog()]);
+      select = buildSelect(memberSlug, [...tiles.values()]);
+      images = await icons([...new Set(drawn.flatMap((j) => j.team))].map((id) => [id, tiles.get(id)?.image]));
     } catch (error) {
       console.error(`Jobs with builds unavailable: ${error?.message ?? error}`);
-      return { files: [], components: [] };
     }
+    const embeds = await Promise.all(drawn.map(async (job, i) => {
+      const note = teamNoteFor(job.attempt, templates).trim(), team = job.team.map((id) => tiles.get(id)).filter(Boolean), name = `job${i + 1}.png`;
+      const notes = note && !job.notes.some((n) => n.toLowerCase().includes(note.toLowerCase())) ? [...job.notes, note.replace(/\s+/g, " ")] : job.notes;
+      let picture = null;
+      if (team.length) try {
+        files.push({ attachment: await render(stripSvg(team, images)), name, description: `${jobTitle(job)}: ${team.map((t) => `${t.name} (${tileText(t)})`).join("; ")}`.slice(0, 1000) });
+        picture = name;
+      } catch (error) {
+        console.error(`Jobs picture failed: ${error?.message ?? error}`);
+      }
+      return jobCard({ ...job, notes }, { team: job.team.map((id) => shortPair(catalog, id, tiles.get(id)?.name ?? job.labels?.[id])), picture });
+    }));
+    return { embeds, files, components: select ? [select] : [] };
   }
 
   return {
     /** Answer a deferred interaction with `head` (tickets, attacks in progress) and the member's open jobs. `mine`: they are the presser's own. */
     async reply(interaction, { head, memberSlug, name, day, jobs, mine }) {
-      const { files, components } = jobs.length ? await picture({ memberSlug, name, day, jobs }) : { files: [], components: [] };
-      const drawn = jobs.slice(0, DRAWN), rest = jobs.slice(DRAWN);
-      const lines = rest.slice(0, LISTED).map(jobLine);
-      if (rest.length > LISTED) lines.push(`…and ${rest.length - LISTED} more in the planner.`);
-      const text = [head, !jobs.length ? "No jobs left for you in the plan." : files.length ? "" : drawn.map(jobDetails).join("\n"), lines.length ? `**After these**\n${lines.join("\n")}` : ""].filter(Boolean).join("\n");
-      const own = mine ? [...jobButtons(drawn), new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${JOBS_PREFIX}runs`).setLabel("My reported runs").setStyle(ButtonStyle.Secondary))] : [];
-      await interaction.editReply({ content: truncate(text), embeds: [], files, components: [...own.slice(0, -1), ...components, ...own.slice(-1)], allowedMentions: { parse: [] } });
+      const { embeds, files, components } = await cards(memberSlug, jobs);
+      const rest = jobs.slice(DRAWN), lines = rest.slice(0, LISTED).map(jobLine);
+      if (rest.length > LISTED) lines.push(`…and ${rest.length - LISTED} more. \`/gvg plan mine:True\` shows them by day.`);
+      if (lines.length) embeds.push(card({ title: "After these", body: lines.join("\n"), color: COLORS.quiet }));
+      const own = mine ? [...jobButtons(jobs.slice(0, DRAWN)), ...components, new ActionRowBuilder().addComponents(...reportButtons())] : components;
+      await interaction.editReply({ content: truncate([head, jobs.length ? "" : "No jobs left for you in the plan."].filter(Boolean).join("\n")), embeds, files, components: own, allowedMentions: { parse: [] } });
     },
     /** "My jobs & builds" on a posted plan, and what is under a member's own jobs. They answer privately and leave the message as it is. */
     async component(interaction, { context: getContext }) {
@@ -120,13 +110,25 @@ export function createJobsFlow({ backend, battle, builds, show, showRuns, moves,
         await interaction.showModal(hpModal(`${JOBS_PREFIX}reported:${rest.join(":")}`, interaction.component?.label ?? "Report your run", { tickets }));
         return;
       }
-      if (!["mine", "build", "runs", "moves", "reported"].includes(action)) throw new Error("This card is from an older version of the bot. Run /gvg next again.");
+      if (action === "shot") {
+        await interaction.showModal(shotModal(`${JOBS_PREFIX}shotsent`));
+        return;
+      }
+      // The pages of a private plan replace each other.
+      if (action === "page") {
+        await interaction.deferUpdate();
+        await menu.page(interaction, await getContext(), rest);
+        return;
+      }
+      if (!["mine", "build", "runs", "moves", "reported", "shotsent", "ask", "plan", "online", "rotations"].includes(action)) throw new Error("This card is from an older version of the bot. Run /gvg next again.");
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      const typed = action === "reported" ? readHpModal(interaction.fields) : null, context = await getContext();
+      const typed = action === "reported" ? readHpModal(interaction.fields) : action === "shotsent" ? readShotModal(interaction.fields) : null, context = await getContext();
       if (action === "mine") await show(interaction, context);
       else if (action === "runs") await showRuns(interaction, context);
       else if (action === "moves") await moves(interaction, context, job);
       else if (action === "reported") await report(interaction, context, { ...job, ...typed });
+      else if (action === "shotsent") await menu.shot(interaction, context, typed);
+      else if (menu[action]) await menu[action](interaction, context);
       else await builds.open(interaction, context, { memberSlug: rest[0], pairId: interaction.values?.[0] });
     },
   };

@@ -2,10 +2,11 @@
 // for. Used by the list (Rotations.tsx) and the rotation window (RotationWindow.tsx).
 import { useDeveloperMode } from "./lib/settings";
 import { useMemo } from "react";
-import { outcomeText, stageOutcome } from "./lib/attack-chain";
+import { outcomeText, type StageOutcome } from "./lib/attack-chain";
 import { parameterName } from "./lib/battle-parameters";
 import type { EnemySetupState } from "./lib/battle-engine-bridge";
 import { formatDamage } from "./lib/damage-log";
+import { isFaintLuck } from "./lib/enemy-health";
 import type { MaxRun } from "./lib/max-rotation";
 import { afterSetup, type MaxResult } from "./lib/max-runs";
 import { clearVerdict, isChain, isNeutral, runNeeds, setupParts, setupUse, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
@@ -25,17 +26,14 @@ export const skippedSteps = (run: Pick<AttackView, "steps">) => run.steps.filter
 export const unneeded = (run: Pick<AttackView, "steps">) => run.steps.filter((s) => s.over).length;
 export const usedActions = (run: Pick<AttackView, "steps" | "played">) => run.played.filter((s, i) => s.kind === "action" && run.steps[i]!.status === "done").length;
 
-/** Whether the stage falls by the last attack of a chain. */
-const chainOutcome = (runs: readonly MaxRun[]) => stageOutcome(runs.at(-1)!.health, runs.flatMap((r) => r.steps.flatMap((s) => s.luck)));
-
 export function Verdict({ entry, result }: { entry: RotationEntry; result: (run: RotationRunSource) => MaxResult | undefined }) {
   const runs = entry.runs.map(result);
   if (!runs.every(isRun)) return null;
   if (isChain(entry)) {
-    const outcome = chainOutcome(runs);
+    const outcome = runs.at(-1)!.outcome;
     return <span className={`clear-badge verdict-${{ falls: "clears", maybe: "maybe", stands: "short", unknown: "none" }[outcome.kind]}`}>{outcomeText(outcome, runs.length)}</span>;
   }
-  const { kind, text } = clearVerdict(runs.map((r) => r.figures));
+  const { kind, text } = clearVerdict(runs.map((r) => r.figures), runs.length === 1 ? runs[0]!.outcome.chance : 0);
   return <span className={`clear-badge verdict-${kind}`}>{text}{runs.some(afterSetup) && " after setup"}</span>;
 }
 
@@ -52,13 +50,13 @@ export const editedText = (saved: SavedSimulation) => `Edited ${new Date(saved.c
 export function runNotes(run: Pick<AttackView, "steps" | "total"> & { enemySetup: EnemySetupState; fresh: { total: number } | null }, leaderType: string, afterFirstRun: boolean): { needs: string[]; luck: string; skipped: number } {
   const needs = runNeeds(run.enemySetup, leaderType, { afterFirstRun, freshShare: run.fresh && run.total ? run.fresh.total / run.total : 0 });
   if (run.enemySetup.parameter) needs.push(`Played with the parameter "${parameterName(run.enemySetup.parameter)}", whatever this battle has`);
-  const lucky = run.steps.reduce((s, r) => s + r.luck.length, 0), odds = luckOdds(run.steps);
+  const luck = run.steps.flatMap((s) => s.luck).filter((l) => !isFaintLuck(l)), lucky = luck.length, odds = luckOdds([{ luck }]);
   return { luck: lucky ? `Counts on ${count(lucky, "lucky effect")}${odds === null ? "" : `, ${Math.round(odds * 100) || "under 1"}% likely`}` : "", needs, skipped: skippedSteps(run) };
 }
 
 /** With or without the setup run, what that run has to leave on the enemies, and who could do it. */
-export function SetupChoice({ made, fresh, on, onChange, leaderType, teams, catalog, typeCatalog }: {
-  made: Pick<AttackView, "total" | "figures"> & { enemySetup: EnemySetupState }; fresh: Pick<AttackView, "total" | "figures">; on: boolean; onChange: (on: boolean) => void; leaderType: string; teams: TeamTemplate[]; catalog: PairCatalog; typeCatalog: TypePairEntry[];
+export function SetupChoice({ made, fresh, chances, on, onChange, leaderType, teams, catalog, typeCatalog }: {
+  made: Pick<AttackView, "total" | "figures"> & { enemySetup: EnemySetupState }; fresh: Pick<AttackView, "total" | "figures">; /** How likely each clears the stage. */ chances: { made: StageOutcome; fresh: StageOutcome }; on: boolean; onChange: (on: boolean) => void; leaderType: string; teams: TeamTemplate[]; catalog: PairCatalog; typeCatalog: TypePairEntry[];
 }) {
   const developer = useDeveloperMode();
   const [best, ...others] = useMemo(() => suggestSetupTeams(teams, made.enemySetup, leaderType, catalog.byId, typeCatalog), [teams, made.enemySetup, leaderType, catalog, typeCatalog]);
@@ -68,8 +66,8 @@ export function SetupChoice({ made, fresh, on, onChange, leaderType, teams, cata
   return (
     <section className="rot-setup" aria-label="Setup run">
       <div className="rot-setup-choice" role="group" aria-label="Enemies">
-        {([[true, "With setup run", made], [false, "No setup, fresh enemies", fresh]] as const).map(([value, label, { total, figures }]) => (
-          <button key={label} type="button" aria-pressed={on === value} onClick={() => onChange(value)}><span>{label}</span><strong>{formatDamage(total)}</strong><small>{clearVerdict([figures]).text}</small></button>
+        {([[true, "With setup run", made, chances.made], [false, "No setup, fresh enemies", fresh, chances.fresh]] as const).map(([value, label, { total, figures }, { chance }]) => (
+          <button key={label} type="button" aria-pressed={on === value} onClick={() => onChange(value)}><span>{label}</span><strong>{formatDamage(total)}</strong><small>{clearVerdict([figures], chance).text}</small></button>
         ))}
       </div>
       <p>{use === "same" ? "Does as much here without a setup run. It is made for enemies with:" : `${use === "helps" ? "Does more after a setup run" : "Needs a setup run first"}, usually 1 ticket, that leaves on the enemies:`}</p>

@@ -3,7 +3,6 @@ import {
   activeEntries,
   describeEntry,
   formatClock,
-  formatDuration,
   formatLocal,
   gymAvailability,
   memberStatus,
@@ -41,8 +40,11 @@ function ticketsLeft(workspace, memberId, now) {
   }
 }
 
-const localClock = (s) => formatClock(s.localNow.minutes);
-const until = (s, now) => (s.until ? `until ${formatLocal(s.until, s.timeZone, now)} (${formatDuration(s.until - now)})` : "for the next week");
+/** Discord shows these in the reader's own time: `t` is the time, `R` "in 3 hours". */
+const stamp = (ms, style = "t") => `<t:${Math.floor(ms / 1000)}:${style}>`;
+const clock = (ms, now) => (ms - now < 20 * 3600_000 ? stamp(ms) : stamp(ms, "R"));
+const localClock = (s) => `${formatClock(s.localNow.minutes)} there`;
+const until = (s, now) => (s.until ? `until ${clock(s.until, now)}` : "all week");
 
 /** /gvg online: who's on now, who's maybe on, who's away, and who's coming on soon. */
 export function formatOnline(context, workspace, { now = Date.now(), hours = 6 } = {}) {
@@ -64,11 +66,11 @@ export function formatOnline(context, workspace, { now = Date.now(), hours = 6 }
 
   const reset = nextReset(workspace, now);
   groups.push(
-    `**Who's on** — ${new Date(now).toISOString().slice(11, 16)} UTC${reset ? ` · reset in ${formatDuration(reset - now)}` : ""}`,
+    `**Who's on now**${reset ? `\nThe day resets ${stamp(reset, "R")}.` : ""}`,
   );
   groups.push(
     `🟢 **Available (${free.length + unknown.length})**\n` +
-      ([...free.map((s) => line(s, until(s, now))), ...unknown.map((s) => line(s, "· no schedule set, probably around"))].join("\n") || "Nobody right now."),
+      ([...free.map((s) => line(s, until(s, now))), ...unknown.map((s) => line(s, "no times set, probably around"))].join("\n") || "Nobody right now."),
   );
   if (maybe.length)
     groups.push(`🟡 **Maybe (${maybe.length})**\n` + maybe.map((s) => line(s, `${s.night ? "late/early hours" : "tentative"} ${until(s, now)}`)).join("\n"));
@@ -78,16 +80,16 @@ export function formatOnline(context, workspace, { now = Date.now(), hours = 6 }
     groups.push(
       `🕒 **Coming on within ${hours}h**\n` +
         soon
-          .map((s) => `- **${s.name}** ${s.next.status === "tentative" ? "maybe " : ""}from ${formatLocal(s.next.at, s.timeZone, now)} their time (in ${formatDuration(s.next.at - now)})${tickets(s.memberId)}`)
+          .map((s) => `- **${s.name}** ${s.next.status === "tentative" ? "maybe " : ""}from ${clock(s.next.at, now)} (${stamp(s.next.at, "R")})${tickets(s.memberId)}`)
           .join("\n"),
     );
   const later = away.filter((s) => !soon.includes(s));
   if (later.length)
     groups.push(
       `🔴 **Away (${later.length})**: ` +
-        later.map((s) => `${s.name}${s.night && s.status === "busy" ? " 💤" : ""}${s.next ? ` (back ${formatDuration(s.next.at - now)})` : ""}`).join(", "),
+        later.map((s) => `${s.name}${s.night && s.status === "busy" ? " 💤" : ""}${s.next ? ` (back ${stamp(s.next.at, "R")})` : ""}`).join(", "),
     );
-  if (noZone.length) groups.push(`❔ **No timezone yet**: ${noZone.map((s) => s.name).join(", ")} — set it with /gvg timezone.`);
+  if (noZone.length) groups.push(`❔ **No timezone yet**: ${noZone.map((s) => s.name).join(", ")}: they can set it with \`/gvg schedule\`.`);
   return groups.join("\n\n");
 }
 
@@ -105,7 +107,7 @@ export function formatSchedule(context, memberId, name, now = Date.now()) {
   const profile = (context.availability ?? []).find((p) => p.memberId === memberId);
   const entries = entriesOf(context, memberId);
   const lines = [`**${name}'s availability**`];
-  if (!timeZone) lines.push("Timezone: not set — use /gvg timezone (e.g. America/New_York, Europe/London, Australia/Sydney).");
+  if (!timeZone) lines.push("Timezone: not set yet. Set it first, so everyone sees your times in theirs.");
   else {
     const s = memberStatus({ timezone: timeZone }, entries, now);
     const statusText = s.night && s.status === "busy" ? "💤 night (default)" : s.night ? "🟡 late/early hours (default)" : STATUS_TEXT[s.status];
@@ -116,10 +118,10 @@ export function formatSchedule(context, memberId, name, now = Date.now()) {
   const live = activeEntries(entries, timeZone, now);
   lines.push(
     live.length
-      ? "**Entries**\n" + live.map((e, i) => `${i + 1}. ${describeEntry(e, timeZone, now)}`).join("\n")
-      : "No schedule entries. Add them with /gvg free, /gvg busy or /gvg tentative.",
+      ? "**Times**\n" + live.map((e, i) => `${i + 1}. ${describeEntry(e, timeZone, now, { utc: false })}`).join("\n")
+      : "No times yet. Add them with the buttons, or with `/gvg free`, `/gvg busy` and `/gvg tentative`.",
   );
-  lines.push("_Default night: midnight–6 AM away, 10 PM–midnight and 6–8 AM maybe, unless a free window says otherwise._");
+  lines.push("-# Nights count as away (midnight to 6 AM) or maybe (10 PM to midnight, 6 to 8 AM), unless you add times you can play then.");
   return lines.join("\n");
 }
 
@@ -129,6 +131,6 @@ export function entryChoices(context, memberId, query = "", now = Date.now()) {
   const q = String(query).toLowerCase();
   return activeEntries(entriesOf(context, memberId), timeZone, now)
     .filter((e) => e.id)
-    .map((e) => ({ name: describeEntry(e, timeZone, now).slice(0, 100), value: e.id }))
+    .map((e) => ({ name: describeEntry(e, timeZone, now, { utc: false }).slice(0, 100), value: e.id }))
     .filter((c) => c.name.toLowerCase().includes(q));
 }

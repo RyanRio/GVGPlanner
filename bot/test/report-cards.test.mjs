@@ -57,23 +57,23 @@ const idOf = (message, label) => message.components.flatMap((r) => r.toJSON().co
 
 test("/gvg next: whose turn it is, what to play, and what should be on the enemies", async () => {
   const { ctx, command, setupDone } = chain();
-  assert.match(said(await command("next")), /Falkner C2\*\* attack · 3 tickets · day 1\n   ⏳ After Rei's setup\n   ▸ Play “Sky nuke”\n   ▸ Before it, the enemies should have Def −6, Electric rebuff −3/);
+  assert.match(said(await command("next")), /⏳ Falkner C2 · attack · 3 tickets\nElectric weak · day 1\n\*\*After Rei's setup\*\*\n▸ \*\*Play “Sky nuke”\*\*\nBefore it, the enemies should have Def −6, Electric rebuff −3/);
   setupDone();
   const next = await command("next");
-  assert.match(said(next), /🟢 Your turn · HP left: center 90%, left 100%, right 100%/);
+  assert.match(said(next), /🟢 Falkner C2[\s\S]*Your turn\*\* · HP left: center 90%, left 100%, right 100%/);
   assert.ok(idOf(next, "Moves: Falkner C2"));
   // Before every leader of C1 is down, C2 isn't open.
   ctx.workspace.reports = ctx.workspace.reports.filter((r) => r.id === "c1");
-  assert.match(said(await command("next")), /⏳ Opens when C1 is cleared, Bugsy to go/);
+  assert.match(said(await command("next")), /⏳ Falkner C2[\s\S]*Opens when C1 is cleared, Bugsy to go/);
 });
 
 test("a described attempt has a goal instead of moves, in the plan too, and its report names what the plan counts on", async () => {
   const { command } = chain({ user: REI });
   const next = await command("next");
-  assert.match(said(next), /🟢 Your turn · enemies at full HP\n   ▸ Goal: leave the enemies with Def −6, Electric rebuff −3/);
+  assert.match(said(next), /Your turn\*\* · enemies at full HP\n▸ \*\*Goal: leave the enemies with Def −6, Electric rebuff −3/);
   assert.equal(idOf(next, "Moves: Falkner C2"), undefined);
   assert.match(said(await command("run", { leader: "1", hp: "100/100/100" })), /The plan counts on it leaving\nDef −6, Electric rebuff −3\nIf you got less/);
-  assert.match(said(await command("plan")), /1\. Setup · Rei · 1t\n   ▸ Goal: leave the enemies with Def −6, Electric rebuff −3\n2\. Attack · Pab · 3t · p1\n   ▸ Play “Sky nuke”/);
+  assert.match(said(await command("plan")), /1\. Setup · \*\*Rei \(you\)\*\* · 1t\n   ▸ Goal: leave the enemies with Def −6, Electric rebuff −3\n2\. Attack · Pab · 3t · p1\n   ▸ Play “Sky nuke”/);
 });
 
 test("report from the job's button, then fix, share and remove it without any id", async () => {
@@ -142,4 +142,15 @@ test("cards: pings stay in the message, and a long plan is split within Discord'
   assert.ok(messages.length > 1 && messages.every((m) => m.embeds[0].toJSON().description.length <= 4096));
   const ping = pingMessage(`⏰ <@${PAB}> your jobs:\n**No. 6 plan**\nBrock`);
   assert.deepEqual([ping.content, ping.embeds[0].toJSON().title, ping.embeds[0].toJSON().description], [`⏰ <@${PAB}> your jobs:`, "No. 6 plan", "Brock"]);
+});
+
+test("a run that can't be right is questioned before it is saved: too many tickets, a cleared battle, a circuit that isn't open", async () => {
+  const { ctx, command } = chain();
+  assert.doesNotMatch(said(await command("run", { leader: "1", tickets: 3, hp: "10/0/0" })), /The event gives|already reported as cleared|opens after/);
+  assert.match(said(await command("run", { leader: "1", circuit: 1, tickets: 1, cleared: true })), /Falkner C1 is already reported as cleared/);
+  assert.match(said(await command("run", { leader: "2", circuit: 5, tickets: 1, cleared: true })), /C5 opens after C4, but C2 still has leaders standing/);
+  ctx.workspace.reports.push({ ...ctx.workspace.reports[0], id: "many", attempt_id: "many", member_slug: "pab", cleared: false, circuit: 1, tickets: 28 });
+  assert.match(said(await command("run", { leader: "1", tickets: 3, hp: "10/0/0" })), /This makes 31 tickets for Pab\. The event gives 30/);
+  ctx.workspace.reports.at(-1).tickets = 31;
+  assert.match(said(await command("tickets")), /31 tickets reported, 30 received/);
 });

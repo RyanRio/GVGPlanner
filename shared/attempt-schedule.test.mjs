@@ -199,3 +199,15 @@ test("a player's own daily limit replaces the gym's", () => {
   const s = allAtOnce({ cells }, 4, { ann: 6, bob: 1 });
   assert.deepEqual(cells.flatMap((c) => c.attempts.map((a) => s.days.get(a.id).day)), [1, 1, 1, 1, 1, 1, 1, 2]);
 });
+
+test("attacks after a circuit of the leader that nobody planned say so", () => {
+  const cells = [cell(1, 1, [at("ann", 1)]), cell(1, 3, [at("ann", 1)]), cell(2, 1, [at("bob", 1)]), cell(2, 2, [at("bob", 1)]), cell(2, 3, [at("bob", 1)])];
+  const days = (goalCircuit) => { const s = allAtOnce({ cells, leaderSlots: [1, 2], circuitCount: 3, goalCircuit }); return cells.map((c) => s.days.get(c.attempts[0].id)); };
+  assert.deepEqual(days(3).map((d) => d.day), [1, null, 1, 1, 1]);
+  assert.equal(days(3)[1].reason, "unplanned");
+  assert.equal(describeUnfit(days(3)[1]), "an earlier circuit of this leader has nothing planned");
+  assert.deepEqual(days(2)[1], { day: null, source: "auto", reason: "unplanned", tentative: true });
+  // A day set by hand isn't overruled: lists of a day still show the attack.
+  cells[1].attempts[0].day = 2;
+  assert.equal(days(3)[1], undefined);
+});
