@@ -68,7 +68,7 @@ export function GymPlanPanel({ work: { progress, error, made, asked, run, stop, 
     const next = withGymPlan(plan, result, { sources, settings: made.choice.settings });
     const { days } = planSchedule(next, reports, { leaderSlots: challenge.leaders.map((l) => l.slotNumber), fromDay, availableDays });
     const ids = result.plan.battles.flatMap((b) => next.cells.find((c) => c.leaderSlot === b.slot && c.circuit === b.circuit)!.attempts.filter((a) => !result.attacked.has(a.id)).map((a) => days.get(a.id)));
-    return { next, changed, battles: result.plan.battles.length, noDay: ids.filter((d) => !d?.day && d?.reason !== "unplanned").length, behind: ids.filter((d) => d?.reason === "unplanned").length, lastDay: Math.max(0, ...ids.map((d) => d?.day ?? 0)) };
+    return { next, changed, battles: result.plan.battles.length, over: ids.filter((d) => d?.day && (d.overLimit || d.away)).length, noDay: ids.filter((d) => !d?.day && d?.reason !== "unplanned").length, behind: ids.filter((d) => d?.reason === "unplanned").length, lastDay: Math.max(0, ...ids.map((d) => d?.day ?? 0)) };
   }, [made, sources, plan, reports, challenge.leaders, fromDay, availableDays]);
   const done = made?.result.plan;
 
@@ -102,9 +102,10 @@ export function GymPlanPanel({ work: { progress, error, made, asked, run, stop, 
       {done && outcome && <>
         <p><strong>{done.stops === null ? `${count(done.battles.length, "battle")} with ${count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}` : `Tickets run out at C${done.stops}`}</strong>
           {done.stops !== null && <> · {count(done.battles.length, "battle")} with {count(done.battles.reduce((s, b) => s + b.tickets, 0), "ticket")}</>}
-          {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
+          {outcome.lastDay > 0 && ` · done on day ${outcome.lastDay}`}{outcome.over > 0 && <span className="suggestion-over"> · {count(outcome.over, "attack")} too many for day {outcome.lastDay}</span>}{outcome.noDay > 0 && <span className="suggestion-over"> · {count(outcome.noDay, "attack")} without a day</span>}</p>
         {made?.upTo && <p className="helper">Stopped before {leader(made.upTo.slot)} C{made.upTo.circuit}. Nothing after that is planned.</p>}
-        {outcome.noDay > 0 && <p className="helper">Seven days are too short for all of them. More attacks per player per day (Battle Plan, Event settings) or a lower circuit here helps.</p>}
+        {outcome.over > 0 && <p className="helper">They are more than the players' daily limit. Once in the plan, move them to earlier days with the arrows under Upcoming work.</p>}
+        {outcome.noDay > 0 && <p className="helper">They don't fit in the players' 30 tickets.</p>}
         {outcome.behind > 0 && <p className="helper">{count(outcome.behind, "attack")} wait{outcome.behind === 1 ? "s" : ""} for an earlier circuit of the same leader that has nothing planned.</p>}
         <Gaps gaps={done.gaps} leader={leader} />
         <div className="button-row">

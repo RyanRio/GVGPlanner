@@ -313,7 +313,7 @@ try {
         day: d.day,
         leaders: d.leaders.map((l) => ({ leader: leaderName(l.slot), through: l.through, gate: l.gate, why: bp.describeGate(l.gate, memberName) })),
       }));
-      const conflicts = bp.scheduleProblems(plan, schedule).map(({ cell, attempt: a, day, cause }) => ({ cause, leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
+      const conflicts = bp.scheduleProblems(plan, schedule).map(({ cell, attempt: a, day, cause, byHand }) => ({ cause, byHand, leader: leaderName(cell.leaderSlot), circuit: cell.circuit, member: memberName(a.memberId), tickets: a.tickets, day }));
       out({ rules, conflicts, fromDay: schedule.timeline[0]?.day, goalCircuit: schedule.goalCircuit, days: rows, unfit, tentativeDays: tentativeRows, tentativeUnfit }, () =>
         [
           `Days from tickets (${describeRelease(rules.release)}), availability and ${rules.attacksPerDay === null ? "no daily attack limit" : `at most ${rules.attacksPerDay} attacks per player per day`}${Object.keys(rules.playerAttacksPerDay).length ? " (some players have their own)" : ""}${today ? ` (event day ${today})` : ""}: "through" = last circuit whose planned attempts are done by the end of the day.`,
@@ -322,7 +322,7 @@ try {
             ...d.leaders.map((l) => `  ${l.leader.padEnd(10)} through ${l.through ? `C${l.through}` : "—"}${l.gate ? ` · next ${l.why}` : " · plan done"}`),
           ].join("\n")),
           unfit.length ? `\nDon't fit in the event: ${unfit.join("; ")}` : "",
-          conflicts.length ? `\nScheduling conflicts:\n${conflicts.map((c) => `  ${c.leader} C${c.circuit} ${c.member} ${c.tickets}t: ${c.day === null ? (c.cause === "limit" ? "no day left within the daily limit" : "no suitable day") : `set for day ${c.day}, ${c.cause === "limit" ? "over the daily limit" : "not available then"}`}`).join("\n")}` : "",
+          conflicts.length ? `\nScheduling conflicts:\n${conflicts.map((c) => `  ${c.leader} C${c.circuit} ${c.member} ${c.tickets}t: ${c.byHand ? "set for" : "fits on no earlier day than"} day ${c.day}, ${c.cause === "limit" ? "over the daily limit" : "not available then"}`).join("\n")}` : "",
           ...(tentativeRows.length
             ? [
                 `\nTentative circuits (after C${schedule.goalCircuit}), on the tickets left after the goal:`,

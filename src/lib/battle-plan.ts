@@ -292,17 +292,17 @@ export function dayLabel(attempt: Pick<BattleAttempt, "id" | "day">, schedule?: 
 export interface ScheduleProblem {
   cell: BattleCell;
   attempt: BattleAttempt;
-  /** null = no suitable day exists; otherwise the unsuitable day set by hand. */
-  day: number | null;
+  day: number;
   cause: "availability" | "limit";
+  /** Set by hand; else it is there because it fitted on no earlier day. */
+  byHand: boolean;
 }
-/** Open attempts availability or the daily limit gets in the way of: no day at all, or set by hand on such a day. */
+/** Open attempts on a day their player isn't available or already has their attacks. */
 export function scheduleProblems(plan: BattlePlan, schedule: Schedule): ScheduleProblem[] {
   return plan.cells.flatMap((cell) =>
     cell.attempts.flatMap((attempt): ScheduleProblem[] => {
       const s = schedule.days.get(attempt.id);
-      if (s?.away || s?.reason === "availability") return [{ cell, attempt, day: s.day, cause: "availability" }];
-      return s?.overLimit || s?.reason === "limit" ? [{ cell, attempt, day: s.day, cause: "limit" }] : [];
+      return s?.day && (s.away || s.overLimit) ? [{ cell, attempt, day: s.day, cause: s.away ? "availability" : "limit", byHand: s.source === "planned" && !s.late }] : [];
     }),
   );
 }

@@ -49,7 +49,7 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
             Builds {use.builds.join(" / ")}{use.role && ` · ${use.role.text}`}
             {use.scheduled && (use.scheduled.day === null
               ? <span className="suggestion-over"> · {describeUnfit(use.scheduled)}</span>
-              : ` · day ${use.scheduled.day}`)}
+              : <> · day {use.scheduled.day}{(use.scheduled.overLimit || use.scheduled.away) && <span className="suggestion-over"> ({use.scheduled.away ? "not available" : "over the daily limit"})</span>}</>)}
           </small>
           {use.uncertain && <small className="suggestion-over">A planned attack here has no damage figure, so the battle may need less.</small>}
         </div>

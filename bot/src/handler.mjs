@@ -225,9 +225,9 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const mine = options.mine ? [resolveMember(context, interaction.user.id)] : undefined, leader = options.leader ? resolveLeaderSlot(context, options.leader) : null;
     const plan = (await planWriter(context, workspace, schedule, scope))({ memberLabel: (id) => (id === me && !mine ? `**${playerName(context, id)} (you)**` : playerName(context, id)), memberIds: mine, leaderSlots: leader === null ? undefined : [leader] });
     const shown = planMessages(plan, { limit: 2000 }), at = Math.min(Math.max(0, page || 0), shown.length - 1);
-    // Attempts availability keeps off every day never show in a day's plan, so name them here.
+    // Attempts that availability keeps off every day are on the last one: name them here.
     const noDay = pendingAttempts(workspace)
-      .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.reason === "availability" && (!mine || mine.includes(a.memberId)) && (leader === null || cell.leader_slot === leader))
+      .filter(({ cell, attempt: a }) => schedule.days.get(a.id)?.away && schedule.days.get(a.id).source === "auto" && (!mine || mine.includes(a.memberId)) && (leader === null || cell.leader_slot === leader))
       .map(({ cell, attempt: a }) => `${playerName(context, a.memberId)} (${leaderName(context, cell.leader_slot)} C${cell.circuit})`);
     const turn = (to, label, off) => new ButtonBuilder().setCustomId([`${JOBS_PREFIX}page`, options.day ?? "", options.from ?? "", options.to ?? "", leader ?? "", mine ? 1 : 0, to].join(":")).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(off);
     const rows = me ? jobsButton(config, interaction.channelId) : [];

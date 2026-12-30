@@ -16,13 +16,14 @@ Admins edit. Members read, discuss, and report through the bot.
 
 ## Days and tickets
 
-Days are automatic (`shared/attempt-schedule.mjs`). Each open attempt lands on the first day on which its player has the tickets, is available and is under the daily limit, in circuit order; a day set by hand is a floor. A circuit is scheduled only after every leader's earlier planned circuits.
+Days are automatic (`shared/attempt-schedule.mjs`). Each open attempt lands on the first day on which its player has the tickets, is available and is under the daily limit, in circuit order; a day set by hand is a floor. What fits on no day goes on the last one, over the daily limit or with its player away; only tickets are never exceeded. A circuit is scheduled only after every leader's earlier planned circuits.
 
 - When tickets arrive follows from the event's start date (`shared/ticket-rules.mjs`) unless *Event settings › Tickets arrive* says otherwise.
 - The daily limit is 4 attacks when all tickets arrive at once and none otherwise. *Event settings* changes it for everyone, Players & Tickets for one player. Setup runs and runs already reported that day count.
-- Players without a timezone or schedule count as available every day. Attempts with no suitable day are listed.
+- Players without a timezone or schedule count as available every day. Attempts on a day their player can't play are listed.
 - Event days last 24 hours from the first reset. Without a saved start, the planner uses the datamine's battle start (day/month/year, UTC). *Event settings › Use datamine start* saves it, so the bot counts the same days.
 - **Goal circuit**: circuits after it are tentative. They have their own ticket totals and use what the goal leaves over.
+- **Players & Tickets › Upcoming work** lists the open attempts by day. Admins move one a day earlier or later with the arrows (`src/lib/move-attack.ts`), also over the daily limit. It can't go before the attacks it waits for; the first of them is named. Once an earlier circuit is done sooner, automatic days after it move up too.
 
 **Players & Tickets** keeps real spending apart from planned tickets and warns when the event is over budget. **Battle Progress › Day by day** shows how far each leader gets and what stops it. **Outlook** shows the circuit that is open for the whole gym and what it still needs.
 

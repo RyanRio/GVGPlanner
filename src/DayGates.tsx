@@ -22,7 +22,7 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
 }) {
   const name = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
   if (!schedule.timeline.length) return null;
-  const goal = schedule.goalCircuit;
+  const goal = schedule.goalCircuit, byHand = problems.filter((p) => p.byHand), late = problems.filter((p) => !p.byHand);
   const table = (timeline: DayStatus[], tentative: boolean) => (
       <div className="catalog-table-wrap">
         <table className={`data-table day-gates-table${tentative ? " tentative" : ""}`}>
@@ -56,24 +56,23 @@ export function DayGates({ challenge, schedule, rules, problems, availabilityErr
       <h3>Day by day{goal ? ` · goal C${goal}` : ""}</h3>
       <p className="helper">The last circuit each leader has done by the end of that day, and what stops the next one.</p>
       <DevNote>
-        Attempts without a day go on the earliest day their player has the tickets ({describeRelease(rules.release)}) and is available, in circuit order.
+        Attempts without a day go on the earliest day their player has the tickets ({describeRelease(rules.release)}) and is available, in circuit order; what fits on no day goes on the last one.
         {rules.attacksPerDay !== null ? ` Each player gets at most ${rules.attacksPerDay} attacks a day, setup runs included, unless Players & Tickets gives them their own limit.` : ""}
         {" "}A circuit opens for everyone once every leader's earlier planned circuits are done. The leader furthest behind each day is highlighted.
       </DevNote>
       {availabilityError ? <p className="helper" role="status">Players' availability couldn't be loaded, so these days ignore it.</p> : null}
-      {problems.length ? (
+      {late.length > 0 && <p className="warning">{late.length} attack{late.length === 1 ? " doesn't" : "s don't"} fit on any day and {late.length === 1 ? "is" : "are"} on day {late[0].day}. Move them under Players & Tickets, Upcoming work.</p>}
+      {byHand.length ? (
         <div className="day-gates-problems" role="status">
           <strong>Scheduling conflicts</strong>
           <ul>
-            {problems.map(({ cell, attempt, day, cause }) => (
+            {byHand.map(({ cell, attempt, day, cause }) => (
               <li key={attempt.id}>
                 <button type="button" className="link-button inline" onClick={() => onSelect(cell.leaderSlot, cell.circuit)}>
                   {name(cell.leaderSlot)} C{cell.circuit}
                 </button>{" "}
                 · {memberName(attempt.memberId)} ({attempt.tickets}t):{" "}
-                {day === null
-                  ? `${cause === "limit" ? "no day left within the daily attack limit" : "no suitable day"}. Later attempts for this leader, and later circuits for every leader, wait for it.`
-                  : `set for day ${day}, when they ${cause === "limit" ? "already have their attacks for the day" : "aren't available"}.`}
+                {`set for day ${day}, when they ${cause === "limit" ? "already have their attacks for the day" : "aren't available"}.`}
               </li>
             ))}
           </ul>
