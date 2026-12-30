@@ -31,7 +31,7 @@
     "test:challenge-form": "tsx --test scripts/lib/challenge-form.test.ts",
     "test:battle-plan": "tsx --test scripts/lib/battle-plan.test.ts scripts/lib/ticket-parameters.test.ts scripts/lib/my-attacks.test.ts scripts/lib/plan-merge.test.ts",
     "test:type-catalog": "tsx --test scripts/lib/type-pair-catalog.test.ts scripts/lib/important-pairs.test.ts",
-    "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs",
+    "test:gvg-datamine": "node --test scripts/lib/gvg-datamine.test.mjs scripts/lib/what-if.test.mjs",
     "check:new-pairs": "node scripts/check-new-pairs.mjs",
     "test:pair-sources": "node --test scripts/lib/pair-sources.test.mjs",
     "test:clear-check": "tsx --test scripts/lib/clear-check.test.ts",
