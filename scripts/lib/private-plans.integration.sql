@@ -93,7 +93,7 @@ begin
   insert into public.gym_rotation_folder_entries (folder_id, rotation) values
     (v_folder, 'saved:' || (v_ids->>'zr-planned')), (v_folder, 'saved:' || (v_ids->>'zr-loose')), (v_folder, 'shared:Zr conga'), (v_folder, 'shared:Zr old');
   insert into public.gym_rotation_variants (gym_id, rotation, variant_of, created_by) values
-    (v_gym, 'saved:' || (v_ids->>'zr-loose'), 'shared:Zr old', v_admin), (v_gym, 'saved:' || (v_ids->>'zr-planned'), 'shared:Zr old', v_admin), (v_gym, 'shared:Zr new', 'saved:' || (v_ids->>'zr-second'), v_admin);
+    (v_gym, 'saved:' || (v_ids->>'zr-loose'), 'shared:Zr old', v_admin), (v_gym, 'saved:' || (v_ids->>'zr-planned'), 'shared:Zr old', v_admin), (v_gym, 'shared:Zr new', 'saved:' || (v_ids->>'zr-second'), v_admin), (v_gym, 'shared:Zr old', 'shared:Zr new', v_admin);
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, challenge_id, leader_slot) values (v_gym, 'Zr plan team', 'Fire', array['Fire'], 'attack', jsonb_build_array(jsonb_build_object('pairId', v_pairs[1], 'alternates', '[]'::jsonb)), v_challenge, 1);
 
   /* ---------- before the event ---------- */
@@ -105,7 +105,7 @@ begin
   -- It is in a folder of her own, made for it.
   select f.id into v_ann_folder from public.gym_rotation_folders f where f.name = 'Ann''s Rotations' and f.guest_id = v_ann_id;
   perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_folder_entries where folder_id = v_ann_folder) = array['saved:' || v_id], 'a guest''s rotation is in their folder');
-  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-loose zr-old zr-old zr-shared', 'a guest sees tentative rotations before the event, not planned ones: ' || pg_temp.seen());
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-old zr-old zr-shared', 'before the event a guest sees their own and those for every Gym Battle, not what is saved for this one: ' || pg_temp.seen());
   foreach v_table in array array['gym_battle_plans', 'gym_battle_plan_cells', 'gym_battle_reports', 'gym_battle_run_evidence', 'gym_battle_comments', 'gym_report_reviews', 'gym_team_calculated_estimates', 'gym_challenge_setup_duty_members', 'gym_challenge_manual_assignments'] loop
     execute format('select count(*) from public.%I where challenge_id = %L', v_table, v_challenge) into v_count;
     perform pg_temp.expect(v_count = 0, 'a guest reads ' || v_table);
@@ -113,12 +113,12 @@ begin
   v_seen := public.read_battle_workspace(v_challenge);
   perform pg_temp.expect(coalesce(v_seen->'plan', 'null') = 'null' and v_seen->'cells' = '[]' and v_seen->'reports' = '[]', 'a guest''s plan is empty: ' || v_seen::text);
   perform pg_temp.expect(not public.can_join_gvg_topic('gvg:' || v_challenge), 'a guest stays out of the live channel');
-  perform pg_temp.expect((select array_agg(name) = array['zr-free'] from public.gym_attack_chains where name like 'zr-%'), 'a guest sees chains without planned rotations');
-  perform pg_temp.expect((select array_agg(rotation order by rotation) from public.gym_rotation_folder_entries where folder_id = v_folder) = array['saved:' || (v_ids->>'zr-loose'), 'shared:Zr old'], 'a folder doesn''t name hidden rotations');
-  perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_variants) = array['saved:' || (v_ids->>'zr-loose')], 'variants don''t name hidden rotations');
+  perform pg_temp.expect(not exists (select 1 from public.gym_attack_chains where name like 'zr-%'), 'a guest sees the gym''s chains before the event');
+  perform pg_temp.expect((select array_agg(rotation order by rotation) from public.gym_rotation_folder_entries where folder_id = v_folder) = array['shared:Zr old'], 'a folder doesn''t name hidden rotations');
+  perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_variants) = array['shared:Zr old'], 'variants don''t name hidden rotations');
   -- Guests make variants with what they saved, and leave the gym's as they are.
-  insert into public.gym_rotation_variants (rotation, variant_of) values ('saved:' || (v_ids->>'zr-ann'), 'saved:' || (v_ids->>'zr-loose'));
-  delete from public.gym_rotation_variants where rotation = 'saved:' || (v_ids->>'zr-loose');
+  insert into public.gym_rotation_variants (rotation, variant_of) values ('saved:' || (v_ids->>'zr-ann'), 'shared:Zr old');
+  delete from public.gym_rotation_variants where rotation = 'shared:Zr old';
   perform pg_temp.expect(not found, 'a guest took a rotation of the gym out');
   begin
     insert into public.gym_rotation_variants (rotation, variant_of) values ('shared:Zr old', 'saved:' || (v_ids->>'zr-ann'));
@@ -144,8 +144,8 @@ begin
   perform pg_temp.expect(v_seen->'workspace' = '{"plan": null, "cells": [], "reports": []}' and v_seen->'runScores' = '[]' and v_seen#>'{challenge,gym_challenge_setup_duty_members}' = '[]'
     and v_seen#>'{challenge,guests_see_plan}' = 'false' and v_seen#>>'{challenge,name}' = 'Zq Battle', 'the shared login gets no plan');
   v_seen := public.read_guest_rotations(v_challenge);
-  perform pg_temp.expect(v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-loose')) and not v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-planned'))
-    and not v_seen::text like '%Zr conga%', 'the shared login gets tentative rotations only');
+  perform pg_temp.expect(v_seen::text like '%Zr old%' and not v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-loose')) and not v_seen @> jsonb_build_array(jsonb_build_object('id', v_ids->>'zr-planned'))
+    and not v_seen::text like '%Zr conga%', 'the shared login gets those for every Gym Battle only');
   reset role;
 
   -- Players and admins see everything, and nobody without an account anything.
@@ -174,7 +174,7 @@ begin
     v_seen := public.read_discord_battle_context(c_guild, c_channel, v_name, '{}', 0);
     perform pg_temp.expect((v_seen#>>'{actor,planPrivate}')::boolean and v_seen#>'{workspace,cells}' = '[]' and not v_seen#>'{workspace,plan}' ? 'strategy' and v_seen#>'{challenge,pairLabels}' = '{}', 'the bot shows an outsider the plan');
     v_seen := public.read_discord_private_rotations(c_guild, c_channel, v_name, '{}', 0);
-    perform pg_temp.expect(v_seen->'rotations' ? (v_ids->>'zr-planned') and not v_seen->'rotations' ? (v_ids->>'zr-loose') and jsonb_array_length(v_seen->'chains') = 1, 'the bot shows an outsider planned rotations');
+    perform pg_temp.expect(v_seen->'rotations' ? (v_ids->>'zr-planned') and v_seen->'rotations' ? (v_ids->>'zr-loose') and not v_seen->'rotations' ? (v_ids->>'zr-ann') and jsonb_array_length(v_seen->'chains') = 2, 'the bot shows an outsider rotations of a private battle');
   end loop;
   foreach v_name in array array[c_player, c_officer] loop
     v_seen := public.read_discord_battle_context(c_guild, c_channel, v_name, '{}', 0);
