@@ -3,17 +3,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleAttempt } from "../../src/lib/battle-plan";
-import { clearResult, compareClears, placeOf, withAttack } from "../../src/lib/rotation-rivals";
+import { bestTrial, clearResult, compareClears, helps, placeOf, trialsOf, type ClearResult } from "../../src/lib/rotation-rivals";
 
 const attempt = (id: string, tickets: number, team: string[], play: BattleAttempt["play"] = { rotation: id }) => ({ id, tickets, team, play, memberId: "", purpose: "attack", notes: "", day: null }) as unknown as BattleAttempt;
 
 test("it takes the place of each attack by the same team, one at a time, and leaves the others", () => {
   const before = { defenseRank: -2 } as never, chain = [attempt("a", 1, ["x", "y", "z"], { rotation: "a", before }), attempt("b", 3, ["p", "q", "r"]), attempt("c", 2, ["z", "y", "x"])];
-  const ways = withAttack(chain, { tickets: 3, team: ["y", "x", "z"], play: { rotation: "new" } });
+  const ways = trialsOf(chain, { tickets: 3, team: ["y", "x", "z"], play: { rotation: "new" } }, []).map((t) => t.attempts);
   assert.deepEqual(ways.map((w) => w.map((a) => `${a.play!.rotation}${a.tickets}`)), [["new3", "b3", "c2"], ["a1", "b3", "new3"]]);
   assert.equal(ways[0]![0]!.play!.before, before);
   assert.equal(chain[0]!.tickets, 1);
-  assert.deepEqual(withAttack(chain, { tickets: 1, team: ["x", "y"], play: {} }), []);
+  assert.deepEqual(trialsOf(chain, { tickets: 1, team: ["x", "y"], play: {} }, []), []);
 });
 
 test("attacks that aren't needed any more cost nothing, and the better clear is the surer, then the cheaper one", () => {
@@ -27,4 +27,18 @@ test("attacks that aren't needed any more cost nothing, and the better clear is 
 test("equal attacks share a place", () => {
   const list = [{ id: "a", perTicket: 5 }, { id: "b", perTicket: 9 }, { id: "c", perTicket: 5 }];
   assert.deepEqual([placeOf(list, "a").place, placeOf(list, "c").place, placeOf(list, "b").place, placeOf(list, "none").place], [2, 2, 1, 0]);
+});
+
+test("another attack may become a saved one of its team with fewer tickets, last and one at a time", () => {
+  const chain = [attempt("a", 1, ["x", "y", "z"]), attempt("b", 3, ["p", "q", "r"])], saved = [[2, "r"], [3, "r"], [1, "s"]].map(([tickets, last]) => ({ id: `${tickets}${last}`, name: "", attack: { tickets: tickets as 1, team: ["q", "p", last as string], play: { rotation: `${tickets}${last}` } } }));
+  const names = (list: BattleAttempt[]) => list.map((a) => `${a.play!.rotation} ${a.tickets}`), trials = trialsOf(chain, { tickets: 1, team: ["x", "y", "z"], play: { rotation: "new" } }, saved);
+  assert.deepEqual(trials.map((t) => [names(t.attempts), t.also && names(t.also.without)]), [[["new 1", "b 3"], null], [["new 1", "2r 2"], ["a 1", "2r 2"]]]);
+});
+
+test("a cheaper other attack only counts when this one makes it enough", () => {
+  const clear = (kind: ClearResult["kind"], tickets: number): ClearResult => ({ kind, tickets, pattern: "", left: 0 }), plain = { result: clear("falls", 4), without: null }, cheap = clear("falls", 3);
+  assert.equal(bestTrial([plain, { result: cheap, without: clear("falls", 3) }]), plain);
+  assert.equal(bestTrial([plain, { result: cheap, without: clear("stands", 3) }])!.result, cheap);
+  const was = clear("falls", 4);
+  assert.deepEqual([clear("falls", 3), clear("maybe", 3), clear("maybe", 4), clear("stands", 3), clear("falls", 4)].map((r) => helps(r, was)), [true, true, false, false, false]);
 });

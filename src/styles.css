@@ -1355,9 +1355,10 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-variants > .chip-label { min-width: 0; }
 .rotation-list .link-button { margin: 8px 2px 4px; }
 .rotation-list .chip-row { margin: 6px 2px 4px; }
-.rivals { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
-.rivals summary { cursor: pointer; }
-.rivals summary small { margin-left: 8px; color: var(--muted); }
+.rivals-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: inherit; text-align: left; cursor: pointer; }
+.rivals-line:hover { border-color: var(--accent); }
+.rivals-line small { color: var(--muted); }
+.rivals details { margin-top: 10px; }
 .rivals ol, .rivals ul { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
 .rivals ol li > * { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: inherit; text-align: left; }
 .rivals ol button { cursor: pointer; }
@@ -1370,10 +1371,10 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rivals small { color: var(--muted); }
 .rivals-bar { height: 6px; border-radius: 3px; background: var(--surface-3); }
 .rivals-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.rivals-clear { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; }
+.rivals-clear { display: grid; grid-template-columns: 34px minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; }
 .rivals-clear .better strong { color: var(--ok); }
 .rivals-clear .worse strong { color: var(--danger); }
-@media (max-width: 720px) { .rivals ol li > * { grid-template-columns: 18px minmax(0, 1fr) auto; } .rivals ol .battle-team-strip { grid-column: 2 / -1; } .rivals ol .rivals-name { grid-column: 2; } .rivals-clear { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rivals-clear .ghost-button { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .rivals ol li > * { grid-template-columns: 18px minmax(0, 1fr) auto; } .rivals ol .battle-team-strip { grid-column: 2 / -1; } .rivals ol .rivals-name { grid-column: 2; } .rivals-clear { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); } .rivals-clear .ghost-button { grid-column: 1 / -1; } }
 .variant-grid { display: grid; gap: 6px; margin: 8px 0 4px; }
 .variant-grid table { width: 100%; max-width: calc(44px + var(--columns) * 240px); border-spacing: 5px; border-collapse: separate; table-layout: fixed; }
 .variant-grid thead td { width: 38px; }

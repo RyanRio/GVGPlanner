@@ -16,7 +16,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 ## The rotation window
 
-*Timeline* is for reading, *Edit* for changing, *Compare players* for the same steps with each member who has the pairs. A change counts at once in all three, and the header says what it does to the damage. *Compare players* counts everyone with EX and EX role; what their roster lacks of those is red.
+*Timeline* is for reading, *Edit* for changing, *Compare rotations* for what it is worth next to [the others](#compare-rotations), *Compare players* for the same steps with each member who has the pairs. A change counts at once in all three, and the header says what it does to the damage. *Compare players* counts everyone with EX and EX role; what their roster lacks of those is red.
 
 - Nothing is saved until **Save**. Unsaved changes stay in the browser (`src/lib/rotation-drafts.ts`).
 - Saving never changes a row. It adds a version, and the newest version of a line is shown (`shared/rotation-versions.mjs`). *Save as copy* starts a new line. *Undo last edit* (admins) deletes the newest version.
@@ -48,12 +48,15 @@ The list answers two questions, each in one place. *What can this team do?* A te
 
 Code: `src/lib/rotation-variants.ts`, `src/RotationVariants.tsx`.
 
-## Next to other attacks
-An open single attack shows how it does next to what is saved, and follows every edit, also for a new one that isn't saved. On a phone it is in the editor's menu too.
+## Compare rotations
+A tab of an open single attack, also of a new one that isn't saved. Timeline and Edit have it in one line that follows every edit; on a phone the editor's menu leads to it.
 
-- **Its place** by damage per ticket among the attacks for the same leader and circuit, on fresh enemies with full HP, among those made for the same investment (lowest move level). The team's other rotations count too when they were made for another circuit. The line above says how far it is from the best one of its team.
-- **In full clears**: each one of that battle and investment with an attack by the same three pairs, replayed with the open attack in its place, with its tickets. Where the team attacks more than once, it takes the place where that works best. Attacks that aren't needed any more drop out, so a 1-3-2 can become a 1-3.
-- **Open with this one** starts a new rotation with several attacks from it. The saved clear stays as it is.
+- **In full clears**: each clear of this leader, on every circuit, made for the same investment and with an attack by the same three pairs. It is replayed with the open attack in that place, with its tickets. Where the team attacks more than once, it takes the place where that works best. Attacks that aren't needed any more drop out.
+- A better attack often saves its ticket elsewhere, so each clear is also tried with one *other* attack swapped for a saved one of its team with fewer tickets: a 1-3 becomes a 1-2. That counts only when the swap alone does less.
+- Clears it improves come first, the others are folded. **Open with this one** starts a new rotation with several attacks from it. The saved clear stays as it is.
+- **Damage per ticket** among the attacks for the same leader, circuit and investment (lowest move level), on fresh enemies with full HP. The team's other rotations count too when they were made for another circuit.
+
+A guest compares with what the database lets them read, the same as in the list ([ACCESS.md](ACCESS.md)).
 
 Code: `src/lib/rotation-rivals.ts`, `src/RotationRivals.tsx`.
 

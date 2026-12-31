@@ -71,7 +71,7 @@ export interface RotationWork {
   /** Saving it puts it with this rotation as a variant. */
   variantOf?: string;
 }
-export type Tab = "timeline" | "edit" | "players";
+export type Tab = "timeline" | "edit" | "rivals" | "players";
 /** What is open: a saved rotation by the run looked at, or a new one. */
 export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean; /** Said above it, such as what it is made from. */ note?: string };
 export interface RotationWindowSetup extends Pick<TeamSetupProps, "onBuildsChanged" | "onRosterChanged"> { cells: CellSummary[]; earlier: EarlierDamage[]; calculated: CalculatedEstimate[]; onEstimatesChanged: () => Promise<void> }
@@ -102,7 +102,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
   /** The variants a rotation belongs to, by its id. Left out: this database can't keep them. */ variantsOf?: (id: string) => VariantSet; /** Goes on with a new one; null: not theirs to make. */ onVariant?: ((draft: StoredDraft) => boolean) | null;
   /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
-  /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; unfolded: boolean }, go: (then: () => void) => void) => ReactNode;
+  /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; /** Only one line, which opens the rest. */ onOpen: (() => void) | null }, go: (then: () => void) => void) => ReactNode;
   /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
@@ -460,7 +460,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   const comparable = !rivals || chain || chained || !work || work.imported || !steps.length ? null
     : JSON.stringify(line && !work.asNew && !changed ? { tickets: runs[0]!.tickets, team: [...runs[0]!.pairIds], play: { rotation: line, version: saved!.id } } : ownAttack(recipeAsAttack(work), Boolean(work.asNew)));
   const nowAttack = useMemo(() => (comparable ? JSON.parse(comparable) as FirstAttack : null), [comparable]);
-  const rivalsNow = (unfolded: boolean) => rivals!(nowAttack!, { id: variantId, levels: new Map(levelPairs.map((p) => [p.id, p.level])), unfolded }, leave);
+  const rivalsNow = (onOpen: (() => void) | null) => rivals!(nowAttack!, { id: variantId, levels: new Map(levelPairs.map((p) => [p.id, p.level])), onOpen }, leave);
   const ownLevels = session && levelText(session.builds.map((b) => current?.levels?.[b.pair.trackerPairId] ?? null));
 
   /* ---------- the Timeline ---------- */
@@ -517,7 +517,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   /** An attack without moves can't be saved. */
   const unfinished = attacks.some((a) => !a.session.history.length), last = at === attacks.length - 1;
 
-  const tabButton = (key: Tab, text: string) => <button type="button" role="tab" aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => { if (tab !== key) leave(() => { setTab(key); setJump(null); }); }}>{text}</button>;
+  const tabButton = (key: Tab, text: string, short = text) => <button type="button" role="tab" aria-label={text} aria-selected={tab === key} className={`tab-button ${tab === key ? "active" : ""}`} onClick={() => { if (tab !== key) leave(() => { setTab(key); setJump(null); }); }}>{phone ? short : text}</button>;
   const close = () => {
     if (work?.imported && changed && !window.confirm("Close this battle file without saving it?")) return;
     leave(onClose);
@@ -568,7 +568,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         ))}
       </ol>
     );
-    const stage = whole ? tab !== "players" && whole.result(leave) : tab !== "players" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
+    const stage = whole ? tab !== "players" && whole.result(leave) : tab !== "players" && tab !== "rivals" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
       <section className={`stage-outcome ${repeated ? "" : outcome.kind}`} aria-label="Does the stage fall?">
         {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
           : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
@@ -671,12 +671,11 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         panels={[
           { id: "steps", label: "Steps", hint: steps.length ? String(steps.length) : "Find a rotation", body: pieces.stepList },
           { id: "gear", label: "Gear, lucky skills and sync grids", body: <><TeamGear live={live} />{session.builds.map(({ pair: { trackerPairId: id } }) => <div key={id} className="bs-kit"><strong>{label(id)}</strong><PairKit live={live} pairId={id} open={gridOf === id} onOpen={() => setGridOf(gridOf === id ? null : id)} /></div>)}{pieces.grid}</> },
-          ...(nowAttack ? [{ id: "rivals", label: "Next to other attacks", body: rivalsNow(true) }] : []),
           { id: "battle", label: "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
           { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span>{nameInput(work)}</label>{pieces.footer}</> },
         ]}
         actions={[
-          { label: "Timeline", act: () => leave(() => { setTab("timeline"); setJump(null); }) }, { label: "Compare players", act: () => leave(() => { setTab("players"); setJump(null); }) },
+          { label: "Timeline", act: () => leave(() => { setTab("timeline"); setJump(null); }) }, ...(rivals && !chain && !chained ? [{ label: "Compare rotations", act: () => leave(() => { setTab("rivals"); setJump(null); }) }] : []), { label: "Compare players", act: () => leave(() => { setTab("players"); setJump(null); }) },
           ...(canSave && !chain && line && !work.asNew ? [{ label: "Save as copy", act: () => save(true) }] : []), ...(canSave && chain && !whole ? [{ label: "Save as a rotation", act: saveApart }] : []), ...(canSave && whole?.onCopy ? [{ label: "Save as copy", act: () => saveWhole("onCopy") }] : []),
         ]} />
     </dialog>
@@ -705,7 +704,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
           {work && !readOnly && line && !work.asNew && <button className={canReplace || !changed ? "ghost-button" : "primary-button"} type="button" disabled={busy || unfinished || live.problems.length > 0} onClick={() => save(true)}>Save as copy</button>}
           <button className={chain && !whole && changed ? "primary-button" : "ghost-button"} type="button" onClick={close}>{chain && !whole && changed ? "Keep changes" : "Close"}</button>
         </div>
-        {work && <div className="tab-row" role="tablist">{tabButton("timeline", "Timeline")}{tabButton("edit", "Edit")}{tabButton("players", "Compare players")}</div>}
+        {work && <div className="tab-row" role="tablist">{tabButton("timeline", "Timeline")}{tabButton("edit", "Edit")}{rivals && !chain && !chained && tabButton("rivals", "Compare rotations", "Rotations")}{tabButton("players", "Compare players", "Players")}</div>}
       </header>
 
       <div className="rotation-window-body">
@@ -739,7 +738,8 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
 
             {pieces.stage}
 
-            {tab !== "players" && nowAttack && rivalsNow(false)}
+            {(tab === "timeline" || tab === "edit") && nowAttack && rivalsNow(() => { setTab("rivals"); setJump(null); })}
+            {tab === "rivals" && (nowAttack ? rivalsNow(null) : <p className="empty-state">{steps.length ? "A battle file can't be compared." : "Add some moves first."}</p>)}
 
             {tab === "timeline" && looked && notes && (
               <>

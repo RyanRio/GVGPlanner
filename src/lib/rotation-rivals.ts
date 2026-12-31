@@ -7,13 +7,28 @@ import type { PlayedAttempts } from "./play-chain";
 export type Attack = Pick<BattleAttempt, "tickets" | "team" | "play">;
 const samePairs = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-/** The attempts with the attack in the place of each one by the same team, one place at a time. */
-export const withAttack = (attempts: readonly BattleAttempt[], attack: Attack): BattleAttempt[][] => attempts.flatMap((a, at) => {
-  if (!samePairs(a.team, attack.team)) return [];
+export interface NamedAttack { id: string; name: string; attack: Attack }
+export interface Trial {
+  attempts: BattleAttempt[];
+  /** Another attack that was swapped too, for one of its team with fewer tickets, and the clear with only that changed. */
+  also: { id: string; name: string; without: BattleAttempt[] } | null;
+}
+const put = (attempts: readonly BattleAttempt[], at: number, attack: Attack) => attempts.map((x, i) => {
+  if (i !== at) return x;
   // What the enemies have before it belongs to its place, not to its moves.
-  const { before } = a.play ?? {};
-  return [attempts.map((x, i) => (i === at ? { ...x, tickets: attack.tickets, team: [...attack.team], play: { ...attack.play, ...(before ? { before } : {}) } } : x))];
+  const { before } = x.play ?? {};
+  return { ...x, tickets: attack.tickets, team: [...attack.team], play: { ...attack.play, ...(before ? { before } : {}) } };
 });
+/**
+ * The full clear with the attack in the place of each one by the same team, one place at a time. A better attack often saves its ticket
+ * elsewhere (1-3 becomes 1-2), so each is also tried with one other attack swapped for a saved one of its team with fewer tickets.
+ */
+export const trialsOf = (attempts: readonly BattleAttempt[], attack: Attack, saved: readonly NamedAttack[]): Trial[] => attempts.flatMap((a, at) => {
+  if (!samePairs(a.team, attack.team)) return [];
+  const placed = put(attempts, at, attack);
+  return [{ attempts: placed, also: null }, ...attempts.flatMap((other, i): Trial[] => (i === at ? [] : saved.filter((s) => s.attack.tickets < other.tickets && samePairs(s.attack.team, other.team))
+    .map((s) => ({ attempts: put(placed, i, s.attack), also: { id: `${i} ${s.id}`, name: s.name, without: put(attempts, i, s.attack) } }))))];
+}).sort((a, b) => Number(Boolean(a.also)) - Number(Boolean(b.also)));
 
 export interface ClearResult { /** Tickets of the attacks that are needed, "1-3". */ pattern: string; tickets: number; kind: PlayedAttempts["outcome"]["kind"]; /** HP left on average. */ left: number }
 export function clearResult(attempts: readonly Pick<BattleAttempt, "id" | "tickets">[], played: Pick<PlayedAttempts, "steps" | "health" | "outcome">): ClearResult {
@@ -23,6 +38,12 @@ export function clearResult(attempts: readonly Pick<BattleAttempt, "id" | "ticke
 const ORDER = { falls: 0, maybe: 1, stands: 2, unknown: 3 };
 /** Below 0 when `a` is better: a surer clear, then fewer tickets, then less HP left. */
 export const compareClears = (a: ClearResult, b: ClearResult) => ORDER[a.kind] - ORDER[b.kind] || a.tickets - b.tickets || a.left - b.left;
+
+/** The best trial. What the other attack's swap does by itself isn't this attack's doing, so there it has to be better than that. */
+export const bestTrial = <T extends { result: ClearResult; without: ClearResult | null }>(tried: readonly T[]): T | undefined =>
+  tried.filter((t) => !t.without || compareClears(t.result, t.without) < 0).sort((a, b) => compareClears(a.result, b.result))[0];
+/** Worth showing first: a better clear, or one that may do it with fewer tickets. */
+export const helps = (result: ClearResult, was: ClearResult) => (result.kind === "falls" || result.kind === "maybe") && (compareClears(result, was) < 0 || result.tickets < was.tickets);
 
 export interface Ranked { id: string; perTicket: number }
 /** Best first, with the place of `id`; equal ones share a place. */
