@@ -64,10 +64,10 @@ export function parseRotationFile(raw: unknown): RotationFile {
     if (!Array.isArray(a.team) || a.team.length !== 3) return fail(`${where} needs a team of 3 pairs.`);
     const team = a.team.map((entry: unknown) => {
       const b = (typeof entry === "string" ? { pairId: entry } : entry ?? {}) as Partial<RotationRecipe["builds"][number]>;
-      known(b, ["pairId", "moveLevel", "gridCellIds", "luckySkillId"], `a pair of ${where}`);
+      known(b, ["pairId", "moveLevel", "gridCellIds", "luckySkillId", "at"], `a pair of ${where}`);
       if (typeof b.pairId !== "string") return fail(`a pair of ${where} has no pairId.`);
       if (b.gridCellIds && !(Array.isArray(b.gridCellIds) && b.gridCellIds.every(Number.isInteger))) fail(`gridCellIds of ${b.pairId} have to be numbers.`);
-      return { pairId: b.pairId, moveLevel: b.moveLevel ?? 5, gridCellIds: b.gridCellIds ?? [], luckySkillId: b.luckySkillId ?? null };
+      return { pairId: b.pairId, moveLevel: b.moveLevel ?? 5, gridCellIds: b.gridCellIds ?? [], luckySkillId: b.luckySkillId ?? null, ...(b.at === undefined ? {} : { at: b.at }) };
     });
     if (new Set(team.map((b) => b.pairId)).size !== 3) fail(`${where} has the same pair twice.`);
     const moves: FileMove[] = typeof a.moves === "string" ? splitMoves(a.moves) : Array.isArray(a.moves) ? a.moves : [];

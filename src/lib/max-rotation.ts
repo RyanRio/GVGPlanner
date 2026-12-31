@@ -69,14 +69,14 @@ export interface MaxRun extends RotationRun {
 
 const isDown = (e: EnemyHealth | undefined) => Boolean(e && (e.down || e.gone >= 0.5));
 
-type OwnBuild = Pick<RotationRecipe["builds"][number], "pairId" | "moveLevel" | "gridCellIds" | "luckySkillId">;
+type OwnBuild = RotationRecipe["builds"][number];
 
-const keepsOwn = (own: OwnBuild | undefined, gym: unknown) => Boolean(own && own.gridCellIds.length > 0 && (own.moveLevel === 5 || !gym));
+const keepsOwn = (own: OwnBuild | undefined, gym: unknown) => Boolean(own && own.gridCellIds.length > 0 && (own.at !== undefined || own.moveLevel === 5 || !gym));
 
 /**
  * A pair at full investment. The rotation's own grid is kept when it was made for 5/5, since its order can depend on it; otherwise
  * the gym's default build is used, and the rotation's smaller grid only when the gym has none. A rotation that names no grid only sets
- * the lucky skill.
+ * the lucky skill. One that says its level (`at`) is played at it, always with its own grid.
  */
 export async function maxSlot(kit: BattleKit, pairId: string, label: string, access: Pick<BuildAccess, "builds">, own?: OwnBuild): Promise<DamageCheckSlot> {
   const engineId = kit.crosswalk([pairId]).byGvgId.get(pairId);
@@ -86,7 +86,7 @@ export async function maxSlot(kit: BattleKit, pairId: string, label: string, acc
   const base = own && keepsOwn(own, gym) ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), gridCellIds: [...own.gridCellIds], gridLink: "", luckySkillId: own.luckySkillId ?? gym?.luckySkillId ?? null }
     : own?.luckySkillId && !own.gridCellIds.length ? { ...(gym ?? newBuild(pairId, null, "This rotation's build")), luckySkillId: own.luckySkillId } : gym;
   return {
-    pairId, label, owner: "the full-investment", roster: atLevel(null, pairId, "superawakening" in pair && pair.superawakening ? 10 : 5) as ImportedPair,
+    pairId, label, owner: own?.at ? "this variant" : "the full-investment", roster: atLevel(null, pairId, Math.min(own?.at ?? 10, "superawakening" in pair && pair.superawakening ? 10 : 5)) as ImportedPair,
     build: base && { ...base, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null, level: 200, potential: 20 },
   };
 }

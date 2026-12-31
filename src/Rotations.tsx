@@ -31,6 +31,8 @@ import { chainDrafts, chainKey, deleteAttackChain, dropChainDraft, fetchAttackCh
 import { attemptPattern, rotationOptions, withSavedMoves } from "./lib/attempt-play";
 import type { ClearChecker } from "./lib/clear-check";
 import { chainsWith, partLines, partsOnlyIn } from "./lib/rotation-parts";
+import { attacksOf, chainAttacks, foldersWithVariants, levelsOf, putTogether, takenOut, variantGroups, variantLabels, withMadeLevels, type VariantRow } from "./lib/rotation-variants";
+import { fetchRotationVariants, saveRotationVariants } from "./lib/rotation-variants-data";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { fieldIn } from "./lib/attack-chain";
 import { chainSources } from "./ChainResult";
@@ -44,6 +46,7 @@ import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, use
 import { ReportedRotations } from "./ReportedRotations";
 import { RotationReports } from "./RotationReports";
 import { RotationWindow, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
+import type { VariantItem, VariantSet } from "./RotationVariants";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, GymChallengeLeader, ImportedMember, PairCatalog } from "./types";
 
@@ -57,7 +60,7 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport, planMembers }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: rawSimulations, folders: filedFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport, planMembers }: {
   /** Whose rotations of the plan get a folder; null: the plan is private to them. */ planMembers: readonly { id: string; name: string }[] | null;
   /** Of the picked Gym Battle, for what was reported there. */ plan: BattlePlan; scores: ReadonlyMap<string, RunScore>;
   /** Opens a battle report to correct it; null: not theirs to change. */ onReport: ((report: BattleReport) => void) | null;
@@ -93,7 +96,13 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   /* ---------- every rotation in its folder, and the Gym Battle of the open one ---------- */
   const challenges = useMemo(() => (known.some((c) => c.id === picked.challenge.id) ? known.map((c) => (c.id === picked.challenge.id ? picked.challenge : c)) : [picked.challenge]), [known, picked.challenge]);
   /** Those with several attacks that point to other rotations; undefined until they are loaded, null when the database can't keep them yet. */
-  const [allChains, setChains] = useState<AttackChain[] | null | undefined>(undefined);
+  const [savedChains, setChains] = useState<AttackChain[] | null | undefined>(undefined);
+  /** Which rotations are variants of one another; null: this database can't keep it yet, or it isn't loaded. */
+  const [variantRows, setVariantRows] = useState<VariantRow[] | null>(null);
+  const loadVariants = async () => setVariantRows(await fetchRotationVariants());
+  useEffect(() => { loadVariants().catch((e) => setError(message(e))); }, []);
+  const { saved: allSimulations, chains: leveled } = useMemo(() => withMadeLevels(rawSimulations, savedChains ?? [], variantRows ?? []), [rawSimulations, savedChains, variantRows]);
+  const allChains = savedChains && leveled;
   useEffect(() => { fetchAttackChains(null).then(setChains, (e) => { setChains([]); setError(message(e)); }); }, []);
   const chains = useMemo(() => (allChains ?? []).flatMap((c) => {
     const battle = challenges.find((b) => b.id === c.challengeId);
@@ -112,6 +121,9 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     for (const c of chains) { const type = weaknessOf(c.slot, c.challengeId); if (type) found.set(chainKey(c.id), type); }
     return found;
   }, [allSimulations, chains, challenges, catalog]);
+  const groups = useMemo(() => variantGroups(variantRows ?? [], (id) => homes.has(id)), [variantRows, homes]);
+  /** With the variants of what was filed in them. */
+  const ownFolders = useMemo(() => filedFolders && foldersWithVariants(filedFolders, groups), [filedFolders, groups]);
   /** Those with rotations, newest first. */
   const battles = useMemo(() => {
     const filled = new Set(homes.values()), found = challenges.filter((c) => filled.has(c.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
@@ -233,10 +245,15 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       return known.get(s) ?? null;
     };
   }, [exported, challenge, templates, access, catalog, members, simulations]);
-  function openFilledIn(draft: StoredDraft, note: string) {
-    if (readDraft(challenge.id, null) && !window.confirm("You have a new rotation that isn't saved yet. Start another one and lose it?")) return;
-    if (!keepDraft(challenge.id, null, draft)) { setError("This browser doesn't keep unsaved rotations, so press New rotation and pick the team there."); return; }
+  /** Tells one new rotation opened over another apart. */
+  const [filledIn, setFilledIn] = useState(0);
+  /** False when it wasn't opened. */
+  function openFilledIn(draft: StoredDraft, note: string): boolean {
+    if (readDraft(challenge.id, null) && !window.confirm("You have a new rotation that isn't saved yet. Start another one and lose it?")) return false;
+    if (!keepDraft(challenge.id, null, draft)) { setError("This browser doesn't keep unsaved rotations, so press New rotation and pick the team there."); return false; }
     setOpenIn(challenge.id); select(challenge.id, draft.slot, draft.circuit); setChainOpen(null); setOpen({ line: null, slot: draft.slot, teamId: draft.teamId, resume: true, note });
+    setFilledIn((n) => n + 1);
+    return true;
   }
   const openEntry = open?.line ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
   const shown = useMemo(() => (openEntry ? [openEntry] : table ? [] : entries), [openEntry, entries, table]);
@@ -297,6 +314,40 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   }
   /** What a guest saves is put in their folder by the database. */
   const saved = async () => { await onChanged(); if (guestId !== null) await onFoldersChanged(); };
+
+  /* ---------- variants ---------- */
+  const entryOf = useMemo(() => new Map([...byLeader.values()].flat().map((e) => [e.id, e])), [byLeader]);
+  const recipeFor = (line: string) => entryOf.get(line)?.runs[0]?.saved.recipe ?? [...entryOf.values()].flatMap((e) => e.runs).find((r) => r.key === line)?.saved.recipe ?? null;
+  const openEntryOf = (entry: RotationEntry) => { const line = entry.runs[0]!.key; onSelectBattle(entry.slot, readDraft(challenge.id, line)?.circuit ?? playedOn(entry)); setOpenIn(challenge.id); setChainOpen(null); setOpen({ line, slot: entry.slot }); };
+  /** By id, for the groups that were looked at. */
+  function variantsIn(ids: readonly string[]): VariantItem[] {
+    const found = ids.flatMap((id): (Omit<VariantItem, "label"> & { tickets: string })[] => {
+      const entry = entryOf.get(id), chain = chains.find((c) => chainKey(c.id) === id);
+      if (entry) {
+        const { recipe } = entry.runs[0]!.saved, levels = recipe ? levelsOf(attacksOf(recipe)) : new Map(entry.runs[0]!.pairIds.map((p) => [p, null]));
+        return [{ id, name: entry.name, levels, tickets: (isChain(entry) ? entry.runs : entry.runs.slice(0, 1)).map((r) => r.tickets).join("-"), open: () => openEntryOf(entry) }];
+      }
+      return chain ? [{ id, name: chain.name, levels: levelsOf(chainAttacks(chain, recipeFor)), tickets: attemptPattern(chain.attempts), open: () => openSavedChain(chain) }] : [];
+    }), labels = variantLabels(found);
+    return found.map(({ tickets: _, ...v }) => ({ ...v, label: labels.get(v.id)! }));
+  }
+  const isMine = (id: string) => guestId === null || entryOf.get(id)?.runs.every((r) => r.guestId === guestId) || chains.some((c) => chainKey(c.id) === id && c.createdBy === profileId);
+  const canVary = variantRows !== null && !readOnly;
+  const regroup = async (change: Parameters<typeof saveRotationVariants>[0]) => { try { await saveRotationVariants(change); } finally { await loadVariants(); } };
+  const fileVariant = async (id: string, variantOf: string | undefined) => {
+    if (!variantOf || !variantRows) return;
+    try { await regroup({ write: [{ rotation: id, variantOf: groups.keyOf(variantOf) }] }); } catch (e) { setError(`Saved, but not as a variant: ${message(e)}`); }
+  };
+  const variantsOf = !canVary && !variantRows?.length ? undefined : (id: string): VariantSet => {
+    const ids = groups.of(id), entry = entryOf.get(id), chain = chains.find((c) => chainKey(c.id) === id), team = (pairs: Iterable<string>) => [...pairs].sort().join(), slotOf = entry?.slot ?? chain?.slot;
+    const own = team(entry ? new Set(entry.runs.flatMap((r) => r.pairIds)) : chain ? levelsOf(chainAttacks(chain, recipeFor)).keys() : []);
+    const others = !canVary || !own ? [] : [
+      ...[...entryOf.values()].filter((e) => !parts.has(e.id) && !e.anyLeader && e.slot === slotOf && team(new Set(e.runs.flatMap((r) => r.pairIds))) === own).map((e) => ({ id: e.id, name: e.name })),
+      ...chains.filter((c) => c.challengeId === challenge.id && c.slot === slotOf && (chain ? c.circuit === chain.circuit : team(levelsOf(chainAttacks(c, recipeFor)).keys()) === own)).map((c) => ({ id: chainKey(c.id), name: `${c.name} · C${c.circuit}` })),
+    ].filter((o) => !ids.includes(o.id) && isMine(o.id));
+    return { key: groups.keyOf(id), list: variantsIn(ids), others, onPut: canVary ? (other) => regroup({ write: putTogether(groups, other, id) }) : null, onTakeOut: canVary && isMine(id) ? () => regroup(takenOut(variantRows ?? [], id)) : null };
+  };
+  const onVariant = !canVary ? null : (draft: StoredDraft) => openFilledIn(draft, "The same moves for these levels. Change what doesn't fit, such as the moves or the tickets, then save.");
   /** Folders are the gym's to change. */
   const canFile = ownFolders !== null && !readOnly && guestId === null;
   const folderNames = [...challenges.map((c) => battleFolderName(c.name)), "Any Gym Battle", ...types.values(), ...(ownFolders ?? []).map((f) => f.name)];
@@ -327,12 +378,13 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     try { for (const sim of [...versions].reverse()) await deleteSimulation(sim.id); } finally { await onChanged(); }
   }
   const [deleting, setDeleting] = useState<string | null>(null);
+  const variantsStay = (id: string) => (groups.of(id).length > 1 ? " Its other variants stay." : "");
   /** From the list the whole rotation goes, with all its runs. */
   async function deleteEntry(entry: RotationEntry) {
     // The attacks of a chain are one saved rotation.
     const lines = [...new Map(entry.runs.map((r) => [r.saved.id, r])).values()], versions = lines.flatMap((r) => r.versions);
     const parts = [...(lines.length > 1 ? [`its ${lines.length} runs`] : []), ...(versions.length > lines.length ? ["older versions"] : [])];
-    if (!window.confirm(`Delete "${entry.name}"${parts.length ? ` with ${parts.join(" and ")}` : ""}${entry.runs[0]!.shared ? " for every Gym Battle" : ""}? This can't be undone.`)) return;
+    if (!window.confirm(`Delete "${entry.name}"${parts.length ? ` with ${parts.join(" and ")}` : ""}${entry.runs[0]!.shared ? " for every Gym Battle" : ""}?${variantsStay(entry.id)} This can't be undone.`)) return;
     setDeleting(entry.id); setError("");
     try { await deleteVersions(versions); for (const r of lines) dropDraft(challenge.id, r.key); } catch (e) { setError(`"${entry.name}" was not fully deleted: ${message(e)}`); } finally { setDeleting(null); }
   }
@@ -341,7 +393,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     // Its attacks go along when nothing else uses them and they are theirs to delete; the others are rotations of their own again.
     const byLine = rotationVersions(allSimulations), alone = partsOnlyIn(chain, chains, (line) => chain.challengeId !== picked.challenge.id || usedIn(line).length > 0)
       .flatMap((line) => { const versions = byLine.get(line); return versions && (isAdmin || (guestId !== null && versions[0]!.guestId === guestId)) ? [versions] : []; });
-    if (!window.confirm(`Delete "${chain.name}"${alone.length ? ` and ${alone.length === 1 ? "the attack" : "the attacks"} only it has (${alone.map((v) => v[0]!.name || "Untitled").join(", ")})` : ""}? This can't be undone.`)) return;
+    if (!window.confirm(`Delete "${chain.name}"${alone.length ? ` and ${alone.length === 1 ? "the attack" : "the attacks"} only it has (${alone.map((v) => v[0]!.name || "Untitled").join(", ")})` : ""}?${variantsStay(chainKey(chain.id))} This can't be undone.`)) return;
     setDeleting(chain.id); setError("");
     try {
       await deleteAttackChain(chain.id); dropChainDraft(chain.challengeId, chain.id);
@@ -353,22 +405,22 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 
   /** A rotation that isn't there any more closes. */
   const rotationWindow = open && (open.line === null || openEntry) && (
-    <RotationWindow key={challenge.id} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
+    <RotationWindow key={`${challenge.id}-${filledIn}`} variantsOf={variantsOf} onVariant={onVariant} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
       onSelectBattle={(s, c) => { onSelectBattle(s, c); setOpen((o) => (o?.line === null && o.slot !== s ? { ...o, slot: s, teamId: null } : o)); }}
       challenge={challenge} templates={templates} typeCatalog={typeCatalog} simulations={simulations} members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} onOpenBuild={onOpenBuild} setup={setup}
       usedIn={isPicked && openEntry ? [...new Set(openEntry.runs.flatMap((r) => usedIn(r.key)))] : []}
       partOf={openEntry ? [...new Set(openEntry.runs.flatMap((r) => chainsWith(chains, r.saved.recipe?.next?.length ? lineOf(r.saved) : r.key)))].map((c) => ({ name: c.name, open: () => openSavedChain(c) })) : []}
       onAttacks={(name, onCircuit, attacks) => { const attempts = attacks.map((a): BattleAttempt => ({ ...newAttempt(), ...a })), next = { ...newAttempt(), tickets: 1 }; openNewChain(challenge.id, { name: attacks[0]!.play.rotation ? "" : name, slot: open.slot, circuit: onCircuit, attempts: attacks.length > 1 ? attempts : [...attempts, next] }, null); }}
-      folders={openEntry && canFile && <RotationFolderPicker rotation={openEntry.id} type={`${openEntry.anyLeader ? "Any Gym Battle" : battleFolderName(challenges.find((c) => c.id === homes.get(openEntry.id))?.name ?? challenge.name)} › ${types.get(openEntry.id) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
+      folders={openEntry && canFile && <RotationFolderPicker rotation={openEntry.id} type={`${openEntry.anyLeader ? "Any Gym Battle" : battleFolderName(challenges.find((c) => c.id === homes.get(openEntry.id))?.name ?? challenge.name)} › ${types.get(openEntry.id) ?? ""}`} folders={filedFolders!} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />}
       reports={openEntry && <RotationReports reports={reports.filter((r) => openEntry.runs.some((run) => run.versions.some((v) => v.id === r.simulationId)))} onDelete={deleteReport} />}
-      onLine={(line) => setOpen({ line, slot: open.slot })} onSaved={async (line) => { await saved(); setOpen({ line, slot: open.slot }); }}
+      onLine={(line) => setOpen({ line, slot: open.slot })} onSaved={async (line, variantOf) => { await saved(); await fileVariant(line, variantOf); setOpen({ line, slot: open.slot }); }}
       onDelete={async (versions, whole) => { try { await deleteVersions(versions); } finally { if (whole) close(); } }} onClose={close} />
   );
   const chainWindow = chainOpen && allChains !== undefined && (
-    <ChainWindow key={`${challenge.id}-${chainOpen.n}`} open={chainOpen.chain} startAt={chainOpen.startAt} all={allChains} challenge={challenge} exported={exported} circuitCount={circuitCount} templates={templates} typeCatalog={typeCatalog} simulations={simulations}
+    <ChainWindow key={`${challenge.id}-${chainOpen.n}`} variantsOf={variantsOf} onVariant={canVary ? (next) => openNewChain(challenge.id, next, null) : null} open={chainOpen.chain} startAt={chainOpen.startAt} all={allChains} challenge={challenge} exported={exported} circuitCount={circuitCount} templates={templates} typeCatalog={typeCatalog} simulations={simulations}
       members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} profileId={profileId} checker={isPicked ? checker : null} usedIn={isPicked ? usedIn : () => []} onPlanChain={isPicked ? onPlanChain : null}
-      onChanged={onChanged} onSaved={(c) => { if (guestId !== null) void onFoldersChanged(); setChains((all) => [c, ...(all ?? []).filter((x) => x.id !== c.id)]); setChainOpen((o) => o && { ...o, chain: { ...o.chain, id: c.id } }); }} onDelete={(c) => void deleteChain(c)} onClose={close} windowSetup={setup} onOpenBuild={onOpenBuild}
-      folders={canFile && chainOpen.chain.id && <RotationFolderPicker rotation={chainKey(chainOpen.chain.id)} type={`${battleFolderName(challenge.name)} › ${types.get(chainKey(chainOpen.chain.id)) ?? ""}`} folders={ownFolders} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />} />
+      onChanged={onChanged} onSaved={(c, variantOf) => { void fileVariant(chainKey(c.id), variantOf); if (guestId !== null) void onFoldersChanged(); setChains((all) => [c, ...(all ?? []).filter((x) => x.id !== c.id)]); setChainOpen((o) => o && { ...o, chain: { ...o.chain, id: c.id } }); }} onDelete={(c) => void deleteChain(c)} onClose={close} windowSetup={setup} onOpenBuild={onOpenBuild}
+      folders={canFile && chainOpen.chain.id && <RotationFolderPicker rotation={chainKey(chainOpen.chain.id)} type={`${battleFolderName(challenge.name)} › ${types.get(chainKey(chainOpen.chain.id)) ?? ""}`} folders={filedFolders!} taken={folderNames} circuitCount={circuitCount} onChanged={onFoldersChanged} onError={setError} />} />
   );
   const unsavedNewChains = useMemo(() => challenges.flatMap((c) => { const draft = readChainDraft(c.id, null); return draft ? [{ battle: c, draft }] : []; }), [unsavedChains, challenges]);
   /** At most one per Gym Battle. */
@@ -377,22 +429,41 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     && !(byLeader.get(leader) ?? []).some((e) => e.runs.some((r) => r.team?.id === t.id || teamHasPairs(t, r.pairIds))));
   /** A new rotation is made for the circuit picked in the list, if there is one. */
   const newOn = meantFor === "any" ? circuit : meantFor;
-  const aside = listed.filter(({ entry }) => entry && isAside(entry)), made = aside.length ? listed.filter((x) => !aside.includes(x)) : listed;
-  const listRow = ({ entry, chain, damage }: (typeof listed)[number]) => chain ? (
-      <li key={chain.id} className={mayDelete(chain) ? "deletable" : ""}>
+  /** Variants are one row: the one the others were made from, or the best of those that fit what is looked for. */
+  const single = (() => {
+    const seen = new Set<string>(), idOf = (x: (typeof listed)[number]) => x.entry?.id ?? chainKey(x.chain!.id);
+    return listed.flatMap((x) => {
+      const id = idOf(x), slotOf = x.entry?.slot ?? x.chain!.slot, ids = groups.of(id), key = `${slotOf} ${groups.keyOf(id)}`;
+      if (ids.length < 2) return [{ ...x, variants: [] as VariantItem[], id }];
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const first = listed.find((y) => idOf(y) === ids[0] && (y.entry?.slot ?? y.chain!.slot) === slotOf) ?? x;
+      return [{ ...first, variants: variantsIn(ids), id: idOf(first) }];
+    }).sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
+  })();
+  const aside = single.filter(({ entry }) => entry && isAside(entry)), made = aside.length ? single.filter((x) => !aside.includes(x)) : single;
+  /** The variants of a row, to open another one than the row does. */
+  const chips = (id: string, variants: readonly VariantItem[]) => variants.length > 1 && (
+    <div className="chip-row rotation-variants" role="group" aria-label="Variants">
+      <span className="chip-label">Variants</span>
+      {variants.map((v) => <button key={v.id} type="button" className={`chip ${v.id === id ? "on" : ""}`} title={v.name} onClick={v.open}>{v.label}</button>)}
+    </div>
+  );
+  const listRow = ({ entry, chain, damage, variants, id }: (typeof single)[number]) => chain ? (
+      <li key={chain.id}><div className={mayDelete(chain) ? "deletable" : ""}>
         <button type="button" className="rotation-row" onClick={() => openSavedChain(chain)}>
           <ChainRow unsaved={unsavedChains.has(chain.id)} chain={chain} answer={chainAnswers.get(chain.id)} damage={damage} most={most} leader={leaderOf(chain.slot)} simulations={simulations} catalog={catalog} folders={badgesOf(chainKey(chain.id))} />
         </button>
         {mayDelete(chain) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${chain.name}`} onClick={() => void deleteChain(chain)}>{deleting === chain.id ? "Deleting…" : "Delete"}</button>}
-      </li>
+      </div>{chips(id, variants)}</li>
     ) : (
-      <li key={`${entry.slot}${entry.id}`} className={canDelete(entry) ? "deletable" : ""}>
-        <button type="button" className="rotation-row" onClick={() => { const line = entry.runs[0]!.key; onSelectBattle(entry.slot, readDraft(challenge.id, line)?.circuit ?? playedOn(entry)); setOpen({ line, slot: entry.slot }); }}>
+      <li key={`${entry.slot}${entry.id}`}><div className={canDelete(entry) ? "deletable" : ""}>
+        <button type="button" className="rotation-row" onClick={() => openEntryOf(entry)}>
           <RotationRow unsaved={entry.runs.some((r) => unsaved.has(r.key))} entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} circuit={playedOn(entry)} madeFor={madeForText(entry)} leader={leader === "all" ? leaderOf(entry.slot) : undefined}
             leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={badgesOf(entry.id)} />
         </button>
         {canDelete(entry) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${entry.name}`} onClick={() => void deleteEntry(entry)}>{deleting === entry.id ? "Deleting…" : "Delete"}</button>}
-      </li>
+      </div>{chips(id, variants)}</li>
   );
   return (
     <div className="step-body rotations">
@@ -427,7 +498,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
           </div>
         </div>
       ); })}
-      <FolderBrowser path={path} folders={folder ? folder.folders : tree} onOpen={openFolder} />
+      <FolderBrowser path={path} folders={folder ? folder.folders : tree} countOf={(f) => new Set(f.rotations.map(groups.keyOf)).size} onOpen={openFolder} />
       {controls}
       {canFile && (folderForm ? (
         <FolderForm key={folderForm + folderKey} folder={folderForm === "edit" ? ownFolder : null} taken={folderNames} circuitCount={circuitCount} onClose={() => setFolderForm(null)}
@@ -439,7 +510,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         </div>
       ))}
       <div className="rotation-bar">
-        <p className="helper">Average damage per ticket on the circuit each is made for, at full investment with the gym's builds and gear.</p>
+        <p className="helper">Average damage per ticket on the circuit each is made for, at full investment, or at a variant's levels, with the gym's gear.</p>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span><span className="sides">Sides</span></div>
       </div>
       {isPicked && !open && !chainOpen && <ReportedRotations key={challenge.id} challenge={challenge} cells={windowSetup.cells} plan={plan} slot={leader} options={reportedOptions} sourcesOf={reportedSources} templates={templates} members={members} catalog={catalog} scores={scores} isAdmin={isAdmin}

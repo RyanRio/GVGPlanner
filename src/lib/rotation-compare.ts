@@ -62,7 +62,7 @@ function playedBuild(rotation: Rotation, index: number, member: Pick<ImportedMem
   return made.gridCellIds.length ? { ...build, id: made.id, name: made.name } : build;
 }
 
-export interface PlayerTeam { slots: DamageCheckSlot[]; investment: string[]; buildNames: string[] }
+export interface PlayerTeam { slots: DamageCheckSlot[]; investment: string[]; /** 1 to 10, 6 and more = superawakening. */ levels: number[]; buildNames: string[] }
 
 export function playerTeam(rotation: Rotation, member: ImportedMember, mode: BuildMode, builds: readonly MemberBuild[], choices: readonly SlotChoice[] = NO_CHOICES): PlayerTeam {
   const byId = new Map(builds.map((b) => [b.id, b]));
@@ -78,10 +78,11 @@ export function playerTeam(rotation: Rotation, member: ImportedMember, mode: Bui
     return {
       slot: { pairId, label: rotation.labels[i]!, roster, build, owner: member.displayName },
       investment: progress ? `${progress.moveLevel + progress.superawakening}${progress.isEx ? "EX" : ""}${progress.exRoleUnlocked ? "R" : ""}` : roster ? buildLabel(roster) : "–",
+      level: progress ? progress.moveLevel + progress.superawakening : 0,
       buildName: build ? (build.id === "rotation" ? build.name : build.memberSlug === member.id ? build.name : build.memberSlug === null ? `Gym: ${build.name}` : `${build.memberSlug}: ${build.name}`) : "No build",
     };
   });
-  return { slots: parts.map((p) => p.slot), investment: parts.map((p) => p.investment), buildNames: parts.map((p) => p.buildName) };
+  return { slots: parts.map((p) => p.slot), investment: parts.map((p) => p.investment), levels: parts.map((p) => p.level), buildNames: parts.map((p) => p.buildName) };
 }
 
 /** The gear a member has on for a team: their own choice for it, else their default set, else the gym's. `leaderType` = what the rotation attacks. */

@@ -1,0 +1,152 @@
+// Variants of a rotation: the same idea for another depth of investment, such as everyone at 3/5, with other grids, moves or tickets.
+// Each is a rotation (or one with several attacks) of its own; which ones belong together is stored apart (gym_rotation_variants,
+// rotation-variants-data.ts), so putting them together or taking one out never changes a rotation. Pure, without the engine.
+import { pruneSelection, type GridPair } from "../../shared/sync-grid.mjs";
+import type { AttackChain } from "./attack-chains-data";
+import { readPlay } from "./attempt-play";
+import type { OwnFolder } from "../../shared/rotation-folders.mjs";
+import { rotationId, rotationVersions, sharedOf } from "../../shared/rotation-versions.mjs";
+import type { NextAttack, RotationRecipe } from "./rotation-replay";
+import type { SavedSimulation } from "./simulations-data";
+
+type Build = RotationRecipe["builds"][number];
+type Moves = Pick<RotationRecipe, "builds">;
+/** Level per pair, 1 to 10 (6 and more = superawakening). EX and EX role are taken as given for everyone. */
+export type Levels = Readonly<Record<string, number>>;
+
+/** `rotation` and `variantOf` name rotations as the list does: a rotation's id, or "chain:<id>". Those with the same `variantOf` belong together, with the one it names. */
+export interface VariantRow { rotation: string; variantOf: string }
+
+/* ---------- which belong together ---------- */
+export interface VariantGroups {
+  /** What a new variant of this rotation is filed under. */ keyOf: (id: string) => string;
+  /** All of its group, the one the others are variants of first; only itself when it has none. */ of: (id: string) => string[];
+}
+/** `exists` = the rotations there are; a group goes on without one that was deleted. */
+export function variantGroups(rows: readonly VariantRow[], exists: (id: string) => boolean): VariantGroups {
+  const under = new Map(rows.map((r) => [r.rotation, r.variantOf])), groups = new Map<string, string[]>();
+  const keyOf = (id: string) => {
+    const seen = new Set([id]);
+    let key = id;
+    for (let next = under.get(key); next !== undefined && !seen.has(next); next = under.get(key)) { seen.add(next); key = next; }
+    return key;
+  };
+  for (const id of new Set(rows.flatMap((r) => [r.variantOf, r.rotation]))) if (exists(id)) { const key = keyOf(id); groups.set(key, [...(groups.get(key) ?? []), id]); }
+  for (const [key, ids] of groups) if (ids.includes(key)) groups.set(key, [key, ...ids.filter((id) => id !== key)]);
+  return { keyOf, of: (id) => groups.get(keyOf(id)) ?? [id] };
+}
+/** The rows to write and to delete so that `id` stands on its own again. The others stay together. */
+export function takenOut(rows: readonly VariantRow[], id: string): { write: VariantRow[]; remove: string[] } {
+  const [next, ...others] = rows.filter((r) => r.variantOf === id && r.rotation !== id).map((r) => r.rotation);
+  return { write: others.map((rotation) => ({ rotation, variantOf: next! })), remove: [...(rows.some((r) => r.rotation === id) ? [id] : []), ...(next ? [next] : [])] };
+}
+/** The rows to write so that `id`, with those it already belongs to, is with `target`. */
+export function putTogether(groups: VariantGroups, id: string, target: string): VariantRow[] {
+  const key = groups.keyOf(target);
+  return groups.keyOf(id) === key ? [] : [...new Set([groups.keyOf(id), ...groups.of(id)])].map((rotation) => ({ rotation, variantOf: key }));
+}
+/** A folder with a rotation has its variants too. */
+export const foldersWithVariants = (folders: readonly OwnFolder[], groups: VariantGroups): OwnFolder[] =>
+  folders.map((f) => ({ ...f, rotations: [...new Set(f.rotations.flatMap((id) => [id, ...groups.of(id)]))] }));
+
+/* ---------- levels ---------- */
+const FULL = 5;
+/** What a pair is played at; null = full investment. */
+const levelIn = (b: Build) => b.at ?? null;
+/** "3/5", or "3 · 5 · 5" in the order of the pairs; null = full investment. */
+export function levelText(levels: readonly (number | null)[]): string | null {
+  if (levels.every((l) => l === null)) return null;
+  const known = levels.map((l) => l ?? FULL);
+  return known.every((l) => l === known[0]) ? `${known[0]}/5` : known.join(" · ");
+}
+/** Every pair of the attacks once, with its level. */
+export function levelsOf(attacks: readonly Moves[]): Map<string, number | null> {
+  const found = new Map<string, number | null>();
+  for (const a of attacks) for (const b of a.builds) if (!found.has(b.pairId)) found.set(b.pairId, levelIn(b));
+  return found;
+}
+export const attacksOf = (recipe: RotationRecipe | null | undefined): Moves[] => (recipe ? [recipe, ...(recipe.next ?? [])] : []);
+/** The attacks of a rotation with several, as far as they have moves. */
+export const chainAttacks = (chain: Pick<AttackChain, "attempts">, recipeOf: (line: string) => RotationRecipe | null): Moves[] => chain.attempts.flatMap((a) => {
+  const play = readPlay(a.play);
+  if (!play || play.ends) return [];
+  if (play.own) return [play.own];
+  const [line, n] = play.rotation!.split("#"), attack = attacksOf(recipeOf(line!))[n ? Number(n) - 1 : 0];
+  return attack ? [attack] : [];
+});
+
+/** What each of a group is called next to the others: its levels, with the tickets where those differ, and a number where nothing does. */
+export function variantLabels(variants: readonly { id: string; levels: ReadonlyMap<string, number | null>; tickets: string }[]): Map<string, string> {
+  const patterns = new Set(variants.map((v) => v.tickets)).size > 1, seen = new Map<string, number>(), out = new Map<string, string>();
+  for (const v of variants) {
+    const text = [levelText([...v.levels.values()]) ?? "Full", ...(patterns ? [/-/.test(v.tickets) ? v.tickets : `${v.tickets} ticket${v.tickets === "1" ? "" : "s"}`] : [])].join(" · "), n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n); out.set(v.id, n > 1 ? `${text} (${n})` : text);
+  }
+  return out;
+}
+/** The name a variant starts with; the levels of the one it is made from give way. */
+export function variantName(name: string, levels: readonly (number | null)[]): string {
+  const end = levelText(levels);
+  const own = name.replace(/ · (\d+\/5|\d+( · \d+){2,})$/, "").trim();
+  return end ? `${own.slice(0, 77 - end.length)} · ${end}` : own;
+}
+
+/* ---------- making one ---------- */
+/** The same moves with these levels; each grid is cut to what its level allows. A pair without a level stays as it is. */
+export function atLevels<T extends Moves>(attack: T, levels: Levels, pairOf: (pairId: string) => GridPair | null | undefined): T {
+  return { ...attack, builds: attack.builds.map((b): Build => {
+    const level = levels[b.pairId], pair = pairOf(b.pairId);
+    if (level === undefined) return b;
+    const moveLevel = Math.min(FULL, level) as 1 | 2 | 3 | 4 | 5;
+    return { ...b, moveLevel, at: level, gridCellIds: pair ? pruneSelection(pair, b.gridCellIds, moveLevel).selection : b.gridCellIds };
+  }) };
+}
+export const recipeAtLevels = (recipe: RotationRecipe, levels: Levels, pairOf: (pairId: string) => GridPair | null | undefined): RotationRecipe =>
+  ({ ...atLevels(recipe, levels, pairOf), ...(recipe.next ? { next: recipe.next.map((a): NextAttack => atLevels(a, levels, pairOf)) } : {}) });
+
+/* ---------- rotations from before variants ---------- */
+/** One made for less than 5/5 doesn't say that it is to be played like that. Together with others, that is what it is there for. */
+const asMade = <T extends Moves>(a: T): T => (a.builds.some((b) => b.at === undefined && b.moveLevel < FULL) ? { ...a, builds: a.builds.map((b) => (b.at === undefined ? { ...b, at: b.moveLevel } : b)) } : a);
+/** The rotations and chains with those in a group played at the levels they were made for; nothing is changed in the database. */
+export function withMadeLevels(saved: readonly SavedSimulation[], chains: readonly AttackChain[], rows: readonly VariantRow[]): { saved: SavedSimulation[]; chains: AttackChain[] } {
+  const grouped = new Set(rows.flatMap((r) => [r.rotation, r.variantOf])), lines = new Set(grouped);
+  const own = chains.map((c) => {
+    if (!grouped.has(`chain:${c.id}`)) return c;
+    return { ...c, attempts: c.attempts.map((a) => {
+      const play = readPlay(a.play);
+      // An attack that is a rotation of its own elsewhere stays what it is there.
+      if (play?.rotation && play.part) lines.add(play.rotation.replace(/#\d+$/, ""));
+      return play?.own ? { ...a, play: { ...play, own: asMade(play.own) } } : a;
+    }) };
+  });
+  const ids = new Set<string>();
+  for (const [line, versions] of rotationVersions(saved)) if (lines.has(line) || grouped.has(rotationId(line, sharedOf(versions)))) for (const v of versions) ids.add(v.id);
+  return { chains: own, saved: saved.map((s) => (ids.has(s.id) && s.recipe ? { ...s, recipe: { ...asMade(s.recipe), ...(s.recipe.next ? { next: s.recipe.next.map(asMade) } : {}) } } : s)) };
+}
+
+/* ---------- from Compare players ---------- */
+/** Under this share of the rotation's damage it has dropped off. */
+const DROPPED = 0.9;
+export interface DepthPlayer { name: string; levels: readonly number[]; total: number; skipped: number }
+export interface Depth { /** What all of them have. */ levels: number[]; names: string[]; /** Of the rotation's damage, on average. */ share: number; /** The most steps somebody couldn't do. */ skipped: number }
+/**
+ * Those whose levels keep them from doing the rotation as it is, by depth of investment: together with whoever has the same lowest level,
+ * at levels all of them have. Highest first. `made` = the levels it is played at.
+ */
+export function depthsBelow(players: readonly DepthPlayer[], made: readonly number[], total: number): Depth[] {
+  const found = new Map<number, (DepthPlayer & { at: number[] })[]>();
+  for (const p of players) {
+    if (!p.levels.some((l, i) => l < made[i]!) || (!p.skipped && p.total >= DROPPED * total)) continue;
+    // What they have beyond the rotation's levels doesn't make it another depth, and neither do single levels of superawakening.
+    const at = p.levels.map((l, i) => (l >= made[i]! ? made[i]! : Math.min(l, FULL))), lowest = Math.min(...at);
+    found.set(lowest, [...(found.get(lowest) ?? []), { ...p, at }]);
+  }
+  return [...found].sort(([a], [b]) => b - a).map(([, list]) => ({ levels: made.map((_, i) => Math.min(...list.map((p) => p.at[i]!))), names: list.map((p) => p.name),
+    share: total > 0 ? list.reduce((s, p) => s + p.total, 0) / list.length / total : 0, skipped: Math.max(...list.map((p) => p.skipped)) }));
+}
+/** The variant with the highest levels that somebody at these can play; null when each needs more. */
+export function variantFor<T extends { levels: ReadonlyMap<string, number | null> }>(variants: readonly T[], levels: Levels): T | null {
+  const ids = Object.keys(levels), sum = (v: T) => ids.reduce((s, id) => s + v.levels.get(id)!, 0);
+  // Pairs of other attacks don't matter to who plays this one.
+  return variants.filter((v) => ids.every((id) => (v.levels.get(id) ?? 99) <= levels[id]!)).sort((a, b) => sum(b) - sum(a))[0] ?? null;
+}

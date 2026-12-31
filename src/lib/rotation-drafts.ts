@@ -17,6 +17,7 @@ export interface StoredDraft {
   base: string | null;
   /** Saving makes a rotation of its own, although it was opened from a saved one. */
   asNew: boolean;
+  /** Saving puts it with this rotation as a variant (rotation-variants.ts). */ variantOf?: string;
 }
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 const NEW = "new";
@@ -30,7 +31,7 @@ function parse(text: string | null): StoredDraft | null {
     if (!raw || !recipe || recipe.builds.length !== 3 || typeof raw.name !== "string" || ![raw.slot, raw.circuit].every(Number.isInteger) || ![1, 2, 3].includes(raw.tickets)) return null;
     const attacks = 1 + (recipe.next?.length ?? 0);
     return { name: raw.name, slot: raw.slot, circuit: raw.circuit, tickets: raw.tickets, teamId: typeof raw.teamId === "string" ? raw.teamId : null, recipe, at: Number.isInteger(raw.at) && raw.at >= 0 && raw.at < attacks ? raw.at : 0,
-      opponentCount: [1, 2, 3].includes(raw.opponentCount) ? raw.opponentCount : 3, base: typeof raw.base === "string" ? raw.base : null, asNew: raw.asNew === true };
+      opponentCount: [1, 2, 3].includes(raw.opponentCount) ? raw.opponentCount : 3, base: typeof raw.base === "string" ? raw.base : null, asNew: raw.asNew === true, ...(typeof raw.variantOf === "string" ? { variantOf: raw.variantOf } : {}) };
   } catch { return null; }
 }
 

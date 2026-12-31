@@ -6,7 +6,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 ## The list
 
-- Best damage per ticket first. Each is played on the circuit it was saved on, with every pair at full investment: 5/5 EX, EX role, superawakening 5, and the rotation's own grids.
+- Best damage per ticket first. Each is played on the circuit it was saved on, with every pair at full investment: 5/5 EX, EX role, superawakening 5, and the rotation's own grids. A variant is played at its own levels.
 - **Made for** keeps those meant for one circuit: saved on it, or in a folder for circuits that include it (`src/lib/rotation-circuits.ts`). Rotations for every Gym Battle stand below, under *For any circuit*.
 - **Folders** (`src/lib/rotation-tree.ts`, `shared/rotation-folders.mjs`): one per Gym Battle with a folder per type in it, and *Any Gym Battle*. Every rotation is in the folder of its type by itself. The gym can make more, and a rotation can be in several. Any member fills them; whoever made one and admins delete it, and its rotations stay.
 - **Members' folders**: in the folder of the Gym Battle that is open, *Members* has one per member with the rotations of their attacks in the battle plan, and says in which battles they play them. They are worked out from the plan and stored nowhere, so they follow every change of it (`memberFolders` in `shared/rotation-folders.mjs`), and guests don't see them while the plan is private. An attack planned without a rotation isn't in them.
@@ -32,6 +32,19 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 **Chance effects** only happen when the step says so. Such a step shows its odds.
 
 **Weather that only ends the boss's own** can be marked *Wears off*; then no damage counts on it.
+
+## Variants
+
+One rotation for several depths of investment, such as 5/5 and 3/5, is one entry of the list. Its *Variants* chips, there and in the window, open each of them. A row shows the variant the others were made from, or the best one that fits the filters.
+
+- **+ Variant** takes the moves that are open to other levels and cuts each grid to what its level allows. Moves that don't work there stay in the plan, and the Timeline names them, so they can be changed. EX and EX role are taken as given for everyone.
+- A rotation with several attacks gets a variant as a whole. Each attack has moves of its own there, so a 1-2 can become a 1-3 or 1-2-2 and shows whether the stage still falls.
+- **Compare players** lists whom their levels keep under 90% of the damage or from a step, by depth of investment: together with whoever has the same lowest level, at levels all of them have (`depthsBelow`). From there a variant for that depth is made, or an existing one opened.
+- **Add a saved one…** puts in rotations that were saved apart, with the same three pairs, or for one with several attacks the same battle. **List this one apart** takes one out.
+- Every variant is a saved rotation (or chain) of its own. Which belong together is stored apart, so putting them together never changes one, and deleting one leaves the others. A variant is in the folders of the others too. The bot lists each on its own.
+- A build says the level it is for with `at` (1 to 10) in `reference.gvgplanner.builds`. One without it that was made for less than 5/5 is played at that level once it is in a group (`withMadeLevels`), and at full investment otherwise. The planner and the clear table use the levels of their own settings or of the player.
+
+Code: `src/lib/rotation-variants.ts`, `src/RotationVariants.tsx`.
 
 ## Enemies prepared by an earlier attack
 
@@ -59,6 +72,7 @@ It only knows saved rotations and searches quickly, so a cheaper way can be miss
 | `gym_battle_simulations` | One row per version of a rotation. `reference.gvgplanner` holds steps, builds, gear, rows, `line` and `enemySetup`. |
 | `gym_attack_chains` | Rotations with several attacks |
 | `gym_rotation_folders`, `gym_rotation_folder_entries` | Folders. Entries are a rotation's line or `chain:<id>`. |
+| `gym_rotation_variants` | Which rotations are variants of one another, named as in folders. Those with the same `variant_of` belong together. |
 | `gym_rotation_time_reports`, `gym_report_reviews` | What players said about time; reviewed reports |
 
 A row without a Gym Battle and leader is for every Gym Battle: `reference.gvgplanner.shared` says for which leaders (`any` or a weakness type), its attack type, its note, and which chain and run it is. Such rows keep only steps and builds (`data_version` "steps only"), so they are played again with today's engine.

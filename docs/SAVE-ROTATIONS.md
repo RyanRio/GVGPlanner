@@ -36,7 +36,7 @@ and `npm.cmd run battle:data`.
 
 - `leader`: slot, name or weakness type. `folder` is optional and has to exist. `tried: true` when somebody played it in game; otherwise the
   list marks it as calculated.
-- `team`: pair ids of SyncPairsTracker. A pair without `gridCellIds` follows the gym's build.
+- `team`: pair ids of SyncPairsTracker. A pair without `gridCellIds` follows the gym's build. `at` (1 to 10) is the level a variant is played at ([ROTATIONS.md](ROTATIONS.md)).
 - `moves`: the text the site copies, or a list of moves. Line breaks and Moves Up Next don't matter. More words of a move's name are fine
   ("Red The Original Thunder"), and " on left" or " on right" aims at a side. A list can also hold steps with the engine's `actorId` and
   `actionId`, as the rotation search gives them, with their `selected` effects.

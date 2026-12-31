@@ -7,7 +7,7 @@ import { deleteRotationFolder, fileRotation, saveRotationFolder } from "./lib/ro
 const message = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? String(e));
 
 /** Where one is, and the folders to open from there. */
-export function FolderBrowser({ path, folders, onOpen }: { /** From the top; empty = every rotation. */ path: readonly TreeFolder[]; folders: readonly TreeFolder[]; onOpen: (folder: TreeFolder | null) => void }) {
+export function FolderBrowser({ path, folders, countOf, onOpen }: { /** How many entries of the list a folder has. */ countOf: (folder: TreeFolder) => number; /** From the top; empty = every rotation. */ path: readonly TreeFolder[]; folders: readonly TreeFolder[]; onOpen: (folder: TreeFolder | null) => void }) {
   const steps: { name: string; folder: TreeFolder | null }[] = [{ name: "All rotations", folder: null }, ...path.map((f) => ({ name: f.name, folder: f }))];
   return (
     <div className="folder-browser">
@@ -15,7 +15,7 @@ export function FolderBrowser({ path, folders, onOpen }: { /** From the top; emp
         {steps.map(({ name, folder }, i) => <li key={folder?.key ?? ""}>{i === steps.length - 1 ? <strong aria-current="page">{name}</strong> : <button type="button" className="link-button" onClick={() => onOpen(folder)}>{name}</button>}</li>)}
       </ol></nav>
       {folders.length > 0 && <ul aria-label="Folders">
-        {folders.map((f) => <li key={f.key}><button type="button" onClick={() => onOpen(f)}><strong>{f.name}</strong><small>{f.circuits && `${f.circuits} · `}{f.rotations.length} rotation{f.rotations.length === 1 ? "" : "s"}</small></button></li>)}
+        {folders.map((f) => <li key={f.key}><button type="button" onClick={() => onOpen(f)}><strong>{f.name}</strong><small>{f.circuits && `${f.circuits} · `}{countOf(f)} rotation{countOf(f) === 1 ? "" : "s"}</small></button></li>)}
       </ul>}
     </div>
   );

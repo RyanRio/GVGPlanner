@@ -2,7 +2,7 @@
 // opened from a saved one, shown as a timeline, and turned into a saved one again. Every step is kept, also those that this circuit
 // doesn't need or these builds can't do, so looking at a rotation somewhere else never loses anything.
 import type { BattleSession } from "@battleplanner/engine";
-import type { ChainAttack } from "./attack-chain";
+import { withLevels, type ChainAttack } from "./attack-chain";
 import type { BattleKit } from "./battle-engine";
 import { aboutMoves, type EnemySetupState } from "./battle-engine-bridge";
 import { playAtMax, playFrom, savedRecipe, type MaxContext, type MaxRun } from "./max-rotation";
@@ -57,10 +57,11 @@ export async function openAttacks(runs: readonly RotationRunSource[], context: M
   const played: MaxRun[] = [];
   for (let run: MaxRun | null = await playAtMax(runs.at(-1)!, context, loadedKit); run; run = run.before) played.unshift(run);
   return { kit: played[0]!.kit, found: recipe.found, attacks: played.map((run, i): ChainAttack => {
-    const { builds } = i ? recipe.next![i - 1]! : recipe;
+    const { builds } = i ? recipe.next![i - 1]! : recipe, levels = Object.fromEntries(builds.flatMap((b) => (b.at === undefined ? [] : [[b.pairId, b.at]])));
     return {
       session: run.session, plan: settledPlan(run.played, run.steps).plan, tickets: runs[i]!.tickets, teamId: runs[i]!.team?.id ?? null, enemySetup: run.enemySetup, details: run.details,
       rows: run.rows && rowsInBattle(run.rows, run.steps.map((s) => s.turn)), gear: run.ownGear,
+      ...(Object.keys(levels).length ? { levels } : {}),
       followsGym: Object.fromEntries(run.gymBuilds.map((pairId) => [pairId, builds.find((b) => b.pairId === pairId) ?? { pairId, moveLevel: 5, gridCellIds: [], luckySkillId: null }])),
     };
   }) };
@@ -70,10 +71,10 @@ export async function openAttacks(runs: readonly RotationRunSource[], context: M
 export function recipeOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[], { found, line = null, shared }: { found: boolean; line?: string | null; shared?: SharedRotation | null }): { recipe: RotationRecipe; whole: boolean } {
   let whole = true;
   const own = attacks.map((attack): NextAttack => {
-    const { session, plan, tickets, teamId, enemySetup, gear, followsGym = {} } = attack, rows = viewOf(kit, attack).rows;
+    const { session, plan, tickets, teamId, enemySetup, gear, levels, followsGym = {} } = attack, rows = viewOf(kit, attack).rows;
     if (plan.length !== session.history.length || Object.keys(followsGym).length) whole = false;
     return { steps: plan, tickets, teamId, enemySetup: enemySetup ?? {}, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}),
-      builds: session.builds.map((b) => followsGym[b.pair.trackerPairId] ?? { pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null }) };
+      builds: withLevels(session.builds.map((b) => followsGym[b.pair.trackerPairId] ?? { pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null }), levels) };
   });
   const [{ tickets: _, teamId: __, ...first }, ...next] = own as [NextAttack, ...NextAttack[]];
   return { whole, recipe: { ...first, found, line, ...(shared ? { shared } : {}), ...(next.length ? { next } : {}) } };

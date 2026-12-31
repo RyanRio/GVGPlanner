@@ -92,6 +92,8 @@ begin
   insert into public.gym_rotation_folders (gym_id, name, created_by) values (v_gym, 'Zr folder', v_admin) returning id into v_folder;
   insert into public.gym_rotation_folder_entries (folder_id, rotation) values
     (v_folder, 'saved:' || (v_ids->>'zr-planned')), (v_folder, 'saved:' || (v_ids->>'zr-loose')), (v_folder, 'shared:Zr conga'), (v_folder, 'shared:Zr old');
+  insert into public.gym_rotation_variants (gym_id, rotation, variant_of, created_by) values
+    (v_gym, 'saved:' || (v_ids->>'zr-loose'), 'shared:Zr old', v_admin), (v_gym, 'saved:' || (v_ids->>'zr-planned'), 'shared:Zr old', v_admin), (v_gym, 'shared:Zr new', 'saved:' || (v_ids->>'zr-second'), v_admin);
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, challenge_id, leader_slot) values (v_gym, 'Zr plan team', 'Fire', array['Fire'], 'attack', jsonb_build_array(jsonb_build_object('pairId', v_pairs[1], 'alternates', '[]'::jsonb)), v_challenge, 1);
 
   /* ---------- before the event ---------- */
@@ -113,6 +115,16 @@ begin
   perform pg_temp.expect(not public.can_join_gvg_topic('gvg:' || v_challenge), 'a guest stays out of the live channel');
   perform pg_temp.expect((select array_agg(name) = array['zr-free'] from public.gym_attack_chains where name like 'zr-%'), 'a guest sees chains without planned rotations');
   perform pg_temp.expect((select array_agg(rotation order by rotation) from public.gym_rotation_folder_entries where folder_id = v_folder) = array['saved:' || (v_ids->>'zr-loose'), 'shared:Zr old'], 'a folder doesn''t name hidden rotations');
+  perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_variants) = array['saved:' || (v_ids->>'zr-loose')], 'variants don''t name hidden rotations');
+  -- Guests make variants with what they saved, and leave the gym's as they are.
+  insert into public.gym_rotation_variants (rotation, variant_of) values ('saved:' || (v_ids->>'zr-ann'), 'saved:' || (v_ids->>'zr-loose'));
+  delete from public.gym_rotation_variants where rotation = 'saved:' || (v_ids->>'zr-loose');
+  perform pg_temp.expect(not found, 'a guest took a rotation of the gym out');
+  begin
+    insert into public.gym_rotation_variants (rotation, variant_of) values ('shared:Zr old', 'saved:' || (v_ids->>'zr-ann'));
+    raise exception 'A guest filed a rotation of the gym';
+  exception when insufficient_privilege then null;
+  end;
   perform pg_temp.expect(not exists (select 1 from public.gym_team_templates where name = 'Zr plan team'), 'a guest doesn''t see the plan''s teams');
   begin
     perform public.set_guests_see_plan(v_challenge, true);
