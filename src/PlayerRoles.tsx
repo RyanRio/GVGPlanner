@@ -7,6 +7,7 @@ import type { ChallengeStrategy, PlayerAllocation } from "./lib/battle-plan";
 import { formatDamage } from "./lib/damage-log";
 import { runForecasts } from "./lib/forecasts";
 import { applyRoles, defaultEarlyPlayers, earlyCircuits, forecastQueries, proposeRoles, type Forecasts, type RoleInput, type RoleProposal } from "./lib/role-allocation";
+import { BuiltTeam } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 
 const ROLES: { role: PlayerAllocation["role"]; label: string }[] = [
@@ -210,7 +211,8 @@ function ProposalCards({ proposal, challenge, catalog, name, earlyName }: { prop
     const own = proposal.figures.get(memberId)!.get(slot)!.damage;
     return `${all.filter((d) => d > own).length + 1} of ${all.length}`;
   };
-  const row = (key: string, tag: string, label: string, memberId: string, detail: string, pairIds: string[], title: string) => (
+  const built = (r: { builds: string[]; pairIds: string[] }) => <BuiltTeam builds={r.builds} pairIds={r.pairIds} catalog={catalog} />;
+  const row = (key: string, tag: string, label: string, memberId: string, detail: ReactNode, pairIds: string[], title: string) => (
     <div className="role-row" key={key} title={title}>
       <span className="role-main"><span className={`role-tag ${tag}`}>{label}</span> <strong>{name(memberId)}</strong><small>{detail}</small></span>
       <TeamPreview team={pairIds} catalog={catalog} />
@@ -220,15 +222,15 @@ function ProposalCards({ proposal, challenge, catalog, name, earlyName }: { prop
     <>
       <div className="role-cards">
         <RoleCard title="Early clearers" note={earlyName}>
-          {proposal.early.map((e) => row(e.memberId, "early", "Early", e.memberId, `${tickets(e.tickets)}${e.team ? ` · ${e.builds.join(" / ")}` : " · no saved attack team"}`, e.pairIds, e.team?.name ?? ""))}
+          {proposal.early.map((e) => row(e.memberId, "early", "Early", e.memberId, <>{tickets(e.tickets)} · {e.team ? built(e) : "no saved attack team"}</>, e.pairIds, e.team?.name ?? ""))}
           {!proposal.early.length && <p className="helper">Nobody new.</p>}
         </RoleCard>
         {challenge.leaders.map((l) => (
           <RoleCard key={l.slotNumber} title={l.leaderName} note={l.weaknessType}>
             {proposal.clearers.filter((c) => c.leaderSlot === l.slotNumber).map((c) => row(`c${c.memberId}`, "attack", "Clearer", c.memberId,
-              `${formatDamage(c.figure.damage)} a run · ${rank(c.memberId, l.slotNumber)} · ${c.figure.builds.join(" / ")}`, c.figure.pairIds,
+              <>{formatDamage(c.figure.damage)} a run · {rank(c.memberId, l.slotNumber)} · {built(c.figure)}</>, c.figure.pairIds,
               `${c.figure.team.name}${c.figure.runs ? ` · ${c.figure.runs} recorded runs` : " · no recorded runs of this team"}`))}
-            {proposal.setups.filter((s) => s.leaderSlot === l.slotNumber).map((s) => row(`s${s.memberId}`, "setup", "Setup", s.memberId, `${tickets(s.tickets)} · ${s.builds.join(" / ")}`, s.pairIds, s.team.name))}
+            {proposal.setups.filter((s) => s.leaderSlot === l.slotNumber).map((s) => row(`s${s.memberId}`, "setup", "Setup", s.memberId, <>{tickets(s.tickets)} · {built(s)}</>, s.pairIds, s.team.name))}
             {proposal.gaps.filter((g) => g.leaderSlot === l.slotNumber).map((g) => (
               <p className="role-gap" key={g.role}>No {g.role === "clearer" ? "clearer" : "setup player"} left.{g.able.length > 0 && ` Among the clearers, ${g.able.slice(0, 3).map(name).join(", ")}${g.able.length > 3 ? ` and ${g.able.length - 3} more` : ""} could.`}</p>
             ))}

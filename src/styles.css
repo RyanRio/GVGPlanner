@@ -1321,6 +1321,7 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rot-table .rot-table-head { text-align: left; }
 .rot-table td { vertical-align: top; }
 .rot-table .rot-note { max-width: 220px; margin-left: auto; white-space: normal; }
+.not-yet { color: var(--danger); }
 .rot-bad, .data-table td small.rot-bad { color: var(--danger); }
 .data-table td small.rot-good { color: var(--ok); }
 .rot-try-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 12px; margin-top: 10px; }

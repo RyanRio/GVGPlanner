@@ -6,6 +6,7 @@ import { describeUnfit } from "./lib/battle-plan";
 import { formatDamage } from "./lib/damage-log";
 import { leftoverTickets, type LeftoverInput, type LeftoverMember, type LeftoverUse } from "./lib/leftover-tickets";
 import { damageValueText, damageValueTitle } from "./lib/team-planning";
+import { BuiltTeam } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 
 const idleText: Record<NonNullable<LeftoverMember["reason"]>, string> = {
@@ -46,7 +47,7 @@ export function LeftoverTicketsPanel({ input, unplanned, playerFilter, catalog, 
           </p>
           <small>{damageValueText(use.damage, formatDamage)} · {damageValueTitle(use.damage)}</small>
           <small>
-            Builds {use.builds.join(" / ")}{use.role && ` · ${use.role.text}`}
+            Builds <BuiltTeam builds={use.builds} pairIds={use.pairIds} catalog={catalog} />{use.role && ` · ${use.role.text}`}
             {use.scheduled && (use.scheduled.day === null
               ? <span className="suggestion-over"> · {describeUnfit(use.scheduled)}</span>
               : <> · day {use.scheduled.day}{(use.scheduled.overLimit || use.scheduled.away) && <span className="suggestion-over"> ({use.scheduled.away ? "not available" : "over the daily limit"})</span>}</>)}

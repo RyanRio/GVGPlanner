@@ -9,6 +9,7 @@ import type { BuildAccess } from "./lib/member-builds-data";
 import { shortLabel } from "./lib/pair-label";
 import { missingPairs, NO_CHOICES, playerGear, playerTeam, recordedRun, rotationBattle, runPlayer, type BuildMode, type PlayerRun, type PlayerTeam, type Rotation, type SlotChoice } from "./lib/rotation-compare";
 import type { TeamTemplate, TicketCount } from "./lib/team-planning";
+import { Built } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 
@@ -155,7 +156,7 @@ function Row({ name, run, most, recorded, investment, noBuild = [], pairIds, cat
   const body = (
     <>
       <span className="rot-row-name"><strong>{name}</strong>{flags.length > 0 && <small>{flags.join(" · ")}</small>}</span>
-      <span className="rot-row-levels">{investment && pairIds.map((id, i) => <span key={id}><TeamPreview team={[id]} catalog={catalog} /><small>{investment[i]}</small></span>)}</span>
+      <span className="rot-row-levels">{investment && pairIds.map((id, i) => <span key={id}><TeamPreview team={[id]} catalog={catalog} /><small><Built build={investment[i]!} pairId={id} catalog={catalog} /></small></span>)}</span>
       {error ? <span className="rot-row-error">{error}</span> : (
         <span className="rot-row-bar" title={run ? run.enemies.map((e) => `${e.label}: ${formatDamage(e.mean)}${e.maxHp ? ` of ${formatDamage(e.maxHp)}` : ""}`).join("\n") : ""}>
           {run && <><span className="center" style={width(run.center)} />{run.sides > 0 && <span className="sides" style={width(run.sides)} />}</>}

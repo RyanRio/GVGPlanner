@@ -173,6 +173,13 @@ export function teamsForLeader(templates: TeamTemplate[], challenge: GymChalleng
 // moveLevel / hasExRole / buildLabel / fieldTeam live in shared/team-fielding.mjs (also used by the Discord bot).
 export { buildLabel, fieldTeam, hasExRole, moveLevel, type Fielding, type SlotFit } from "../../shared/team-fielding.mjs";
 
+/** What a build label ("10", "5EX") lacks of EX and EX role: "EXR", "R" or "". Damage counts both for everyone (prepareTeam). */
+export function missingEx(label: string, pair: Pick<CatalogPair, "imagePaths" | "exRoleLabel"> | undefined): string {
+  const built = label.match(/^\d+(EX)?(R)?$/);
+  if (!built || !pair || (pair.imagePaths?.length && !pair.imagePaths.some((p) => p.endsWith("_EX.png")))) return "";
+  return `${built[1] ? "" : "EX"}${built[2] || !pair.exRoleLabel ? "" : "R"}`;
+}
+
 /* ---------------- Damage values: estimate + actuals ---------------- */
 
 export type DamageValue = UnitDamage & {

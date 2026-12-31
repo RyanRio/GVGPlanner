@@ -10,6 +10,7 @@ import { atLevel, missingPairs, playerTeam, recordedRun, rotationBattle, rotatio
 import { withFaintPick } from "../../src/lib/enemy-health";
 import { currentRefreshIds, readRotationStart, replayRotation, rewindSession, rotationSteps, withGauge } from "../../src/lib/rotation-replay";
 import type { ImportedMember, ImportedPair } from "../../src/types";
+import { hasExRole, missingEx } from "../../src/lib/team-planning";
 import { moveLevel } from "../../shared/team-fielding.mjs";
 import { gridState } from "../../shared/sync-grid.mjs";
 import { skip, testKit } from "./engine-test-kit";
@@ -73,6 +74,24 @@ test("levels tried out replace the roster's and keep EX", () => {
   const owned = { pairId: "x", rawValue: "2|0|0|0|1|abc", syncLevel: 3, isEx: false } as ImportedPair;
   const raised = atLevel(owned, "x", 5);
   assert.deepEqual([raised.rawValue, raised.isEx, moveLevel(raised)], ["4|0|0|0|1|abc", false, 5]);
+});
+
+test("a pair without EX on the roster is counted with EX and EX role", { skip }, async () => {
+  const builds = await gymBuilds(), pairs = member("m", [5, 3, 5]).pairs, plain = pairs.map((p) => ({ ...p, isEx: false, rawValue: p.rawValue.replace(/1\|$/, "0|") }));
+  const [full, bare] = await Promise.all([pairs, plain].map((own) => prepareTeam(IDS.map((pairId, i) => ({ pairId, label: pairId, roster: own[i]!, build: builds[i]! })), undefined, kit!)));
+  assert.equal(hasExRole(plain[0]!), false);
+  assert.deepEqual(bare!.builds, full!.builds);
+  assert.ok(bare!.assumptions.some((a) => /counted with EX/.test(a)) && !full!.assumptions.some((a) => /counted with EX/.test(a)));
+  // Saying "No EX" in a build of their own changes nothing either.
+  const said = await prepareTeam(IDS.map((pairId, i) => ({ pairId, label: pairId, roster: pairs[i]!, build: { ...builds[i]!, isEx: false, exRoleUnlocked: false } })), undefined, kit!);
+  assert.deepEqual(said.builds, full!.builds);
+});
+
+test("what a roster lacks of EX and EX role", () => {
+  const pair = { imagePaths: ["icons/A_1_5.png", "icons/A_1_EX.png"], exRoleLabel: "Tech" };
+  assert.deepEqual(["10", "5EX", "5EXR", "–"].map((b) => missingEx(b, pair)), ["EXR", "R", "", ""]);
+  assert.equal(missingEx("3", { ...pair, exRoleLabel: "" }), "EX");
+  assert.equal(missingEx("3", { imagePaths: ["icons/A_1_5.png"], exRoleLabel: "" }), "");
 });
 
 test("a stored start is read back, anything else is ignored", () => {

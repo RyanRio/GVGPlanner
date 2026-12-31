@@ -60,4 +60,4 @@ npm.cmd run rehearsal:plan -- --challenge <export.json> --rotations <rows.json> 
 - `special`: no physical damage in every Extra Battle.
 - `plain`: bosses without passives. A practice datamine has those of No. 5's leaders.
 
-`--cap 3:2` keeps everyone at 3/5 or less except for the first two players. `--give "084|0025|2:3"` gives everyone at least 3/5 of a pair, to see what it would help. `--ex` gives everybody EX and the EX role for all their pairs; without it 30% of the pairs have none. `--first` stops at the first plan instead of trying to get further, and `--cache <folder>` keeps what the engine worked out for the next run. `--details` writes the plan with pairs and levels.
+`--cap 3:2` keeps everyone at 3/5 or less except for the first two players. `--give "084|0025|2:3"` gives everyone at least 3/5 of a pair, to see what it would help. Everyone is counted with EX and EX role. `--first` stops at the first plan instead of trying to get further, and `--cache <folder>` keeps what the engine worked out for the next run. `--details` writes the plan with pairs and levels.

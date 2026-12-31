@@ -141,7 +141,7 @@ const side = (e: EngineAttackEvaluation): GearSide => ({
   damage: perTarget(e), stat: offensiveStat(e), percent: e.gear?.damagePercent ?? 0, applied: e.gear?.applied ?? [], notApplied: e.gear?.notApplied ?? [],
 });
 
-/** A pair the member doesn't own (and has no build that states its progress) is compared at 5/5 without EX. */
+/** A pair the member doesn't own (and has no build that states its progress) is compared at 5/5. */
 export function comparableSlot(slot: DamageCheckSlot): { slot: DamageCheckSlot; assumed: boolean } {
   const b = slot.build;
   if (slot.roster || (b && b.moveLevel !== null && b.isEx !== null && b.superawakening !== null && (!b.isEx || b.exRoleUnlocked !== null))) return { slot, assumed: false };
@@ -187,7 +187,7 @@ export async function compareGear(input: { slots: readonly DamageCheckSlot[]; a:
     situation.maxed ? `Everything maxed: ${MAXED_TEXT}.` : "Battle start, after the team's entry effects.",
     situation.critical ? "Every attack is a critical hit, sync moves included." : "No critical hits, except attacks that always land one.",
     "Damage is per target, with three opponents on the field and no sync buffs. Both sets face the same opponent, so its stats don't change which set is better.",
-    ...usable.filter((u) => u.assumed).map((u) => `${u.slot.label}: not on the roster, so it is compared at move level 5 without EX.`),
+    ...usable.filter((u) => u.assumed).map((u) => `${u.slot.label}: not on the roster, so it is compared at move level 5.`),
     ...none.assumptions.filter((t) => !t.startsWith("Gear:") && !/ gear: /.test(t) && !(usable.some((u) => u.assumed && t.startsWith(`${u.slot.label}: move level`)))),
   ];
   return { rows, pairs, assumptions };

@@ -26,7 +26,7 @@ Planning is limited by how long attacks take and when members can play, no longe
 
 ## Rosters and investment
 
-- EX and the EX role are always expected. A recorded attack by a pair without them means the roster is out of date.
+- EX and the EX role are always expected. A recorded attack by a pair without them means the roster is out of date. Every damage figure for a member counts both, and what the roster lacks of them is shown in red (`src/Built.tsx`).
 - Move level is what matters: 3/5 for most pairs, 3/5 to 5/5 for Master Fair, EX Master Fair and Arc Suit, 10/5 for EX Fair.
 - Only attack teams of the leader's weakness type count for clearing late circuits. Off-type teams are for circuits 4 to 6.
 - Two pairs with the same Myth, Pride or similar passive on one team: only one counts.
