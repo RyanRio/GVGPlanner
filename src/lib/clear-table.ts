@@ -9,7 +9,7 @@ import type { ExportBattle, ExportUnit, TicketRow } from "../../shared/challenge
 import { gearTypeId, gymGearTypeId } from "../../shared/gear-sets.mjs";
 import type { CatalogPair, ImportedMember, ImportedPair, PairCatalog } from "../types";
 import { countedUp, fallsCounted, luckOfAttack, type ChainField } from "./attack-chain";
-import { defaultBuildFor, hasGear } from "./battle-builds";
+import { defaultBuildFor, hasGear, withRotationGrid } from "./battle-builds";
 import { prepareTeam, startPreparedSimulation, type BattleKit, type GearedBuild } from "./battle-engine";
 import { aboutMoves, type EnemySetupState } from "./battle-engine-bridge";
 import { gearAttacks, MOST_GEAR, withGear, type GearAttack } from "./chain-gear";
@@ -96,10 +96,10 @@ export function opener(kit: BattleKit, pool: ClearPool, player: ClearPlayer | nu
     const labels = pairIds.map((id) => pairs.get(id)?.label ?? id);
     const slots = await Promise.all(pairIds.map(async (id, i) => {
       const own = recipe.builds.find((b) => b.pairId === id);
-      // Their build, else the gym's, else the rotation's grid, as when the way is opened (playedBy in chain-player.ts).
+      // The rotation's grid, also over a build of their own, as when the way is opened (playedBuild in rotation-compare.ts).
       if (player) {
         const slot = await maxSlot(kit, id, labels[i]!, pool.access, own && { ...own, moveLevel: 5 });
-        return { ...slot, roster: player.pairs.find((p) => p.pairId === id)!, build: defaultBuildFor([...player.builds, ...pool.access.builds], player.id, id) ?? slot.build };
+        return { ...slot, roster: player.pairs.find((p) => p.pairId === id)!, build: withRotationGrid(defaultBuildFor(player.builds, player.id, id), own) ?? slot.build };
       }
       // Below 5/5 a grid that was made for that level fits better than the gym's.
       const slot = await maxSlot(kit, id, labels[i]!, pool.access, level < 5 && own ? { ...own, moveLevel: 5 } : own);

@@ -99,6 +99,12 @@ test("a member's own levels and builds count, and only teams they have", { skip 
   const gym = { ...grid, id: "g", memberSlug: null, pairId: IDS[0]! }, pool = poolWith();
   const withGym = { ...pool, access: { builds: [...pool.access.builds.filter((b) => b.pairId !== IDS[0]), gym] } }, bare = { ...players[1]!, builds: [] };
   assert.deepEqual(await clearRow(kit!, openPool(kit!, withGym, bare), fieldWith(2.4e6), { brief: true }), low);
+  // A rotation's grid and lucky skill count, whatever build they or the gym have.
+  const builds = await Promise.all(IDS.map(async (pairId) => ({ pairId, moveLevel: 5, gridCellIds: (await kit!.loadPair(kit!.crosswalk([pairId]).byGvgId.get(pairId)!)).grid.slice(0, 12).map((c) => c.cellId), luckySkillId: null })));
+  const recipes = { ...withGym, attacks: attacks.map((a) => ({ ...a, recipe: { ...a.recipe, builds } })) } as ClearPool;
+  const opened = async (own: MemberBuild[]) => (await openPool(kit!, recipes, { ...players[0]!, builds: own }).all(fieldWith(2.4e6)))[0]!.builds.map((b) => b.selectedGridCellIds);
+  assert.ok((await opened([]))[0]!.length > 0);
+  assert.deepEqual(await opened([{ ...grid, memberSlug: "full" }]), await opened([]));
   // Nobody's team: nothing is tried.
   assert.deepEqual(await rowOfPlayer({ id: "none", pairs: members[2]!.pairs, builds: [] }), { tickets: null, tried: 0, ways: [] });
 });
