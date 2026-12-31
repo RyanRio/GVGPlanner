@@ -45,6 +45,26 @@ and `npm.cmd run battle:data`.
 - With several attacks each needs a `name`, and each starts from what the ones before it leave. The attacks don't show in the list on their own.
 - With one attack, `setup` can say what the enemies have beforehand (`EnemySetupState` in `src/lib/battle-engine-bridge.ts`).
 
+## Full clears of saved rotations
+
+`npm.cmd run agent -- clear-save <file.json>` saves which rotations clear a battle, in order. It only points to them: one that is improved later is
+better in every clear with it. The file holds one clear or a list:
+
+```json
+[
+  { "leader": "Rock", "circuit": 10, "noPhysical": true, "attacks": ["Rock, 1 ticket, opener", "Rock, 3 tickets"] }
+]
+```
+
+- `attacks`: ids or names of saved rotations. One attack is a clear too.
+- `name` is optional. Left out, it is the battle, the lowest move level and the tickets: *Rock, C10 no physical, 5/5, 1-3*. Keep to that, so the
+  list can be read at a glance.
+- `noPhysical: true` also plays it without physical damage, for a battle whose rule may be that.
+- A clear that leaves the stage standing, has an attack that isn't needed, or is saved already stops the whole file. It says when one counts on luck.
+- Members with less investment need clears of their own: 3/5 rotations for a 3/5 clear, never a 5/5 one next to them.
+
+Save a new rotation with `rotation-save` first. Use a rotation with several attacks there only when its attacks are of no use anywhere else.
+
 ## Without a sign-in
 
 A cloud session has no `bot/.env`, so it can't sign in. With a file of `challenge-export` it can still check, and write the SQL that saves:
@@ -54,5 +74,8 @@ npm run agent -- rotation-save r.json --battles no6.json
 npm run agent -- rotation-save r.json --battles no6.json --sql out.sql --by <profile id>
 ```
 
-Here the gym's own builds aren't known, so give every pair its grid. The statement saves everything or nothing and answers `saved` or
+`clear-save` takes `--battles`, `--sql` and `--by` too, and `--saved <file>` with what is saved: `{ "rotations": [...], "clears": [...] }`, rows of
+`gym_battle_simulations` and `gym_attack_chains`.
+
+Here the gym's own builds aren't known, so give every pair its grid. Each statement saves everything or nothing and answers `saved` or
 `NOT SAVED`. It writes to the live database, so run it once, and only after an OK.
