@@ -15,8 +15,9 @@ When something goes wrong on the bot's own computer, members read that this part
   - **Moves: …** shows the planned rotation as text, like `/rotation`, only to you. A job that is only described by what it leaves has no such button.
   - **Report with a screenshot** opens a form to upload the results screen, which on a phone is easier than the command's `screenshot` option. It then works like `/gvg run screenshot:`.
   - **My reported runs** lists your runs of this challenge; picking one opens its report card.
-  - The build is your own (★ default first). If none of yours has a grid, it's the gym's build, without the cells your move level can't use.
-  - The dropdown opens a pair's build card, where **Make it mine** copies a gym build so you can change it.
+  - A job with a rotation shows the grid and lucky skill that rotation is made for, without the cells your move level can't use, also when you saved another build. The dropdown opens it large, with a PoMaTools link. To use another grid, change the rotation's on the site.
+  - Without a rotation, the build is your own (★ default first). If none of yours has a grid, it's the gym's build, without the cells your move level can't use.
+  - For those the dropdown opens a pair's build card, where **Make it mine** copies a gym build so you can change it.
   - **My jobs & builds**, a button on posted plans, leader channel posts and scheduled pings, privately shows the same to whoever presses it. It's only added in channels the bot answers in.
   - Without the battle data (`npm.cmd run battle:data`) the builds show without grids; without the picture library the cards come without pictures.
 - `/gvg tickets [player] [day]`: released/actual/pending tickets and event budget warnings.
