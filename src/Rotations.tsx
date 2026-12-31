@@ -31,7 +31,7 @@ import { chainDrafts, chainKey, deleteAttackChain, dropChainDraft, fetchAttackCh
 import { attemptPattern, rotationOptions, withSavedMoves } from "./lib/attempt-play";
 import type { ClearChecker } from "./lib/clear-check";
 import { chainsWith, partLines, partsOnlyIn } from "./lib/rotation-parts";
-import { apartOf, attacksOf, chainAttacks, levelsOf, putTogether, takenOut, teamGroups, teamItems, variantLabels, withMadeLevels, type VariantRow } from "./lib/rotation-variants";
+import { apartOf, attacksOf, columnOf, FULL_COLUMN, chainAttacks, levelsOf, putTogether, takenOut, teamGroups, teamItems, variantLabels, withMadeLevels, type VariantRow } from "./lib/rotation-variants";
 import { fetchRotationVariants, saveRotationVariants } from "./lib/rotation-variants-data";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { fieldIn } from "./lib/attack-chain";
@@ -46,8 +46,9 @@ import { FolderBrowser, FolderForm, RotationFolderPicker } from "./RotationFolde
 import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, usedActions, Verdict } from "./RotationNotes";
 import { ReportedRotations } from "./ReportedRotations";
 import { RotationReports } from "./RotationReports";
-import { RotationWindow, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
-import { fullName, ticketsIn, VariantGrid, type VariantItem, type VariantSet } from "./RotationVariants";
+import { RotationWindow, type FirstAttack, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
+import { fullName, mostOf, ticketsIn, VariantGrid, type VariantItem, type VariantSet } from "./RotationVariants";
+import { RotationRivals, type RivalAttack } from "./RotationRivals";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, GymChallengeLeader, ImportedMember, PairCatalog } from "./types";
 
@@ -373,6 +374,22 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     return { base: id, list: variantsIn(ids), others, onEmpty, making: making?.id === id ? making.column : null, onPut: canVary ? (other) => regroup({ write: putTogether(other, id) }) : null, /* A guest wouldn't see it: the database shows them only what names rotations they see. */ onPutBack: canVary && guestId === null && apartOf(key) !== null ? () => regroup({ remove: [apartOf(key)!] }) : null, onTakeOut: canVary && guestId === null && apartOf(key) !== id ? () => regroup(takenOut(variantRows ?? [], id)) : null };
   };
   const onVariant = !canVary ? null : (draft: StoredDraft) => openFilledIn(draft, "The same moves for these levels. Change what doesn't fit, such as the moves or the tickets, then save.");
+  /** What an open single attack is compared with: attacks and full clears for its leader, circuit and investment. */
+  const rivalSources = useMemo(() => (open && exported ? chainSources(open.slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [open?.slot, exported, challenge, templates, access, catalog, members, simulations]);
+  const rivalsFor = (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; unfolded: boolean }, go: (then: () => void) => void) => {
+    if (!open || !rivalSources || !exported || !fieldIn(exported, open.slot, circuit)) return null;
+    const most = mostOf(catalog), column = columnOf(own.levels, most), team = teamKey(attack.team), full = fullName(own.levels.keys(), catalog);
+    return <Rivals key={`${open.slot}`} {...{ attack, column, team, id: own.id, slot: open.slot, circuit, investment: column === FULL_COLUMN ? full : `${column}/5`, sources: rivalSources, catalog, go, unfolded: own.unfolded }}
+      pick={() => ({
+        rivals: (byLeader.get(open.slot) ?? []).flatMap((e): RivalAttack[] => {
+          const [run] = e.runs, sameTeam = teamKey(run!.pairIds) === team, { recipe } = run!.saved;
+          if (e.id === own.id || parts.has(e.id) || e.runs.length > 1 || !recipe || !(sameTeam || circuitOf(e) === circuit && !isGeneral(e) || generalOn.get(e)?.has(circuit)) || columnOf(levelsOf([recipe]), most) !== column) return [];
+          return [{ id: e.id, name: e.name, sameTeam, attack: { tickets: run!.tickets, team: [...run!.pairIds], play: { rotation: run!.key, version: run!.saved.id } }, open: () => openEntryOf(e) }];
+        }),
+        clears: chains.filter((c) => c.challengeId === challenge.id && c.slot === open.slot && c.circuit === circuit && columnOf(levelsOf(chainAttacks(c, recipeFor)), most) === column),
+      })} depends={[byLeader, chains, parts, generalOn]}
+      onUse={readOnly ? null : (clear, attempts) => openNewChain(challenge.id, { name: "", slot: clear.slot, circuit: clear.circuit, attempts: attempts.map((a) => ({ ...a, id: newAttempt().id })) }, null)} />;
+  };
   /** Folders are the gym's to change. */
   const canFile = ownFolders !== null && !readOnly && guestId === null;
   const folderNames = [...challenges.map((c) => battleFolderName(c.name)), "Any Gym Battle", ...types.values(), ...(ownFolders ?? []).map((f) => f.name)];
@@ -430,7 +447,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 
   /** A rotation that isn't there any more closes. */
   const rotationWindow = open && (open.line === null || openEntry) && (
-    <RotationWindow key={`${challenge.id}-${filledIn}`} variantsOf={variantsOf} onVariant={onVariant} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
+    <RotationWindow key={`${challenge.id}-${filledIn}`} variantsOf={variantsOf} onVariant={onVariant} rivals={rivalsFor} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
       onSelectBattle={(s, c) => { onSelectBattle(s, c); setOpen((o) => (o?.line === null && o.slot !== s ? { ...o, slot: s, teamId: null } : o)); }}
       challenge={challenge} templates={templates} typeCatalog={typeCatalog} simulations={simulations} members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} onOpenBuild={onOpenBuild} setup={setup}
       usedIn={isPicked && openEntry ? [...new Set(openEntry.runs.flatMap((r) => usedIn(r.key)))] : []}
@@ -583,6 +600,13 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       </>}
     </div>
   );
+}
+
+const teamKey = (pairIds: readonly string[]) => [...pairIds].sort().join();
+/** Keeps what is compared the same while only the open attack changes, so that nothing else is worked out again. */
+function Rivals({ pick, depends, column, team, id, ...props }: Omit<React.ComponentProps<typeof RotationRivals>, "rivals" | "clears"> & { pick: () => Pick<React.ComponentProps<typeof RotationRivals>, "rivals" | "clears">; depends: readonly unknown[]; column: number; team: string; id: string | null }) {
+  const picked = useMemo(pick, [...depends, column, team, id, props.slot, props.circuit]);
+  return <RotationRivals {...props} {...picked} />;
 }
 
 function RotationRow({ unsaved, entry, damage, result, most, circuit, madeFor, leader, leaderType, catalog, folders }: {

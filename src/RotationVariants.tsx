@@ -26,7 +26,7 @@ export const alike = (list: readonly VariantItem[], id: string): VariantItem[] =
 export const ticketsIn = (v: VariantItem) => v.tickets.split("-").reduce((sum, t) => sum + Number(t), 0);
 /** What everyone at the most there is is called. */
 export const fullName = (pairs: Iterable<string>, catalog: PairCatalog) => ([...pairs].some((id) => mostOf(catalog)(id) > 5) ? "Full" : "5/5");
-const mostOf = (catalog: PairCatalog) => (id: string) => (catalog.byId.get(id)?.superawakening === false ? 5 : 10);
+export const mostOf = (catalog: PairCatalog) => (id: string) => (catalog.byId.get(id)?.superawakening === false ? 5 : 10);
 
 /** Every variant by circuit and investment. */
 export function VariantGrid({ list, on, catalog, info, disabled = false, onOpen = (v) => v.open(), onEmpty }: {

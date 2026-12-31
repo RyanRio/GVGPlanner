@@ -48,6 +48,15 @@ The list answers two questions, each in one place. *What can this team do?* A te
 
 Code: `src/lib/rotation-variants.ts`, `src/RotationVariants.tsx`.
 
+## Next to other attacks
+An open single attack shows how it does next to what is saved, and follows every edit, also for a new one that isn't saved. On a phone it is in the editor's menu too.
+
+- **Its place** by damage per ticket among the attacks for the same leader and circuit, on fresh enemies with full HP, among those made for the same investment (lowest move level). The team's other rotations count too when they were made for another circuit. The line above says how far it is from the best one of its team.
+- **In full clears**: each one of that battle and investment with an attack by the same three pairs, replayed with the open attack in its place, with its tickets. Where the team attacks more than once, it takes the place where that works best. Attacks that aren't needed any more drop out, so a 1-3-2 can become a 1-3.
+- **Open with this one** starts a new rotation with several attacks from it. The saved clear stays as it is.
+
+Code: `src/lib/rotation-rivals.ts`, `src/RotationRivals.tsx`.
+
 ## Enemies prepared by an earlier attack
 
 A rotation can state what it needs beforehand in `reference.gvgplanner.enemySetup`: `defenseRank` and `specialDefenseRank` (−6 to 0), `rebuffRanks` (1 to 3, of the leader's weakness), `otherRebuffs`, and `conditions` (names in `ENEMY_CONDITIONS`, `src/lib/battle-engine-bridge.ts`). The list shows its damage with and without it and ranks it by whichever is more per ticket, with one ticket added for the setup run. Under 75% of the damage on fresh enemies, it says that it needs one. `suggestSetupTeams` (`src/lib/setup-effects.ts`) names a setup team of the gym that fits.

@@ -98,10 +98,11 @@ export type FirstAttack = Pick<BattleAttempt, "tickets" | "team"> & { play: Atte
 
 const UNDO_STEPS = 50;
 
-export function RotationWindow({ open, entry, chain, variantsOf, onVariant, usedIn = [], partOf = [], onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
+export function RotationWindow({ open, entry, chain, variantsOf, onVariant, usedIn = [], partOf = [], rivals, onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
   /** The variants a rotation belongs to, by its id. Left out: this database can't keep them. */ variantsOf?: (id: string) => VariantSet; /** Goes on with a new one; null: not theirs to make. */ onVariant?: ((draft: StoredDraft) => boolean) | null;
   /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
+  /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; unfolded: boolean }, go: (then: () => void) => void) => ReactNode;
   /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
@@ -434,10 +435,11 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   const { whole } = chain ?? {};
   /** After what is typed in a grid and what was changed last is in the whole rotation. */
   const saveWhole = (how: "onSave" | "onCopy") => void run(async () => { setError(""); if (!(await live.flush())) throw new Error(live.problems.join(" ")); persist(); await whole![how]!(); });
+  const ownAttack = (own: NextAttack, isNew: boolean): FirstAttack => ({ tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...(line && !isNew ? { rotation: line, version: saved!.id } : {}), own, cheer: Boolean(own.enemySetup.cheer) } });
   /** One more attack after what is open, saved or not. */
   const goOn = () => leave(() => {
     const w = now.current.work!, unsaved = now.current.changed || !line;
-    const attacksNow = unsaved ? [recipeAsAttack(w)].map((own): FirstAttack => ({ tickets: own.tickets, team: own.builds.map((b) => b.pairId), play: { ...(line && !w.asNew ? { rotation: line, version: saved!.id } : {}), own, cheer: Boolean(own.enemySetup.cheer) } }))
+    const attacksNow = unsaved ? [ownAttack(recipeAsAttack(w), Boolean(w.asNew))]
       : runs.map((r): FirstAttack => ({ tickets: r.tickets, team: [...r.pairIds], play: { rotation: r.key, version: r.saved.id } }));
     if (unsaved) { now.current.changed = false; dropDraft(challenge.id, now.current.home); }
     onAttacks!(w.name, w.circuit, attacksNow);
@@ -454,6 +456,11 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
     if (opened && now.current.home === null) now.current.changed = false;
   });
   const levelPairs = [...levelsOf(attacks.map((a) => ({ builds: a.session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [], luckySkillId: null, ...(a.levels?.[b.pair.trackerPairId] ? { at: a.levels[b.pair.trackerPairId] } : {}) })) })))].map(([id, level]) => ({ id, level }));
+  /** The open attack to compare with others. The same object until its moves, builds or tickets change. */
+  const comparable = !rivals || chain || chained || !work || work.imported || !steps.length ? null
+    : JSON.stringify(line && !work.asNew && !changed ? { tickets: runs[0]!.tickets, team: [...runs[0]!.pairIds], play: { rotation: line, version: saved!.id } } : ownAttack(recipeAsAttack(work), Boolean(work.asNew)));
+  const nowAttack = useMemo(() => (comparable ? JSON.parse(comparable) as FirstAttack : null), [comparable]);
+  const rivalsNow = (unfolded: boolean) => rivals!(nowAttack!, { id: variantId, levels: new Map(levelPairs.map((p) => [p.id, p.level])), unfolded }, leave);
   const ownLevels = session && levelText(session.builds.map((b) => current?.levels?.[b.pair.trackerPairId] ?? null));
 
   /* ---------- the Timeline ---------- */
@@ -664,6 +671,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         panels={[
           { id: "steps", label: "Steps", hint: steps.length ? String(steps.length) : "Find a rotation", body: pieces.stepList },
           { id: "gear", label: "Gear, lucky skills and sync grids", body: <><TeamGear live={live} />{session.builds.map(({ pair: { trackerPairId: id } }) => <div key={id} className="bs-kit"><strong>{label(id)}</strong><PairKit live={live} pairId={id} open={gridOf === id} onOpen={() => setGridOf(gridOf === id ? null : id)} /></div>)}{pieces.grid}</> },
+          ...(nowAttack ? [{ id: "rivals", label: "Next to other attacks", body: rivalsNow(true) }] : []),
           { id: "battle", label: "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
           { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span>{nameInput(work)}</label>{pieces.footer}</> },
         ]}
@@ -730,6 +738,8 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
             {tab === "edit" && <EnemyBars health={left} session={session} kit={kit} dealt={dealt} developer={developer} onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })} onEvent={event} />}
 
             {pieces.stage}
+
+            {tab !== "players" && nowAttack && rivalsNow(false)}
 
             {tab === "timeline" && looked && notes && (
               <>
