@@ -31,7 +31,7 @@ A Gym Battle's plan is private to the gym until an admin presses **Show to guest
 - its plan, reports, scores or discussion;
 - anything the gym saved for that Gym Battle: rotations, full clears;
 - a rotation that the plan or a report uses;
-- rotations for every Gym Battle saved during the event's seven days.
+- rotations for every Gym Battle saved since the Gym Battle before it ended, up to its own end. That counts once its start is known.
 
 Guests always keep what they made. The bot keeps the same things from anyone who isn't linked to a player.
 
