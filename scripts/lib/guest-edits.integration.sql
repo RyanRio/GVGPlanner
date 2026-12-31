@@ -69,7 +69,8 @@ begin
   insert into public.gym_members (gym_id, profile_id, role) values (v_gym, v_shared, 'member');
 
   -- Released: private-plans.integration.sql tests what a private one shows.
-  update public.gym_challenges set guests_see_plan = true where id = v_challenge;
+  -- Every one: what is saved now for every Gym Battle would be private with the next one.
+  update public.gym_challenges set guests_see_plan = true where gym_id = v_gym;
   -- What the gym saved: a team, a rotation of this Gym Battle, and one for every Gym Battle.
   insert into public.gym_team_templates (gym_id, name, type, types, purpose, slots, notes) values (v_gym, 'ZqSECRET', 'Fire', array['Fire'], 'attack', v_slots, 'ZqSECRET') returning id into v_gym_team;
   insert into public.gym_battle_simulations (gym_id, challenge_id, leader_slot, circuit, pair_ids, tickets, name, reference, data_version, created_by)

@@ -62,6 +62,9 @@ begin
   insert into public.gym_challenges (gym_id, name, is_current) values (v_gym, 'Zq Battle', true) returning id into v_challenge;
   insert into public.gym_battle_plans (challenge_id, start_at, presets, strategy) values (v_challenge, now() + interval '2 days', '[]', '{"allocations":[],"dayOneMemberIds":["zq-member"],"notes":"","opening":[]}');
   perform pg_temp.expect((select not guests_see_plan from public.gym_challenges where id = v_challenge), 'a new Gym Battle is private');
+  -- The one before it ended twelve hours ago. What is saved for every Gym Battle since then is for the new one.
+  insert into public.gym_challenges (gym_id, name, is_current, guests_see_plan) values (v_gym, 'Zq Earlier', false, true) returning id into v_id;
+  insert into public.gym_battle_plans (challenge_id, start_at, presets, strategy) values (v_id, now() - interval '7 days 12 hours', '[]', '{"allocations":[],"dayOneMemberIds":[],"notes":"","opening":[]}');
 
   perform pg_temp.sign_in(v_admin);
   foreach v_name in array array['zr-planned', 'zr-second', 'zr-loose'] loop
@@ -105,7 +108,7 @@ begin
   -- It is in a folder of her own, made for it.
   select f.id into v_ann_folder from public.gym_rotation_folders f where f.name = 'Ann''s Rotations' and f.guest_id = v_ann_id;
   perform pg_temp.expect((select array_agg(rotation) from public.gym_rotation_folder_entries where folder_id = v_ann_folder) = array['saved:' || v_id], 'a guest''s rotation is in their folder');
-  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-old zr-old zr-shared', 'before the event a guest sees their own and those for every Gym Battle, not what is saved for this one: ' || pg_temp.seen());
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-old zr-old zr-shared', 'before the event a guest sees their own and older ones for every Gym Battle, not what is saved for this one: ' || pg_temp.seen());
   foreach v_table in array array['gym_battle_plans', 'gym_battle_plan_cells', 'gym_battle_reports', 'gym_battle_run_evidence', 'gym_battle_comments', 'gym_report_reviews', 'gym_team_calculated_estimates', 'gym_challenge_setup_duty_members', 'gym_challenge_manual_assignments'] loop
     execute format('select count(*) from public.%I where challenge_id = %L', v_table, v_challenge) into v_count;
     perform pg_temp.expect(v_count = 0, 'a guest reads ' || v_table);
@@ -181,6 +184,17 @@ begin
     perform pg_temp.expect(not v_seen->'actor' ? 'planPrivate' and jsonb_array_length(v_seen#>'{workspace,cells}') = 1, 'the bot hides the plan from a player');
     perform pg_temp.expect(public.read_discord_private_rotations(c_guild, c_channel, v_name, '{}', 0) = '{"rotations": [], "chains": []}', 'the bot hides rotations from a player');
   end loop;
+  reset role;
+
+  -- Saved for every Gym Battle while the gym prepares for this one.
+  update public.gym_battle_simulations set created_at = now() - interval '1 hour' where name = 'zr-shared';
+  perform pg_temp.sign_in(v_ann);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() = 'zr-ann zr-old zr-old', 'a guest sees what was saved for every Gym Battle since the last one: ' || pg_temp.seen());
+  reset role;
+  perform pg_temp.sign_in(v_player);
+  set local role authenticated;
+  perform pg_temp.expect(pg_temp.seen() like '%zr-shared%', 'a player keeps it');
   reset role;
 
   /* ---------- once it has started ---------- */
