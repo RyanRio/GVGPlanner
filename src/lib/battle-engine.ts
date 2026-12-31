@@ -8,7 +8,7 @@ import { pruneSelection } from "../../shared/sync-grid.mjs";
 import { teamScore, type TeamScore } from "../../shared/team-forecast.mjs";
 import type { ExportUnit, TicketRow } from "../../shared/challenge-export.mjs";
 import type { ImportedPair } from "../types";
-import { resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
+import { effectivePotential, resolveBuild, type MemberBuild, type ResolvedBuild } from "./battle-builds";
 import { addBreaks, atItsEnd, freshBreaks, type BreakOver } from "./move-breaks";
 import { faintEnemies, healthAtEnd, startHp, type Carried } from "./enemy-health";
 import { DISTRIBUTION_ASSUMPTION, damageDistribution, hitRolls, rollStats, type DamageStats, type RollHit } from "./damage-distribution";
@@ -28,7 +28,7 @@ export interface BattleDataManifest {
   gearCatalog?: { gameVersion: string; file: string } | null;
 }
 export interface EngineIndexPair {
-  id: string; trackerPairId: string; displayName: string; exAvailable: boolean; typeId: number; roleId: number;
+  id: string; trackerPairId: string; displayName: string; exAvailable: boolean; /** null = the pair has no EX role. */ exRoleId?: number | null; typeId: number; roleId: number;
   /** Base theme skills (teamSkills[].themeId); absent in battle data built before gear sets. */
   themeIds?: number[];
 }
@@ -152,7 +152,10 @@ export function gridCutText(slot: Pick<DamageCheckSlot, "label" | "build" | "own
   return `${slot.label} is ${settings.moveLevel}/5 ${where}, so ${cells} grid cell${cells > 1 ? "s" : ""} of the build can't be used.`;
 }
 
-/** Resolve three slots to engine builds (crosswalk, saved builds, roster, gear set), with every assumption. */
+/**
+ * Resolve three slots to engine builds (crosswalk, saved builds, roster, gear set), with every assumption. Everyone is counted with
+ * EX and EX role where the pair has them, whatever the roster or a build says: a member can easily add those.
+ */
 export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: TeamGearInput, loadedKit?: BattleKit): Promise<PreparedTeam> {
   const kit = loadedKit ?? await loadBattleKit();
   if (slots.length !== 3) throw new Error("A team needs three pairs.");
@@ -177,13 +180,15 @@ export async function prepareTeam(slots: readonly DamageCheckSlot[], gear?: Team
     const pair = await kit.loadPair(walk.byGvgId.get(slot.pairId)!);
     const resolved = resolveBuild(slot.label, slot.roster, slot.build, { gearSet: Boolean(gearSet) });
     assumptions.push(...resolved.assumptions);
+    const isEx = pair.exAvailable, exRoleUnlocked = isEx && (pair.exRoleId ?? null) !== null;
+    if ((isEx && !resolved.settings.isEx) || (exRoleUnlocked && !resolved.settings.exRoleUnlocked)) assumptions.push(`${slot.label}: counted with ${exRoleUnlocked ? "EX and EX role" : "EX"}, which it doesn't have yet.`);
     // A grid made for a higher move level is cut to what this player can turn on; the engine refuses it otherwise.
     const { selection, removed } = pruneSelection(pair as unknown as Parameters<typeof pruneSelection>[0], resolved.settings.gridCellIds, resolved.settings.moveLevel);
     if (removed.length) gridProblems.push(gridCutText(slot, resolved, removed.length));
     // A roster can hold a level above 5 for a pair that has no superawakening; the engine refuses it.
     const beyond = resolved.settings.superawakening > 0 && !("superawakening" in pair && pair.superawakening);
     if (beyond) assumptions.push(`${slot.label}: counted at move level 5, since there is no superawakening data for this pair.`);
-    const build: GearedBuild = engineBuild(pair, { ...resolved.settings, ...(beyond && { superawakening: 0 }), gridCellIds: selection });
+    const build: GearedBuild = engineBuild(pair, { ...resolved.settings, isEx, exRoleUnlocked, potential: effectivePotential(resolved.settings.potential, isEx), ...(beyond && { superawakening: 0 }), gridCellIds: selection });
     if (gearSet && catalog) {
       build.resolvedGear = kit.engine.resolvePairGear(catalog, gearSet.slots, pair, { attackTypeId: gear!.attackTypeId });
       assumptions.push(`${slot.label} gear: ${build.resolvedGear.trace.join(" ") || "the set's slots are empty."}${build.resolvedGear.storedOnly.length ? ` Not modelled: ${build.resolvedGear.storedOnly.join(", ")}.` : ""}`);

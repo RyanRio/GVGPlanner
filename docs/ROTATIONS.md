@@ -16,7 +16,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 ## The rotation window
 
-*Timeline* is for reading, *Edit* for changing, *Compare players* for the same steps with each member who has the pairs. A change counts at once in all three, and the header says what it does to the damage.
+*Timeline* is for reading, *Edit* for changing, *Compare players* for the same steps with each member who has the pairs. A change counts at once in all three, and the header says what it does to the damage. *Compare players* counts everyone with EX and EX role; what their roster lacks of those is red.
 
 - Nothing is saved until **Save**. Unsaved changes stay in the browser (`src/lib/rotation-drafts.ts`).
 - Saving never changes a row. It adds a version, and the newest version of a line is shown (`shared/rotation-versions.mjs`). *Save as copy* starts a new line. *Undo last edit* (admins) deletes the newest version.

@@ -5,6 +5,7 @@ import type { PairCatalog } from "./types";
 import { formatDamage } from "./lib/damage-log";
 import { suggestAttacks, type AttackSuggestion, type AttackSuggestionInput, type UnknownTeam } from "./lib/attack-suggestions";
 import { damageValueText, damageValueTitle, type TeamTemplate, type TicketCount } from "./lib/team-planning";
+import { BuiltTeam } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 
 const TOP = 8;
@@ -43,7 +44,7 @@ export function AttackSuggestionsPanel({ input, slot, circuit, catalog, memberNa
           <small>{damageValueText(s.damage, formatDamage)} · {damageValueTitle(s.damage)}</small>
           {s.own && <small>Own runs ({s.own.runs}): {formatDamage(s.own.center)} center · {formatDamage(s.own.side)} sides</small>}
           <small>
-            Builds {s.builds.join(" / ")} · {tickets(s.unplanned)} unplanned · {s.role ? s.role.text : `roster ${s.roster.rank} of ${s.roster.of}`}
+            Builds <BuiltTeam builds={s.builds} pairIds={s.pairIds} catalog={catalog} /> · {tickets(s.unplanned)} unplanned · {s.role ? s.role.text : `roster ${s.roster.rank} of ${s.roster.of}`}
             {copies.length > 0 && <span className={total > s.unplanned ? "suggestion-over" : undefined}> · {total} if also copied to later circuits</span>}
           </small>
         </div>

@@ -13,6 +13,7 @@ import { realClears, reportedAttacks, reportedDamage, type RealClear } from "./l
 import type { ChainSources } from "./lib/play-chain";
 import { DevNote } from "./DevNote";
 import { count } from "./RotationNotes";
+import { BuiltTeam } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 import { buildLabel } from "./lib/team-planning";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
@@ -136,7 +137,7 @@ function Way({ way, pool, gear, catalog, member, onOpen }: { way: ClearWay; pool
         {!enough && way.gear !== null && <small>{percent(chance)} with {gear}%</small>}
         {way.luck.length > 0 && <small title={way.luck.join("\n")}>Counts on {way.luck.length === 1 ? "a lucky effect" : `${way.luck.length} lucky effects`}{way.odds === null ? "" : `, ${percent(way.odds)} likely`}{way.withoutLuck === null ? "" : `. ${percent(way.withoutLuck)} without`}</small>}
       </span>
-      <span className="clear-names">{attacks.map((a, i) => <small key={i}>{a.name}{a.reported && `, ${formatDamage(a.reported.damage.center)} center, ${formatDamage(a.reported.damage.side)} each side`}{member && ` (${a.pairIds.map((id) => { const own = member.pairs.find((p) => p.pairId === id); return own ? buildLabel(own) : "–"; }).join(", ")})`}</small>)}</span>
+      <span className="clear-names">{attacks.map((a, i) => <small key={i}>{a.name}{a.reported && `, ${formatDamage(a.reported.damage.center)} center, ${formatDamage(a.reported.damage.side)} each side`}{member && <> (<BuiltTeam builds={a.pairIds.map((id) => { const own = member.pairs.find((p) => p.pairId === id); return own ? buildLabel(own) : "–"; })} pairIds={a.pairIds} catalog={catalog} between=", " />)</>}</small>)}</span>
     </button>
   );
 }
