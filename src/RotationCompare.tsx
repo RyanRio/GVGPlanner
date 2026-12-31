@@ -74,10 +74,10 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
   return (
     <div className="rot-compare">
       <div className="rot-compare-bar">
-        <label className="field"><span>Builds and gear</span>
+        <label className="field"><span>Gear</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as BuildMode)}>
             <option value="own">Each player's own</option>
-            <option value="same">This rotation's, at each player's levels</option>
+            <option value="same">This rotation's</option>
           </select></label>
         <div className="rot-legend" aria-hidden="true"><span className="center">Center</span>{opponentCount > 1 && <span className="sides">Sides</span>}</div>
       </div>
@@ -203,7 +203,7 @@ function TryBuild({ rotation, members, access, catalog, onAdd }: {
                 </select></label>
               <label className="field"><span>Build</span>
                 <select value={choices[i]!.buildId === null ? "auto" : choices[i]!.buildId || "none"} onChange={(e) => set(i, { buildId: e.target.value === "auto" ? null : e.target.value === "none" ? "" : e.target.value })}>
-                  <option value="auto">Default</option><option value="none">No grid</option>
+                  <option value="auto">This rotation's</option><option value="none">No grid</option>
                   {access.builds.filter((b) => b.pairId === id).map((b) => <option key={b.id} value={b.id}>{nameOf(b.memberSlug)}: {b.name}</option>)}
                 </select></label>
             </fieldset>

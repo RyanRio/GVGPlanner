@@ -102,6 +102,9 @@ export function defaultBuildFor(builds: readonly MemberBuild[], memberSlug: stri
   const preset = forPair.filter((b) => b.memberSlug === null);
   return own.find((b) => b.isDefault) ?? newest(own) ?? preset.find((b) => b.isDefault) ?? null;
 }
+/** A build as a rotation is played: always with the rotation's grid and lucky skill, whatever the build has. Where the rotation has none, the build's stay. */
+export const withRotationGrid = <B extends MemberBuild | null>(build: B, rotation: { gridCellIds: readonly number[]; luckySkillId?: number | null | undefined } | undefined): B => (build && rotation
+  ? { ...build, luckySkillId: rotation.luckySkillId ?? build.luckySkillId, ...(rotation.gridCellIds.length ? { gridCellIds: [...rotation.gridCellIds], gridLink: "" } : {}) } : build);
 const newest = (list: MemberBuild[]) => [...list].sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0];
 
 /** A new build; the first one its owner (null = the gym) has for the pair starts as their default. */
