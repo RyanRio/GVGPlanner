@@ -9,7 +9,7 @@ import type { FileAttack, RotationFile } from "./rotation-save";
 
 export interface SavedAttack { name: string; tickets: 1 | 2 | 3; pairIds: readonly string[]; cheer: boolean; notes: string; /** Null: nobody said how it is played, or it was saved before steps were kept. */ attack: NextAttack | RotationRecipe | null }
 /** `slot` is null for one that is for any leader. */
-export interface SavedRotation { id: string; name: string; slot: number | null; circuit: number; guestName: string | null; savedAt: string; tried: boolean; attacks: SavedAttack[] }
+export interface SavedRotation { /** Takes several attacks, or is saved as the whole way to clear a battle. */ clear: boolean; id: string; name: string; slot: number | null; circuit: number; guestName: string | null; savedAt: string; tried: boolean; attacks: SavedAttack[] }
 
 /** Newest first. Rows that are only an attack of a longer rotation don't show on their own, as on the site. */
 export function savedRotations(saved: readonly SavedSimulation[], chains: readonly AttackChain[]): SavedRotation[] {
@@ -19,16 +19,31 @@ export function savedRotations(saved: readonly SavedSimulation[], chains: readon
     return [first, ...(sim.recipe?.next ?? []).map((n, i): SavedAttack => ({ name: `${sim.name} (${i + 2})`, tickets: n.tickets, pairIds: n.builds.map((b) => b.pairId), cheer: n.enemySetup.cheer === true, notes: "", attack: n }))];
   };
   const single = [...versions].filter(([line]) => !parts.has(line)).map(([line, [sim]]): SavedRotation => ({
-    id: line.replace(/^saved:/, ""), name: sim!.name, slot: sim!.leaderSlot, circuit: sim!.circuit, guestName: sim!.guestName, savedAt: sim!.createdAt, tried: sim!.recipe?.found === false, attacks: attacksOf(sim!) }));
+    clear: Boolean(sim!.recipe?.next?.length), id: line.replace(/^saved:/, ""), name: sim!.name, slot: sim!.leaderSlot, circuit: sim!.circuit, guestName: sim!.guestName, savedAt: sim!.createdAt, tried: sim!.recipe?.found === false, attacks: attacksOf(sim!) }));
   const several = chains.map((c): SavedRotation => {
     const attacks = c.attempts.map((a, i): SavedAttack => {
       const [line, nth] = (a.play?.rotation ?? "").split("#"), sim = versions.get(line!)?.[0], from = sim ? attacksOf(sim)[nth ? Number(nth) - 1 : 0] : undefined;
       const attack = a.play?.own ?? from?.attack ?? null;
       return { name: from?.name ?? `${c.name} (${i + 1})`, tickets: a.tickets as 1 | 2 | 3, pairIds: attack?.builds.map((b) => b.pairId) ?? a.team, cheer: a.play?.cheer ?? from?.cheer ?? attack?.enemySetup.cheer === true, notes: a.notes, attack };
     });
-    return { id: c.id, name: c.name, slot: c.slot, circuit: c.circuit, guestName: c.guestName, savedAt: c.updatedAt, tried: attacks.every(({ attack }) => attack !== null && "found" in attack && attack.found === false), attacks };
+    return { clear: true, id: c.id, name: c.name, slot: c.slot, circuit: c.circuit, guestName: c.guestName, savedAt: c.updatedAt, tried: attacks.every(({ attack }) => attack !== null && "found" in attack && attack.found === false), attacks };
   });
   return [...single, ...several].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+/** The lowest move level it is made for. */
+export const levelOf = (r: Pick<SavedRotation, "attacks">) => Math.min(5, ...r.attacks.flatMap((a) => a.attack?.builds.map((b) => b.at ?? b.moveLevel) ?? []));
+export interface RotationGroup { slot: number | null; /** Null: the full clears of a leader. */ team: readonly string[] | null; rotations: SavedRotation[] }
+/** As the site lists them: per leader the full clears by circuit, then a group for each team with its single attacks. */
+export function rotationGroups(all: readonly SavedRotation[]): RotationGroup[] {
+  const groups = new Map<string, RotationGroup>();
+  for (const r of all) {
+    const team = r.clear ? null : [...r.attacks[0]!.pairIds].sort(), key = `${r.slot} ${team?.join(" ") ?? ""}`;
+    groups.set(key, { slot: r.slot, team, rotations: [...(groups.get(key)?.rotations ?? []), r] });
+  }
+  const tickets = (r: SavedRotation) => r.attacks.reduce((sum, a) => sum + a.tickets, 0);
+  for (const g of groups.values()) g.rotations.sort((a, b) => (g.team ? 0 : a.circuit - b.circuit) || levelOf(b) - levelOf(a) || tickets(a) - tickets(b));
+  return [...groups.values()].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99) || Number(Boolean(a.team)) - Number(Boolean(b.team)));
 }
 
 /** By id, whole name, or a part of the name that only one has. */

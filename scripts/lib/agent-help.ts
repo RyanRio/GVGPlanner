@@ -41,8 +41,10 @@ NEXT BATTLE  (preview; add --apply to save)
                                          current.
 
 ROTATIONS  (preview; add --apply to save)
-  rotations [--leader L] [--search text] [--challenge "No. 6"]
-                                         the saved rotations of a Gym Battle, newest first, with their ids
+  rotations [--leader L] [--circuit C] [--clears] [--search text] [--challenge "No. 6"]
+                                         the saved rotations of a Gym Battle with their ids, as the site groups them: each
+                                         leader's full clears by circuit and level, then every team with its single
+                                         attacks. --clears: only the full clears
   rotation-show <id | name> [--file out.json] [--challenge "No. 6"]
                                          play a saved rotation and print its moves and result; --file writes it as a file for
                                          rotation-save, to change and save under another name
@@ -53,6 +55,12 @@ ROTATIONS  (preview; add --apply to save)
   rotation-save <file.json> --battles <challenge-export.json> [--sql out.sql --by <profile id>]
                                          the same without a sign-in: only the check, or also one SQL statement that saves
                                          it, for a cloud session that reaches the database another way
+  clear-save <file.json> [--challenge "No. 6"]
+                                         play one or more full clears made of rotations that are saved already, and save
+                                         them (docs/SAVE-ROTATIONS.md). One that doesn't clear, or has an attack too many,
+                                         stops it
+  clear-save <file.json> --battles <challenge-export.json> --saved <saved.json> [--sql out.sql --by <profile id>]
+                                         the same without a sign-in
 
 OTHER GYMS' RECORDS  (preview; add --apply to save)
   records-import <file.json>             other gyms' clears (docs/CLEAR-RECORDS.md). A battle the same gym already has

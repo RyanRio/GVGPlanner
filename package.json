@@ -57,7 +57,7 @@
     "rehearsal:guests": "node scripts/rehearsal/guests-see.mjs",
     "test:gauntlet": "tsx --test scripts/lib/gauntlet.test.ts scripts/lib/gauntlet-sheet.test.ts",
     "gauntlet:sync": "tsx scripts/sync-gauntlet-sheet.ts",
-    "test:agent": "tsx --test scripts/lib/agent-ops.test.ts scripts/lib/challenge-draft.test.ts scripts/lib/rotation-save.test.ts scripts/lib/agent-read.test.ts",
+    "test:agent": "tsx --test scripts/lib/agent-ops.test.ts scripts/lib/challenge-draft.test.ts scripts/lib/rotation-save.test.ts scripts/lib/clear-save.test.ts scripts/lib/agent-read.test.ts",
     "engine:preview": "tsx scripts/battle-engine-preview.ts",
     "test:battle-engine": "tsx --test scripts/lib/battle-engine-bridge.test.ts scripts/lib/battle-builds.test.ts scripts/lib/simulation-estimates.test.ts scripts/lib/damage-distribution.test.ts",
     "test:build-picker": "tsx --test scripts/lib/build-picker.test.ts scripts/lib/setup-effects.test.ts",

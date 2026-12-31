@@ -35,7 +35,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 ## Variants
 
-The list answers two questions, each in one place. *What can this team do?* A team of three has one entry per leader, with all its single attacks. *How is this battle cleared?* A leader has one entry with every full clear (several attacks in a row), whichever teams it takes. Both open to an overview by circuit and investment; the column is the lowest level of the pairs. A team also names the full clears it has an attack in. One that nothing else belongs to is a row of its own.
+The list answers two questions, each in one place. *What can this team do?* A team of three has one entry per leader, with all its single attacks. *How is this battle cleared?* A leader has one entry with every full clear (a saved run of attacks, also one that takes a single attack), whichever teams it takes. A clear only points to its rotations. Both open to an overview by circuit and investment; the column is the lowest level of the pairs. A team also names the full clears it has an attack in. One that nothing else belongs to is a row of its own.
 
 - Entries group by themselves (`teamItems`, `teamGroups`). **List this one apart** takes one out, **Put back with the others** undoes that, and **Add a saved one…** brings one here that is listed apart. Only that is stored, as `variant_of`: a rotation it was put with, or `apart:` and its own id. So neither ever changes a rotation.
 - **A folder** has the variants that were filed in it, and a member's folder those they play. *Other variants* under them shows the rest of the entry, with the folder's marked. The filters work the same way.
@@ -92,6 +92,6 @@ It only knows saved rotations and searches quickly, so a cheaper way can be miss
 
 A row without a Gym Battle and leader is for every Gym Battle: `reference.gvgplanner.shared` says for which leaders (`any` or a weakness type), its attack type, its note, and which chain and run it is. Such rows keep only steps and builds (`data_version` "steps only"), so they are played again with today's engine.
 
-To save rotations without the site, use [SAVE-ROTATIONS.md](SAVE-ROTATIONS.md), never hand-written rows. Rotations somebody made by hand aren't changed without asking them.
+To save rotations or full clears without the site, use [SAVE-ROTATIONS.md](SAVE-ROTATIONS.md), never hand-written rows. Rotations somebody made by hand aren't changed without asking them.
 
 Tests: `npm.cmd run test:rotations`, `npm.cmd run test:reported-rotations`.

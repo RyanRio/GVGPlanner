@@ -17,7 +17,7 @@ process.on("uncaughtException", (e) => { console.error(e?.constructor === Error 
 /* ---------- args ---------- */
 const argv = process.argv.slice(2);
 const command = argv[0] ?? "help";
-const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help", "clear", "grid"]);
+const BOOLEAN_FLAGS = new Set(["remote", "apply", "json", "forward", "overwrite", "this-challenge", "help", "clear", "clears", "grid"]);
 const positional: string[] = [];
 const flags = new Map<string, string[]>();
 for (let i = 1; i < argv.length; i++) {
@@ -88,6 +88,38 @@ if (command === "rotation-save" && has("battles")) {
     const { writeFile } = await import("node:fs/promises");
     const ids = rotation.attacks.map(() => randomUUID()), chainId = randomUUID();
     await writeFile(path.resolve(out), lib.insertSql(rotation, checked, { challengeId: exported.challenge.id, by, ids, chainId }), "utf8");
+    console.log(`\nNOTHING SAVED YET. Wrote ${out}: run it once, after an OK to save. Its answer has to say "saved".`);
+  } else console.log("\nCHECK ONLY. Nothing was saved.");
+  process.exit(0);
+}
+
+/** Reads and plays the clears of the file, and prints how each goes. Throws when one can't be saved. */
+async function checkedClears(sourcesOf: (kit: import("../src/lib/battle-engine").BattleKit) => Promise<import("./lib/clear-save").ClearSources>) {
+  const file = positional[0];
+  if (!file) throw new Error("Usage: clear-save <file.json> [--apply]. See docs/SAVE-ROTATIONS.md.");
+  const lib = await import("./lib/clear-save");
+  const clears = lib.parseClears(JSON.parse(await readFile(path.resolve(file), "utf8")));
+  const { skip, testKit } = await import("./lib/engine-test-kit");
+  if (skip) throw new Error(`Playing a clear ${skip}.`);
+  const kit = await testKit(), sources = await sourcesOf(kit), checked: import("./lib/clear-save").CheckedClear[] = [];
+  for (const clear of clears) {
+    const c = await lib.checkClear(kit, clear, sources);
+    if (checked.some((o) => o.name === c.name)) c.problems.push("Another clear of this file has the same name.");
+    checked.push(c);
+    console.log(`${c.name}\n   ${c.line}${[...c.warnings, ...c.problems].map((n) => `\n   ! ${n}`).join("")}`);
+  }
+  const bad = checked.filter((c) => c.problems.length);
+  if (bad.length) throw new Error(`\nNot saved: ${bad.length} of ${checked.length} can't be saved like this.`);
+  return { lib, checked };
+}
+
+if (command === "clear-save" && has("battles")) {
+  if (has("apply") || has("remote")) throw new Error("--battles works without a sign-in, so it can't save. Leave it out to save with --apply, or use --sql.");
+  const by = has("sql") ? need("by") : "", out = has("sql") ? need("sql") : "", read = async (key: string) => JSON.parse(await readFile(path.resolve(need(key)), "utf8"));
+  const exported = (await read("battles")) as import("../shared/challenge-export.mjs").ChallengeExport, rows = await read("saved");
+  const { lib, checked } = await checkedClears(async (kit) => ({ ...(await import("./lib/rotation-save")).plainSources(kit, exported), ...(await import("./lib/clear-save")).readRows(rows) }));
+  if (out) {
+    await (await import("node:fs/promises")).writeFile(path.resolve(out), lib.clearSql(checked, { challengeId: exported.challenge.id, by }), "utf8");
     console.log(`\nNOTHING SAVED YET. Wrote ${out}: run it once, after an OK to save. Its answer has to say "saved".`);
   } else console.log("\nCHECK ONLY. Nothing was saved.");
   process.exit(0);
@@ -193,7 +225,7 @@ function json() {
 }
 
 try {
-  if (has("challenge") && !["rotation-save", "rotations", "rotation-show", "challenge-export"].includes(command)) throw new Error("--challenge only works with challenge-export and the rotation commands.");
+  if (has("challenge") && !["rotation-save", "clear-save", "rotations", "rotation-show", "challenge-export"].includes(command)) throw new Error("--challenge only works with challenge-export and the rotation commands.");
   const current = has("challenge") ? ops.pickChallenge(await data.fetchChallengeList(), need("challenge")) : await data.fetchCurrentChallenge();
   if (!current) throw new Error("No current challenge.");
   const challenge = current;
@@ -432,13 +464,36 @@ try {
       break;
     }
     case "rotations": {
-      const { savedRotations } = await import("./lib/saved-rotations");
+      const { levelOf, rotationGroups, savedRotations } = await import("./lib/saved-rotations");
       const [sims, chains] = await Promise.all([import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data")]);
-      const slot = has("leader") ? leaderArg() : null, q = flag("search")?.toLowerCase();
+      const slot = has("leader") ? leaderArg() : null, q = flag("search")?.toLowerCase(), circuit = has("circuit") ? num("circuit") : null;
       const rows = savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? [])
-        .filter((r) => (slot === null || r.slot === slot || r.slot === null) && (!q || [r.name, ...r.attacks.flatMap((a) => a.pairIds.map(pairLabel))].some((s) => s.toLowerCase().includes(q))));
-      out(rows.map(({ attacks, ...r }) => ({ ...r, attacks: attacks.map(({ name, tickets, pairIds }) => ({ name, tickets, pairIds })) })), () => rows.map((r) =>
-        `${r.id}  ${r.name} · ${r.slot === null ? "any leader" : leaderName(r.slot)} C${r.circuit} · ${r.attacks.map((a) => a.tickets).join("-")} · ${[...new Set(r.attacks.map((a) => a.pairIds.map(pairLabel).join(", ")))].join(" / ")}${r.guestName ? ` · Guest ${r.guestName}` : ""}`).join("\n") || "None.");
+        .filter((r) => (slot === null || r.slot === slot || r.slot === null) && (circuit === null || r.circuit === circuit) && (!has("clears") || r.clear) && (!q || [r.name, ...r.attacks.flatMap((a) => a.pairIds.map(pairLabel))].some((s) => s.toLowerCase().includes(q))));
+      out(rows.map(({ attacks, ...r }) => ({ ...r, level: levelOf({ attacks }), attacks: attacks.map(({ name, tickets, pairIds }) => ({ name, tickets, pairIds })) })), () => rotationGroups(rows).map(({ slot: at, team, rotations }) => {
+        const where = at === null ? "Any leader" : leaderName(at);
+        return `${where} · ${team ? team.map(pairLabel).join(", ") : "full clears"}\n${rotations.map((r) => `  ${r.id}  C${r.circuit} · ${levelOf(r)}/5 · ${r.attacks.map((a) => a.tickets).join("-")} · ${r.name}${r.guestName ? ` · Guest ${r.guestName}` : ""}${team ? "" : r.attacks.map((a) => `\n      ${a.tickets}: ${a.name}`).join("")}`).join("\n")}`;
+      }).join("\n\n") || "None.");
+      break;
+    }
+    case "clear-save": {
+      const [{ buildChallengeExport }, sims, chains, { fetchBuildAccess }] = await Promise.all([import("../shared/challenge-export.mjs"), import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data"), import("../src/lib/member-builds-data")]);
+      const { checked } = await checkedClears(async () => {
+        const saved = await chains.fetchAttackChains(challenge.id);
+        if (!saved) throw new Error("This database can't keep full clears yet. Apply its migrations first.");
+        return { exported: buildChallengeExport({ challenge, circuitCount: Math.max(plan.circuitCount, 30), exportedAt: new Date().toISOString(), source: remote ? "hosted" : "local" }), access: await fetchBuildAccess(), catalog: catalogFull, templates, saved: await sims.fetchSimulations(challenge.id), chains: saved };
+      });
+      if (!has("apply")) {
+        console.log(`\nPREVIEW ONLY (${target}). Re-run with --apply to save.`);
+        break;
+      }
+      const ids: string[] = [];
+      try {
+        for (const { name, slot, circuit, attempts } of checked) ids.push((await chains.saveAttackChain(challenge.id, { name, slot, circuit, attempts }, null)).id);
+      } catch (e) {
+        for (const id of ids) await chains.deleteAttackChain(id);
+        throw e;
+      }
+      console.log(`\nSaved ${ids.length} to ${target}, in ${challenge.name}:\n${checked.map((c, i) => `  ${ids[i]}  ${c.name}`).join("\n")}`);
       break;
     }
     case "rotation-show": {

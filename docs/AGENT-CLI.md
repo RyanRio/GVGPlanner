@@ -29,7 +29,7 @@ Never print or copy what is in those files.
 | Change battles | `set`, `add`, `remove`, `clear`, `fill`, `protect`, `unprotect`, `notes`, `notes-replace`, or several in one save with `batch` |
 | Change the plan's settings | `goal`, `tickets` |
 | Change teams | `team-save`, `estimates-clear` |
-| Work with rotations | `rotations`, `rotation-show`, `rotation-save` ([SAVE-ROTATIONS.md](SAVE-ROTATIONS.md)) |
+| Work with rotations | `rotations`, `rotation-show`, `rotation-save`, `clear-save` ([SAVE-ROTATIONS.md](SAVE-ROTATIONS.md)) |
 | Correct reports | `report-dump`, then `report-patch` |
 | Import | `availability-import`, `records-import` ([CLEAR-RECORDS.md](CLEAR-RECORDS.md)) |
 | Prepare the next Gym Battle | `challenge-draft` ([GAME-DATA.md](GAME-DATA.md)) |
@@ -60,15 +60,23 @@ npm.cmd run agent -- rotation-show "Rock 1-2 for C9" --file r.json --challenge "
 Change the file, give it another name, and check it with `rotation-save r.json`. The lines that start with `!` say what the file can't hold, such as the
 rotation's own gear.
 
+**See which battles have a full clear**
+
+```powershell
+npm.cmd run agent -- rotations --clears --challenge "No. 6" --remote
+```
+
+Each leader's clears come by circuit and level, with the attacks they take. Without `--clears` every team follows with its single attacks.
+
 **Write a team's grids**: `kit "084|0025|2" --grid` lists each cell's id, energy, move level and effect.
 
 ## Without a sign-in
 
-A cloud session has neither `.env.local` nor `bot/.env`. There, `help`, `kit` and `rotation-save --battles` work, after `npm run battle:data`.
-Whatever reaches the database another way can run the SQL that `rotation-save --sql` writes.
+A cloud session has neither `.env.local` nor `bot/.env`. There, `help`, `kit`, `rotation-save --battles` and `clear-save --battles` work, after `npm run battle:data`.
+Whatever reaches the database another way can run the SQL that their `--sql` writes.
 
 ## Changing the tool
 
 `scripts/gvg-agent.ts` reads the arguments and prints. Rules are in `scripts/lib/`: `agent-ops.ts` for the plan and teams, `agent-help.ts` for the help,
-`pair-kit.ts`, `saved-rotations.ts` and `rotation-save.ts`. A new command needs a line in the help and one here, which `npm.cmd run test:docs` and
+`pair-kit.ts`, `saved-rotations.ts`, `rotation-save.ts` and `clear-save.ts`. A new command needs a line in the help and one here, which `npm.cmd run test:docs` and
 `npm.cmd run test:agent` check.
