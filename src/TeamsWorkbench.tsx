@@ -286,6 +286,9 @@ export function TeamsWorkbench({
   // Nothing is offered until the builds are known.
   const needBuild = useMemo(() => (buildAccess.memberIds.size ? pairsNeedingBuild(gymTeams(templates), buildAccess.builds).length : 0), [templates, buildAccess]);
 
+  /** Guests see a private plan's folders as little as the plan. */
+  const planMembers = useMemo(() => ((isGuest || guestId !== null) && !challenge.guestsSeePlan ? null : members.map((m) => ({ id: m.id, name: m.displayName }))), [isGuest, guestId, challenge.guestsSeePlan, members]);
+
   const windowSetup = { cells, earlier, calculated, onEstimatesChanged: reloadCalculated, onBuildsChanged: reloadBuilds, onRosterChanged };
   const setupProps = {
     circuit, onCircuit: (next: number) => onSelectBattle(slot, next), circuitCount: plan.circuitCount, typeCatalog, onBuildsChanged: reloadBuilds, onRosterChanged,
@@ -457,7 +460,7 @@ export function TeamsWorkbench({
       {step === "rotations" && (
         <Suspense fallback={<p className="helper">Loading rotations…</p>}>
           {allSimulations === null ? <p className="empty-state">Loading rotations…</p> : (
-            <Rotations picked={{ challenge, exported, slot, circuit, circuitCount: plan.circuitCount, onSelectBattle }} challenges={challenges} templates={templates} typeCatalog={typeCatalog}
+            <Rotations planMembers={planMembers} picked={{ challenge, exported, slot, circuit, circuitCount: plan.circuitCount, onSelectBattle }} challenges={challenges} templates={templates} typeCatalog={typeCatalog}
               simulations={allSimulations} members={everyone} catalog={catalog} access={buildAccess} isAdmin={isAdmin} readOnly={isGuest} guestId={guestId} pick={rotationPick} onPicked={() => setRotationPick(null)} onChanged={reloadSimulations} folders={rotationFolders} onFoldersChanged={reloadFolders} onOpenBuild={openBuild}
               windowSetup={windowSetup}
               usedIn={(line) => plan.cells.filter((c) => c.attempts.some((a) => a.play?.rotation === line || a.play?.rotation?.startsWith(`${line}#`))).map((c) => `${challenge.leaders.find((l) => l.slotNumber === c.leaderSlot)?.leaderName} C${c.circuit}`)}

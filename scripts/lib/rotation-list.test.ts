@@ -7,7 +7,7 @@ import type { AttackChain } from "../../src/lib/attack-chains-data";
 import { readPlay, type AttemptPlay } from "../../src/lib/attempt-play";
 import { chainsWith, otherUses, partLines, partsOnlyIn } from "../../src/lib/rotation-parts";
 import { battleFolderName, battlesOfRotations, folderPath, rotationTree } from "../../src/lib/rotation-tree";
-import { folderCircuits, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
+import { folderCircuits, memberFolders, rotationFolders, rotationType, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { newBuild } from "../../src/lib/battle-builds";
 import { maxSlot, playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { damageOf, rankedRun, setupPays } from "../../src/lib/max-runs";
@@ -67,6 +67,28 @@ test("every rotation is in its type's folder, and in any of the gym's", () => {
   assert.deepEqual(rotationFolders(types, [own("Z", []), own("Cheap", ["shared:Grass conga", "saved:s", "saved:old"], 4, 6)]).map((f) => [f.name, f.circuits, f.rotations.length]),
     [["Cheap", "C4 to C6", 2], ["Z", "", 0], ["Electric", "", 1], ["Grass", "", 2]]);
   assert.equal(folderCircuits(own("", [], 5)), "C5");
+});
+
+test("each member has a folder with what they play in the plan, also before anything is assigned", () => {
+  const members = [{ id: "ash", name: "Ash" }, { id: "brock", name: "Brock" }, { id: "misty", name: "Misty" }];
+  const rotations = [...starters, saved({ id: "a" }), saved({ id: "p1" }), saved({ id: "p2" })];
+  const chains = [{ id: "both", attempts: [{ play: { rotation: "saved:p1", part: true as const } }, { play: { rotation: "saved:p2", part: true as const } }] }, { id: "other", attempts: [{ play: { rotation: "saved:p1", part: true as const } }] }, { id: "third", attempts: [{ play: { rotation: "saved:p2", part: true as const } }, { play: { rotation: "saved:a" } }] }];
+  const conga = lineOf(starters.find((s) => s.recipe?.shared?.chain === "Grass conga")!);
+  const cell = (leaderSlot: number, circuit: number, attempts: [string, AttemptPlay?][]) => ({ leaderSlot, circuit, attempts: attempts.map(([memberId, play]) => ({ memberId, play })) });
+  const cells = [cell(1, 4, [["ash", { rotation: "saved:a" }], ["brock", { rotation: "saved:a#2" }], ["ash"]]), cell(1, 5, [["ash", { rotation: "saved:a" }], ["ash", { rotation: conga }]]),
+    // Attacks that are only listed under a rotation with several, one that was deleted, one that is only described, and somebody who left.
+    cell(2, 5, [["brock", { rotation: "saved:p1" }], ["ash", { rotation: "saved:p2" }]]), cell(2, 6, [["ash", { rotation: "saved:gone" }], ["gone", { rotation: "saved:a" }]])];
+  const folders = memberFolders(members, cells, rotations, chains);
+  assert.deepEqual(folders.map((f) => [f.name, f.rotations]), [["Ash", ["saved:a", "shared:Grass conga", "chain:both"]], ["Brock", ["saved:a", "chain:both", "chain:other"]], ["Misty", []]]);
+  assert.deepEqual(folders[0]!.battles.get("saved:a"), [{ slot: 1, circuit: 4 }, { slot: 1, circuit: 5 }]);
+  // Taken off the plan, it leaves the folder.
+  assert.deepEqual(memberFolders(members, cells.slice(1, 2), rotations, chains).map((f) => f.rotations.length), [2, 0, 0]);
+  // On the site they are in the folder of the plan's Gym Battle, with rotations filed under another one too.
+  const homes = new Map([["saved:a", "5"], ["x", "6"]]), battles = [{ id: "6", name: "Pasio Gym Battle No. 6" }, { id: "5", name: "Pasio Gym Battle No. 5" }];
+  const tree = rotationTree(battles, homes, new Map(), [], { battle: "6", members: folders });
+  assert.deepEqual(folderPath(tree, "member-ash").map((f) => [f.name, f.battle, f.rotations.length]), [["Gym Battle 6", "6", 1], ["Members", "6", 4], ["Ash", "6", 3]]);
+  assert.deepEqual(folderPath(tree, "member-misty").at(-1)!.rotations, []);
+  assert.deepEqual(folderPath(rotationTree(battles, homes, new Map(), []), "member-ash"), [], "nobody who can't see the plan has them");
 });
 
 test("every Gym Battle has its folder with its types and the gym's own, and those for any leader stand apart", () => {

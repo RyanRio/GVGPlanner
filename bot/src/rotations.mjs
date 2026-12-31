@@ -4,7 +4,7 @@ import { nameWithGuest } from "../../shared/guest-tag.mjs";
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, SlashCommandBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
 import { leavesText } from "../../shared/attempt-play-text.mjs";
-import { OTHER_TYPES, partLines, rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
+import { memberFolders, OTHER_TYPES, partLines, rotationFolders, rotationTypes } from "../../shared/rotation-folders.mjs";
 import { lineOf, rotationId, rotationVersions, runLabel, runOrder, sharedOf } from "../../shared/rotation-versions.mjs";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { tidy } from "./card-kit.mjs";
@@ -24,12 +24,12 @@ export const rotationCommand = new SlashCommandBuilder()
   .setDMPermission(false);
 
 /** The folders that have something to pick, each with its rotations in the order of `entries`. Attacks that are only a part of one of `chains` are listed there. */
-export function filledFolders(entries, saved, own, catalog, leaders = [], chains = []) {
+export function filledFolders(entries, saved, own, catalog, leaders = [], chains = [], members = [], me = null) {
   const typeOf = new Map(catalog.map((p) => [p.id, p.type])), weaknessOf = new Map(leaders.map((l) => [l.slot, l.weakness]));
   const types = rotationTypes(saved, { typeOf: (id) => typeOf.get(id), weaknessOf: (slot) => weaknessOf.get(slot) });
   for (const line of partLines(chains)) types.delete(line);
   for (const c of chains) types.set(chainId(c), weaknessOf.get(c.slot) || OTHER_TYPES);
-  return rotationFolders(types, own).filter((f) => f.rotations.length).map((f) => ({ ...f, entries: entries.filter((e) => f.rotations.includes(e.id)) }));
+  return rotationFolders(types, own, members, me).filter((f) => f.rotations.length).map((f) => ({ ...f, entries: entries.filter((e) => f.rotations.includes(e.id)) }));
 }
 
 /** "Red (1996) & Pikachu" → "Red (1996)". */
@@ -194,7 +194,10 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     const saved = every.filter((r) => !hidden.rotations.includes(r.id)), chains = everyChain.filter((c) => !hidden.chains.includes(c.id));
     const leaders = context.challenge?.leaders ?? [], single = rotationEntries(saved, leaders);
     const entries = [...single, ...chainEntries(chains, single, leaders)].sort((a, b) => a.slot - b.slot || a.name.localeCompare(b.name));
-    return { saved, catalog, entries, hidden: saved.length < every.length || chains.length < everyChain.length, folders: filledFolders(entries, saved, own, catalog, leaders, chains) };
+    // What each member plays in the plan, their own first. The context of whoever may not see a private plan has none of it.
+    const cells = (context.workspace?.cells ?? []).map((c) => ({ leaderSlot: c.leader_slot, circuit: c.circuit, attempts: c.attempts ?? [] }));
+    const members = memberFolders((context.members ?? []).filter((m) => m.active && !m.guest), cells, saved, chains), me = context.actor?.guest ? null : context.actor?.memberId ?? null;
+    return { saved, catalog, entries, hidden: saved.length < every.length || chains.length < everyChain.length, folders: filledFolders(entries, saved, own, catalog, leaders, chains, members, me) };
   }
   async function textsOf(runs, catalog) {
     const pairIds = [...new Set(runs.flatMap((r) => r.pairIds))];

@@ -1,5 +1,5 @@
-// Folders of saved rotations, for the site and the bot. Every rotation is in the folder of its type by itself; the gym makes others
-// (gym_rotation_folders), and a rotation can be in any number of those.
+// Folders of saved rotations, for the site and the bot. Every rotation is in the folder of its type by itself, and in the folder of each
+// member who plays it in the battle plan; the gym makes others (gym_rotation_folders), and a rotation can be in any number of those.
 import { rotationId, rotationVersions, sharedOf } from "./rotation-versions.mjs";
 
 export const OTHER_TYPES = "Other types";
@@ -29,16 +29,20 @@ export function rotationTypes(saved, { weaknessOf, typeOf }) {
 export const folderCircuits = ({ firstCircuit, lastCircuit }) => (!firstCircuit ? "" : firstCircuit === lastCircuit ? `C${firstCircuit}` : `C${firstCircuit} to C${lastCircuit}`);
 
 /**
- * The folders as they are listed: the gym's own by name, then one per type. `key` = the folder's id, or the type.
+ * The folders as they are listed: that of member `me`, the gym's own by name, one per type, then the other members' (memberFolders).
+ * `key` = the folder's id, the type, or memberKey.
  * `types` = rotation id → type (rotationTypes); only rotations in it count, as a folder can hold ones of an earlier Gym Battle.
  */
-export function rotationFolders(types, own) {
+export function rotationFolders(types, own, members = [], me = null) {
   const byType = new Map();
   for (const [id, type] of types) byType.set(type, [...(byType.get(type) ?? []), id]);
   const byName = (a, b) => a.name.localeCompare(b.name);
+  const ofMember = ({ id, name, rotations }) => ({ key: memberKey(id), name, own: false, circuits: "", rotations: rotations.filter((r) => types.has(r)) });
   return [
+    ...members.filter((m) => m.id === me).map(ofMember),
     ...own.map((f) => ({ key: f.id, name: f.name, own: true, circuits: folderCircuits(f), rotations: f.rotations.filter((id) => types.has(id)) })).sort(byName),
     ...[...byType].map(([type, rotations]) => ({ key: type, name: type, own: false, circuits: "", rotations })).sort((a, b) => Number(a.key === OTHER_TYPES) - Number(b.key === OTHER_TYPES) || byName(a, b)),
+    ...members.filter((m) => m.id !== me).map(ofMember).sort(byName),
   ];
 }
 
@@ -47,3 +51,33 @@ export function rotationFolders(types, own) {
  * (`play.part`, src/lib/attempt-play.ts).
  */
 export const partLines = (chains) => new Set(chains.flatMap((c) => c.attempts.flatMap(({ play }) => (play?.part === true && play.rotation && !play.ends ? [play.rotation.replace(/#\d+$/, "")] : []))));
+
+/** A member's folder among the others. Without a colon: the bot's button ids are split at those. */
+export const memberKey = (id) => `member-${id}`;
+
+/**
+ * What each member plays in a battle plan: one folder per member, also when it is still empty. Worked out from the plan each time and
+ * stored nowhere, so it follows every change of it, and whoever can't read the plan has no such folders.
+ * `cells` = the plan's battles; `saved` = every version of the rotations, `chains` = gym_attack_chains. An attack that is only listed under
+ * a rotation with several attacks stands for that one. `battles` = rotation id → where they play it.
+ */
+export function memberFolders(members, cells, saved, chains) {
+  const versions = rotationVersions(saved), parts = partLines(chains), played = new Map(members.map((m) => [m.id, new Map()]));
+  const lineIn = ({ play }) => (!play?.rotation || play.ends ? null : versions.has(play.rotation) ? play.rotation : play.rotation.replace(/#\d+$/, ""));
+  for (const { leaderSlot, circuit, attempts } of cells) {
+    const planned = new Set(attempts.map(lineIn));
+    for (const attempt of attempts) {
+      const line = lineIn(attempt), rotations = played.get(attempt.memberId);
+      if (!rotations || !versions.has(line)) continue;
+      const within = parts.has(line) ? chains.filter((c) => c.attempts.some((a) => lineIn(a) === line)) : [];
+      // The same attack can be in several of them: the one whose attacks are all planned here, if there is one.
+      const whole = within.filter((c) => c.attempts.every((a) => !lineIn(a) || planned.has(lineIn(a))));
+      const ids = within.length ? (whole.length ? whole : within).map((c) => `chain:${c.id}`) : [rotationId(line, sharedOf(versions.get(line)))];
+      for (const id of ids) {
+        const battles = rotations.get(id) ?? [];
+        if (!battles.some((b) => b.slot === leaderSlot && b.circuit === circuit)) rotations.set(id, [...battles, { slot: leaderSlot, circuit }]);
+      }
+    }
+  }
+  return members.map(({ id, name }) => ({ id, name, rotations: [...played.get(id).keys()], battles: played.get(id) }));
+}
