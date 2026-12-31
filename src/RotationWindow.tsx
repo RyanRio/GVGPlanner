@@ -102,7 +102,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
   /** The variants a rotation belongs to, by its id. Left out: this database can't keep them. */ variantsOf?: (id: string) => VariantSet; /** Goes on with a new one; null: not theirs to make. */ onVariant?: ((draft: StoredDraft) => boolean) | null;
   /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
-  /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; /** Only one line, which opens the rest. */ onOpen: (() => void) | null }, go: (then: () => void) => void) => ReactNode;
+  /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; /** What full clears are linked to; null for one that isn't saved. */ line: string | null; levels: ReadonlyMap<string, number | null>; /** Only one line, which opens the rest. */ onOpen: (() => void) | null }, go: (then: () => void) => void) => ReactNode;
   /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
@@ -460,7 +460,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   const comparable = !rivals || chain || chained || !work || work.imported || !steps.length ? null
     : JSON.stringify(line && !work.asNew && !changed ? { tickets: runs[0]!.tickets, team: [...runs[0]!.pairIds], play: { rotation: line, version: saved!.id } } : ownAttack(recipeAsAttack(work), Boolean(work.asNew)));
   const nowAttack = useMemo(() => (comparable ? JSON.parse(comparable) as FirstAttack : null), [comparable]);
-  const rivalsNow = (onOpen: (() => void) | null) => rivals!(nowAttack!, { id: variantId, levels: new Map(levelPairs.map((p) => [p.id, p.level])), onOpen }, leave);
+  const rivalsNow = (onOpen: (() => void) | null) => rivals!(nowAttack!, { id: variantId, line: work?.asNew ? null : line, levels: new Map(levelPairs.map((p) => [p.id, p.level])), onOpen }, leave);
   const ownLevels = session && levelText(session.builds.map((b) => current?.levels?.[b.pair.trackerPairId] ?? null));
 
   /* ---------- the Timeline ---------- */

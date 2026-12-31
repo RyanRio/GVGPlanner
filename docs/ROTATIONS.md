@@ -51,6 +51,7 @@ Code: `src/lib/rotation-variants.ts`, `src/RotationVariants.tsx`.
 ## Compare rotations
 A tab of an open single attack, also of a new one that isn't saved. Timeline and Edit have it in one line that follows every edit; on a phone the editor's menu leads to it.
 
+- **Linked full clears**: those that play this rotation, of any investment, now and with the open edit. Saving changes them all, in every place they use it. Attacks that were changed only inside a full clear don't follow.
 - **In full clears**: each clear of this leader, on every circuit, made for the same investment and with an attack by the same three pairs. It is replayed with the open attack in that place, with its tickets. Where the team attacks more than once, it takes the place where that works best. Attacks that aren't needed any more drop out.
 - A better attack often saves its ticket elsewhere, so each clear is also tried with one *other* attack swapped for a saved one of its team with fewer tickets: a 1-3 becomes a 1-2. That counts only when the swap alone does less.
 - Clears it improves come first, the others are folded. **Open with this one** starts a new rotation with several attacks from it. The saved clear stays as it is.

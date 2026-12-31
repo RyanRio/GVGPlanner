@@ -30,6 +30,12 @@ export const trialsOf = (attempts: readonly BattleAttempt[], attack: Attack, sav
     .map((s) => ({ attempts: put(placed, i, s.attack), also: { id: `${i} ${s.id}`, name: s.name, without: put(attempts, i, s.attack) } }))))];
 }).sort((a, b) => Number(Boolean(a.also)) - Number(Boolean(b.also)));
 
+/** The full clear once the rotation it is linked to is saved like this: every attack that plays it changes. Null when it has no link to it. */
+export function linkedWith(attempts: readonly BattleAttempt[], line: string, attack: Attack): BattleAttempt[] | null {
+  const places = attempts.flatMap((a, i) => (a.play?.rotation === line && !a.play.own ? [i] : []));
+  return places.length ? places.reduce<BattleAttempt[]>((now, at) => put(now, at, attack), [...attempts]) : null;
+}
+
 export interface ClearResult { /** Tickets of the attacks that are needed, "1-3". */ pattern: string; tickets: number; kind: PlayedAttempts["outcome"]["kind"]; /** HP left on average. */ left: number }
 export function clearResult(attempts: readonly Pick<BattleAttempt, "id" | "tickets">[], played: Pick<PlayedAttempts, "steps" | "health" | "outcome">): ClearResult {
   const over = new Set(played.steps.filter((s) => s.over).map((s) => s.id)), used = attempts.filter((a) => !over.has(a.id));

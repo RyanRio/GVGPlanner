@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleAttempt } from "../../src/lib/battle-plan";
-import { bestTrial, clearResult, compareClears, helps, placeOf, trialsOf, type ClearResult } from "../../src/lib/rotation-rivals";
+import { bestTrial, clearResult, compareClears, helps, linkedWith, placeOf, trialsOf, type ClearResult } from "../../src/lib/rotation-rivals";
 
 const attempt = (id: string, tickets: number, team: string[], play: BattleAttempt["play"] = { rotation: id }) => ({ id, tickets, team, play, memberId: "", purpose: "attack", notes: "", day: null }) as unknown as BattleAttempt;
 
@@ -41,4 +41,11 @@ test("a cheaper other attack only counts when this one makes it enough", () => {
   assert.equal(bestTrial([plain, { result: cheap, without: clear("stands", 3) }])!.result, cheap);
   const was = clear("falls", 4);
   assert.deepEqual([clear("falls", 3), clear("maybe", 3), clear("maybe", 4), clear("stands", 3), clear("falls", 4)].map((r) => helps(r, was)), [true, true, false, false, false]);
+});
+
+test("a full clear follows the rotation it is linked to in every place, but not where the attack was changed only there", () => {
+  const team = ["x", "y", "z"], own = { steps: [] } as never, chain = [attempt("a", 1, team), attempt("b", 3, ["p", "q", "r"]), attempt("a", 1, team), attempt("a", 1, team, { rotation: "a", own })], edited = { tickets: 2 as const, team, play: { own } };
+  assert.deepEqual(linkedWith(chain, "a", edited)!.map((a) => a.tickets), [2, 3, 2, 1]);
+  assert.equal(linkedWith(chain, "c", edited), null);
+  assert.deepEqual(chain.map((a) => a.tickets), [1, 3, 1, 1]);
 });

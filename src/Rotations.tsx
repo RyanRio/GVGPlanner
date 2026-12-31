@@ -376,10 +376,10 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const onVariant = !canVary ? null : (draft: StoredDraft) => openFilledIn(draft, "The same moves for these levels. Change what doesn't fit, such as the moves or the tickets, then save.");
   /** What an open single attack is compared with: attacks and full clears for its leader, circuit and investment. */
   const rivalSources = useMemo(() => (open && exported ? chainSources(open.slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [open?.slot, exported, challenge, templates, access, catalog, members, simulations]);
-  const rivalsFor = (attack: FirstAttack, own: { id: string | null; levels: ReadonlyMap<string, number | null>; onOpen: (() => void) | null }, go: (then: () => void) => void) => {
+  const rivalsFor = (attack: FirstAttack, own: { id: string | null; line: string | null; levels: ReadonlyMap<string, number | null>; onOpen: (() => void) | null }, go: (then: () => void) => void) => {
     if (!open || !rivalSources || !exported || !fieldIn(exported, open.slot, circuit)) return null;
     const most = mostOf(catalog), column = columnOf(own.levels, most), team = teamKey(attack.team), full = fullName(own.levels.keys(), catalog);
-    return <Rivals key={`${open.slot}`} {...{ attack, column, team, id: own.id, slot: open.slot, circuit, investment: column === FULL_COLUMN ? full : `${column}/5`, sources: rivalSources, catalog, go, onOpen: own.onOpen }}
+    return <Rivals key={`${open.slot}`} {...{ attack, column, team, id: own.id, slot: open.slot, circuit, line: own.line, investment: column === FULL_COLUMN ? full : `${column}/5`, sources: rivalSources, catalog, go, onOpen: own.onOpen }}
       pick={() => ({
         rivals: (byLeader.get(open.slot) ?? []).flatMap((e): RivalAttack[] => {
           const [run] = e.runs, sameTeam = teamKey(run!.pairIds) === team, { recipe } = run!.saved;
@@ -387,6 +387,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
           return [{ id: e.id, name: e.name, sameTeam, attack: attackIn(e), open: () => openEntryOf(e) }];
         }),
         saved: (byLeader.get(open.slot) ?? []).flatMap((e) => (e.runs.length > 1 || !e.runs[0]!.saved.recipe || columnOf(levelsOf([e.runs[0]!.saved.recipe]), most) !== column ? [] : [{ id: e.id, name: e.name, attack: attackIn(e) }])),
+        linked: own.line === null ? [] : chainsWith(chains, own.line).filter((c) => c.challengeId === challenge.id && c.slot === open.slot && fieldIn(exported, c.slot, c.circuit)),
         clears: chains.filter((c) => c.challengeId === challenge.id && c.slot === open.slot && fieldIn(exported, c.slot, c.circuit) && columnOf(levelsOf(chainAttacks(c, recipeFor)), most) === column),
       })} depends={[byLeader, chains, parts, generalOn]}
       onUse={readOnly ? null : (clear, attempts) => openNewChain(challenge.id, { name: "", slot: clear.slot, circuit: clear.circuit, attempts: attempts.map((a) => ({ ...a, id: newAttempt().id })) }, null)} />;
@@ -607,7 +608,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 const attackIn = ({ runs: [run] }: RotationEntry) => ({ tickets: run!.tickets, team: [...run!.pairIds], play: { rotation: run!.key, version: run!.saved.id } });
 const teamKey = (pairIds: readonly string[]) => [...pairIds].sort().join();
 /** Keeps what is compared the same while only the open attack changes, so that nothing else is worked out again. */
-function Rivals({ pick, depends, column, team, id, ...props }: Omit<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears"> & { pick: () => Pick<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears">; depends: readonly unknown[]; column: number; team: string; id: string | null }) {
+function Rivals({ pick, depends, column, team, id, ...props }: Omit<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears" | "linked"> & { pick: () => Pick<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears" | "linked">; depends: readonly unknown[]; column: number; team: string; id: string | null }) {
   const picked = useMemo(pick, [...depends, column, team, id, props.slot, props.circuit]);
   return <RotationRivals {...props} {...picked} />;
 }
