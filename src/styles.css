@@ -1350,10 +1350,22 @@ button.rot-row-main:hover { background: var(--surface-2); }
 @media (max-width: 720px) { .rotation-folder-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rotation-folder-form .field:first-child { grid-column: 1 / -1; } }
 .rotation-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .rotation-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.rotation-list > .deletable { position: relative; }
-.rotation-list > .deletable > .rotation-row { padding-right: 104px; }
+.rotation-list .deletable { position: relative; }
+.rotation-list .deletable > .rotation-row { padding-right: 104px; }
+.rotation-variants > .chip-label { min-width: 0; }
+.rotation-list .rotation-variants { margin: 6px 2px 4px; }
+.rotation-variants .chip { padding: 5px 11px; }
+.variant-form, .variant-others, .variant-depths li { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 10px 0 0; }
+.variant-form .field > span { display: flex; align-items: center; gap: 6px; }
+.variant-form .dev-note { flex-basis: 100%; margin: 0; }
+.variant-others { display: grid; padding: 0; list-style: none; }
+.variant-others li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.variant-depths ul { margin: 0; padding: 0; list-style: none; }
+.variant-depths li { align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.variant-depths li > span:nth-child(2) { flex: 1 1 220px; min-width: 0; }
+.variant-depths li small { display: block; }
 .rotation-delete { position: absolute; top: 10px; right: 12px; }
-@media (max-width: 720px) { .rotation-list > .deletable > .rotation-row { padding: 12px 14px 60px; } .rotation-delete { top: auto; bottom: 12px; right: 14px; } }
+@media (max-width: 720px) { .rotation-list .deletable > .rotation-row { padding: 12px 14px 60px; } .rotation-delete { top: auto; bottom: 12px; right: 14px; } }
 .folder-browser { display: grid; gap: 10px; }
 .folder-browser :is(ol, ul) { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .folder-browser ol { align-items: baseline; gap: 4px 0; }

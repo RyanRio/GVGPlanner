@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
+import type { GridPair } from "../shared/sync-grid.mjs";
 import { buildsRun, withBuilds, type AttackGearContext } from "./lib/attack-builds";
 import { chainName, damageOfAttack, fieldIn, leftText, luckNote, outcomeOf, outcomeText, relink, startAfter, type ChainAttack, type StageOutcome } from "./lib/attack-chain";
 import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type BattleKit } from "./lib/battle-engine";
@@ -18,7 +19,7 @@ import { maxContext, setupPays, type MaxResult } from "./lib/max-runs";
 import type { RotationDraft } from "./lib/rotation-builds";
 import { NO_DRAFT } from "./lib/rotation-builds";
 import { rotationOf } from "./lib/rotation-compare";
-import { draftRuns, dropDraft, keepDraft, readDraft } from "./lib/rotation-drafts";
+import { draftRuns, dropDraft, keepDraft, readDraft, type StoredDraft } from "./lib/rotation-drafts";
 import { isChain, isPrepared, type RotationEntry, type RotationRunSource } from "./lib/rotation-list";
 import { stepOf } from "./lib/battle-screen";
 import { copyName, enemiesDealt, rotationReference } from "./lib/rotation-record";
@@ -27,6 +28,7 @@ import { followRows, moveStep, rowsInBattle, weatherSet, type Place } from "./li
 import type { AttemptPlay } from "./lib/attempt-play";
 import type { BattleAttempt } from "./lib/battle-plan";
 import { rotationText } from "./lib/rotation-text";
+import { attacksOf, levelsOf, levelText, recipeAtLevels, variantName, type Levels } from "./lib/rotation-variants";
 import { openAttacks, planAfter, recipeOfAttacks, recordOfAttacks, stepsLeftOver, viewOf, withoutSetup, type AttackView } from "./lib/rotation-work";
 import { useDeveloperMode } from "./lib/settings";
 import { estimateChange, simulationUnitDamage } from "./lib/simulation-estimates";
@@ -47,6 +49,7 @@ import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, Set
 import { RotationTimeline } from "./RotationTimeline";
 import { TeamPreview } from "./TeamPreview";
 import { ParameterOptions, ProtectionList, type TeamSetupProps } from "./TeamSetup";
+import { VariantBar, type VariantSet } from "./RotationVariants";
 import { usePhone } from "./usePhone";
 
 /** A rotation as it is open here. */
@@ -65,6 +68,8 @@ export interface RotationWork {
   found: boolean;
   /** A battle file: it can't be started again with other builds. */
   imported: boolean;
+  /** Saving it puts it with this rotation as a variant. */
+  variantOf?: string;
 }
 export type Tab = "timeline" | "edit" | "players";
 /** What is open: a saved rotation by the run looked at, or a new one. */
@@ -79,6 +84,7 @@ export interface WholeRotation {
   /** Stays when another attack opens. */ tab: { current: Tab }; /** Damage of the attacks before the open one. */ earlier: number;
   changed: boolean; /** null: nothing to save, or it isn't theirs. */ onSave: (() => Promise<void>) | null; onCopy: (() => Promise<void>) | null; isNew: boolean;
   /** Its attacks, to go to another one. */ attacks: (leave: Leave) => ReactNode; settings: (leave: Leave) => ReactNode; result: (leave: Leave) => ReactNode; footer: (leave: Leave) => ReactNode;
+  /** To go to its variants. */ variants: (leave: Leave) => ReactNode; /** The others of them, for Compare players. */ variantSet: VariantSet | null; id: string | null; /** Makes one with these levels; null: not here. */ onVariant: ((levels: Levels) => void) | null;
 }
 /** One attempt of a chain (ChainResult.tsx) instead of a rotation: it starts from what the ones before leave, and what is changed belongs to the chain. */
 export interface ChainMoves {
@@ -92,8 +98,9 @@ export type FirstAttack = Pick<BattleAttempt, "tickets" | "team"> & { play: Atte
 
 const UNDO_STEPS = 50;
 
-export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
+export function RotationWindow({ open, entry, chain, variantsOf, onVariant, usedIn = [], partOf = [], onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
+  /** The variants a rotation belongs to, by its id. Left out: this database can't keep them. */ variantsOf?: (id: string) => VariantSet; /** Goes on with a new one; null: not theirs to make. */ onVariant?: ((draft: StoredDraft) => boolean) | null;
   /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
   /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
@@ -102,7 +109,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   /** The shared guest login: nothing can be saved. */ readOnly: boolean; /** The linked guest looking at it. */ guestId: string | null;
   setup: RotationWindowSetup; folders: ReactNode; reports: ReactNode;
   /** Goes to another run of the rotation. */ onLine: (line: string) => void;
-  /** After it was saved, with the line it is in. */ onSaved: (line: string) => Promise<void>;
+  /** After it was saved, with the line it is in. */ onSaved: (line: string, variantOf?: string) => Promise<void>;
   /** Deletes these versions; `whole` = nothing of the rotation is left. */ onDelete: (versions: readonly SavedSimulation[], whole: boolean) => Promise<void>;
   onClose: () => void;
 }) {
@@ -113,6 +120,8 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const chained = entry !== null && isChain(entry), runs = useMemo(() => (chained ? entry.runs : source ? [source] : []), [entry, source, chained]);
   /** What Save updates; null = a new rotation. */
   const line: string | null = runs[0]?.key ?? null, saved = source?.saved ?? null;
+  /** One from before variants gets its levels when it is put with others. */
+  const made = [...levelsOf(attacksOf(saved?.recipe)).values()].join();
 
   /* ---------- the rotation, its unsaved changes and Undo ---------- */
   const [work, setWork] = useState<RotationWork | null>(null);
@@ -128,7 +137,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   /** Newest state, for what finishes later; `home` = where unsaved changes are kept, `loaded` = the saved version it was made from. */
-  const now = useRef<{ work: RotationWork | null; changed: boolean; home: string | null; loaded: { id: string | null; access: unknown }; typing: boolean }>({ work: null, changed: false, home: line, loaded: { id: null, access: null }, typing: false });
+  const now = useRef<{ work: RotationWork | null; changed: boolean; home: string | null; loaded: { id: string | null; access: unknown; /** The levels it was opened for; left out: whatever it says. */ made?: string }; typing: boolean }>({ work: null, changed: false, home: line, loaded: { id: null, access: null }, typing: false });
   const show = (next: RotationWork | null, isChanged: boolean) => { now.current.work = next; now.current.changed = isChanged; setWork(next); setChanged(isChanged); };
   /** `view` = only looked at differently, nothing to save. */
   function put(next: RotationWork, { view = false, typing = false, select = null as number | null, note = "" } = {}) {
@@ -157,7 +166,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     }
     if (!w || !is || w.imported) return;
     const { recipe } = recipeOfAttacks(w.kit, w.attacks, { found: w.found, shared: w.shared }), [first] = w.attacks;
-    keepDraft(challenge.id, home, { name: w.name, slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: loaded.id, asNew: w.asNew });
+    keepDraft(challenge.id, home, { name: w.name, slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: loaded.id, asNew: w.asNew, ...(w.variantOf ? { variantOf: w.variantOf } : {}) });
   }
   /** For an attempt: as it was opened, and what its chain was told last. */
   const kept = useRef<{ opened: RotationWork | null; last: string }>({ opened: null, last: "" });
@@ -182,7 +191,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     const begin = (next: RotationWork, isChanged: boolean, note = "") => {
       if (turn !== loading.current) return;
       const same = now.current.home === line && now.current.work !== null;
-      now.current.home = line; now.current.loaded = { id: saved?.id ?? null, access };
+      now.current.home = line; now.current.loaded = { id: saved?.id ?? null, access, made };
       setPast([]); show(next, isChanged); setSelected(null); setAdding(false); setEstimatePlan(null); setError(""); setNotice(note); live.reset();
       if (!same) { setSetupOn(startWithoutSetup ? false : null); setGridOf(null); }
     };
@@ -191,7 +200,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
       if (draft) try {
         const on = line ? circuit : draft.circuit;
         const { kit, attacks, found } = await openAttacks(draftRuns(draft, templates), contextOn(on, draft.opponentCount));
-        begin({ kit, attacks, found, at: draft.at, circuit: on, name: draft.name, asNew: draft.asNew || !line, shared: draft.recipe.shared ?? null, imported: false }, true,
+        begin({ kit, attacks, found, at: draft.at, circuit: on, name: draft.name, asNew: draft.asNew || !line, shared: draft.recipe.shared ?? null, imported: false, ...(draft.variantOf && !line ? { variantOf: draft.variantOf } : {}) }, true,
           draft.base && draft.base !== saved?.id ? "Somebody saved a newer version after you started changing this one. Save would replace it, so discard your changes to see it, or save them as a copy." : (!line && open.line === null && open.note) || "These are your unsaved changes, kept in this browser.");
         return;
       } catch (e) { if (!runs.length) throw e; setNotice("Your unsaved changes couldn't be opened, so this is the saved version."); }
@@ -211,14 +220,14 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
   useEffect(() => {
     const { work: w, changed: is, home, loaded } = now.current;
     if (chain) { if (!w) void load(false); return; }
-    if (!line) { if (!w && open.line === null && open.resume) { setTab("edit"); void load(true); } return; }
+    if (!line) { if (!w && open.line === null && open.resume) { setTab(readDraft(challenge.id, null)?.variantOf ? "timeline" : "edit"); void load(true); } return; }
     if (w && home === line) {
       // Just saved here, or somebody else's version came in while this one is being changed.
-      if (loaded.id === saved!.id && (is || loaded.access === access)) return;
+      if (loaded.id === saved!.id && (is || (loaded.access === access && (loaded.made ?? made) === made))) return;
       if (is) { setNotice("A newer version of this rotation was saved in the meantime. Saving yours would replace it."); return; }
     }
     void load(true);
-  }, [line, saved?.id, access]);
+  }, [line, saved?.id, access, made]);
   // The address names the version shown, for sharing.
   useEffect(() => { if (chain) return; showRotationInUrl(saved?.id ?? null); return () => showRotationInUrl(null); }, [saved?.id]);
 
@@ -378,8 +387,9 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     dropDraft(challenge.id, now.current.home);
     const next = into ?? `saved:${id}`;
     now.current.home = next; now.current.loaded = { id, access };
-    setPast([]); show({ ...w, name, asNew: false, shared: own ? null : w.shared, imported: false }, false); setNotice(own ? `Saved as "${name}".` : "Saved.");
-    await onSaved(next);
+    const { variantOf, ...kept } = w;
+    setPast([]); show({ ...kept, name, asNew: false, shared: own ? null : w.shared, imported: false }, false); setNotice(own ? `Saved as "${name}".` : "Saved.");
+    await onSaved(next, variantOf);
     return id;
   }
   /** As a rotation of its own, made for enemies as this attempt meets them. */
@@ -432,6 +442,19 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
     if (unsaved) { now.current.changed = false; dropDraft(challenge.id, now.current.home); }
     onAttacks!(w.name, w.circuit, attacksNow);
   });
+
+  /* ---------- variants ---------- */
+  const variantId = !line || work?.asNew ? null : entry!.id, inSet = !chain && variantsOf ? (variantId ? variantsOf(variantId) : work?.variantOf ? variantsOf(work.variantOf) : null) : null;
+  /** The same moves for other levels, as a new rotation. */
+  const makeVariant = !inSet || !onVariant || !field || !editable || work?.imported ? null : (levels: Levels) => leave(() => {
+    const w = now.current.work!, [first] = w.attacks, pairs = new Map(w.attacks.flatMap((a) => a.session.builds.map((b) => [b.pair.trackerPairId, b.pair] as const)));
+    const recipe = recipeAtLevels(recipeOfAttacks(w.kit, w.attacks, { found: w.found }).recipe, levels, (id) => pairs.get(id) as unknown as GridPair | undefined);
+    const opened = onVariant({ name: variantName(entry?.name ?? w.name, [...levelsOf(attacksOf(recipe)).values()]), slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: null, asNew: true, variantOf: inSet.key });
+    // Closing this one mustn't keep it over the new one.
+    if (opened && now.current.home === null) now.current.changed = false;
+  });
+  const levelPairs = [...levelsOf(attacks.map((a) => ({ builds: a.session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [], luckySkillId: null, ...(a.levels?.[b.pair.trackerPairId] ? { at: a.levels[b.pair.trackerPairId] } : {}) })) })))].map(([id, level]) => ({ id, level }));
+  const ownLevels = session && levelText(session.builds.map((b) => current?.levels?.[b.pair.trackerPairId] ?? null));
 
   /* ---------- the Timeline ---------- */
   const view = useMemo(() => (kit && current && tab === "timeline" ? viewOf(kit, current) : null), [kit, current, tab]);
@@ -689,6 +712,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
         {work && kit && session && current && rotation && pieces && (
           <>
             {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
+            {whole ? whole.variants(leave) : inSet && <VariantBar id={variantId} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? "Full"} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant} onError={setError} />}
             {pieces.settings}
             {pieces.runTabs}
             {pieces.list}
@@ -750,7 +774,7 @@ export function RotationWindow({ open, entry, chain, usedIn = [], partOf = [], o
 
             {tab === "players" && (!steps.length ? <p className="empty-state">Add some moves first.</p>
               : work.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
-              : <RotationCompare kit={kit} rotation={rotation} recordedName="Full investment" battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
+              : <RotationCompare kit={kit} rotation={rotation} recordedName={ownLevels ? `This variant (${ownLevels})` : "Full investment"} variants={((whole?.variantSet ?? inSet)?.list ?? []).filter((v) => v.id !== (whole ? whole.id : variantId)).map((v) => ({ ...v, open: () => leave(v.open) }))} onVariant={whole ? whole.onVariant && ((levels) => leave(() => whole.onVariant!(levels))) : makeVariant} battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
                   ticketTable={exported?.tickets ?? []} team={team} leaderType={attackType || null} members={members} access={access} catalog={catalog} developer={developer} />)}
 
             {pieces.footer}

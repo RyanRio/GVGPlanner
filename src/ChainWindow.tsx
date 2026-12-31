@@ -5,12 +5,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { shortRuleLabel } from "../shared/battle-rule.mjs";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
+import type { GridPair } from "../shared/sync-grid.mjs";
 import { AttemptEditor } from "./BattleAttemptEditor";
 import { ChainResult, chainSources, MovesWindow, useChain, useMoves, type ChainSetup } from "./ChainResult";
 import { GuestBadge } from "./GuestBadge";
+import { loadBattleKit } from "./lib/battle-engine";
 import { notAboutMoves } from "./lib/battle-engine-bridge";
 import { chainName, fieldIn } from "./lib/attack-chain";
-import { dropChainDraft, keepChainDraft, saveAttackChain, type AttackChain, type OpenChain } from "./lib/attack-chains-data";
+import { chainKey, dropChainDraft, keepChainDraft, saveAttackChain, type AttackChain, type ChainPick, type OpenChain } from "./lib/attack-chains-data";
 import { emptyAttack, hasMoves, readPlay } from "./lib/attempt-play";
 import type { OpenBuild } from "./lib/battle-builds";
 import { battleRule, battleRuleKey, newAttempt, type BattleAttempt } from "./lib/battle-plan";
@@ -23,12 +25,14 @@ import type { BuildAccess } from "./lib/member-builds-data";
 import { attackOf } from "./lib/play-chain";
 import { saveAttack } from "./lib/save-attack";
 import { otherUses } from "./lib/rotation-parts";
+import { atLevels, chainAttacks, levelsOf, levelText, variantName, type Levels } from "./lib/rotation-variants";
 import type { SavedSimulation } from "./lib/simulations-data";
 import { damageProfile, teamFitsBattle, teamsForLeader, type TeamTemplate } from "./lib/team-planning";
 import { chainLink, showChainInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { count, message } from "./RotationNotes";
 import type { Leave, RotationWindowSetup, Tab, WholeRotation } from "./RotationWindow";
+import { VariantBar, type VariantSet } from "./RotationVariants";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -37,7 +41,8 @@ export type PlanChain = (slot: number, circuit: number, attempts: BattleAttempt[
 type Where = "everywhere" | "here";
 const RIGHT_AWAY: Leave = (then) => then();
 
-export function ChainWindow({ open, all, startAt, challenge, exported, circuitCount, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, checker, usedIn, onPlanChain, onChanged, onSaved, onDelete, onClose, folders, windowSetup, onOpenBuild }: {
+export function ChainWindow({ open, all, startAt, challenge, exported, circuitCount, templates, typeCatalog, simulations, members, catalog, access, isAdmin, readOnly, guestId, profileId, checker, usedIn, onPlanChain, onChanged, onSaved, onDelete, onClose, folders, windowSetup, onOpenBuild, variantsOf, onVariant }: {
+  /** As for the rotation window. */ variantsOf?: (id: string) => VariantSet; onVariant?: ((chain: ChainPick) => void) | null;
   /** As it is when it opens; what is unsaved wins over what is saved. */ open: OpenChain;
   /** Every saved one; null: this database can't keep them yet. */ all: readonly AttackChain[] | null;
   /** The attack to show first, by id; null: all of them. Left out: the first one with moves. */ startAt?: string | null;
@@ -46,7 +51,7 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
   /** What teams without a rotation are expected to do; null when that isn't known. */ checker: ClearChecker | null;
   /** The battles of the plan that use a rotation, by its line. */ usedIn: (line: string) => string[];
   /** null: not theirs to change. */ onPlanChain: PlanChain | null;
-  /** After a rotation was saved. */ onChanged: () => Promise<void>; onSaved: (chain: AttackChain) => void; /** Asks first; null: not theirs. */ onDelete: ((chain: AttackChain) => void) | null;
+  /** After a rotation was saved. */ onChanged: () => Promise<void>; onSaved: (chain: AttackChain, variantOf?: string) => void; /** Asks first; null: not theirs. */ onDelete: ((chain: AttackChain) => void) | null;
   onClose: () => void; /** Under a saved one. */ folders: ReactNode; windowSetup: RotationWindowSetup; onOpenBuild?: OpenBuild;
 }) {
   const [chain, setChain] = useState<OpenChain>(open);
@@ -138,7 +143,7 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
     }
     const stored = await saveAttackChain(challenge.id, { ...latest.current, name }, into);
     dropChainDraft(challenge.id, now.id);
-    onSaved(stored);
+    onSaved(stored, copy ? undefined : now.variantOf);
     show({ id: stored.id, name: stored.name, slot: stored.slot, circuit: stored.circuit, attempts: latest.current.attempts, changed: false });
     setNotice(`Saved as "${stored.name}".`);
   }
@@ -147,6 +152,24 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
   const discard = () => { if (!window.confirm(own ? "Discard the unsaved changes?" : `Discard "${title}"? It was never saved.`)) return; dropChainDraft(challenge.id, chain.id); if (!own) { show({ ...latest.current, changed: false }); onClose(); return; }
     view.closeMoves(); setOpened(null); show({ id: own.id, name: own.name, slot: own.slot, circuit: own.circuit, attempts: structuredClone(own.attempts), changed: false }); goTo(own.attempts.find(hasMoves)?.id ?? null); };
   const [copied, setCopied] = useState(false);
+
+  /* ---------- variants ---------- */
+  const inSet = variantsOf && (chain.id || chain.variantOf) ? variantsOf(chain.id ? chainKey(chain.id) : chain.variantOf!) : null;
+  const recipeFor = (line: string) => sources?.options.find((o) => o.key === line)?.run.saved.recipe ?? null;
+  const levelPairs = [...levelsOf(chainAttacks(chain, recipeFor))].map(([id, level]) => ({ id, level }));
+  /** The same attacks for other levels, each with moves of its own, so that the rotations they come from stay as they are. */
+  const makeVariant = !inSet || !onVariant || !sources || !levelPairs.length ? null : (levels: Levels) => void run(async () => {
+    const kit = await loadBattleKit(), now = latest.current, engineIds = kit.crosswalk(Object.keys(levels)).byGvgId, pairs = new Map(await Promise.all(Object.keys(levels).map(async (id) => [id, await kit.loadPair(engineIds.get(id)!)] as const)));
+    const next: BattleAttempt[] = [];
+    for (const attempt of now.attempts) {
+      const play = readPlay(attempt.play), attack = hasMoves(attempt) ? await attackOf(attempt, sources, { slot, circuit, players: false }) : null;
+      if (attack && typeof attack === "string") throw new Error(`Attack ${next.length + 1}: ${attack}.`);
+      const own = attack && typeof attack !== "string" ? atLevels(attack.recipe, levels, (id) => pairs.get(id) as unknown as GridPair | undefined) : null;
+      next.push({ ...attempt, id: newAttempt().id, ...(own ? { play: { own, ...(play?.before ? { before: play.before } : {}), cheer: Boolean(own.enemySetup.cheer) } } : {}) });
+    }
+    onVariant({ name: variantName(title, [...levelsOf(next.flatMap((a) => (a.play?.own ? [a.play.own] : []))).values()]), slot, circuit, attempts: next, variantOf: inSet.key });
+  });
+  const variants = (leave: Leave) => inSet && <VariantBar id={chain.id && chainKey(chain.id)} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? "Full"} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant && ((levels) => leave(() => makeVariant(levels)))} onError={setError} />;
 
   /* ---------- parts of the page, around one attack and with all of them ---------- */
   const total = played ? played.steps.reduce((sum, s) => sum + (s.damage ?? 0), 0) : null;
@@ -189,7 +212,7 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
   </>);
   const note = readOnly ? "With the shared guest login nothing can be saved. This stays in this browser." : all === null ? "This can't be saved yet, because the database hasn't been updated for it. It stays in this browser." : own && !mine && chain.changed ? `Only an admin or whoever saved "${own.name}" can change it, so save yours as a copy.` : "";
   const before = played?.steps.slice(0, Math.max(0, played.steps.findIndex((s) => s.id === shown))) ?? [], tab = useRef<Tab>("timeline");
-  const whole: WholeRotation = { tab, earlier: before.reduce((sum, s) => sum + (s.damage ?? 0), 0), name: chain.name, onName: (name) => put({ name }), title, facts, changed: chain.changed, isNew: !own, onSave: onSave && (() => guarded(onSave)), onCopy: onCopy && (() => guarded(onCopy)), attacks: strip, settings, result, footer };
+  const whole: WholeRotation = { tab, earlier: before.reduce((sum, s) => sum + (s.damage ?? 0), 0), name: chain.name, onName: (name) => put({ name }), title, facts, changed: chain.changed, isNew: !own, onSave: onSave && (() => guarded(onSave)), onCopy: onCopy && (() => guarded(onCopy)), attacks: strip, settings, result, footer, variants, variantSet: inSet, id: chain.id && chainKey(chain.id), onVariant: makeVariant };
   /** The window around an attack shows its own errors. */
   async function guarded(what: () => Promise<void>) { setBusy(true); try { await what(); } finally { setBusy(false); } }
 
@@ -220,6 +243,7 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
           {note && <p className="helper">{note}</p>}
           {strip(RIGHT_AWAY)}
           {shown !== null ? <p className="helper" role="status">Working out what the attacks before it leave…</p> : <>
+            {variants(RIGHT_AWAY)}
             <div className="damage-controls">{settings()}</div>
             {rule && <p className="helper">{rule}</p>}
             {!sources && <p className="warning">C{circuit} has no enemy stats for this leader yet, so nothing can be worked out.</p>}

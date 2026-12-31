@@ -27,6 +27,8 @@ export interface ChainAttack {
   gear?: RotationGear | null;
   /** Pairs that have the gym's default build and change with it, by id, with what the rotation itself says of them. */
   followsGym?: Record<string, RotationRecipe["builds"][number]>;
+  /** Of a variant: the level each pair is played at, by id (`at` of a rotation's builds). */
+  levels?: Record<string, number>;
   /** For the first attack: the enemies as something before it left them (play-chain.ts); left out: as the battle starts. */
   after?: BattleSession | null;
   /** What was only described between the attack before and this one. The first attack's is in `after`. */
@@ -60,9 +62,12 @@ export function relink(kit: BattleKit, attacks: readonly ChainAttack[], from: nu
   return { attacks: out, lost };
 }
 
-export const nextAttackOf = ({ session, tickets, teamId, enemySetup, rows, gear }: ChainAttack): NextAttack => {
+/** A variant's builds say the level they are for. */
+export const withLevels = (builds: RotationRecipe["builds"], levels: ChainAttack["levels"]): RotationRecipe["builds"] => (levels ? builds.map((b) => (levels[b.pairId] === undefined ? b : { ...b, at: levels[b.pairId]! })) : builds);
+
+export const nextAttackOf = ({ session, tickets, teamId, enemySetup, rows, gear, levels }: ChainAttack): NextAttack => {
   const { steps, builds } = recipeOf(session, {});
-  return { steps, builds, tickets, teamId, enemySetup: enemySetup ?? {}, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}) };
+  return { steps, builds: withLevels(builds, levels), tickets, teamId, enemySetup: enemySetup ?? {}, ...(rows ? { rows } : {}), ...(gear ? { gear } : {}) };
 };
 
 /** Average damage an attack takes off the enemies, none counted past their HP. */

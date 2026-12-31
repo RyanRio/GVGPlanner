@@ -95,7 +95,9 @@ export function opener(kit: BattleKit, pool: ClearPool, player: ClearPlayer | nu
     if (player && !playerHas(player, pairIds)) return null;
     const labels = pairIds.map((id) => pairs.get(id)?.label ?? id);
     const slots = await Promise.all(pairIds.map(async (id, i) => {
-      const own = recipe.builds.find((b) => b.pairId === id);
+      // Whose levels count is said by the settings or the player, also for a variant.
+      const { at, ...made } = recipe.builds.find((b) => b.pairId === id) ?? { pairId: "", moveLevel: 5, gridCellIds: [], luckySkillId: null };
+      const own = made.pairId ? { ...made, ...(at ? { moveLevel: 5 } : {}) } : undefined;
       // The rotation's grid, also over a build of their own, as when the way is opened (playedBuild in rotation-compare.ts).
       if (player) {
         const slot = await maxSlot(kit, id, labels[i]!, pool.access, own && { ...own, moveLevel: 5 });
@@ -114,7 +116,7 @@ export function opener(kit: BattleKit, pool: ClearPool, player: ClearPlayer | nu
     const gear = await gearAttacks(kit, [{ session, plan: recipe.steps, tickets, teamId: null, enemySetup: setup, details: null, rows: null }], gearTypeId(pool.leaderType), () => gearTeam, typeOf);
     if (!gear) throw new Error("This battle data has no gear catalog, so nothing can be compared by gear.");
     // The gear a member really has, when that is known; the settings stand in for everyone else's.
-    const real = player && playerGear(player, team, { slots, investment: [], buildNames: [] }, attackType, { builds: [], gearSets: player.gearSets ?? [], teamGear: player.teamGear ?? [] } as unknown as BuildAccess, { byId: pairs } as PairCatalog);
+    const real = player && playerGear(player, team, { slots, investment: [], levels: [], buildNames: [] }, attackType, { builds: [], gearSets: player.gearSets ?? [], teamGear: player.teamGear ?? [] } as unknown as BuildAccess, { byId: pairs } as PairCatalog);
     if (real && real.choice.via !== "gym" && (real.choice.kind === "set" || real.choice.via === "team" || slots.some((s) => s.build && hasGear(s.build.gear)))) {
       const own = startPreparedSimulation(await prepareTeam(slots, real, kit), { ...field, opponentCount: field.side ? 3 : 1, tickets, setup }).session.builds;
       return { plan: recipe.steps, tickets, labels, setup, gear: gear[0]!, builds: own, ownGear: true };

@@ -84,7 +84,7 @@ export function ChainResult({ view, sources, slot, circuit, quiet = false, bars 
           {notes.map((t) => <small key={t}>{t}.</small>)}
         </p>}
       {(!players || view.attempts.some((a) => a.memberId)) && <label className="field"><span>Counted with</span>
-        <select value={players ? "1" : "0"} onChange={(e) => setPlayers(e.target.value === "1")}><option value="1">The chosen players' own builds</option><option value="0">Full investment for everyone</option></select></label>}
+        <select value={players ? "1" : "0"} onChange={(e) => setPlayers(e.target.value === "1")}><option value="1">The chosen players' own builds</option><option value="0">The levels the rotations are for</option></select></label>}
       {played && bars && <HealthList health={played.health} title="Left at the end" />}
       {children && <div className="button-row">{children}</div>}
       {played && played.attacks.length > 0 && field && played.outcome.kind !== "unknown" && (

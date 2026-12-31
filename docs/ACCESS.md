@@ -18,7 +18,7 @@ The database enforces all of this with row level security and functions; the web
 
 `/gvg link user:<them> guest:True`, or `user_id:<Discord user ID>` for someone who isn't in the server. They get a roster entry of their own (`gym_roster_members.is_guest`).
 
-- What they make carries their name (`guest_id`, `guest_name`), set by the database and shown as a "Guest …" tag on the site and in the bot. Their rotations go into a folder of their own.
+- What they make carries their name (`guest_id`, `guest_name`), set by the database and shown as a "Guest …" tag on the site and in the bot. Their rotations go into a folder of their own. They can make variants of any rotation they see, and put only their own rotations with others.
 - They save a copy of anybody else's rotation. An admin may change theirs, and the tag stays.
 - They can't comment, record runs, or change records, videos and rotation folders.
 - Plans, tickets, suggestions, exports and member lists leave them and their teams out until an admin duplicates a team, which makes it the gym's.

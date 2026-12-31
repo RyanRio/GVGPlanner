@@ -307,7 +307,8 @@ export interface RotationGear { name: string; slots: GearSlots }
 export interface RotationRecipe {
   enemySetup: EnemySetupState;
   steps: RotationStep[];
-  builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null }[];
+  builds: { pairId: string; moveLevel: number; gridCellIds: number[]; luckySkillId: number | null;
+    /** The level it is meant to be played at (1 to 10, with EX and EX role), for a variant (rotation-variants.ts); left out: full investment. */ at?: number }[];
   /** Left out: the team's default gear. */
   gear?: RotationGear;
   /** From the rotation finder, so nobody has tried it. */
@@ -364,7 +365,11 @@ export function readRecipe(gvgplanner: unknown): RotationRecipe | null {
     if (!attack) break;
     next.push(attack);
   }
-  const steps = raw.steps as RotationStep[], builds = raw.builds as RotationRecipe["builds"];
+  const steps = raw.steps as RotationStep[], builds = (raw.builds as RotationRecipe["builds"]).map((b) => {
+    if (!b || b.at === undefined || (Number.isInteger(b.at) && b.at >= 1 && b.at <= 10)) return b;
+    const { at: _, ...rest } = b;
+    return rest;
+  });
   const valid = steps.every((s) => s && typeof s.kind === "string" && typeof s.actorId === "string" && typeof s.label === "string" && (s.kind !== "action" || (typeof s.actionId === "string" && Array.isArray(s.selected))))
     && builds.every((b) => b && typeof b.pairId === "string" && Array.isArray(b.gridCellIds));
   const rows = Array.isArray(raw.rows) ? raw.rows.filter((n): n is number => Number.isInteger(n) && n > 0 && n < steps.length) : null;

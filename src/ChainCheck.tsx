@@ -33,7 +33,7 @@ export function ChainCheck({ kit, attacks, field, delaySync, leaderType, teams, 
       {members.length > 0 && (
         <label className="field"><span>Played by</span>
           <select value={member?.id ?? ""} onChange={(e) => setMemberId(e.target.value)}>
-            <option value="">Full investment</option>
+            <option value="">As shown here</option>
             {able.map((m) => <option key={m.id} value={m.id}>{m.displayName}{m.id === access.mySlug ? " (you)" : ""}</option>)}
           </select>
           {lacking > 0 && <small>{lacking} {lacking === 1 ? "player doesn't" : "players don't"} have every pair.</small>}

@@ -10,7 +10,7 @@ export interface AttackChain {
   guestName: string | null; createdBy: string | null; updatedAt: string;
 }
 /** One to open; with an id it is the saved one, else a new one. */
-export type ChainPick = Pick<AttackChain, "name" | "slot" | "circuit" | "attempts"> & { id?: string | null };
+export type ChainPick = Pick<AttackChain, "name" | "slot" | "circuit" | "attempts"> & { id?: string | null; /** Saving puts it with this one as a variant (rotation-variants.ts). */ variantOf?: string };
 /** Its name in a rotation folder (gym_rotation_folder_entries.rotation), next to the rotations' ids. */
 export const chainKey = (id: string) => `chain:${id}`;
 
@@ -60,7 +60,7 @@ function parse(text: string | null): OpenChain | null {
     const raw = JSON.parse(text ?? "null");
     if (!raw || typeof raw.name !== "string" || ![raw.slot, raw.circuit].every(Number.isInteger)) return null;
     const attempts = readAttempts(raw.attempts);
-    return attempts.length ? { id: typeof raw.id === "string" ? raw.id : null, name: raw.name, slot: raw.slot, circuit: raw.circuit, changed: true, attempts } : null;
+    return attempts.length ? { id: typeof raw.id === "string" ? raw.id : null, name: raw.name, slot: raw.slot, circuit: raw.circuit, changed: true, attempts, ...(typeof raw.variantOf === "string" ? { variantOf: raw.variantOf } : {}) } : null;
   } catch { return null; }
 }
 export function readChainDraft(challengeId: string, id: string | null): OpenChain | null { try { return parse(window.localStorage.getItem(keyOf(challengeId, id))); } catch { return null; } }

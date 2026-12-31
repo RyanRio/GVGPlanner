@@ -140,7 +140,7 @@ export function AttemptEditor({
                 value={attempt.memberId}
                 onChange={(e) => update(index, { memberId: e.target.value })}
               >
-                <option value="">{withDays ? "Unassigned" : "Full investment"}</option>
+                <option value="">{withDays ? "Unassigned" : "No player"}</option>
                 {!owner && attempt.memberId && (
                   <option value={attempt.memberId}>
                     {attempt.memberId} (inactive)

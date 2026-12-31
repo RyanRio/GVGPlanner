@@ -8,9 +8,11 @@ import { formatDamage } from "./lib/damage-log";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { shortLabel } from "./lib/pair-label";
 import { missingPairs, NO_CHOICES, playerGear, playerTeam, recordedRun, rotationBattle, runPlayer, type BuildMode, type PlayerRun, type PlayerTeam, type Rotation, type SlotChoice } from "./lib/rotation-compare";
+import { depthsBelow, levelText, variantFor, type Levels } from "./lib/rotation-variants";
 import type { TeamTemplate, TicketCount } from "./lib/team-planning";
 import { Built } from "./Built";
 import { TeamPreview } from "./TeamPreview";
+import type { VariantItem } from "./RotationVariants";
 import type { ImportedMember, PairCatalog } from "./types";
 
 interface Player { key: string; member: ImportedMember; tried: boolean; choices: readonly SlotChoice[] }
@@ -18,7 +20,8 @@ type Result = { team: PlayerTeam; run: PlayerRun } | { error: string };
 const RECORDED = "recorded";
 const MOST_COLUMNS = 3;
 
-export function RotationCompare({ kit, rotation, recordedName = "This rotation", battle, opponentCount, enemySetup, after = null, tickets, ticketTable, team, leaderType, members, access, catalog, developer }: {
+export function RotationCompare({ kit, rotation, recordedName = "This rotation", battle, opponentCount, enemySetup, after = null, tickets, ticketTable, team, leaderType, members, access, catalog, developer, variants = [], onVariant = null }: {
+  /** The other variants of the rotation. */ variants?: readonly VariantItem[]; /** Makes one for these levels; null: can't be made here. */ onVariant?: ((levels: Levels) => void) | null;
   kit: BattleKit; rotation: Rotation; /** What the row the others are compared with is called. */ recordedName?: string; battle: ExportBattle; opponentCount: 1 | 2 | 3; enemySetup: EnemySetupState | null; /** The attack before it in a chain, which everybody goes on from. */ after?: BattleSession | null; tickets: TicketCount; ticketTable: readonly TicketRow[];
   team: TeamTemplate | null; leaderType: string | null; members: ImportedMember[]; access: BuildAccess; catalog: PairCatalog; developer: boolean;
 }) {
@@ -71,6 +74,9 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
   const nameOf = (key: string) => { const p = players.find((x) => x.key === key); return p ? `${p.member.displayName}${p.tried ? " (tried)" : ""}` : recordedName; };
   const short = (id: string) => shortLabel(catalog.byId.get(id), id);
   const lacking = members.length - able.length;
+  /** Whom their levels keep from doing it as it is, by depth of investment, once everybody is worked out. */
+  const depths = useMemo(() => (results.size < players.length ? [] : depthsBelow(players.flatMap((p) => { const r = results.get(p.key); return r && "run" in r ? [{ name: p.member.displayName, levels: r.team.levels, total: r.run.total, skipped: skippedIn(r.run) }] : []; }),
+    rotation.session.builds.map((b) => b.moveLevel + (b.superawakeningLevel ?? 0)), recorded.run.total)), [results, players, rotation, recorded]);
 
   return (
     <div className="rot-compare">
@@ -95,6 +101,27 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
       </ul>
       {!able.length && <p className="empty-state">Nobody has all three pairs yet. Try a player below to see what they would do.</p>}
       {able.length > 0 && lacking > 0 && <p className="helper">{lacking} other {lacking === 1 ? "player doesn't" : "players don't"} have all three pairs.</p>}
+
+      {depths.length > 0 && (onVariant || variants.length > 0) && (
+        <section className="variant-depths">
+          <h3 className="rot-heading">Variants for less investment</h3>
+          <ul>
+            {depths.map((d) => {
+              const levels: Levels = Object.fromEntries(rotation.pairIds.map((id, i) => [id, d.levels[i]!])), made = variantFor(variants, levels), exact = made && rotation.pairIds.every((id) => made.levels.get(id) === levels[id]);
+              return (
+                <li key={d.levels.join()}>
+                  <span className="rot-row-levels">{rotation.pairIds.map((id, i) => <span key={id}><TeamPreview team={[id]} catalog={catalog} /><small>{d.levels[i]}</small></span>)}</span>
+                  <span><strong>{d.names.join(", ")}</strong><small>{d.names.length > 1 ? "About " : ""}{Math.round(d.share * 100)}% of the damage{d.skipped > 0 && ` · ${d.names.length > 1 ? "up to " : ""}${d.skipped} step${d.skipped > 1 ? "s" : ""} not possible`}</small></span>
+                  <span className="button-row">
+                    {made && <button type="button" className="ghost-button" title={made.name} onClick={made.open}>Open {made.label}</button>}
+                    {onVariant && !exact && <button type="button" className="ghost-button" onClick={() => onVariant(levels)}>Make a {levelText(d.levels)} variant</button>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <TryBuild rotation={rotation} members={members} access={access} catalog={catalog} onAdd={(member, choices) => {
         const key = crypto.randomUUID();
@@ -141,11 +168,13 @@ export function RotationCompare({ kit, rotation, recordedName = "This rotation",
   );
 }
 
+const skippedIn = (run: PlayerRun) => run.steps.filter((s) => s.status === "skipped" && !s.over).length;
+
 function Row({ name, run, most, recorded, investment, noBuild = [], pairIds, catalog, selected, onSelect, onRemove, error }: {
   name: string; run: PlayerRun | null; most: number; recorded: PlayerRun; investment?: string[]; noBuild?: string[]; pairIds: string[]; catalog: PairCatalog;
   selected?: boolean; onSelect?: () => void; onRemove?: () => void; error?: string;
 }) {
-  const skipped = run?.steps.filter((s) => s.status === "skipped" && !s.over).length ?? 0;
+  const skipped = run ? skippedIn(run) : 0;
   const flags = [
     skipped ? `${skipped} step${skipped > 1 ? "s" : ""} not possible` : "",
     run && run.waited > recorded.waited ? `waits for ${run.waited - recorded.waited} more gauge` : "",
