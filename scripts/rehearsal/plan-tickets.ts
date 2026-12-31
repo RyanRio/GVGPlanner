@@ -1,5 +1,5 @@
 // npm run rehearsal:plan -- --challenge <challenge-export.json> --rotations <rows.json> [--through 15] [--players 20] [--workers 4] [--slots 1,2] [--out plan.json] [--same-as plan.json]
-//   [--what-if hp,bonus,special,plain] [--cap 3:2] [--give "084|0025|2:3"] [--ex] [--details plan.json] (what-if.mjs)
+//   [--what-if hp,bonus,special,plain] [--cap 3:2] [--give "084|0025|2:3"] [--details plan.json] (what-if.mjs)
 // "Plan battles by tickets" for an invented gym, without a database or a browser (docs/REHEARSAL.md): how long it takes, what it spends the
 // time on, and which plan comes out. `--same-as` compares that plan with one saved earlier with `--out`.
 import { fork } from "node:child_process";
@@ -35,7 +35,7 @@ if (process.argv[2] === "worker") {
 } else await main();
 
 async function main() {
-  const { values: o } = parseArgs({ options: { challenge: { type: "string" }, rotations: { type: "string" }, through: { type: "string", default: "15" }, players: { type: "string", default: "20" }, workers: { type: "string" }, slots: { type: "string" }, out: { type: "string" }, "same-as": { type: "string" }, "what-if": { type: "string", default: "" }, cap: { type: "string" }, give: { type: "string" }, ex: { type: "boolean" }, details: { type: "string" }, cache: { type: "string" }, first: { type: "boolean" } } });
+  const { values: o } = parseArgs({ options: { challenge: { type: "string" }, rotations: { type: "string" }, through: { type: "string", default: "15" }, players: { type: "string", default: "20" }, workers: { type: "string" }, slots: { type: "string" }, out: { type: "string" }, "same-as": { type: "string" }, "what-if": { type: "string", default: "" }, cap: { type: "string" }, give: { type: "string" }, details: { type: "string" }, cache: { type: "string" }, first: { type: "boolean" } } });
   if (!o.challenge || !o.rotations) throw new Error("Needs --challenge (agent -- challenge-export) and --rotations (rows as in seed-gym.mjs).");
   const setup = inventedGym(whatIf(JSON.parse(readFileSync(o.challenge, "utf8")), o["what-if"]), JSON.parse(readFileSync(o.rotations, "utf8")), Number(o.players), o.slots?.split(",").map(Number), o);
   const kids: ReturnType<typeof fork>[] = [], asked = new Map<string, { n: number; s: number }>(), from = performance.now(), seconds = () => `${((performance.now() - from) / 1000).toFixed(0)} s`;
@@ -112,7 +112,7 @@ function detailsOf({ plan, pools, players }: GymPlanResult, { sources }: GymPlan
     }) })) };
 }
 
-function inventedGym(exported: ChallengeExport, rows: any[], players: number, slots?: number[], levels: { cap?: string; give?: string; ex?: boolean } = {}): GymPlanSetup {
+function inventedGym(exported: ChallengeExport, rows: any[], players: number, slots?: number[], levels: { cap?: string; give?: string } = {}): GymPlanSetup {
   const index = new Map((JSON.parse(readFileSync("public/battle-data/index.json", "utf8")) as { trackerPairId: string; displayName: string; typeId: number }[]).map((p) => [p.trackerPairId, p]));
   const ids = [...new Set(rows.flatMap((r) => r.p as string[]))], pair = (id: string) => ({ pairId: id, label: index.get(id)?.displayName ?? id, type: gearTypeName(index.get(id)?.typeId ?? 0) });
   const catalog = { byId: new Map(ids.map((id) => [id, pair(id)])), totalPairs: ids.length } as unknown as PairCatalog;
@@ -128,7 +128,6 @@ function inventedGym(exported: ChallengeExport, rows: any[], players: number, sl
     }) };
   });
   // Whoever plans for a gym can expect EX and the EX role: a roster without them is mostly one that wasn't kept up to date.
-  if (levels.ex) for (const p of rolled.flatMap((m) => m.pairs)) { const raw = p.rawValue.split("|"); raw[1] = raw[4] = "1"; Object.assign(p, { isEx: true, rawValue: raw.join("|") }); }
   const members = otherLevels(rolled, levels, (id: string, level: number, had: { rawValue: string } | null) => {
     const raw = (had?.rawValue ?? "0|1|0|000|1|1").split("|");
     raw[0] = String(level - 1); raw[5] = String(level);

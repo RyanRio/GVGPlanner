@@ -6,8 +6,9 @@ import { runIdealCheck, type IdealCheckInput, type IdealCheckResult } from "./li
 import { formatDamage } from "./lib/damage-log";
 import type { BuildAccess } from "./lib/member-builds-data";
 import { shortLabel } from "./lib/pair-label";
-import { differences, playerInput, scoreOf, slotLevels, useTeamScores, type DamageJob, type PlayerInput } from "./lib/player-damage";
+import { differences, playerInput, scoreOf, slotBuilds, useTeamScores, type DamageJob, type PlayerInput } from "./lib/player-damage";
 import type { TeamTemplate } from "./lib/team-planning";
+import { Built } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 import type { ImportedMember, PairCatalog } from "./types";
 
@@ -40,7 +41,7 @@ export function PlayerRanking({ players, members, battle, chosen, onChoose, pins
       <div className="rot-legend" title={`Average rolls: ${SCORE_TEXT}`}><span className="center">Center</span><span className="sides">Sides</span></div>
       <ol className="ranking-rows">
         {rows.map(({ p, result }) => {
-          const id = p.member.id, pinned = pins.includes(id), levels = slotLevels(p.slots);
+          const id = p.member.id, pinned = pins.includes(id), builds = slotBuilds(p.slots);
           return (
             <li key={id} className={`ranking-row ${id === chosen ? "selected" : ""}`}>
               <button type="button" className="ranking-main" aria-pressed={id === chosen} onClick={() => onChoose(id)}>
@@ -48,7 +49,7 @@ export function PlayerRanking({ players, members, battle, chosen, onChoose, pins
                 <span className="ranking-total">{!result ? "…" : "error" in result ? "" : formatDamage(result.damage)}</span>
                 {result && "error" in result ? <span className="rot-row-error">{result.error}</span>
                   : <span className="rot-row-bar">{result && result.damage > 0 && <><span className="center" style={width(result.center)} />{result.sides > 0 && <span className="sides" style={width(result.sides)} />}</>}</span>}
-                <span className="ranking-levels">{p.slots.map((s, i) => <span key={s.pairId} title={s.build ? undefined : "No build, so no grid or lucky skill"}><TeamPreview team={[s.pairId]} catalog={catalog} />{levels[i]}/5{s.build ? "" : "*"}</span>)}</span>
+                <span className="ranking-levels">{p.slots.map((s, i) => <span key={s.pairId} title={s.build ? undefined : "No build, so no grid or lucky skill"}><TeamPreview team={[s.pairId]} catalog={catalog} /><Built build={builds[i]!} pairId={s.pairId} catalog={catalog} />{s.build ? "" : "*"}</span>)}</span>
               </button>
               <button type="button" className="ghost-button ranking-pin" aria-pressed={pinned} aria-label={`${pinned ? "Unpin" : "Pin"} ${p.member.displayName}`}
                 onClick={() => onPins(pinned ? pins.filter((x) => x !== id) : [...pins, id].slice(-MOST_PINS))}>{pinned ? "Unpin" : "Pin"}</button>

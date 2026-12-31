@@ -30,6 +30,11 @@ export const slotLevels = (slots: readonly DamageCheckSlot[]): string[] => slots
   try { const { settings } = resolveBuild(s.label, s.roster, s.build); return String(settings.moveLevel + settings.superawakening); } catch { return "?"; }
 });
 
+/** The same with the EX and EX role they have: "3EX", "10EXR". */
+export const slotBuilds = (slots: readonly DamageCheckSlot[]): string[] => slots.map((s, i) => {
+  try { const { settings } = resolveBuild(s.label, s.roster, s.build); return `${settings.moveLevel + settings.superawakening}${settings.isEx ? "EX" : ""}${settings.exRoleUnlocked ? "R" : ""}`; } catch { return slotLevels(slots)[i]!; }
+});
+
 /** What sets a player apart from another with the same team, in words: levels first, then pairs, builds and gear. */
 export function differences(own: PlayerInput, other: PlayerInput, catalog: PairCatalog): string[] {
   const short = (id: string) => shortLabel(catalog.byId.get(id), id);

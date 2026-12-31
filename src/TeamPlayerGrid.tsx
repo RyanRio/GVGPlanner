@@ -6,9 +6,10 @@ import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { DEFAULT_SETUP } from "../shared/ideal-damage.mjs";
 import { formatDamage } from "./lib/damage-log";
 import type { BuildAccess } from "./lib/member-builds-data";
-import { playerInput, scoreOf, slotLevels, useTeamScores, type DamageJob } from "./lib/player-damage";
+import { playerInput, scoreOf, slotBuilds, useTeamScores, type DamageJob } from "./lib/player-damage";
 import type { TeamTemplate } from "./lib/team-planning";
 import { SCORE_TEXT } from "./PlayerRanking";
+import { BuiltTeam } from "./Built";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -63,7 +64,7 @@ export default function TeamPlayerGrid({ challenge, slot, circuit, onCircuit, ci
                     <td key={m.id}>
                       <button type="button" className={`heat ${bestTeam.get(m.id) === t.id && damage > 0 ? "best" : ""}`} style={{ "--heat": `${Math.round((Math.max(0, damage) / most) * 70)}%` } as React.CSSProperties}
                         title={result && "error" in result ? result.error : cell.input.slots.map((s) => s.label).join("\n")} onClick={() => onOpen(t.id, m.id)}>
-                        <strong>{!result ? "…" : "error" in result ? "?" : formatDamage(damage)}</strong><small>{slotLevels(cell.input.slots).join(" · ")}</small>
+                        <strong>{!result ? "…" : "error" in result ? "?" : formatDamage(damage)}</strong><small><BuiltTeam builds={slotBuilds(cell.input.slots)} pairIds={cell.input.slots.map((s) => s.pairId)} catalog={catalog} between=" · " /></small>
                       </button>
                     </td>
                   );
