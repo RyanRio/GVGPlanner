@@ -35,14 +35,16 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 ## Variants
 
-One rotation for several depths of investment, such as 5/5 and 3/5, is one entry of the list. Its *Variants* chips, there and in the window, open each of them. A row shows the variant the others were made from, or the best one that fits the filters.
+The list answers two questions, each in one place. *What can this team do?* A team of three has one entry per leader, with all its single attacks. *How is this battle cleared?* A leader has one entry with every full clear (several attacks in a row), whichever teams it takes. Both open to an overview by circuit and investment; the column is the lowest level of the pairs. A team also names the full clears it has an attack in. One that nothing else belongs to is a row of its own.
 
-- **+ Variant** takes the moves that are open to other levels and cuts each grid to what its level allows. Moves that don't work there stay in the plan, and the Timeline names them, so they can be changed. EX and EX role are taken as given for everyone.
-- A rotation with several attacks gets a variant as a whole. Each attack has moves of its own there, so a 1-2 can become a 1-3 or 1-2-2 and shows whether the stage still falls.
+- Entries group by themselves (`teamItems`, `teamGroups`). **List this one apart** takes one out, **Put back with the others** undoes that, and **Add a saved one…** brings one here that is listed apart. Only that is stored, as `variant_of`: a rotation it was put with, or `apart:` and its own id. So neither ever changes a rotation.
+- **A folder** has the variants that were filed in it, and a member's folder those they play. *Other variants* under them shows the rest of the entry, with the folder's marked. The filters work the same way.
+- **+** in the overview opens the nearest variant with the form for that level. **+ Variant** takes the moves that are open to other levels and cuts each grid to what its level allows. Moves that don't work there stay in the plan, and the Timeline names them, so they can be changed. EX and EX role are taken as given for everyone.
+- A full clear gets a variant as a whole. Each attack has moves of its own there, so a 1-2 can become a 1-3 or 1-2-2 and shows whether the stage still falls.
+- **An open rotation** has chips for the variants of its circuit, and *All* for the overview.
 - **Compare players** lists whom their levels keep under 90% of the damage or from a step, by depth of investment: together with whoever has the same lowest level, at levels all of them have (`depthsBelow`). From there a variant for that depth is made, or an existing one opened.
-- **Add a saved one…** puts in rotations that were saved apart, with the same three pairs, or for one with several attacks the same battle. **List this one apart** takes one out.
-- Every variant is a saved rotation (or chain) of its own. Which belong together is stored apart, so putting them together never changes one, and deleting one leaves the others. A variant is in the folders of the others too. The bot lists each on its own.
-- A build says the level it is for with `at` (1 to 10) in `reference.gvgplanner.builds`. One without it that was made for less than 5/5 is played at that level once it is in a group (`withMadeLevels`), and at full investment otherwise. The planner and the clear table use the levels of their own settings or of the player.
+- Every variant is a saved rotation (or chain) of its own, and deleting one leaves the others. The bot lists each on its own.
+- A build says the level it is for with `at` (1 to 10) in `reference.gvgplanner.builds`. One without it that was made for less than 5/5 is played at that level (`withMadeLevels`), and at full investment otherwise. The planner and the clear table use the levels of their own settings or of the player.
 
 Code: `src/lib/rotation-variants.ts`, `src/RotationVariants.tsx`.
 
@@ -72,7 +74,7 @@ It only knows saved rotations and searches quickly, so a cheaper way can be miss
 | `gym_battle_simulations` | One row per version of a rotation. `reference.gvgplanner` holds steps, builds, gear, rows, `line` and `enemySetup`. |
 | `gym_attack_chains` | Rotations with several attacks |
 | `gym_rotation_folders`, `gym_rotation_folder_entries` | Folders. Entries are a rotation's line or `chain:<id>`. |
-| `gym_rotation_variants` | Which rotations are variants of one another, named as in folders. Those with the same `variant_of` belong together. |
+| `gym_rotation_variants` | Where rotations were put by hand, named as in folders: with another one, or `apart:`. |
 | `gym_rotation_time_reports`, `gym_report_reviews` | What players said about time; reviewed reports |
 
 A row without a Gym Battle and leader is for every Gym Battle: `reference.gvgplanner.shared` says for which leaders (`any` or a weakness type), its attack type, its note, and which chain and run it is. Such rows keep only steps and builds (`data_version` "steps only"), so they are played again with today's engine.

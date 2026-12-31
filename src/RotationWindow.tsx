@@ -49,7 +49,7 @@ import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, Set
 import { RotationTimeline } from "./RotationTimeline";
 import { TeamPreview } from "./TeamPreview";
 import { ParameterOptions, ProtectionList, type TeamSetupProps } from "./TeamSetup";
-import { VariantBar, type VariantSet } from "./RotationVariants";
+import { alike, fullName, VariantBar, type VariantSet } from "./RotationVariants";
 import { usePhone } from "./usePhone";
 
 /** A rotation as it is open here. */
@@ -449,7 +449,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   const makeVariant = !inSet || !onVariant || !field || !editable || work?.imported ? null : (levels: Levels) => leave(() => {
     const w = now.current.work!, [first] = w.attacks, pairs = new Map(w.attacks.flatMap((a) => a.session.builds.map((b) => [b.pair.trackerPairId, b.pair] as const)));
     const recipe = recipeAtLevels(recipeOfAttacks(w.kit, w.attacks, { found: w.found }).recipe, levels, (id) => pairs.get(id) as unknown as GridPair | undefined);
-    const opened = onVariant({ name: variantName(entry?.name ?? w.name, [...levelsOf(attacksOf(recipe)).values()]), slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: null, asNew: true, variantOf: inSet.key });
+    const opened = onVariant({ name: variantName(entry?.name ?? w.name, [...levelsOf(attacksOf(recipe)).values()]), slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: null, asNew: true, variantOf: inSet.base });
     // Closing this one mustn't keep it over the new one.
     if (opened && now.current.home === null) now.current.changed = false;
   });
@@ -712,7 +712,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         {work && kit && session && current && rotation && pieces && (
           <>
             {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
-            {whole ? whole.variants(leave) : inSet && <VariantBar id={variantId} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? "Full"} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant} onError={setError} />}
+            {whole ? whole.variants(leave) : inSet && <VariantBar id={variantId} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? fullName(levelPairs.map((p) => p.id), catalog)} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant} onError={setError} />}
             {pieces.settings}
             {pieces.runTabs}
             {pieces.list}
@@ -774,7 +774,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
 
             {tab === "players" && (!steps.length ? <p className="empty-state">Add some moves first.</p>
               : work.imported || !battle || !editable ? <p className="empty-state">This battle file can't be replayed with other players' builds. Start the rotation from a saved team instead.</p>
-              : <RotationCompare kit={kit} rotation={rotation} recordedName={ownLevels ? `This variant (${ownLevels})` : "Full investment"} variants={((whole?.variantSet ?? inSet)?.list ?? []).filter((v) => v.id !== (whole ? whole.id : variantId)).map((v) => ({ ...v, open: () => leave(v.open) }))} onVariant={whole ? whole.onVariant && ((levels) => leave(() => whole.onVariant!(levels))) : makeVariant} battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
+              : <RotationCompare kit={kit} rotation={rotation} recordedName={ownLevels ? `This variant (${ownLevels})` : "Full investment"} variants={alike((whole?.variantSet ?? inSet)?.list ?? [], (whole ? whole.id : variantId) ?? (whole?.variantSet ?? inSet)?.base ?? "").filter((v) => v.id !== (whole ? whole.id : variantId)).map((v) => ({ ...v, open: () => leave(v.open) }))} onVariant={whole ? whole.onVariant && ((levels) => leave(() => whole.onVariant!(levels))) : makeVariant} battle={battle} opponentCount={session.context.opponentCount} enemySetup={current.enemySetup} after={at ? attacks[at - 1]!.session : chain?.after ?? null} tickets={current.tickets}
                   ticketTable={exported?.tickets ?? []} team={team} leaderType={attackType || null} members={members} access={access} catalog={catalog} developer={developer} />)}
 
             {pieces.footer}

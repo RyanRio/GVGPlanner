@@ -1353,7 +1353,20 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .rotation-list .deletable { position: relative; }
 .rotation-list .deletable > .rotation-row { padding-right: 104px; }
 .rotation-variants > .chip-label { min-width: 0; }
-.rotation-list .rotation-variants { margin: 6px 2px 4px; }
+.rotation-list .link-button { margin: 8px 2px 4px; }
+.rotation-list .chip-row { margin: 6px 2px 4px; }
+.variant-grid { display: grid; gap: 6px; margin: 8px 0 4px; }
+.variant-grid table { width: 100%; max-width: calc(44px + var(--columns) * 240px); border-spacing: 5px; border-collapse: separate; table-layout: fixed; }
+.variant-grid thead td { width: 38px; }
+.variant-grid thead th { color: var(--muted); font-size: 13px; font-weight: 400; text-align: left; }
+.variant-grid tbody th { font-size: 14px; text-align: left; }
+.variant-grid tbody td { height: 1px; padding: 0; vertical-align: top; }
+.variant-grid button { display: flex; flex-direction: column; width: 100%; min-height: 44px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--ink); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.variant-grid button:hover { border-color: var(--accent); }
+.variant-grid button + button { margin-top: 5px; }
+.variant-grid button.on { border-color: var(--accent); background: var(--accent-soft); }
+.variant-grid button.empty { align-items: center; justify-content: center; height: 100%; border: 1px dashed var(--line-strong); background: none; color: var(--muted); }
+.variant-grid small { color: var(--muted); }
 .rotation-variants .chip { padding: 5px 11px; }
 .variant-form, .variant-others, .variant-depths li { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 10px 0 0; }
 .variant-form .field > span { display: flex; align-items: center; gap: 6px; }
