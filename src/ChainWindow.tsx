@@ -32,7 +32,7 @@ import { chainLink, showChainInUrl } from "./lib/tool-link";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
 import { count, message } from "./RotationNotes";
 import type { Leave, RotationWindowSetup, Tab, WholeRotation } from "./RotationWindow";
-import { VariantBar, type VariantSet } from "./RotationVariants";
+import { fullName, VariantBar, type VariantSet } from "./RotationVariants";
 import { TeamPreview } from "./TeamPreview";
 import type { GymChallenge, ImportedMember, PairCatalog } from "./types";
 
@@ -167,9 +167,9 @@ export function ChainWindow({ open, all, startAt, challenge, exported, circuitCo
       const own = attack && typeof attack !== "string" ? atLevels(attack.recipe, levels, (id) => pairs.get(id) as unknown as GridPair | undefined) : null;
       next.push({ ...attempt, id: newAttempt().id, ...(own ? { play: { own, ...(play?.before ? { before: play.before } : {}), cheer: Boolean(own.enemySetup.cheer) } } : {}) });
     }
-    onVariant({ name: variantName(title, [...levelsOf(next.flatMap((a) => (a.play?.own ? [a.play.own] : []))).values()]), slot, circuit, attempts: next, variantOf: inSet.key });
+    onVariant({ name: variantName(title, [...levelsOf(next.flatMap((a) => (a.play?.own ? [a.play.own] : []))).values()]), slot, circuit, attempts: next, variantOf: inSet.base });
   });
-  const variants = (leave: Leave) => inSet && <VariantBar id={chain.id && chainKey(chain.id)} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? "Full"} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant && ((levels) => leave(() => makeVariant(levels)))} onError={setError} />;
+  const variants = (leave: Leave) => inSet && <VariantBar id={chain.id && chainKey(chain.id)} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? fullName(levelPairs.map((p) => p.id), catalog)} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant && ((levels) => leave(() => makeVariant(levels)))} onError={setError} />;
 
   /* ---------- parts of the page, around one attack and with all of them ---------- */
   const total = played ? played.steps.reduce((sum, s) => sum + (s.damage ?? 0), 0) : null;

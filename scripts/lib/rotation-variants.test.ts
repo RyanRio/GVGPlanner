@@ -9,7 +9,7 @@ import type { MaxContext } from "../../src/lib/max-rotation";
 import { draftRuns, keepDraft, readDraft } from "../../src/lib/rotation-drafts";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { readRecipe } from "../../src/lib/rotation-replay";
-import { depthsBelow, foldersWithVariants, levelsOf, levelText, putTogether, recipeAtLevels, takenOut, variantFor, variantGroups, variantLabels, variantName, withMadeLevels, type VariantRow } from "../../src/lib/rotation-variants";
+import { columnOf, depthsBelow, FULL_COLUMN, levelsOf, levelText, putTogether, recipeAtLevels, takenOut, teamGroups, teamItems, variantFor, variantLabels, variantName, withMadeLevels, type TeamItem, type VariantRow } from "../../src/lib/rotation-variants";
 import { openAttacks, recipeOfAttacks, recordOfAttacks } from "../../src/lib/rotation-work";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { GymChallenge, PairCatalog } from "../../src/types";
@@ -17,34 +17,47 @@ import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
 const row = (rotation: string, variantOf: string): VariantRow => ({ rotation, variantOf });
-const all = () => true;
+const item = (id: string, place: string, ...teams: string[]): TeamItem => ({ id, place, teams, several: id.startsWith("chain:") });
+const groupOf = (groups: ReturnType<typeof teamGroups>, id: string) => [...groups.membersOf(groups.keyOf(id))].sort();
+const ITEMS = [item("a", "1", "p q r"), item("b", "1", "p q r"), item("d", "2", "p q r"), item("x", "1", "s t u"), item("chain:1", "1", "p q r", "s t u"), item("chain:2", "1", "v w y"), item("chain:3", "2", "p q r")];
 
-test("those with the same first one are a group, also when it was deleted", () => {
-  const rows = [row("b", "a"), row("c", "a"), row("x", "y")];
-  assert.deepEqual(variantGroups(rows, all).of("c"), ["a", "b", "c"]);
-  const without = variantGroups(rows, (id) => id !== "a" && id !== "y");
-  assert.deepEqual([without.of("c"), without.keyOf("b"), without.of("x"), without.of("alone")], [["b", "c"], "a", ["x"], ["alone"]]);
-  // Rows that point at each other don't hang it.
-  assert.deepEqual(variantGroups([row("a", "b"), row("b", "a")], all).of("a").length > 0, true);
+test("a team has one entry per leader, and a leader's full clears have one, whichever teams they take", () => {
+  const groups = teamGroups(ITEMS, []), team = groups.keyOf("a"), clears = groups.keyOf("chain:1");
+  assert.deepEqual([groupOf(groups, "a"), groupOf(groups, "d"), groupOf(groups, "x"), groupOf(groups, "chain:2")], [["a", "b"], ["d"], ["x"], ["chain:1", "chain:2"]]);
+  assert.deepEqual([groups.pairsOf(team), groups.pairsOf(clears)], [["p", "q", "r"], []]);
+  // A team names the clears it has an attack in.
+  assert.deepEqual([groups.clearsWith(team), groups.clearsWith(groups.keyOf("d")), groups.clearsWith(clears)], [["chain:1"], ["chain:3"], []]);
 });
 
 const apply = (rows: VariantRow[], { write = [], remove = [] }: { write?: VariantRow[]; remove?: string[] }) => [...rows.filter((r) => !remove.includes(r.rotation) && !write.some((w) => w.rotation === r.rotation)), ...write];
 
-test("taking one out leaves the others together, and putting one in brings its own along", () => {
-  const rows = [row("b", "a"), row("c", "a"), row("d", "a"), row("y", "x")];
-  for (const id of ["a", "b"]) {
-    const next = variantGroups(apply(rows, takenOut(rows, id)), all), rest = ["a", "b", "c", "d"].filter((x) => x !== id);
-    assert.deepEqual([next.of(id), [...next.of("c")].sort()], [[id], rest]);
-  }
-  const next = variantGroups(apply(rows, { write: putTogether(variantGroups(rows, all), "x", "c") }), all);
-  assert.deepEqual([...next.of("y")].sort(), ["a", "b", "c", "d", "x", "y"]);
-  assert.equal(next.of("y")[0], "a");
-  assert.deepEqual(putTogether(next, "x", "b"), []);
+test("one listed apart stands alone until it is put back, and those put with it stay together", () => {
+  let rows = apply([], takenOut([], "a"));
+  assert.deepEqual([groupOf(teamGroups(ITEMS, rows), "a"), groupOf(teamGroups(ITEMS, rows), "b"), teamGroups(ITEMS, rows).pairsOf("apart:a")], [["a"], ["b"], ["p", "q", "r"]]);
+  rows = apply(rows, { write: putTogether("a", "b") });
+  assert.deepEqual(groupOf(teamGroups(ITEMS, rows), "b"), ["a", "b"]);
+  rows = [row("a", "x"), row("d", "x")];
+  assert.deepEqual([groupOf(teamGroups(ITEMS, rows), "x"), teamGroups(ITEMS, rows).pairsOf(teamGroups(ITEMS, rows).keyOf("a"))], [["a", "d", "x"], ["s", "t", "u"]]);
+  rows = apply(rows, takenOut(rows, "x"));
+  const groups = teamGroups(ITEMS, rows);
+  assert.deepEqual([groupOf(groups, "x"), groups.keyOf("a") === groups.keyOf("d")], [["x"], true]);
 });
 
-test("a variant is in the folders of the others", () => {
-  const folder = { id: "f", name: "F", firstCircuit: null, lastCircuit: null, createdBy: null, guest: false, rotations: ["b", "z"] };
-  assert.deepEqual(foldersWithVariants([folder], variantGroups([row("b", "a")], all))[0]!.rotations, ["b", "a", "z"]);
+test("those put with one that was deleted stay together, and rows that point at each other don't hang it", () => {
+  const groups = teamGroups(ITEMS, [row("a", "gone"), row("d", "gone")]);
+  assert.deepEqual(groupOf(groups, "a"), ["a", "d"]);
+  assert.ok(teamGroups(ITEMS, [row("a", "x"), row("x", "a")]).keyOf("a"));
+});
+
+test("the teams of a full clear, each once, in any order of their pairs", () => {
+  const attempt = (tickets: number, ...team: string[]) => ({ id: `${tickets}${team}`, tickets, team, memberId: "", purpose: "attack", notes: "", day: null });
+  const chain = { id: "1", challengeId: "g", slot: 2, circuit: 8, name: "", attempts: [attempt(1, "a", "b", "c"), attempt(2, "f", "e", "d"), attempt(1, "d", "e", "f")] } as unknown as AttackChain;
+  assert.deepEqual(teamItems([], [chain], new Set(), () => ""), [{ id: "chain:1", place: "g:2", several: true, teams: ["a b c", "d e f"] }]);
+});
+
+test("the overview has a column for the lowest level", () => {
+  const most = (id: string) => (id === "sa" ? 10 : 5), at = (levels: Record<string, number | null>) => columnOf(new Map(Object.entries(levels)), most);
+  assert.deepEqual([at({ a: null, sa: null }), at({ a: 5, sa: 10 }), at({ a: 5, sa: 7 }), at({ a: 3, sa: null }), at({ a: 5, b: 5 })], [FULL_COLUMN, FULL_COLUMN, 5, 3, FULL_COLUMN]);
 });
 
 test("labels say the levels, the tickets where they differ, and a number where nothing does", () => {
@@ -65,13 +78,13 @@ test("whom their levels hold back, by depth of investment", () => {
   assert.deepEqual([variantFor(variants, { a: 3, b: 3, c: 5 })?.id, variantFor(variants, { a: 1, b: 5, c: 5 })], ["3", null]);
 });
 
-test("grouped rotations from before variants are played at the levels they were made for", () => {
+test("rotations from before variants are played at the levels they were made for", () => {
   const sim = (id: string, moveLevel: number) => ({ id, createdAt: "2026-12-30", recipe: { steps: [], enemySetup: {}, found: false, line: null, builds: ["x", "y", "z"].map((pairId) => ({ pairId, moveLevel, gridCellIds: [1], luckySkillId: null })) } }) as unknown as SavedSimulation;
-  const saved = [sim("a", 5), sim("b", 3), sim("other", 3), sim("part", 3), sim("listed", 3)];
+  const saved = [sim("a", 5), sim("b", 3), sim("part", 3)];
   const chain = { id: "k", attempts: [{ id: "1", play: { rotation: "saved:part", part: true } }, { id: "2", play: { rotation: "saved:listed" } }] } as unknown as AttackChain;
-  const next = withMadeLevels(saved, [chain], [row("saved:b", "saved:a"), row("chain:k", "chain:none")]);
-  assert.deepEqual(next.saved.map((s) => levelText([...levelsOf([s.recipe!]).values()])), [null, "3/5", null, "3/5", null]);
-  assert.equal(next.saved[2], saved[2]);
+  const next = withMadeLevels(saved, [chain]);
+  assert.deepEqual(next.saved.map((s) => levelText([...levelsOf([s.recipe!]).values()])), [null, "3/5", "3/5"]);
+  assert.equal(next.chains[0]!.attempts.length, 2);
 });
 
 const challenge = { id: "c", leaders: [{ slotNumber: 1, leaderName: "A", weaknessType: "Grass" }] } as unknown as GymChallenge;
