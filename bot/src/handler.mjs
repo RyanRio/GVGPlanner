@@ -34,7 +34,7 @@ import { memberListChoices, resolveMembers } from "./purpose.mjs";
 import { createBattleData } from "./battle-data.mjs";
 import { createBuildFlow } from "./builds.mjs";
 import { createJobsFlow, jobButtons, JOBS_PREFIX, jobsButton, reportButtons, startButtons, teamNoteFor } from "./jobs.mjs";
-import { hpPercents, jobState, rotationNames, whatToDo } from "./battle-state.mjs";
+import { hpPercents, jobState, playedBuilds, rotationNames, whatToDo } from "./battle-state.mjs";
 import { card, COLORS, planMessages, textCard } from "./embeds.mjs";
 import { applyDetails, detailsModal, fixModal, movesModal, readHpModal, removeCard, REPORT_ACTIONS, reportCard, RUN_PREFIX, runCard, runsCard, teamCard } from "./run-cards.mjs";
 import { askTeam, loadRunTeams, NO_TEAM, OTHER_TEAM, readTeam, readTeamModal, rotationsAgainst, teamModal, teamOf, teamOptions } from "./run-team.mjs";
@@ -96,7 +96,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
   const rotations = createRotationFlow(backend);
-  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, report: reportJob, menu: {
+  const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, jobGrid, report: reportJob, menu: {
     ask: (interaction, context) => { needPlan(context); return askForRun(interaction, context, mapWorkspace(context.workspace), resolveMember(context, interaction.user.id)); },
     plan: (interaction, context) => showPlan(interaction, context, {}),
     page: (interaction, context, [day, from, to, leader, mine, at]) => showPlan(interaction, context, { day: day ? Number(day) : undefined, from: from ? Number(from) : undefined, to: to ? Number(to) : undefined, leader: leader || undefined, mine: mine === "1" }, Number(at)),
@@ -185,9 +185,10 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   }
 
   /** Names of the rotations the plan uses, or null when they can't be read; nothing is asked when it uses none. */
-  async function playNames(context, workspace) {
+  const playNames = async (context, workspace) => { const titles = await playTitles(context, workspace); return titles && rotationNames(titles); };
+  async function playTitles(context, workspace) {
     if (!backend.rotationTitles || !workspace.cells.some((c) => c.attempts.some((a) => a.play?.rotation))) return null;
-    return backend.rotationTitles(context.challenge.id).then(rotationNames).catch((error) => { console.warn(`Rotation names unavailable: ${error?.message ?? error}`); return null; });
+    return backend.rotationTitles(context.challenge.id).catch((error) => { console.warn(`Rotation names unavailable: ${error?.message ?? error}`); return null; });
   }
 
   /** Which part of the plan is meant: a circuit range without a day is every day (e.g. the C1–C3 opening lineup). */
@@ -254,7 +255,8 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     if (running.length) head += `\n**In progress**\n${running.map((r) => `${leaderName(context, r.leader_slot)} C${r.circuit} · ${r.tickets}t`).join("\n")}`;
     // A job without a day only "doesn't fit" when the player's own jobs need too many tickets; otherwise it waits behind someone else's.
     const overBudget = ticketBudget(workspace, memberId, day, schedule).total > EVENT_TICKETS;
-    const names = await playNames(context, workspace), open = new Set(pendingAttempts(workspace).map((p) => p.attempt.id));
+    const titles = await playTitles(context, workspace), names = titles && rotationNames(titles), open = new Set(pendingAttempts(workspace).map((p) => p.attempt.id));
+    const grids = await playedBuilds(pendingAttempts(workspace, memberId).map((p) => p.attempt), titles, backend.rotationBuilds).catch((error) => { console.warn(`Rotation grids unavailable: ${error?.message ?? error}`); return new Map(); });
     const teamNames = new Set((context.challenge.teamNames ?? []).map((n) => n.trim().toLowerCase()));
     const list = pendingAttempts(workspace, memberId)
       .sort((a, b) => a.cell.circuit - b.cell.circuit || a.cell.leader_slot - b.cell.leader_slot || a.index - b.index)
@@ -264,7 +266,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         return {
           ...jobState(context, workspace, { cell, attempt, index }, open), play: whatToDo(context, cell.leader_slot, attempt, names), hasMoves: Boolean(attempt.play && !attempt.play.ends),
           slot: cell.leader_slot, attempt, leader: leaderName(context, cell.leader_slot), weakness: context.challenge.leaders?.find((l) => l.slot === cell.leader_slot)?.weakness ?? "",
-          circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [], labels: context.challenge.pairLabels ?? {},
+          circuit: cell.circuit, number: index + 1, purpose: attempt.purpose, tickets: attempt.tickets, team: attempt.team ?? [], grids: grids.get(attempt.id) ?? [], labels: context.challenge.pairLabels ?? {},
           rule: battleRuleText(context.challenge, cell.circuit, cell.leader_slot),
           when: onDay ? `day ${onDay}${planned?.away ? " ⚠ not available that day" : ""}` : planned?.reason || overBudget ? describeUnfit(planned) : "no day yet",
           warn: onDay ? Boolean(planned?.away) : Boolean(planned?.reason) || overBudget,
@@ -287,6 +289,15 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
       const message = { content, components: i === messages.length - 1 ? components : [], allowedMentions: { parse: [] } };
       await (i ? interaction.followUp({ ...message, flags: MessageFlags.Ephemeral }) : interaction.editReply(message));
     }
+  }
+  /** The build that a job's rotation has for one of its pairs. */
+  async function jobGrid(context, attemptId, pairId) {
+    const workspace = mapWorkspace(context.workspace);
+    for (const cell of workspace.cells) for (const attempt of cell.attempts) if (attempt.id === attemptId) {
+      const grid = (await playedBuilds([attempt], await playTitles(context, workspace), backend.rotationBuilds)).get(attemptId).find((b) => b.pairId === pairId);
+      if (grid?.gridCellIds?.length) return { grid, job: `${leaderName(context, cell.leader_slot)} C${cell.circuit}` };
+    }
+    throw new Error("The plan changed. Open /gvg next again.");
   }
   /** A job reported with the form under /gvg next: from here it is a run like any other. */
   async function reportJob(interaction, context, { slot, circuit, attemptId, percent, tickets, note }) {

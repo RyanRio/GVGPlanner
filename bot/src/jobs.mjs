@@ -1,12 +1,12 @@
 // A member's jobs (/gvg next and the "My jobs & builds" button on posted plans): a card per attack with what to do and a picture of its
-// pairs, each with the build that's ready to use, and a dropdown that opens the build so they can make it their own. Custom ids: `gvgj1:<action>[:<member slug>]`.
+// pairs, each with the rotation's grid (else the build that's ready to use), and a dropdown that opens it. Custom ids: `gvgj1:<action>[:<member slug>]`.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
 import { reportMatchesTeam, savedTeamFor } from "../../shared/damage-chain.mjs";
 import { loadIcons, renderPng } from "./card-kit.mjs";
 import { truncate } from "./domain.mjs";
 import { card, COLORS } from "./embeds.mjs";
 import { hpModal, readHpModal, readShotModal, shotModal } from "./run-cards.mjs";
-import { buildSelect, JOBS_PREFIX, loadTiles, stripSvg, tileText } from "./pair-tiles.mjs";
+import { buildSelect, JOBS_PREFIX, jobTiles, loadTiles, stripSvg, tileText } from "./pair-tiles.mjs";
 import { shortPair } from "./pairs.mjs";
 
 export { JOBS_PREFIX };
@@ -64,20 +64,31 @@ export function jobCard(job, { team = [], picture = null } = {}) {
   return picture ? embed.setImage(`attachment://${picture}`) : embed;
 }
 
-export function createJobsFlow({ backend, battle, builds, show, showRuns, moves, report, menu = {}, icons = loadIcons, render = renderPng }) {
+/** Every build once: a pair that two jobs' rotations have different grids for is there twice, each with its job. */
+function differentTiles(jobs, teams) {
+  const seen = new Map();
+  teams.forEach((team, i) => team.forEach((tile) => {
+    const { build, source } = tile.ready ?? {}, key = [tile.pairId, ...(source === "rotation" ? [...build.gridCellIds].sort().concat(build.luckySkillId ?? "") : [])].join();
+    if (!seen.has(key)) seen.set(key, source === "rotation" ? { ...tile, job: jobTitle(jobs[i]) } : tile);
+  }));
+  return [...seen.values()];
+}
+
+export function createJobsFlow({ backend, battle, builds, show, showRuns, moves, jobGrid, report, menu = {}, icons = loadIcons, render = renderPng }) {
   /** The cards of `jobs` for a member, each with a picture of its pairs, and the dropdown that opens a build. Without the builds or the pictures the cards still say what to do. */
   async function cards(memberSlug, jobs) {
     const drawn = jobs.slice(0, DRAWN), files = [];
-    let tiles = new Map(), select = null, templates = [], images = new Map(), catalog = [];
+    let tiles = new Map(), teams = [], select = null, templates = [], images = new Map(), catalog = [];
     try {
       [templates, tiles, catalog] = await Promise.all([backend.teams().then((t) => t ?? [], () => []), loadTiles({ backend, battle }, memberSlug, jobs.flatMap((j) => j.team)), backend.pairCatalog()]);
-      select = buildSelect(memberSlug, [...tiles.values()]);
+      teams = await Promise.all(jobs.map((j) => jobTiles(battle, tiles, j)));
+      select = buildSelect(memberSlug, differentTiles(jobs, teams));
       images = await icons([...new Set(drawn.flatMap((j) => j.team))].map((id) => [id, tiles.get(id)?.image]));
     } catch (error) {
       console.error(`Jobs with builds unavailable: ${error?.message ?? error}`);
     }
     const embeds = await Promise.all(drawn.map(async (job, i) => {
-      const note = teamNoteFor(job.attempt, templates).trim(), team = job.team.map((id) => tiles.get(id)).filter(Boolean), name = `job${i + 1}.png`;
+      const note = teamNoteFor(job.attempt, templates).trim(), team = teams[i] ?? [], name = `job${i + 1}.png`;
       const notes = note && !job.notes.some((n) => n.toLowerCase().includes(note.toLowerCase())) ? [...job.notes, note.replace(/\s+/g, " ")] : job.notes;
       let picture = null;
       if (team.length) try {
@@ -129,7 +140,11 @@ export function createJobsFlow({ backend, battle, builds, show, showRuns, moves,
       else if (action === "reported") await report(interaction, context, { ...job, ...typed });
       else if (action === "shotsent") await menu.shot(interaction, context, typed);
       else if (menu[action]) await menu[action](interaction, context);
-      else await builds.open(interaction, context, { memberSlug: rest[0], pairId: interaction.values?.[0] });
+      else {
+        const [attemptId, pairId] = String(interaction.values?.[0] ?? "").split("~");
+        if (pairId) await builds.showRotation(interaction, context, { memberSlug: rest[0], pairId, ...(await jobGrid(context, attemptId, pairId)) });
+        else await builds.open(interaction, context, { memberSlug: rest[0], pairId: attemptId });
+      }
     },
   };
 }

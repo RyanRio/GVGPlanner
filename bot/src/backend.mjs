@@ -214,6 +214,14 @@ export function createBackend(config) {
       if (error) throw new Error("Saved rotations unavailable.");
       return data.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, leaderSlot: r.leader_slot, pairIds: r.pair_ids, tickets: r.tickets, recipe: { line: r.line, shared: r.shared }, attacks: 1 + [r.second, r.third, r.fourth].filter(Boolean).length }));
     },
+    /** The grids and lucky skills of saved rotations: id → a list per attack of { pairId, gridCellIds, luckySkillId }. */
+    async rotationBuilds(ids) {
+      if (!ids.length) return new Map();
+      const { data, error } = await client.from("gym_battle_simulations").select("id,builds:reference->gvgplanner->builds,next:reference->gvgplanner->next")
+        .eq("gym_id", config.gymId).in("id", ids).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error("Saved rotations unavailable.");
+      return new Map(data.map((r) => [r.id, [r.builds, ...(r.next ?? []).map((a) => a.builds)].map((b) => b ?? [])]));
+    },
     /** The folders the gym made for them. None before their migration: the folders per type don't need it. */
     async rotationFolders() {
       const { data, error } = await client.from("gym_rotation_folders").select("id,name,first_circuit,last_circuit,gym_rotation_folder_entries(rotation)")

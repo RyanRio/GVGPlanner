@@ -1,5 +1,5 @@
-// "Which build do I play this pair with": one tile per pair with the member's progress, the build that's ready for them (their own, or
-// the gym's fitted to their move level) and a small sync grid. Used by the job and team pictures.
+// "Which build do I play this pair with": one tile per pair with the member's progress, the build that's ready for them (the
+// rotation's of a job, else their own, else the gym's fitted to their move level) and a small sync grid. Used by the job and team pictures.
 import { ActionRowBuilder, StringSelectMenuBuilder } from "discord.js";
 import { rosterProgress } from "../../shared/member-builds.mjs";
 import { gridEnergyLimit, validateGrid } from "../../shared/sync-grid.mjs";
@@ -24,7 +24,7 @@ export async function playedGrid(battle, ready, roster) {
   if (!ready?.build.gridCellIds.length) return null;
   const moveLevel = playedMoveLevel(ready.build, roster);
   const kit = await battle.grid(ready.build.pairId);
-  if (ready.source === "gym") return { kit, moveLevel, valid: true, ...fitGrid(kit.pair, ready.build.gridCellIds, moveLevel) };
+  if (ready.source !== "own") return { kit, moveLevel, valid: true, ...fitGrid(kit.pair, ready.build.gridCellIds, moveLevel) };
   const check = validateGrid(kit.pair, ready.build.gridCellIds, moveLevel);
   return { kit, moveLevel, cellIds: ready.build.gridCellIds, removed: 0, energy: check.energy, limit: gridEnergyLimit(moveLevel), valid: check.valid };
 }
@@ -43,11 +43,23 @@ export async function loadTiles({ backend, battle }, memberSlug, pairIds) {
   })));
 }
 
+/** A rotation's grid for a pair as a build that follows the member's roster. */
+export const rotationBuild = ({ pairId, gridCellIds, luckySkillId = null }) => ({ pairId, memberSlug: null, name: "This rotation's build", moveLevel: null, gridCellIds, luckySkillId });
+/** The tiles of a job's pairs. Its rotation's grid always counts, also when the member saved another. `job` = { attempt, team, grids }. */
+export async function jobTiles(battle, tiles, { attempt, team, grids = [] }) {
+  return Promise.all(team.filter((id) => tiles.has(id)).map(async (id) => {
+    const tile = tiles.get(id), own = grids.find((g) => g.pairId === id);
+    if (!own?.gridCellIds?.length) return tile;
+    const ready = { build: rotationBuild(own), source: "rotation" };
+    return { ...tile, ready, attemptId: attempt.id, grid: await playedGrid(battle, ready, tile.roster).catch(() => null) };
+  }));
+}
+
 /** "Gym build, 22 cells" as one phrase for text replies and the dropdown. */
 export function tileText(tile) {
   if (!tile.ready) return "no build yet";
   const cells = tile.grid?.cellIds.length ?? tile.ready.build.gridCellIds.length;
-  return `${tile.ready.source === "gym" ? "gym build" : `your build "${tile.ready.build.name}"`}, ${cells ? `${cells} grid cells` : "no grid"}`;
+  return `${tile.ready.source === "rotation" ? "the rotation's grid" : tile.ready.source === "gym" ? "gym build" : `your build "${tile.ready.build.name}"`}, ${cells ? `${cells} grid cells` : "no grid"}`;
 }
 
 /** Trainer without the outfit: the card's text has the full name. */
@@ -65,7 +77,7 @@ function drawTile(tile, x, width, icons) {
   out.push(line(158, 23, INK, shortName(tile.name), bold), line(182, 19, tile.roster ? MUTED : WARN, tile.roster ? progressText(tile.roster, true) : "Not on roster"));
   const cells = tile.grid?.cellIds.length ?? build?.gridCellIds.length;
   out.push(!build ? line(205, 19, WARN, "No build yet", bold) : tile.grid?.removed && !cells ? line(205, 19, WARN, `No cells at ${tile.grid.moveLevel}/5`, bold)
-    : tile.grid && !tile.grid.valid ? line(205, 19, WARN, "Grid needs a fix", bold) : line(205, 19, source === "gym" ? GYM : OWN, cells ? (source === "gym" ? "Gym build" : "Your build") : "No grid yet", bold));
+    : tile.grid && !tile.grid.valid ? line(205, 19, WARN, "Grid needs a fix", bold) : line(205, 19, source === "own" ? OWN : GYM, cells ? (source === "rotation" ? "Rotation's grid" : source === "gym" ? "Gym build" : "Your build") : "No grid yet", bold));
   return out.join("");
 }
 
@@ -84,6 +96,6 @@ export function buildSelect(memberSlug, tiles, placeholder = "Open or change a b
   if (!tiles.length || customId.length > 100) return null;
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder)
-      .addOptions(tiles.slice(0, 25).map((t) => ({ label: t.name.slice(0, 100), description: tileText(t).slice(0, 100), value: t.pairId }))),
+      .addOptions(tiles.slice(0, 25).map((t) => ({ label: t.name.slice(0, 100), description: [t.job, tileText(t)].filter(Boolean).join(" · ").slice(0, 100), value: t.attemptId ? `${t.attemptId}~${t.pairId}` : t.pairId }))),
   );
 }

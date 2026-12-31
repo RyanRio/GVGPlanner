@@ -68,3 +68,16 @@ export function rotationNames(saved) {
   }
   return names;
 }
+
+/** The version and attack that a rotation key of the plan means, among `saved` (rotationTitles); null: it was deleted. */
+function savedAttack(key, saved) {
+  const lines = rotationVersions(saved), [, line, attack] = key.match(/^(.*)#(\d+)$/) ?? [];
+  if (lines.has(key)) return { id: lines.get(key)[0].id, attack: 0 };
+  return lines.has(line) ? { id: lines.get(line)[0].id, attack: Number(attack) - 1 } : null;
+}
+/** The grids and lucky skills that attempts are played with, by attempt id: those of their rotation, or of the moves made for them. `load` = the backend's rotationBuilds. */
+export async function playedBuilds(attempts, saved, load) {
+  const found = new Map(attempts.flatMap((a) => { const at = a.play?.rotation && !a.play.own && saved ? savedAttack(a.play.rotation, saved) : null; return at ? [[a.id, at]] : []; }));
+  const builds = found.size && load ? await load([...new Set([...found.values()].map((f) => f.id))]) : new Map();
+  return new Map(attempts.map((a) => [a.id, a.play?.own?.builds ?? (found.has(a.id) ? builds.get(found.get(a.id).id)?.[found.get(a.id).attack] : null) ?? []]));
+}
