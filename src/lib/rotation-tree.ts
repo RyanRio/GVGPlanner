@@ -1,17 +1,19 @@
 // The folders of the Rotations tab: one per Gym Battle with rotations, in it one per type and those the gym made, and next to them the
-// rotations that do the same in any Gym Battle. They don't depend on the Gym Battle picked at the top of the page. Nobody files the first and last kind; they follow from the rotations. Pure.
-import { folderCircuits, OTHER_TYPES, type OwnFolder } from "../../shared/rotation-folders.mjs";
+// rotations that do the same in any Gym Battle. The Gym Battle whose plan is open also has one per member, with what they play in it. The others don't depend on the Gym Battle picked at the top of the page. Nobody files the first and last kind; they follow from the rotations. Pure.
+import { folderCircuits, memberKey, OTHER_TYPES, type MemberFolder, type OwnFolder } from "../../shared/rotation-folders.mjs";
 import { rotationId, rotationVersions, sharedOf } from "../../shared/rotation-versions.mjs";
 import type { GymChallenge } from "../types";
 import type { SavedSimulation } from "./simulations-data";
 
 export interface TreeFolder {
-  /** The id of the gym's own; "battle:<id>", "any", "battle:<id>/Flying", "any/Grass" for the others. */
+  /** The id of the gym's own; "battle:<id>", "any", "battle:<id>/Flying", "any/Grass", "battle:<id>/members", "member-<id>" for the others. */
   key: string;
   name: string;
   circuits: string;
   /** Set for one the gym made. */
   own: OwnFolder | null;
+  /** Set for a member's: what they play in the plan of `battle`, wherever its rotations are filed otherwise. */
+  member?: MemberFolder;
   /** The Gym Battle its rotations are played in; null = whichever is picked. */
   battle: string | null;
   /** Ids of the rotations in it and in the folders under it. */
@@ -44,8 +46,8 @@ export function battlesOfRotations(saved: readonly SavedSimulation[], challenges
   return homes;
 }
 
-/** `battles` in the order they are listed; `homes` = battlesOfRotations; `types` = rotation id → type (rotationTypes). */
-export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">[], homes: ReadonlyMap<string, string | null>, types: ReadonlyMap<string, string>, own: readonly OwnFolder[]): TreeFolder[] {
+/** `battles` in the order they are listed; `homes` = battlesOfRotations; `types` = rotation id → type (rotationTypes); `plan` = its members' folders, in the order they are listed. */
+export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">[], homes: ReadonlyMap<string, string | null>, types: ReadonlyMap<string, string>, own: readonly OwnFolder[], plan: { battle: string; members: readonly MemberFolder[] } | null = null): TreeFolder[] {
   const homeOf = (id: string) => homes.get(id);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   const top = (key: string, name: string, battle: string | null): TreeFolder => {
@@ -64,6 +66,9 @@ export function rotationTree(battles: readonly Pick<GymChallenge, "id" | "name">
     made.folders = of.map((t) => ({ key: `${f.id}/${t.battle}`, name: t.name, circuits, own: null, battle: t.battle, rotations: rotations.filter((id) => (homeOf(id) ?? t.battle) === t.battle), folders: [] }));
     loose.push(made);
   }
+  const planned = plan?.members.length ? tops.find((t) => t.battle === plan.battle) : undefined;
+  if (planned) planned.folders.unshift({ key: `${planned.key}/members`, name: "Members", circuits: "", own: null, battle: planned.battle, rotations: [...new Set(plan!.members.flatMap((m) => m.rotations))],
+    folders: plan!.members.map((m) => ({ key: memberKey(m.id), name: m.name, circuits: "", own: null, member: m, battle: planned.battle, rotations: m.rotations, folders: [] })) });
   return [...tops, ...(any.rotations.length ? [any] : []), ...loose];
 }
 export const battleKey = (challengeId: string) => `battle:${challengeId}`;
