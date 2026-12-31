@@ -4,7 +4,7 @@
 import type { BattleSession } from "@battleplanner/engine";
 import { gearTypeId, teamGearChoice } from "../../shared/gear-sets.mjs";
 import type { ImportedMember, ImportedPair, PairCatalog } from "../types";
-import { defaultBuildFor, hasGear, NO_GEAR, resolveBuild, type MemberBuild } from "./battle-builds";
+import { defaultBuildFor, hasGear, NO_GEAR, resolveBuild, withRotationGrid, type MemberBuild } from "./battle-builds";
 import {
   damageDealt, prepareTeam, startPreparedSimulation, type BattleKit, type DamageCheckSlot, type GearedBuild, type PreparedTeam, type SimulationBattle, type TeamGearInput,
 } from "./battle-engine";
@@ -13,9 +13,9 @@ import { inferEnemySetup, replayRotation, rewindSession, rotationSteps, summariz
 import type { BuildAccess } from "./member-builds-data";
 import { buildLabel, type TeamTemplate } from "./team-planning";
 
-/** "own" = each player's own builds and gear; "same" = the rotation's grids, lucky skills and gear, with each player's levels. */
+/** "own" = each player's levels and gear; "same" = the rotation's gear, with each player's levels. The grids and lucky skills are the rotation's in both. */
 export type BuildMode = "own" | "same";
-/** One pair of a player's team. `level` (1-10) replaces the roster's; `buildId`: null = the player's default, "" = none. */
+/** One pair of a player's team. `level` (1-10) replaces the roster's; `buildId`: null = the rotation's, "" = none. */
 export interface SlotChoice { level: number | null; buildId: string | null }
 export const NO_CHOICES: readonly SlotChoice[] = [0, 1, 2].map(() => ({ level: null, buildId: null }));
 
@@ -53,6 +53,15 @@ function sharedBuild(rotation: Rotation, index: number): MemberBuild {
   };
 }
 
+/** What a member plays the rotation with: its grid and lucky skill, also over a build of their own, which only says their levels and gear. */
+function playedBuild(rotation: Rotation, index: number, member: Pick<ImportedMember, "id">, builds: readonly MemberBuild[]): MemberBuild {
+  const saved = defaultBuildFor(builds, member.id, rotation.pairIds[index]!), made = sharedBuild(rotation, index);
+  // Gear saved with the rotation isn't what the member has on.
+  if (!saved) return { ...made, gear: { ...NO_GEAR } };
+  const build = withRotationGrid(saved, made);
+  return made.gridCellIds.length ? { ...build, id: made.id, name: made.name } : build;
+}
+
 export interface PlayerTeam { slots: DamageCheckSlot[]; investment: string[]; buildNames: string[] }
 
 export function playerTeam(rotation: Rotation, member: ImportedMember, mode: BuildMode, builds: readonly MemberBuild[], choices: readonly SlotChoice[] = NO_CHOICES): PlayerTeam {
@@ -62,7 +71,7 @@ export function playerTeam(rotation: Rotation, member: ImportedMember, mode: Bui
     const owned = member.pairs.find((p) => p.pairId === pairId) ?? null;
     const roster = choice.level === null ? owned : (atLevel(owned, pairId, choice.level) as ImportedPair);
     let build = choice.buildId === "" ? null : choice.buildId ? byId.get(choice.buildId) ?? null
-      : mode === "same" ? sharedBuild(rotation, i) : defaultBuildFor(builds, member.id, pairId);
+      : mode === "same" ? sharedBuild(rotation, i) : playedBuild(rotation, i, member, builds);
     // A level tried out here beats the one written in the build.
     if (build && choice.level !== null) build = { ...build, moveLevel: null, isEx: null, exRoleUnlocked: null, superawakening: null };
     const progress = roster ? resolveBuild(rotation.labels[i]!, roster, build).settings : null;

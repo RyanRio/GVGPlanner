@@ -21,7 +21,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 - Nothing is saved until **Save**. Unsaved changes stay in the browser (`src/lib/rotation-drafts.ts`).
 - Saving never changes a row. It adds a version, and the newest version of a line is shown (`shared/rotation-versions.mjs`). *Save as copy* starts a new line. *Undo last edit* (admins) deletes the newest version.
 - *Find a rotation* searches for an order and grids for the team, for 1 to 3 tickets (`src/lib/rotation-finder.ts`). How the search works: `../BattlePlanner/docs/ROTATION-SEARCH.md`.
-- Steps a member's build can't do are named. A member without an own build uses the gym's, cut to their move level.
+- Steps a member's build can't do are named. Everyone plays a rotation with its own grid and lucky skill, cut to their move level, also with another build saved; that build only says their levels and gear. The planner and the clear table count the same way (`withRotationGrid` in `src/lib/battle-builds.ts`). Who wants another grid edits the rotation's.
 
 **Rows of the timeline.** A row is what fits between two enemy attacks. Where the enemies attack is our own rule (`src/lib/rotation-rows.ts`): at most four actions in a row, a sync move starts a new one, and when all enemies flinch their next attack is lost and the row goes on. *Edit rows* moves the breaks by hand.
 
