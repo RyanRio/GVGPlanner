@@ -6,7 +6,7 @@ import type { SessionBuild, SessionSetup } from "@battleplanner/engine";
 import type { ChallengeExport } from "../shared/challenge-export.mjs";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { rotationId, rotationVersions, sharedOf } from "../shared/rotation-versions.mjs";
-import { rotationTypes, type OwnFolder } from "../shared/rotation-folders.mjs";
+import { memberFolders, rotationTypes, type MemberFolder, type OwnFolder } from "../shared/rotation-folders.mjs";
 import { battleRuleKey, emptyBattlePlan, newAttempt, type BattleAttempt, type BattlePlan, type BattleReport } from "./lib/battle-plan";
 import { loadBattleKit, startFrom } from "./lib/battle-engine";
 import { formatDamage, type CellSummary, type RunScore } from "./lib/damage-log";
@@ -57,7 +57,8 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: allSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport, planMembers }: {
+  /** Whose rotations of the plan get a folder; null: the plan is private to them. */ planMembers: readonly { id: string; name: string }[] | null;
   /** Of the picked Gym Battle, for what was reported there. */ plan: BattlePlan; scores: ReadonlyMap<string, RunScore>;
   /** Opens a battle report to correct it; null: not theirs to change. */ onReport: ((report: BattleReport) => void) | null;
   /** Whoever looks at it. */ profileId: string;
@@ -116,8 +117,14 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     const filled = new Set(homes.values()), found = challenges.filter((c) => filled.has(c.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     return found.length ? found : [picked.challenge];
   }, [homes, challenges, picked.challenge]);
-  const tree = useMemo(() => rotationTree(battles, homes, types, ownFolders ?? []), [battles, homes, types, ownFolders]);
-  const path = folderPath(tree, folderKey), folder = path.at(-1) ?? null, ownFolder = folder?.own ?? null;
+  /** The members' folders, whoever looks at it first. */
+  const planned = useMemo(() => {
+    if (!planMembers || allChains === undefined) return null;
+    const members = memberFolders(planMembers, plan.cells, allSimulations, chains.filter((c) => c.challengeId === picked.challenge.id)), me = savedAccess.mySlug;
+    return { battle: picked.challenge.id, members: members.sort((a, b) => Number(b.id === me) - Number(a.id === me) || a.name.localeCompare(b.name)) };
+  }, [planMembers, plan.cells, allSimulations, chains, allChains === undefined, picked.challenge.id, savedAccess.mySlug]);
+  const tree = useMemo(() => rotationTree(battles, homes, types, ownFolders ?? [], planned), [battles, homes, types, ownFolders, planned]);
+  const path = folderPath(tree, folderKey), folder = path.at(-1) ?? null, ownFolder = folder?.own ?? null, member = folder?.member ?? null;
   /** Where a folder's rotations are played. Among all of them, the picked Gym Battle if it has any, else the newest that does. */
   const battleIn = (f: TreeFolder | null) => (f ? f.battle ?? picked.challenge.id : battles.some((b) => b.id === picked.challenge.id) ? picked.challenge.id : battles[0]!.id);
   /** Of the open rotation, when it isn't the folder's. */
@@ -204,9 +211,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     return found;
   }, [byLeader, challenge, circuitCount, typeCatalog, catalog]);
   const isForEntry = (e: RotationEntry, c: number) => isFor(e.id, circuitOf(e), c, isGeneral(e)) || Boolean(generalOn.get(e)?.has(c));
+  /** Where the member whose folder is open plays it: "Falkner C7, C9". */
+  const playsIn = (id: string) => challenge.leaders.flatMap((l) => { const on = (member?.battles.get(id) ?? []).filter((b) => b.slot === l.slotNumber).map((b) => b.circuit).sort((a, b) => a - b); return on.length ? [`${l.leaderName} ${on.map((c) => `C${c}`).join(", ")}`] : []; });
+  const badgesOf = (id: string) => [...playsIn(id), ...(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(id)).map((f) => f.name)];
+  /** Under the leader they play it against; under its own when it isn't among that leader's. */
+  const isPlayed = (m: MemberFolder, e: RotationEntry) => { const on = m.battles.get(e.id); return Boolean(on) && (on!.some((b) => b.slot === e.slot) || !on!.some((b) => byLeader.get(b.slot)?.some((x) => x.id === e.id))); };
+  /** A plan can use rotations that are filed under another Gym Battle. */
+  const inMembers = folder?.folders.some((f) => f.member) ?? false;
   /** Those in the open folder, whatever circuit and tickets are picked. */
   const inView = useMemo(() => (leader === "all" ? [...byLeader.values()].flat() : byLeader.get(leader) ?? [])
-    .filter((e) => !parts.has(e.id) && (homes.get(e.id) ?? challenge.id) === challenge.id && (!folder || folder.rotations.includes(e.id))), [byLeader, leader, folder, homes, parts, challenge.id]);
+    .filter((e) => !parts.has(e.id) && (member ? isPlayed(member, e) : (inMembers || (homes.get(e.id) ?? challenge.id) === challenge.id) && (!folder || folder.rotations.includes(e.id)))), [byLeader, leader, folder, homes, parts, challenge.id]);
   const entries = useMemo(() => inView.filter((e) => (tickets === "any" || e.runs.some((r) => r.tickets === tickets)) && (meantFor === "any" || isForEntry(e, meantFor))), [inView, tickets, meantFor, ownFolders, generalOn]);
   /** The clear table instead of the list. */
   const [table, setTable] = useState(false);
@@ -275,7 +289,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     }
     if (!to) return;
     // Not an empty folder because of the leader or circuit looked at before.
-    const any = (s: number | "all", c: number | "any") => (s === "all" ? [...byLeader.values()].flat() : byLeader.get(s) ?? []).some((e) => to.rotations.includes(e.id) && (c === "any" || isForEntry(e, c)))
+    const any = (s: number | "all", c: number | "any") => (s === "all" ? [...byLeader.values()].flat() : byLeader.get(s) ?? []).some((e) => (to.member ? isPlayed(to.member, e) : to.rotations.includes(e.id)) && (c === "any" || isForEntry(e, c)))
       || chains.some((x) => x.challengeId === challenge.id && (s === "all" || x.slot === s) && to.rotations.includes(chainKey(x.id)) && (c === "any" || isFor(chainKey(x.id), x.circuit, c)));
     const s = any(leader, "any") ? leader : "all";
     setLeader(s);
@@ -367,7 +381,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const listRow = ({ entry, chain, damage }: (typeof listed)[number]) => chain ? (
       <li key={chain.id} className={mayDelete(chain) ? "deletable" : ""}>
         <button type="button" className="rotation-row" onClick={() => openSavedChain(chain)}>
-          <ChainRow unsaved={unsavedChains.has(chain.id)} chain={chain} answer={chainAnswers.get(chain.id)} damage={damage} most={most} leader={leaderOf(chain.slot)} simulations={simulations} catalog={catalog} folders={(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(chainKey(chain.id))).map((f) => f.name)} />
+          <ChainRow unsaved={unsavedChains.has(chain.id)} chain={chain} answer={chainAnswers.get(chain.id)} damage={damage} most={most} leader={leaderOf(chain.slot)} simulations={simulations} catalog={catalog} folders={badgesOf(chainKey(chain.id))} />
         </button>
         {mayDelete(chain) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${chain.name}`} onClick={() => void deleteChain(chain)}>{deleting === chain.id ? "Deleting…" : "Delete"}</button>}
       </li>
@@ -375,7 +389,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       <li key={`${entry.slot}${entry.id}`} className={canDelete(entry) ? "deletable" : ""}>
         <button type="button" className="rotation-row" onClick={() => { const line = entry.runs[0]!.key; onSelectBattle(entry.slot, readDraft(challenge.id, line)?.circuit ?? playedOn(entry)); setOpen({ line, slot: entry.slot }); }}>
           <RotationRow unsaved={entry.runs.some((r) => unsaved.has(r.key))} entry={entry} damage={damage} result={(r) => resultOf(entry, r)} most={most} circuit={playedOn(entry)} madeFor={madeForText(entry)} leader={leader === "all" ? leaderOf(entry.slot) : undefined}
-            leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={(ownFolders ?? []).filter((f) => f !== ownFolder && f.rotations.includes(entry.id)).map((f) => f.name)} />
+            leaderType={leaderOf(entry.slot)?.weaknessType ?? ""} catalog={catalog} folders={badgesOf(entry.id)} />
         </button>
         {canDelete(entry) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${entry.name}`} onClick={() => void deleteEntry(entry)}>{deleting === entry.id ? "Deleting…" : "Delete"}</button>}
       </li>
@@ -440,7 +454,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
           {made.length > 0 ? <ol className="rotation-list">{made.map(listRow)}</ol> : <p className="helper">Nothing is made for C{meantFor} alone.</p>}
           {aside.length > 0 && <><h3 className="rot-heading">For any circuit</h3><ol className="rotation-list">{aside.map(listRow)}</ol></>}
         </>
-      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader, circuit and number of tickets.` : ownFolder?.rotations.length ? `What was in ${folder.name} was deleted.` : `${folder.name} is empty.${canFile ? " Open a rotation to put it in." : ""}`}</p>
+      ) : folder ? <p className="empty-state">{folder.rotations.length ? `Nothing in ${folder.name} fits this leader, circuit and number of tickets.` : ownFolder?.rotations.length ? `What was in ${folder.name} was deleted.` : member || inMembers ? `The battle plan has no rotations for ${member?.name ?? "members"} yet.` : `${folder.name} is empty.${canFile ? " Open a rotation to put it in." : ""}`}</p>
         : <p className="empty-state">No rotations {meantFor !== "any" ? `made for C${meantFor}${leader === "all" ? "" : ` against ${leaderOf(leader)?.leaderName}`}${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.` : leader === "all" ? "yet. Pick a leader to find some for its teams, or press New rotation." : `for ${leaderOf(leader)?.leaderName} yet${tickets === "any" ? "" : ` with ${count(tickets, "ticket")}`}.`}</p>}
       {leader === "all" ? rows.length > 0 && <p className="helper">Pick a leader to find rotations for teams that have none.</p>
         : without.length > 0 && exported && (
@@ -455,7 +469,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 function RotationRow({ unsaved, entry, damage, result, most, circuit, madeFor, leader, leaderType, catalog, folders }: {
   /** The one the damage is for. */ circuit: number; /** The circuits it is meant for. */ madeFor: string; /** Named when all of them are listed. */ leader: GymChallengeLeader | undefined;
   entry: RotationEntry; damage: number | null | undefined; result: (run: RotationRunSource) => MaxResult | undefined; most: number; leaderType: string; catalog: PairCatalog;
-  /** The other folders of the gym it is in. */ folders: readonly string[]; /** Has changes that are only in this browser. */ unsaved: boolean;
+  /** Where the open folder's member plays it, and the other folders of the gym it is in. */ folders: readonly string[]; /** Has changes that are only in this browser. */ unsaved: boolean;
 }) {
   const lone = isChain(entry) ? undefined : entry.runs.map(result).find(afterSetup), setup = isRun(lone) ? rankedRun(lone, entry.runs[0]!.tickets).setup : "none";
   return (

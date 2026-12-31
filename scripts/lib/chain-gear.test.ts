@@ -7,6 +7,7 @@ import type { ExportUnit } from "../../shared/challenge-export.mjs";
 import { damageOfAttack, fallsCounted, outcomeOf, relink, startAfter, type ChainAttack } from "../../src/lib/attack-chain";
 import { prepareTeam, startPreparedSimulation } from "../../src/lib/battle-engine";
 import { chainGear, gearAttacks, gearInUse, gearLines, MOST_GEAR, splitText, stageWith, type GearSplit } from "../../src/lib/chain-gear";
+import { newBuild } from "../../src/lib/battle-builds";
 import { canPlay, playedBy } from "../../src/lib/chain-player";
 import { healthAtEnd } from "../../src/lib/enemy-health";
 import { atLevel } from "../../src/lib/rotation-compare";
@@ -107,7 +108,9 @@ test("a player's own levels, builds and gear go through the whole chain", { skip
   // The second attack goes on from what this player's first one left, not from the plan's.
   const left = healthAtEnd(low.attacks[1]!.session).reduce((s, e) => s + e.left!.mean, 0);
   assert.ok(Math.abs(800_000_000 - left - damageOfAttack(low.attacks[0]!.session) - damageOfAttack(low.attacks[1]!.session)) < 1);
-  assert.ok(low.notes.some((n) => n.startsWith("No build saved for")));
+  // The rotation's grid counts also over a build of their own and the gym's.
+  const bare = [null, "p2"].flatMap((memberSlug) => IDS.map((pairId) => ({ ...newBuild(pairId, memberSlug, "Bare"), id: `${memberSlug}${pairId}`, isDefault: true, level: 200, potential: 20 })));
+  assert.deepEqual(damage((await by(player(2), { builds: bare, gearSets: [], teamGear: [] } as never)).attacks), damage(low.attacks));
   // The gear they have now gives their own result, also when a sync move isn't ready where the plan has it.
   const isSync = (step: ChainAttack["plan"][number]) => step.kind === "action" && attacks[0]!.session.actions.find((a) => a.id === step.actionId)?.kind === "sync";
   assert.ok(attacks[0]!.plan.some(isSync));

@@ -50,6 +50,21 @@ test("the gym's folders come first, then one per type, and a rotation can be in 
   assert.deepEqual(folders.map((f) => [f.name, f.entries.map((e) => e.name)]), [["Off-type, few tickets", ["Grass conga", "Own a"]], ["Electric", ["Electric conga", "Own a"]], ["Grass", ["Grass conga"]]]);
   assert.deepEqual(options(rotationMenu(folders, catalog)[0]), [["Off-type, few tickets", "C4 to C6 · 2 rotations", cheap.id], ["Electric", "2 rotations", "Electric"], ["Grass", "1 rotation", "Grass"]]);
 });
+test("members find what they play in the plan in their own folder, and outsiders don't", async () => {
+  const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => [own("a"), own("b")], pairCatalog: async () => catalog, rotationFolders: async () => [], buildsFor: async () => [] }, { write: async ({ runs }) => runs.map(() => "x") });
+  const attempts = [{ memberId: "ash", play: { rotation: "saved:a" } }, { memberId: "brock", play: { rotation: "saved:b" } }];
+  const members = [["ash", "Ash"], ["brock", "Brock"], ["misty", "Misty"]].map(([id, name]) => ({ id, name, active: true }));
+  const planned = async () => ({ ...(await context()), members, actor: { memberId: "brock" }, workspace: { cells: [{ leader_slot: 2, circuit: 4, attempts }] } });
+  const all = interaction("gvgr1:folder", ["more:0"]), mine = interaction("gvgr1:folder", ["member-brock"]);
+  await flow.component(all, { context: planned });
+  assert.deepEqual(options(all.sent[0].edit.components[0]).map(([label]) => label), ["Brock", "Electric", "Ash"]);
+  await flow.component(mine, { context: planned });
+  assert.deepEqual(options(mine.sent[0].edit.components[1]).map(([label]) => label), ["Own b"]);
+  // The database leaves a private plan out of an outsider's context.
+  const guest = interaction("gvgr1:folder", ["more:0"]);
+  await flow.component(guest, { context: async () => ({ ...(await planned()), actor: { planPrivate: true }, workspace: { cells: [] } }) });
+  assert.deepEqual(options(guest.sent[0].edit.components[0]).map(([label]) => label), ["Electric"]);
+});
 test("more folders than a menu takes are paged, and ids stay within Discord's 100", async () => {
   const many = Array.from({ length: 30 }, (_, i) => ({ ...cheap, id: `${cheap.id.slice(0, -2)}${i + 10}`, name: `F${i + 10}`, rotations: ["shared:Grass conga"] }));
   const flow = createRotationFlow({ privateRotations: async () => ({ rotations: [], chains: [] }), rotations: async () => starters, pairCatalog: async () => catalog, rotationFolders: async () => many, buildsFor: async () => [] }, { write: async ({ runs }) => runs.map(() => "x") });

@@ -21,7 +21,7 @@ import { buildGearLines } from "./gear.mjs";
 import { launchGridEditor, OPEN_GRID_EDITOR_LABEL } from "./activity-entry.mjs";
 import { renderPng } from "./card-kit.mjs";
 import { gridFields, gridProblems, gridSvg } from "./grid-card.mjs";
-import { playedGrid, progressText } from "./pair-tiles.mjs";
+import { playedGrid, progressText, rotationBuild } from "./pair-tiles.mjs";
 import { fitGrid, playedMoveLevel, readyBuild } from "./ready-build.mjs";
 
 export const BUILD_PREFIX = "gvgb1:";
@@ -159,13 +159,18 @@ export function buildDescription(view) {
   return lines.join("\n");
 }
 
+/** "22 grid cells · 60/60 energy at move level 5 · Lucky skill: …", with what the member's move level leaves out. */
+function fittedLine({ build, grid }, luckySkills) {
+  const cells = grid ? `${grid.cellIds.length} grid cells · ${grid.energy}/${grid.limit} energy at move level ${grid.moveLevel}` : `${build.gridCellIds.length} grid cells`;
+  return `${cells}${grid?.removed ? ` (${grid.removed} cell${grid.removed === 1 ? "" : "s"} left out: they need a higher move level)` : ""} · Lucky skill: ${luckyName(luckySkills, build.luckySkillId)}`;
+}
+
 /** The gym's build, offered to a member whose own builds have no grid. */
 function gymDescription({ gym, memberName, roster, luckySkills }) {
-  const { build, grid } = gym;
-  const cells = grid ? `${grid.cellIds.length} grid cells · ${grid.energy}/${grid.limit} energy at move level ${grid.moveLevel}` : `${build.gridCellIds.length} grid cells`;
+  const { build } = gym;
   return [
     `**Gym build: ${build.name}**${roster ? ` · fitted to ${memberName}'s roster` : ""}`,
-    `${cells}${grid?.removed ? ` (${grid.removed} cell${grid.removed === 1 ? "" : "s"} left out: they need a higher move level)` : ""} · Lucky skill: ${luckyName(luckySkills, build.luckySkillId)}`,
+    fittedLine(gym, luckySkills),
     ...(build.notes ? [`Notes: ${build.notes}`] : []),
   ].join("\n");
 }
@@ -405,6 +410,18 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     await interaction.editReply(buildCard(await loadView(context, { memberSlug, pairId })));
   }
 
+  /** A rotation's own grid for a pair, picked under a job: what to set up for it. It's only read here; the rotation is changed on the site. */
+  async function showRotation(interaction, context, { memberSlug, pairId, grid: own, job }) {
+    const [catalog, rosters, luckySkills] = await Promise.all([backend.pairCatalog(), backend.rosters(), battle.luckySkills(pairId)]);
+    const roster = rosters.find((m) => m.id === memberSlug)?.pairs.find((p) => p.pairId === pairId) ?? null, build = rotationBuild(own), title = pairLabel(catalog, pairId);
+    const shown = { build, grid: await playedGrid(battle, { build, source: "rotation" }, roster).catch(() => null) }, link = linkButton(gridLinkOf(shown, roster)), picture = await gridPicture(shown, { title });
+    const embed = new EmbedBuilder().setColor(COLOR).setTitle(title.slice(0, 256)).setDescription([`Set up this grid for **${job}**: its rotation is made for it.`,
+      fittedLine(shown, luckySkills)].join("\n"));
+    if (shown.grid) embed.addFields(gridFields(shown.grid));
+    if (picture) embed.setImage("attachment://grid.png");
+    await interaction.editReply({ content: "", embeds: [embed], components: link ? [new ActionRowBuilder().addComponents(link)] : [], ...pictureOf({ picture }), allowedMentions: { parse: [] } });
+  }
+
   /** /gvg build pair:<id or name> [member:<slug>] */
   async function command(interaction, context, options) {
     const memberSlug = targetMember(context, options.member);
@@ -579,7 +596,7 @@ export function createBuildFlow({ backend, battle, gear = null, gridActivity = f
     }
   }
 
-  return { command, autocomplete, component, loadView, open };
+  return { command, autocomplete, component, loadView, open, showRotation };
 }
 
 /** A PoMaTools link for the grid as the member plays it (empty progress follows their roster). */
