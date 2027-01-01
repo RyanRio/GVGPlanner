@@ -72,7 +72,10 @@ test("an MP trick behind an ally's sync move is played, named in the text, and r
   assert.deepEqual(problems, []);
   assert.match(lines.join("\n"), /Blue sync, .*Misty TM \(Kanto\) \(MP trick\)/);
   assert.deepEqual((await check(attackOf(`${moves}, Arc Suit Misty TM (Kanto) (MP trick)`))).problems, []);
-  assert.match((await check(attackOf(`${moves}, Blue Discharge, Arc Suit Misty TM (Kanto)`))).problems.join(), /no uses remaining/);
+  // Once the chance is over, the use counts like any other (at 5/5 a passive gave Kanto Analysis one MP back).
+  const over = await check(attackOf(`${moves}, Red Everlasting, Red Everlasting, Arc Suit Misty TM (Kanto)`));
+  assert.deepEqual(over.problems, []);
+  assert.doesNotMatch(over.lines.join("\n"), /MP trick/);
 });
 
 test("moves that don't exist or aren't possible stop it", { skip }, async () => {

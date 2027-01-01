@@ -6,7 +6,7 @@ import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import { GEAR_TYPE_NAMES } from "../shared/gear-sets.mjs";
 import type { BattleKit } from "./lib/battle-engine";
 import { damageOfAttack } from "./lib/attack-chain";
-import { chancesOf, MP_TRICK, MP_TRICK_TEXT, moveSlots, moveState, sessionAt, usesLeft, type MoveSlot, type MoveState } from "./lib/battle-screen";
+import { chancesOf, isMpTrick, MP_TRICK_TEXT, moveSlots, moveState, sessionAt, usesLeft, type MoveSlot, type MoveState } from "./lib/battle-screen";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcons, TRACKER_ICONS } from "./lib/effect-icons";
 import { healthAtEnd, type EnemyHealth } from "./lib/enemy-health";
@@ -223,7 +223,7 @@ export function BattleScreen(props: BattleScreenProps) {
           const { moves, max, sync } = slots.get(p.id)!, on = p.id === active, free = Boolean(battle.pairStates[p.id]?.freeMoveNext);
           const own = (slot: MoveSlot) => slot.actions.map((a) => states.get(a)!).sort((a, b) => Number(b.ready) - Number(a.ready))[0]!;
           const button = (slot: MoveSlot | null, i: number) => (slot
-            ? <MoveButton key={i} slot={slot} state={own(slot)} left={usesLeft(base, slot.actions[0]!)} free={free} small={!on} next={slot.actions.some(played)} onPress={() => press(slot)} /> : <span key={i} />);
+            ? <MoveButton key={i} slot={slot} state={own(slot)} left={usesLeft(base, slot.actions[0]!)} trick={isMpTrick(base.battle, slot.actions[0]!)} free={free} small={!on} next={slot.actions.some(played)} onPress={() => press(slot)} /> : <span key={i} />);
           // One place under the sync move: a fifth move, or the pair's max moves. No pair has both.
           const extra = moves[4] ?? (max.length ? { name: max.length > 1 ? "Max move" : max[0]!.name, actions: max.flatMap((m) => m.actions) } : null);
           const body = <>{moves.slice(0, 4).map(button)}{sync && <SyncButton slot={sync} state={own(sync)} countdown={battle.syncCountdown} small={!on} next={sync.actions.some(played)} onPress={() => press(sync)} />}{extra && <span className="bs-extra">{button(extra, 4)}</span>}</>;
@@ -294,10 +294,10 @@ const isMax = (slot: MoveSlot) => slot.actions[0]!.kind === "max";
 const describe = (slot: MoveSlot, state: MoveState) => (state.ready ? `${slot.name}${state.damage > 0 ? `, ${formatDamage(state.damage)}` : ""}` : `${slot.name}, not possible: ${state.why}`);
 
 /** A small one belongs to a pair whose moves aren't open, and is only looked at. */
-function MoveButton({ slot, state, left, free, small, next, onPress }: { slot: MoveSlot; state: MoveState; left: [number, number] | null; free: boolean; small: boolean; next: boolean; onPress: () => void }) {
+function MoveButton({ slot, state, left, trick, free, small, next, onPress }: { slot: MoveSlot; state: MoveState; left: [number, number] | null; trick: boolean; free: boolean; small: boolean; next: boolean; onPress: () => void }) {
   const action = slot.actions[0]!, type = action.damageCategory ? typeName(action.typeId) : null, icon = typeIcon(action.typeId);
   const cost = free && action.kind === "move" ? 0 : action.variableGauge?.maximum ?? action.gaugeCost ?? 0;
-  const trick = left?.[0] === MP_TRICK, mp = left && <b className={trick ? "mp-trick" : undefined}>{left[0]}/{left[1]}</b>;
+  const mp = left && <b className={trick ? "mp-trick" : undefined}>{left[0]}/{left[1]}</b>;
   const className = `bs-move ${action.kind === "trainer-move" ? "trainer" : type ? `t-${type}` : "status"} ${action.buddyMove ? "buddy" : ""} ${state.ready ? "" : state.spent ? "spent" : "locked"} ${next ? "next" : ""}`;
   if (small) return <span className={className} aria-hidden="true"><span className="bs-disc">{mp ?? (type && icon ? <Img src={icon} size={16} /> : null)}</span></span>;
   return (

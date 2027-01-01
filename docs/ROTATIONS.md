@@ -27,7 +27,7 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 **Max moves.** A pair has one per battle, whichever of its max moves it is. On a phone it stands under the sync move, in the editor before it. What counts for its damage is BattlePlanner's rule (`../BattlePlanner/docs/DAMAGE-COVERAGE.md`): not Moves ↑ Next, circles, gear or passives that only name moves. In the rows it is an ordinary action. The finder uses them too; rotations found before January 2027 never have one.
 
-**MP trick**: a move that its pair's own passive left without MP after another pair's sync move can still be the very next one, as if it was queued behind the sync. In *Edit* it has "0.5" MP in yellow there, and the timeline and the copied text mark it. The rules are the engine's, in BattlePlanner's guide to confirmed rules.
+**MP trick**: a move that lost its last MP to its own pair's passive after another pair's sync move can still be used without costing MP, as if it was queued behind the sync. While that is possible, *Edit* shows half a use more in yellow: 0.5, or 1.5 when a passive restored one at 0 MP. A third pair's move can go in between, another move of its own pair ends it. The timeline and the copied text mark the step. The rules are the engine's, in BattlePlanner's guide to confirmed rules.
 
 **Weather, terrain and zone** show how long they last in all, such as "2m 30s": 50 seconds plus extensions when first set, 30 more each time they are set again. That is the time supplied, not the time left, as there is no clock.
 

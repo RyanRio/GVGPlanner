@@ -41,18 +41,15 @@ export function movesOf(session: BattleSession, pairId: string, hasMove: Engine[
   return [...moves, ...max, sync].flatMap((slot) => slot?.actions ?? []);
 }
 
-/** What is shown as left of a move that has no MP but was queued behind the sync move that took its last. */
-export const MP_TRICK = 0.5;
-export const MP_TRICK_TEXT = "MP trick: queue it right after the sync move, before its last MP is taken";
-/** Whether the battle's next action can use this move as an MP trick. */
-export const isMpTrick = ({ mpTrick }: Pick<SessionBattle, "mpTrick">, action: SessionAction) => mpTrick?.[action.actorPairId]?.includes(moveId(action)) === true;
+export const MP_TRICK_TEXT = "MP trick: queued behind the sync move, it costs no MP. The chance ends with another move of this pair";
+/** Whether the battle's next action can use this move as an MP trick: queued behind the sync move that took its last MP. */
+export const isMpTrick = ({ mpTrick }: Pick<SessionBattle, "mpTrick">, action: SessionAction) => mpTrick?.moves[action.actorPairId]?.includes(moveId(action)) === true;
 
-/** Uses left of a move (MP_TRICK for an MP trick) and how many it has in all; null without a limit. A pair has one max move per battle, whichever it is. */
+/** Uses left of a move (half a use more while an MP trick is possible: 0.5, or 1.5 once a passive restored one) and how many it has in all; null without a limit. A pair has one max move per battle, whichever it is. */
 export function usesLeft({ battle }: Pick<BattleSession, "battle">, action: SessionAction): [number, number] | null {
   const own = battle.pairStates[action.actorPairId];
   if (action.kind === "max") return [own?.maxMoveUsed ? 0 : 1, 1];
-  if (action.maximumUses && isMpTrick(battle, action)) return [MP_TRICK, action.maximumUses];
-  return action.maximumUses ? [own?.remainingUses?.[moveId(action)] ?? action.maximumUses, action.maximumUses] : null;
+  return action.maximumUses ? [(own?.remainingUses?.[moveId(action)] ?? action.maximumUses) + (isMpTrick(battle, action) ? 0.5 : 0), action.maximumUses] : null;
 }
 
 /** The battle after its first `at` steps. */
