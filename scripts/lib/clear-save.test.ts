@@ -40,6 +40,18 @@ test("a clear points to the newest version of what is saved and gets a name", { 
   await assert.rejects(check(file({ attacks: ["Nope"] }), 1000), /No saved rotation "Nope"/);
 });
 
+test("a rotation made for 3/5 is played at 3/5, not at full investment", { skip }, async () => {
+  const low = (at?: number) => ({ ...rows, rotations: [row(4, "Low", { builds: opener.recipe!.builds.map((b) => ({ ...b, moveLevel: 3, ...(at ? { at } : {}) })) })] }), one = file({ attacks: ["Low"] });
+  const left = async (saved: typeof rows) => { const c = await check(one, 1e9, saved); assert.equal(c.name, "Electric, C6, 3/5, 1"); return c.line; };
+  assert.equal(await left(low()), await left(low(3)));
+  // Enemies that only 5/5 brings down.
+  const falls = async (hp: number, at?: number) => !(await check(one, hp, low(at))).problems.length;
+  let hp = 1e6;
+  while (await falls(hp, 5)) hp *= 1.1;
+  assert.equal(await falls(hp / 1.1, 5), true);
+  assert.equal(await falls(hp / 1.1), false);
+});
+
 test("one that doesn't clear, has an attack too many or is saved already can't be saved", { skip }, async () => {
   const two = file({ attacks: ["Opener, better", "Second"] });
   assert.match((await check(two, 1e12)).problems.join(), /still stands/);
