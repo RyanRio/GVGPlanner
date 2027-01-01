@@ -89,6 +89,8 @@ A 1-2 (one ticket, then two) is one entry of the list and opens in the same wind
 
 For each circuit of a leader, the cheapest ways to clear it with the saved rotations (`src/lib/clear-table.ts`), for everyone at one level, for each member or for one. A way counts as a clear from 90% on. It also lists ways with one ticket fewer that more gear would make enough.
 
+Rebuffs, stat drops and conditions stay on the enemies for the next attack. Next to the orders that did the most damage it goes on with a few that did less but leave more type rebuff (`goingOn`), so an attack that only prepares for pairs without their own rebuff isn't dropped. The planner looks for ways the same way.
+
 It only knows saved rotations and searches quickly, so a cheaper way can be missed. It doesn't check that the team survives. Against No. 5's real clears its tickets were almost everywhere at or above the real ones.
 
 ## In the database
