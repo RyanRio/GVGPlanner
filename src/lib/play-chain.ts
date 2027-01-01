@@ -10,7 +10,7 @@ import { playKind, readPlay, type RotationOption } from "./attempt-play";
 import type { BattleKit } from "./battle-engine";
 import type { EnemySetupState } from "./battle-engine-bridge";
 import type { BattleAttempt } from "./battle-plan";
-import { leaveOn, mergeEnds, untouched, withHp, type ChainEnds } from "./chain-ends";
+import { endsOf, leaveOn, mergeEnds, untouched, withHp, type ChainEnds } from "./chain-ends";
 import type { ChainReality } from "./chain-reality";
 import { canPlay, playedBy } from "./chain-player";
 import { allDown, healthAtEnd, startHealth, type EnemyHealth } from "./enemy-health";
@@ -127,6 +127,8 @@ export interface PlayedAttempts {
   attacks: ChainAttack[];
   /** Described after the last attack. */
   ends: ChainEnds | null;
+  /** All that is on the enemies at the end; null while nothing is. */
+  leaves: ChainEnds | null;
   /** The enemies each attempt meets, by its id; null: as the battle starts. Empty when brief. */
   before: Record<string, BattleSession | null>;
   /** After the last attempt that was reported; null without one, and when brief. */
@@ -196,5 +198,5 @@ export async function playChain(kit: BattleKit, { steps, field, slot, circuit, t
   const health = healthNow(), { outcome, luck } = attacks.length ? outcomeOf(kit, attacks, field, ends) : { outcome: stageOutcome(health, []), luck: [] };
   // The spreads are only needed to go on from here.
   const light = (list: EnemyHealth[]) => (brief ? list.map((e) => ({ ...e, spread: null })) : list);
-  return { steps: out.map((s) => ({ ...s, health: light(s.health) })), health: light(health), outcome, luck, attacks: brief ? [] : attacks, ends, before, real };
+  return { steps: out.map((s) => ({ ...s, health: light(s.health) })), health: light(health), outcome, luck, attacks: brief ? [] : attacks, ends, leaves: now && endsOf(now), before, real };
 }

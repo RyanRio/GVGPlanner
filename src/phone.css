@@ -193,6 +193,11 @@
   .damage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
   .damage-controls .field:nth-child(2) { grid-column: auto; }
   .damage-controls:not(:has(> .field:nth-child(3))) .field:first-child { grid-column: auto; }
+  /* Attack paths: one attack under the other. */
+  .path-steps { flex-direction: column; }
+  .path-steps li + li::before { content: none; }
+  .path-steps button { width: 100%; }
+  .path-steps li:first-child button { display: flex; align-items: baseline; gap: 10px; }
   /* Your own attacks come before what admins set up. */
   .battle-workspace > .battle-toolbar { order: -2; }
   .battle-workspace > .my-attacks { order: -1; }

@@ -83,6 +83,11 @@ test("what an attempt is said to leave comes on top of what was there, damage in
   const [center] = both.attacks[1]!.session.initialEnemies;
   assert.ok(center!.specialDefenseRank === -6 && center!.typeRebuffRanks[9]! <= -2);
   assert.ok(both.attacks[0]!.session.enemies[0]!.defenseRank === both.before[both.steps[1]!.id]!.enemies[0]!.defenseRank);
+  // All that is on them at the end, also where only the result is asked for (attack paths).
+  const brief = await run([attempt(ONE), attempt({ ends }), attempt(ONE)], sources([HUGE]), 1, { brief: true }), none = await run([attempt()], sources([HUGE]));
+  assert.deepEqual(brief.leaves, both.leaves);
+  assert.ok(brief.leaves!.specialDefenseRank === -6 && brief.leaves!.rebuffRanks! >= 2 && Math.abs(brief.leaves!.hp!.center - brief.health[0]!.left!.mean) < 1);
+  assert.equal(none.leaves, null);
   // The gear search plays the same chain.
   const attacks = await gearAttacks(kit!, both.attacks, 4, () => ({ types: ["Ground"], slots: IDS.map((pairId) => ({ pairId })) }), () => 4);
   assert.ok(attacks);
