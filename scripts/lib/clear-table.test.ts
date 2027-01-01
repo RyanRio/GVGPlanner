@@ -12,7 +12,7 @@ import { clearPlayers } from "../../src/lib/clear-table-runs";
 import { gearTypeId, gymGearSet, newGearSet } from "../../shared/gear-sets.mjs";
 import { lineupOf, planEngine, planWays } from "../../src/lib/gym-plan-engine";
 import { atLevel } from "../../src/lib/rotation-compare";
-import { attackOn, battleKey, circuitsText, clearRow, CLEARS, openPool, overall, sameBattles, wayOf, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
+import { attackOn, battleKey, circuitsText, clearRow, CLEARS, goingOn, openPool, overall, sameBattles, wayOf, type ClearPool, type ClearSettings, type PoolAttack } from "../../src/lib/clear-table";
 import type { MemberBuild } from "../../src/lib/battle-builds";
 import { maxSlot } from "../../src/lib/max-rotation";
 import { findSteps } from "../../src/lib/rotation-finder";
@@ -50,6 +50,13 @@ test("more HP never takes fewer tickets, and what it shows clears", { skip }, as
     if (way.tickets < (row.tickets ?? 0)) assert.ok(way.gear! > 30);
   }
   assert.equal((await rowOf(2.4e6, {}, undefined, true)).tickets, rows[2]!.tickets);
+});
+
+test("an order that leaves more rebuff goes on next to those that did more damage", () => {
+  const tried = [[1.0, 0], [1.1, 0], [1.2, 0], [1.3, 3], [1.4, 3], [1.5, 6], [1.6, 9], [1.7, 9.5]].map(([left, rebuff]) => ({ left: left!, rebuff: rebuff!, odds: 1 }));
+  assert.deepEqual(goingOn([...tried].reverse(), 2).map((t) => t.left), [1, 1.1, 1.3, 1.5, 1.6]);
+  // One that leaves no more than an order with less HP left adds nothing.
+  assert.deepEqual(goingOn([{ left: 1, rebuff: 3, odds: 1 }, { left: 2, rebuff: 3, odds: 1 }], 1).length, 1);
 });
 
 test("the gear a way needs is enough when it is set, and one less isn't", { skip }, async () => {
