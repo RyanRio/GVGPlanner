@@ -12,6 +12,7 @@ import { playChain, readyChain } from "../../src/lib/play-chain";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { readRecipe } from "../../src/lib/rotation-replay";
 import { clearResult } from "../../src/lib/rotation-rivals";
+import { withMadeLevels } from "../../src/lib/rotation-variants";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
 import type { GymChallenge } from "../../src/types";
 import { leaderSlot, type SaveSources } from "./rotation-save";
@@ -61,7 +62,8 @@ export const clearName = (type: string, circuit: number, level: number, tickets:
 const attacksIn = (attempts: readonly BattleAttempt[]) => attempts.map((a) => a.play?.rotation ?? "").join(" ");
 
 export async function checkClear(kit: BattleKit, file: ClearFile, { exported, access, catalog, templates, saved, chains }: ClearSources): Promise<CheckedClear> {
-  const slot = leaderSlot(exported, file.leader), { circuit, noPhysical } = file, lines = rotationVersions(saved) as Map<string, SavedSimulation[]>, parts = partLines(chains) as Set<string>;
+  // A 3/5 rotation is played at 3/5, like on the site; without this it gets full investment.
+  const slot = leaderSlot(exported, file.leader), { circuit, noPhysical } = file, lines = rotationVersions(withMadeLevels(saved, []).saved) as Map<string, SavedSimulation[]>, parts = partLines(chains) as Set<string>;
   const picked = file.attacks.map((ref) => findAttack(lines, slot, ref)), problems: string[] = [], warnings: string[] = [];
   const attempts = picked.map(([line, sim]): BattleAttempt => ({ id: crypto.randomUUID(), memberId: "", purpose: "attack", tickets: sim.tickets, day: null, team: [...sim.pairIds], notes: "",
     play: { rotation: line, version: sim.id, cheer: false, ...(parts.has(line) ? { part: true as const } : {}) } }));
