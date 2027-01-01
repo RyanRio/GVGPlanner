@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildChallengeExport } from "../shared/challenge-export.mjs";
 import { buildSummary, defaultBuildFor, hasGear, keepBuildChoices, type MemberBuild, type OpenBuild } from "./lib/battle-builds";
 import { loadBattleKit, type DamageCheckSlot, type TeamGearInput } from "./lib/battle-engine";
+import { DAMAGE_CHALLENGE_EXPORT, isDamageChallenge } from "./lib/damage-challenge";
 import { setTeamGear } from "./lib/gear-sets-data";
 import { LOWEST_STAT_RANK, MOST_REBUFF_RANKS, setupEffects, type SetupEffect } from "./lib/setup-effects";
 import type { TypePairEntry } from "./lib/type-pair-catalog";
@@ -91,6 +92,7 @@ export function useTeamSetup({ challenge, slot, circuit, onCircuit, circuitCount
   }, [access.builds]);
 
   const doc = useMemo(() => {
+    if (isDamageChallenge(challenge)) return DAMAGE_CHALLENGE_EXPORT;
     try { return buildChallengeExport({ challenge, circuitCount, exportedAt: "", source: "local" }); } catch { return null; }
   }, [challenge, circuitCount]);
   const battle = doc?.battles.find((b) => b.circuit === circuit && b.slot === slot) ?? null;

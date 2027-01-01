@@ -70,8 +70,9 @@ async function checkedRotation(sourcesOf: (kit: import("../src/lib/battle-engine
   const kit = await testKit();
   const sources = await sourcesOf(kit);
   const checked = await lib.checkRotation(kit, rotation, sources);
-  const leader = sources.exported.leaders.find((l) => l.slot === checked.slot)!;
-  console.log(`${rotation.name}\n${sources.exported.challenge.name} · ${leader.name} C${rotation.circuit}${rotation.tried ? "" : " · marked as calculated"}${rotation.folder ? ` · folder ${rotation.folder}` : ""}\n\n${checked.lines.join("\n")}`);
+  const { dcType } = await import("../src/lib/damage-challenge");
+  const where = rotation.dc ? `Damage Challenge · ${dcType(checked.slot)}` : `${sources.exported.challenge.name} · ${sources.exported.leaders.find((l) => l.slot === checked.slot)!.name} C${rotation.circuit}`;
+  console.log(`${rotation.name}\n${where}${rotation.tried ? "" : " · marked as calculated"}${rotation.folder ? ` · folder ${rotation.folder}` : ""}\n\n${checked.lines.join("\n")}`);
   for (const w of checked.warnings) console.log(`! ${w}`);
   if (checked.problems.length) throw new Error(`Not saved:\n${checked.problems.map((p) => `  ${p}`).join("\n")}`);
   return { lib, rotation, checked, exported: sources.exported };
@@ -242,6 +243,11 @@ try {
   const { plan, reports } = workspace;
   const json = has("json");
   const out = (value: unknown, text: () => string) => console.log(json ? JSON.stringify(value, null, 2) : text());
+  /** The newest first, like those of a Gym Battle. */
+  const dcRotations = async () => {
+    const [{ fetchAllSimulations }, { byMode }] = await Promise.all([import("../src/lib/simulations-data"), import("../src/lib/damage-challenge")]);
+    return byMode(await fetchAllSimulations(challenge.id)).dc;
+  };
   const leaderArg = () => ops.resolveLeader(challenge, need("leader"));
   const leaderName = (slot: number) => challenge.leaders.find((l) => l.slotNumber === slot)?.leaderName ?? `Leader ${slot}`;
   const pairLabel = (id: string) => catalog.get(id)?.label ?? id;
@@ -439,7 +445,7 @@ try {
       });
       const [saved, savedChains, ownFolders] = await Promise.all([sims.fetchSimulations(challenge.id), chains.fetchAttackChains(challenge.id), folders.fetchRotationFolders()]);
       const several = rotation.attacks.length > 1, wanted = [rotation.name, ...rotation.attacks.map((a) => a.name)];
-      const taken = [...saved.filter((s) => s.challengeId === challenge.id), ...(savedChains ?? [])].find((s) => wanted.includes(s.name));
+      const taken = (rotation.dc ? await dcRotations() : [...saved.filter((s) => s.challengeId === challenge.id), ...(savedChains ?? [])]).find((s) => wanted.includes(s.name));
       if (taken) throw new Error(`"${taken.name}" is already saved. Choose another name; this never changes a saved rotation.`);
       if (several && !savedChains) throw new Error("This database can't keep rotations with several attacks yet. Apply its migrations first.");
       const folder = rotation.folder ? ownFolders?.find((f) => f.name.toLowerCase() === rotation.folder!.toLowerCase()) : null;
@@ -451,7 +457,7 @@ try {
       const ids: string[] = [];
       let chainId: string | null = null;
       try {
-        for (const [i, a] of rotation.attacks.entries()) ids.push(await sims.saveSimulation({ challengeId: challenge.id, leaderSlot: checked.slot, circuit: rotation.circuit, teamId: null, memberId: null, pairIds: a.team.map((b) => b.pairId),
+        for (const [i, a] of rotation.attacks.entries()) ids.push(await sims.saveSimulation({ challengeId: rotation.dc ? null : challenge.id, leaderSlot: rotation.dc ? null : checked.slot, circuit: rotation.circuit, teamId: null, memberId: null, pairIds: a.team.map((b) => b.pairId),
           tickets: a.tickets, name: a.name, perEnemy: [], totalMax: 0, battlePlannerCommit: null, dataVersion: lib.STEPS_ONLY, reference: lib.referenceOf(checked.recipes[i]!) }));
         if (several) chainId = (await chains.saveAttackChain(challenge.id, { name: rotation.name, slot: checked.slot, circuit: rotation.circuit, attempts: lib.attemptsFor(rotation, ids) }, null)).id;
       } catch (e) {
@@ -459,7 +465,7 @@ try {
         for (const id of ids) await sims.deleteSimulation(id);
         throw e;
       }
-      console.log(`\nSaved to ${target}: ${chainId ?? ids[0]}${several ? ` (attacks ${ids.join(", ")})` : ""}, under ${leaderName(checked.slot)} in ${exported.challenge.name}.`);
+      console.log(`\nSaved to ${target}: ${chainId ?? ids[0]}${several ? ` (attacks ${ids.join(", ")})` : ""}, ${rotation.dc ? "for the Damage Challenge" : `under ${leaderName(checked.slot)} in ${exported.challenge.name}`}.`);
       if (folder) await folders.fileRotation(folder.id, lib.folderKey(ids, chainId), true);
       break;
     }
@@ -467,11 +473,11 @@ try {
       const { levelOf, rotationGroups, savedRotations } = await import("./lib/saved-rotations");
       const [sims, chains] = await Promise.all([import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data")]);
       const slot = has("leader") ? leaderArg() : null, q = flag("search")?.toLowerCase(), circuit = has("circuit") ? num("circuit") : null;
-      const rows = savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? [])
+      const rows = (has("dc") ? savedRotations(await dcRotations(), []) : savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? []))
         .filter((r) => (slot === null || r.slot === slot || r.slot === null) && (circuit === null || r.circuit === circuit) && (!has("clears") || r.clear) && (!q || [r.name, ...r.attacks.flatMap((a) => a.pairIds.map(pairLabel))].some((s) => s.toLowerCase().includes(q))));
       out(rows.map(({ attacks, ...r }) => ({ ...r, level: levelOf({ attacks }), attacks: attacks.map(({ name, tickets, pairIds }) => ({ name, tickets, pairIds })) })), () => rotationGroups(rows).map(({ slot: at, team, rotations }) => {
-        const where = at === null ? "Any leader" : leaderName(at);
-        return `${where} · ${team ? team.map(pairLabel).join(", ") : "full clears"}\n${rotations.map((r) => `  ${r.id}  C${r.circuit} · ${levelOf(r)}/5 · ${r.attacks.map((a) => a.tickets).join("-")} · ${r.name}${r.guestName ? ` · Guest ${r.guestName}` : ""}${team ? "" : r.attacks.map((a) => `\n      ${a.tickets}: ${a.name}`).join("")}`).join("\n")}`;
+        const where = has("dc") ? `Damage Challenge, ${rotations[0]!.dc}` : at === null ? "Any leader" : leaderName(at);
+        return `${where} · ${team ? team.map(pairLabel).join(", ") : "full clears"}\n${rotations.map((r) => `  ${r.id}  ${r.dc ? "" : `C${r.circuit} · `}${levelOf(r)}/5 · ${r.attacks.map((a) => a.tickets).join("-")} · ${r.name}${r.guestName ? ` · Guest ${r.guestName}` : ""}${team ? "" : r.attacks.map((a) => `\n      ${a.tickets}: ${a.name}`).join("")}`).join("\n")}`;
       }).join("\n\n") || "None.");
       break;
     }
@@ -501,7 +507,7 @@ try {
       if (!ref) throw new Error("Usage: rotation-show <id | name>");
       const [{ findRotation, rotationFile, savedRotations }, { buildChallengeExport }, sims, chains, { fetchBuildAccess }, lib] = await Promise.all([import("./lib/saved-rotations"), import("../shared/challenge-export.mjs"),
         import("../src/lib/simulations-data"), import("../src/lib/attack-chains-data"), import("../src/lib/member-builds-data"), import("./lib/rotation-save")]);
-      const found = findRotation(savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? []), ref);
+      const found = findRotation(has("dc") ? savedRotations(await dcRotations(), []) : savedRotations(await sims.fetchSimulations(challenge.id), (await chains.fetchAttackChains(challenge.id)) ?? []), ref);
       const { file, left } = rotationFile(found, found.slot ?? (has("leader") ? leaderArg() : challenge.leaders[0]!.slotNumber));
       if (has("file")) {
         const { writeFile } = await import("node:fs/promises");
@@ -514,7 +520,7 @@ try {
       if (skip) throw new Error(`Playing a rotation ${skip}.`);
       const exported = buildChallengeExport({ challenge, circuitCount: Math.max(plan.circuitCount, 30), exportedAt: new Date().toISOString(), source: remote ? "hosted" : "local" });
       const checked = await lib.checkRotation(await testKit(), lib.parseRotationFile(file), { exported, access: await fetchBuildAccess(), catalog: catalogFull, templates });
-      console.log([`${found.name} · ${leaderName(checked.slot)} C${found.circuit} · ${found.id}`, "", ...checked.lines, ...[...checked.warnings, ...checked.problems].map((w) => `! ${w}`)].join("\n"));
+      console.log([`${found.name} · ${found.dc ? `Damage Challenge, ${found.dc}` : `${leaderName(checked.slot)} C${found.circuit}`} · ${found.id}`, "", ...checked.lines, ...[...checked.warnings, ...checked.problems].map((w) => `! ${w}`)].join("\n"));
       break;
     }
     case "challenge-export": {

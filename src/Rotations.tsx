@@ -46,7 +46,7 @@ import { FolderBrowser, FolderForm, RotationFolderPicker } from "./RotationFolde
 import { count, editedText, isEdited, isRun, message, NeutralNote, runNotes, usedActions, Verdict } from "./RotationNotes";
 import { ReportedRotations } from "./ReportedRotations";
 import { RotationReports } from "./RotationReports";
-import { RotationWindow, type FirstAttack, type OpenRotation, type RotationWindowSetup } from "./RotationWindow";
+import { RotationWindow, type FirstAttack, type OpenRotation, type OtherModeSetup, type RotationWindowSetup } from "./RotationWindow";
 import { fullName, mostOf, ticketsIn, VariantGrid, type VariantItem, type VariantSet } from "./RotationVariants";
 import { RotationRivals, type RivalAttack } from "./RotationRivals";
 import { TeamPreview } from "./TeamPreview";
@@ -62,7 +62,8 @@ let lastView: View | null = null;
 /** A Gym Battle and what is looked at in it. */
 interface PickedBattle { challenge: GymChallenge; exported: ChallengeExport | null; slot: number; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void }
 
-export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: rawSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport, planMembers }: {
+export default function Rotations({ picked, challenges: known, templates, typeCatalog, simulations: rawSimulations, folders: ownFolders, members, catalog, access: savedAccess, isAdmin, readOnly, guestId, pick, onPicked, onChanged, onFoldersChanged, windowSetup, onOpenBuild, usedIn, profileId, chainPick, onChainPicked, onPlanChain, checker, plan, scores, onReport, planMembers, otherMode, pickSaved }: {
+  /** The Damage Challenge, for what a rotation does there. */ otherMode: OtherModeSetup; /** The id of a saved rotation to open, of any Gym Battle. */ pickSaved: string | null;
   /** Whose rotations of the plan get a folder; null: the plan is private to them. */ planMembers: readonly { id: string; name: string }[] | null;
   /** Of the picked Gym Battle, for what was reported there. */ plan: BattlePlan; scores: ReadonlyMap<string, RunScore>;
   /** Opens a battle report to correct it; null: not theirs to change. */ onReport: ((report: BattleReport) => void) | null;
@@ -193,7 +194,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     if (found) openSavedChain(found); else setError("The linked rotation was deleted.");
   }, [allChains === undefined]);
   const [error, setError] = useState("");
-  const [linked] = useState(linkedRotation);
+  const [linked] = useState(() => pickSaved ?? linkedRotation());
 
   /** Opens a rotation in its own Gym Battle and on its own circuit, wherever the list is; one for any of them in the picked one. */
   function openSaved(sim: SavedSimulation) {
@@ -206,6 +207,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     else if (linked) {
       const sim = allSimulations.find((s) => s.id === linked);
       if (sim) openSaved(sim); else setError("The linked rotation was deleted.");
+      if (pickSaved) onPicked();
     }
   }, []);
 
@@ -449,7 +451,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
 
   /** A rotation that isn't there any more closes. */
   const rotationWindow = open && (open.line === null || openEntry) && (
-    <RotationWindow key={`${challenge.id}-${filledIn}`} variantsOf={variantsOf} onVariant={onVariant} rivals={rivalsFor} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
+    <RotationWindow key={`${challenge.id}-${filledIn}`} variantsOf={variantsOf} onVariant={onVariant} rivals={rivalsFor} otherMode={otherMode} open={open} entry={openEntry} base={(r) => openEntry ? madeFor(openEntry, r) : undefined} startWithoutSetup={noSetup} exported={exported} circuit={circuit} circuitCount={circuitCount}
       onSelectBattle={(s, c) => { onSelectBattle(s, c); setOpen((o) => (o?.line === null && o.slot !== s ? { ...o, slot: s, teamId: null } : o)); }}
       challenge={challenge} templates={templates} typeCatalog={typeCatalog} simulations={simulations} members={members} catalog={catalog} access={access} isAdmin={isAdmin} readOnly={readOnly} guestId={guestId} onOpenBuild={onOpenBuild} setup={setup}
       usedIn={isPicked && openEntry ? [...new Set(openEntry.runs.flatMap((r) => usedIn(r.key)))] : []}

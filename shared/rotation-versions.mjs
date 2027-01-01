@@ -19,6 +19,11 @@ export const sharedOf = (versions) => versions.find((v) => v.recipe?.shared)?.re
 /** Names a rotation in the list, whichever leader it is under: a chain's runs are one. */
 export const rotationId = (line, shared) => (shared ? `shared:${shared.chain}` : line);
 
+/** Made for the Damage Challenge (src/lib/damage-challenge.ts), so it isn't one of any Gym Battle. */
+export const isDamageChallengeRotation = (sim) => sim.recipe?.shared?.mode === "dc";
+/** The line of the rotation it was made from in the other mode; null when it is its own. Only the first version has to say it. */
+export const madeFromOf = (versions) => versions.find((v) => v.recipe?.from)?.recipe.from ?? null;
+
 const RUN_LABELS = { first: "First run", next: "Next runs", only: "" };
 export const runLabel = (shared) => (shared ? RUN_LABELS[shared.run] : "");
 /** A chain's first run comes before the one repeated after it. */

@@ -68,7 +68,7 @@ export async function openAttacks(runs: readonly RotationRunSource[], context: M
 }
 
 /** Everything that is needed to play the attacks again. `whole` = every step was played, with the builds as they are saved. */
-export function recipeOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[], { found, line = null, shared }: { found: boolean; line?: string | null; shared?: SharedRotation | null }): { recipe: RotationRecipe; whole: boolean } {
+export function recipeOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[], { found, line = null, from, shared }: { found: boolean; line?: string | null; from?: string; shared?: SharedRotation | null }): { recipe: RotationRecipe; whole: boolean } {
   let whole = true;
   const own = attacks.map((attack): NextAttack => {
     const { session, plan, tickets, teamId, enemySetup, gear, levels, followsGym = {} } = attack, rows = viewOf(kit, attack).rows;
@@ -77,14 +77,14 @@ export function recipeOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[],
       builds: withLevels(session.builds.map((b) => followsGym[b.pair.trackerPairId] ?? { pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [...b.selectedGridCellIds], luckySkillId: b.luckySkillId ?? null }), levels) };
   });
   const [{ tickets: _, teamId: __, ...first }, ...next] = own as [NextAttack, ...NextAttack[]];
-  return { whole, recipe: { ...first, found, line, ...(shared ? { shared } : {}), ...(next.length ? { next } : {}) } };
+  return { whole, recipe: { ...first, found, line, ...(from ? { from } : {}), ...(shared ? { shared } : {}), ...(next.length ? { next } : {}) } };
 }
 
 /** The rotation as a row to save: a new version of `line`, or one of its own. */
-export function recordOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[], { challengeId, slot, circuit, name, found, line, shared }: {
-  challengeId: string; slot: number; circuit: number; name: string; found: boolean; line: string | null; shared: SharedRotation | null;
+export function recordOfAttacks(kit: BattleKit, attacks: readonly ChainAttack[], { challengeId, slot, circuit, name, found, line, from, shared }: {
+  challengeId: string; slot: number; circuit: number; name: string; found: boolean; line: string | null; /** The rotation for the other mode it was made from. */ from?: string; shared: SharedRotation | null;
 }): ReturnType<typeof rotationRecord> {
-  const [{ session, tickets, teamId, enemySetup, gear }, ...later] = attacks as [ChainAttack, ...ChainAttack[]], into = { line, shared };
+  const [{ session, tickets, teamId, enemySetup, gear }, ...later] = attacks as [ChainAttack, ...ChainAttack[]], into = { line, from, shared };
   const { recipe, whole } = recipeOfAttacks(kit, attacks, { found, ...into });
   const record = rotationRecord({ challengeId, kit, session, name, found, ...into, later, origin: { slot, circuit, teamId, tickets, memberId: null, enemySetup: enemySetup ?? {}, gear } });
   return whole ? { ...record, reference: { ...(record.reference as object), gvgplanner: recipe } } : rebuiltRecord(record, recipe, into);

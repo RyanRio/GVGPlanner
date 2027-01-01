@@ -43,7 +43,13 @@ and `npm.cmd run battle:data`.
 - After a move, in brackets: `(lucky: MP)` counts on an effect that only happens by chance, by a part of its text, and `(note: slow)` keeps a note.
   `(let the sun wear off)` marks weather that is only there to end the boss's own: no damage of that attack counts it.
 - With several attacks each needs a `name`, and each starts from what the ones before it leave. The attacks don't show in the list on their own.
+- `gear` of an attack: `{ "name": ..., "slots": [...] }`, the gear the rotation is played with. Left out, it is the gym's for the team.
 - With one attack, `setup` can say what the enemies have beforehand (`EnemySetupState` in `src/lib/battle-engine-bridge.ts`).
+
+## For the Damage Challenge
+
+`"mode": "dc"` saves a run of the [Damage Challenge](ROTATIONS.md#damage-challenge). `leader` is its type, such as `"Grass"`. It has one attack without
+`tickets`, `setup` or `cheer`, and no `circuit` or `folder`. Example: `scripts/lib/fixtures/damage-challenge-grass.json`.
 
 ## Full clears of saved rotations
 

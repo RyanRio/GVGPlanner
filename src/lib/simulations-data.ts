@@ -3,6 +3,7 @@
 import { guestSnapshot } from "./guest";
 import { supabase } from "./supabase";
 import { readRecipe, type RotationRecipe } from "./rotation-replay";
+import { isDamageChallengeRotation } from "../../shared/rotation-versions.mjs";
 import type { EnemyDealt, EstimateKey } from "./simulation-estimates";
 
 export interface SavedSimulation {
@@ -49,16 +50,17 @@ async function guestRotations(challengeId: string | null): Promise<SimRow[]> {
   return data as SimRow[];
 }
 
-/** The Gym Battle's saved rotations and those for every Gym Battle, newest first; all leaders unless one is given. */
-export async function fetchSimulations(challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> {
+/** The Gym Battle's saved rotations and those for every Gym Battle, newest first; all leaders unless one is given. Without those for the Damage Challenge. */
+export const fetchSimulations = async (challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> => (await simulationsFor(challengeId, leaderSlot)).filter((s) => !isDamageChallengeRotation(s));
+async function simulationsFor(challengeId: string, leaderSlot?: number): Promise<SavedSimulation[]> {
   if (guestSnapshot()) return (await guestRotations(challengeId)).filter((r) => leaderSlot === undefined || r.leader_slot === null || r.leader_slot === leaderSlot).map(mapSim);
   const own = leaderSlot === undefined ? `challenge_id.eq.${challengeId}` : `and(challenge_id.eq.${challengeId},leader_slot.eq.${leaderSlot})`;
   return everyPage(() => need().from("gym_battle_simulations").select(SIM_COLUMNS).or(`${own},challenge_id.is.null`));
 }
 
-/** The saved rotations of all Gym Battles, newest first. The shared guest login only gets those of the one given. */
+/** The saved rotations of all Gym Battles and of the Damage Challenge, newest first. The shared guest login only gets those of the one given. */
 export async function fetchAllSimulations(challengeId: string): Promise<SavedSimulation[]> {
-  return guestSnapshot() ? fetchSimulations(challengeId) : everyPage(() => need().from("gym_battle_simulations").select(SIM_COLUMNS));
+  return guestSnapshot() ? simulationsFor(challengeId) : everyPage(() => need().from("gym_battle_simulations").select(SIM_COLUMNS));
 }
 
 /** The API returns at most 1000 rows at a time, and every saved change is a row. */

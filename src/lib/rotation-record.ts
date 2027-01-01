@@ -38,10 +38,12 @@ const chainReference = (kit: BattleKit, session: BattleSession, enemySetup: Enem
 /** A copy's name, told apart from the rotation it is of. */
 export const copyName = (name: string) => (/\(copy\)$/.test(name) ? name : `${name.trim().slice(0, 73)} (copy)`);
 
-export function rotationRecord({ challengeId, kit, session, origin, name, found, rows, line = null, shared, later = [] }: {
+export function rotationRecord({ challengeId, kit, session, origin, name, found, rows, line = null, from, shared, later = [] }: {
   challengeId: string; kit: BattleKit; session: BattleSession; origin: RotationOrigin; name: string; found?: boolean; rows?: number[];
   /** The rotation this replaces in the gym's list; left out: it is a new one. */
   line?: string | null;
+  /** The rotation for the other mode it was made from. */
+  from?: string;
   /** Set when it stays the gym's for every Gym Battle and leader. */
   shared?: SharedRotation | null;
   /** The attacks after this one; the damage saved next to the battle is the first one's. */
@@ -51,7 +53,7 @@ export function rotationRecord({ challengeId, kit, session, origin, name, found,
   return {
     challengeId: shared ? null : challengeId, leaderSlot: shared ? null : origin.slot, circuit: origin.circuit, teamId: origin.teamId, memberId: origin.memberId, pairIds: session.builds.map((b) => b.pair.trackerPairId),
     tickets: origin.tickets, name: name.trim().slice(0, 80), perEnemy, totalMax: perEnemy.reduce((s, e) => s + e.max, 0),
-    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: chainReference(kit, session, origin.enemySetup, { found, rows, line, shared: shared ?? undefined, gear: origin.gear }, later),
+    battlePlannerCommit: kit.manifest.battlePlannerCommit, dataVersion: kit.manifest.dataVersion, reference: chainReference(kit, session, origin.enemySetup, { found, rows, line, from, shared: shared ?? undefined, gear: origin.gear }, later),
   };
 }
 

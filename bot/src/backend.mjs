@@ -7,6 +7,7 @@ import { withEventStart } from "./domain.mjs";
 import { withoutForm } from "./pairs.mjs";
 import { normalizeGear } from "../../shared/member-builds.mjs";
 import { normalizeGearSlots } from "../../shared/gear-sets.mjs";
+import { isDamageChallengeRotation } from "../../shared/rotation-versions.mjs";
 
 /** A gym_member_gear_sets row (or the bot functions' JSON) as shared/gear-sets.mjs sets. */
 export function mapGearSetRow(row) {
@@ -203,7 +204,7 @@ export function createBackend(config) {
         .eq("gym_id", config.gymId).or(challengeId ? `challenge_id.eq.${challengeId},challenge_id.is.null` : "challenge_id.is.null")
         .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
-      return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe }));
+      return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe })).filter((r) => !isDamageChallengeRotation(r));
     },
     /** The same rotations without their moves, for their names (battle-state.mjs). `attacks`: how many one has in a row. */
     async rotationTitles(challengeId) {
@@ -212,7 +213,7 @@ export function createBackend(config) {
         .eq("gym_id", config.gymId).or(challengeId ? `challenge_id.eq.${challengeId},challenge_id.is.null` : "challenge_id.is.null")
         .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
       if (error) throw new Error("Saved rotations unavailable.");
-      return data.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, leaderSlot: r.leader_slot, pairIds: r.pair_ids, tickets: r.tickets, recipe: { line: r.line, shared: r.shared }, attacks: 1 + [r.second, r.third, r.fourth].filter(Boolean).length }));
+      return data.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, leaderSlot: r.leader_slot, pairIds: r.pair_ids, tickets: r.tickets, recipe: { line: r.line, shared: r.shared }, attacks: 1 + [r.second, r.third, r.fourth].filter(Boolean).length })).filter((r) => !isDamageChallengeRotation(r));
     },
     /** The grids and lucky skills of saved rotations: id → a list per attack of { pairId, gridCellIds, luckySkillId }. */
     async rotationBuilds(ids) {

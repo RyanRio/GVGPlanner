@@ -74,6 +74,16 @@ A 1-2 (one ticket, then two) is one entry of the list and opens in the same wind
 - A Move Break ends after two moves of its enemy, also when the second one comes in the next attack. The enemies move one at a time (center, right, center, left), each time every pair has had a move; a flinched one loses its move and lets two others go first (`turn-order.ts` in BattlePlanner; rows placed by hand don't change it). For each enemy that has a Break, *Break on center* (or a side) can be set to *Stays until I end it*: the × on the enemy's Break ends it after the last step, and the step can be moved. Between the steps the editor names the enemy that moves. If it was different in the battle, choose there who attacked or used a trainer move, or that no enemy moved (`src/lib/enemy-moves.ts`): Breaks follow it, and the order goes on from that enemy. It is saved by the number of the enemies' turn. An attack can also say that all its Breaks ran out. The rotation finder assumes that Breaks stay up, so what it found can do less in the window.
 - *Gear needed* works out how much gear the attacks need before the stage falls (`src/lib/chain-gear.ts`).
 
+## Damage Challenge
+
+*Builds & Damage > Damage Challenge* has the rotations for that mode: always as long as 2 tickets (180 seconds), no setup, no cheer and no sync buffs at the start. They are listed by type, the most damage first (`src/DamageChallenge.tsx`, `src/lib/damage-challenge.ts`).
+
+- **Kept apart.** The Rotations list, *Compare rotations*, the clear table, the planner and the bot never see them. A Gym Battle's rotation doesn't show in the Damage Challenge either.
+- **The other mode.** An attack's *Timeline* says what the same moves, builds and gear do in the other mode (`src/OtherMode.tsx`): in a Gym Battle on a circuit, with 2 more sync buffs, and with a setup run if picked. Damage there stops at each enemy's HP.
+- **Make a version** for the other mode starts a new rotation with the same moves. It remembers what it was made from (`recipe.from`), and each links to the other.
+- **The enemies** are those of the Grass stage of August 2026: 83 in every stat, Trained Body 5 and Trained Mind 5, no damage from attacks that aren't supereffective. Other types are assumed to be the same.
+- The engine has no max moves, so runs with one come out too low.
+
 ## Clear table
 
 For each circuit of a leader, the cheapest ways to clear it with the saved rotations (`src/lib/clear-table.ts`), for everyone at one level, for each member or for one. A way counts as a clear from 90% on. It also lists ways with one ticket fewer that more gear would make enough.
@@ -90,7 +100,7 @@ It only knows saved rotations and searches quickly, so a cheaper way can be miss
 | `gym_rotation_variants` | Where rotations were put by hand, named as in folders: with another one, or `apart:`. |
 | `gym_rotation_time_reports`, `gym_report_reviews` | What players said about time; reviewed reports |
 
-A row without a Gym Battle and leader is for every Gym Battle: `reference.gvgplanner.shared` says for which leaders (`any` or a weakness type), its attack type, its note, and which chain and run it is. Such rows keep only steps and builds (`data_version` "steps only"), so they are played again with today's engine.
+A row without a Gym Battle and leader is for every Gym Battle: `reference.gvgplanner.shared` says for which leaders (`any` or a weakness type), its attack type, its note, and which chain and run it is. With `mode: "dc"` in it the row is for the Damage Challenge, under its type. Such rows keep only steps and builds (`data_version` "steps only"), so they are played again with today's engine.
 
 To save rotations or full clears without the site, use [SAVE-ROTATIONS.md](SAVE-ROTATIONS.md), never hand-written rows. Rotations somebody made by hand aren't changed without asking them.
 

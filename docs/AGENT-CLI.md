@@ -57,8 +57,8 @@ npm.cmd run agent -- rotations --leader Rock --challenge "No. 6" --remote
 npm.cmd run agent -- rotation-show "Rock 1-2 for C9" --file r.json --challenge "No. 6" --remote
 ```
 
-Change the file, give it another name, and check it with `rotation-save r.json`. The lines that start with `!` say what the file can't hold, such as the
-rotation's own gear.
+Change the file, give it another name, and check it with `rotation-save r.json`. The lines that start with `!` say what the file can't hold, such as
+a form set by hand. `rotations --dc` and `rotation-show <name> --dc` are for the Damage Challenge.
 
 **See which battles have a full clear**
 

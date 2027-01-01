@@ -5,7 +5,7 @@ import type { EnemyHealth } from "./lib/enemy-health";
 export function HealthFigure({ enemy }: { enemy: EnemyHealth }) {
   const { left, maxHp, down } = enemy;
   if (down) return <span className="hp-left"><strong>Down</strong></span>;
-  if (!left || !maxHp) return <span className="hp-left"><strong>{formatDamage(enemy.dealt)}</strong> <small>dealt, HP unknown</small></span>;
+  if (!left || !maxHp) return <span className="hp-left"><strong>{formatDamage(enemy.dealt)}</strong> <small>dealt</small></span>;
   const [low, high] = [left.low < 1000 ? "0" : formatDamage(left.low), formatDamage(left.high)];
   return <span className="hp-left"><strong>{formatDamage(left.mean)}</strong>{low !== high && <small> {low}–{high}</small>}{enemy.gone > 0 && <small> · down {Math.min(99, Math.round(enemy.gone * 100))}%</small>}</span>;
 }
