@@ -44,7 +44,7 @@ Supereffective ↑ Next often comes from a move with a single use. Both rows ass
 `battleForms` works out which form a pair fights in, from the engine's rules for its passives and from its moves' texts. `battleAttacks` lists every attack
 of those forms:
 
-- Pairs that Sync Terastallize on entry (Dendra, Kieran & Hydrapple) are in that form from the start, with its passives, the ×1.5 on moves of their Tera
+- Pairs that Sync Terastallize on entry (Dendra, Kieran & Hydrapple) are in that form from the start, with its passives, the ×1.5 on their other moves of their Tera
   type, and their Tera Blast. Pairs that do so with their first sync move (Anniversary Florian) get these after it.
 - Mega Evolution comes with the pair's own sync move. Mega forms' moves only count after it, and the moves they replace only before it.
 - Terapagos is in Terastal Form from the start and in Stellar Form after its first sync move.

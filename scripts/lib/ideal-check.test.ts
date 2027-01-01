@@ -156,8 +156,8 @@ test("a Tera Blast counts from the start and reaches all opponents: Dendra", { s
   assert.equal(blast.targetsHit, 3);
   assert.deepEqual(blast.incomplete, []);
   assert.equal(named("Searing Spirit Focus Blast")!.targetsHit, 1);
-  // Half as strong again while Sync Terastallized, and +20% for each of six Attack ranks: 1.5 x 2.2.
-  assert.match(blast.steps.find((s) => s.label === "Move multiplier")!.operation, /× 3\.3/);
+  // +20% for each of six Attack ranks. Terastallizing's ×1.5 is for her other moves, not for the Tera move.
+  assert.match(blast.steps.find((s) => s.label === "Move multiplier")!.operation, /× 2\.2\)/);
   const score = await runTeamScore(teamAgainst(["257|0308", "084|0025", "111|0815|2"], "Fighting"), kit!);
   assert.ok(score.sides > score.center, "her Tera Blast carries the sides");
 });
