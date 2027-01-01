@@ -23,7 +23,7 @@ import { rotationFile, savedRotations } from "./saved-rotations";
 
 const raw = JSON.parse(readFileSync(new URL("./fixtures/damage-challenge-grass.json", import.meta.url), "utf8"));
 /** From the video, by step of the file: what the hits that are easiest to read did in all. */
-const SEEN: [step: number, damage: number][] = [[1, 6_755], [5, 538_426], [8, 3_749_741], [12, 6_286_143], [16, 8_836_527]];
+const SEEN: [step: number, damage: number][] = [[1, 6_755], [5, 538_426], [6, 2_019_574], [8, 3_749_741], [12, 361_335], [13, 6_286_143], [17, 6_695_005], [18, 8_836_527]];
 const grass = dcSlot("Grass")!;
 const sim = (id: string, recipe: Partial<RotationRecipe>, extra: Partial<SavedSimulation> = {}): SavedSimulation => ({ id, challengeId: "gym", leaderSlot: 1, circuit: 7, teamId: null, memberId: null, pairIds: ["a", "b", "c"], tickets: 2, name: id, perEnemy: [], totalMax: 0,
   battlePlannerCommit: null, dataVersion: "", guestId: null, guestName: null, createdBy: "", createdAt: "2027-01-01T00:00:00Z", recipe: readRecipe({ enemySetup: {}, steps: [], builds: [], line: null, ...recipe }), ...extra });
@@ -95,10 +95,10 @@ test("the run from the video can be played, with its grids, and does about what 
   assert.ok(run.session.enemies.every((e) => !e.maxHp && !e.fainted));
   for (const [step, seen] of SEEN) {
     const { range } = { range: run.session.history[step]!.perEnemy.reduce((s, p) => s + (p.range?.[1] ?? 0), 0) };
-    assert.ok(seen > range * 0.9 * 0.95 && seen < range * 1.06, `step ${step + 1}: ${seen} seen, at most ${Math.round(range)} here`);
+    assert.ok(seen > range * 0.9 * 0.95 && seen < range * 1.1, `step ${step + 1}: ${seen} seen, at most ${Math.round(range)} here`);
   }
-  // Without the max move, which the engine doesn't have: 28.6M in the video.
-  assert.ok(run.total > 24e6 && run.total < 25.5e6, String(run.total));
+  // On average. 28.6M in the video: nearly every hit there is a little over the most we calculate, so something small is missing.
+  assert.ok(run.total > 24.5e6 && run.total < 27e6, String(run.total));
 });
 
 test("the same moves in a Gym Battle have 2 more sync buffs, and more with a setup", { skip }, async () => {

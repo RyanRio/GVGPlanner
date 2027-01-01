@@ -5,7 +5,7 @@
  "tried": true,
  "attacks": [
   {
-   "notes": "As played in https://youtu.be/zFWARStFDI8 (28,581,649 points). The video doesn't show the sync grids: they are worked out from the passives that trigger and the damage. Ball Guy's Max Overgrowth (361,335) before the second-last Lush Ivy Cudgel and Gloria's third sync, which it makes possible, are left out, because max moves can't be calculated yet.",
+   "notes": "As played in https://youtu.be/zFWARStFDI8 (28,581,649 points). The video doesn't show the sync grids: they are worked out from the passives that trigger and the damage.",
    "team": [
     {
      "pairId": "111|0815|2",
@@ -72,8 +72,10 @@
     { "actorId": "10243410000", "actionId": "12435" },
     { "actorId": "10243410000", "actionId": "201301", "targetId": "enemy-3" },
     { "actorId": "10286400000", "actionId": "12864" },
+    { "actorId": "10282100000", "actionId": "7026", "targetId": "enemy-3" },
     { "actorId": "10286400000", "actionId": "6183", "targetId": "enemy-3" },
     { "actorId": "10243410000", "actionId": "6144", "targetId": "enemy-2" },
+    { "actorId": "10243410000", "actionId": "201301", "targetId": "enemy-2" },
     { "actorId": "10286400000", "actionId": "12864" },
     { "actorId": "10282100000", "actionId": "6168", "targetId": "enemy-3" },
     { "actorId": "10286400000", "actionId": "4051", "targetId": "enemy-3" }

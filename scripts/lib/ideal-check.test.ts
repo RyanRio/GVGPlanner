@@ -156,10 +156,11 @@ test("a Tera Blast counts from the start and reaches all opponents: Dendra", { s
   assert.equal(blast.targetsHit, 3);
   assert.deepEqual(blast.incomplete, []);
   assert.equal(named("Searing Spirit Focus Blast")!.targetsHit, 1);
-  // Half as strong again while Sync Terastallized, and +20% for each of six Attack ranks: 1.5 x 2.2.
-  assert.match(blast.steps.find((s) => s.label === "Move multiplier")!.operation, /× 3\.3/);
+  // +20% for each of six Attack ranks. Terastallizing's ×1.5 is for her other moves, not for the Tera move.
+  assert.match(blast.steps.find((s) => s.label === "Move multiplier")!.operation, /× 2\.2\)/);
   const score = await runTeamScore(teamAgainst(["257|0308", "084|0025", "111|0815|2"], "Fighting"), kit!);
-  assert.ok(score.sides > score.center, "her Tera Blast carries the sides");
+  const all = (a: typeof blast) => a.first!.max * a.targetsHit;
+  assert.ok(all(named("Searing Spirit Focus Blast")!) > all(blast) && score.center > score.sides, "one Focus Blast does more than her Tera Blast on all three");
 });
 test("Mega moves come with the pair's own sync, and the moves they replace go: Arc Suit Blue", { skip }, async () => {
   const named = await attacksOfPair(["065|0018|2", "065|0149", "084|0025|2"], "Flying"), mega = named("Almighty Air Slash")!, replaced = named("Air Slash")!;
