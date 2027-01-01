@@ -68,6 +68,7 @@ better in every clear with it. The file holds one clear or a list:
 - `noPhysical: true` also plays it without physical damage, for a battle whose rule may be that.
 - A clear that leaves the stage standing, has an attack that isn't needed, or is saved already stops the whole file. It says when one counts on luck.
 - Members with less investment need clears of their own: 3/5 rotations for a 3/5 clear, never a 5/5 one next to them.
+  Each rotation is played at the move levels it was made for.
 
 Save a new rotation with `rotation-save` first. Use a rotation with several attacks there only when its attacks are of no use anywhere else.
 
