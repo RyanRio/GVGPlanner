@@ -36,6 +36,12 @@ export function linkedWith(attempts: readonly BattleAttempt[], line: string, att
   return places.length ? places.reduce<BattleAttempt[]>((now, at) => put(now, at, attack), [...attempts]) : null;
 }
 
+/** The full clears with a link to the rotation, as they are once it is saved like this. */
+export const linksOf = <C extends { attempts: readonly BattleAttempt[] }>(clears: readonly C[], line: string | null, attack: Attack): { clear: C; attempts: BattleAttempt[] }[] => clears.flatMap((clear) => {
+  const attempts = line === null ? null : linkedWith(clear.attempts, line, attack);
+  return attempts ? [{ clear, attempts }] : [];
+});
+
 export interface ClearResult { /** Tickets of the attacks that are needed, "1-3". */ pattern: string; tickets: number; kind: PlayedAttempts["outcome"]["kind"]; /** HP left on average. */ left: number }
 export function clearResult(attempts: readonly Pick<BattleAttempt, "id" | "tickets">[], played: Pick<PlayedAttempts, "steps" | "health" | "outcome">): ClearResult {
   const over = new Set(played.steps.filter((s) => s.over).map((s) => s.id)), used = attempts.filter((a) => !over.has(a.id));

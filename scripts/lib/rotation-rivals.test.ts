@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BattleAttempt } from "../../src/lib/battle-plan";
-import { bestTrial, clearResult, compareClears, helps, linkedWith, placeOf, trialsOf, type ClearResult } from "../../src/lib/rotation-rivals";
+import { bestTrial, clearResult, compareClears, helps, linkedWith, linksOf, placeOf, trialsOf, type ClearResult } from "../../src/lib/rotation-rivals";
 
 const attempt = (id: string, tickets: number, team: string[], play: BattleAttempt["play"] = { rotation: id }) => ({ id, tickets, team, play, memberId: "", purpose: "attack", notes: "", day: null }) as unknown as BattleAttempt;
 
@@ -48,4 +48,8 @@ test("a full clear follows the rotation it is linked to in every place, but not 
   assert.deepEqual(linkedWith(chain, "a", edited)!.map((a) => a.tickets), [2, 3, 2, 1]);
   assert.equal(linkedWith(chain, "c", edited), null);
   assert.deepEqual(chain.map((a) => a.tickets), [1, 3, 1, 1]);
+  // Going from a first run to its next runs: clears of the other run have no link to this one.
+  const clears = [{ id: "first", attempts: chain }, { id: "next", attempts: [attempt("c", 1, team)] }];
+  assert.deepEqual(linksOf(clears, "c", edited).map((l) => l.clear.id), ["next"]);
+  assert.deepEqual(linksOf(clears, null, edited), []);
 });
