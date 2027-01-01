@@ -6,7 +6,7 @@ import { newAttempt, type BattleAttempt } from "./lib/battle-plan";
 import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { formatDamage } from "./lib/damage-log";
 import type { ChainSources } from "./lib/play-chain";
-import { bestTrial, clearResult, compareClears, helps, linkedWith, placeOf, trialsOf, type Attack, type ClearResult, type NamedAttack } from "./lib/rotation-rivals";
+import { bestTrial, clearResult, compareClears, helps, linksOf, placeOf, trialsOf, type Attack, type ClearResult, type NamedAttack } from "./lib/rotation-rivals";
 import { DevNote } from "./DevNote";
 import { count } from "./RotationNotes";
 import { TeamPreview } from "./TeamPreview";
@@ -27,7 +27,7 @@ export function RotationRivals({ attack, slot, circuit, investment, rivals, save
   /** Leaves what is open first. */ go: (then: () => void) => void; /** Opens a full clear with the attack in it as a new one; null: not theirs to make. */ onUse: ((clear: AttackChain, attempts: BattleAttempt[]) => void) | null;
 }) {
   // Saving changes every place it is linked to, so there one place at a time says nothing: only what another attack could save then.
-  const links = useMemo(() => linked.map((clear) => ({ clear, attempts: linkedWith(clear.attempts, line!, attack)! })).sort((a, b) => a.clear.circuit - b.clear.circuit), [linked, line, attack]);
+  const links = useMemo(() => linksOf(linked, line, attack).sort((a, b) => a.clear.circuit - b.clear.circuit), [linked, line, attack]);
   const swaps = useMemo(() => clears.map((clear) => { const link = links.find((l) => l.clear.id === clear.id); return { clear, trials: trialsOf(link?.attempts ?? clear.attempts, attack, saved).filter((t) => !link || t.also) }; }).filter((s) => s.trials.length)
     .sort((a, b) => Math.abs(a.clear.circuit - circuit) - Math.abs(b.clear.circuit - circuit)), [clears, links, attack, saved, circuit]);
   const jobs = useMemo((): ChainJob[] => {

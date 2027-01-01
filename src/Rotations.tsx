@@ -611,7 +611,7 @@ const attackIn = ({ runs: [run] }: RotationEntry) => ({ tickets: run!.tickets, t
 const teamKey = (pairIds: readonly string[]) => [...pairIds].sort().join();
 /** Keeps what is compared the same while only the open attack changes, so that nothing else is worked out again. */
 function Rivals({ pick, depends, column, team, id, ...props }: Omit<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears" | "linked"> & { pick: () => Pick<React.ComponentProps<typeof RotationRivals>, "rivals" | "saved" | "clears" | "linked">; depends: readonly unknown[]; column: number; team: string; id: string | null }) {
-  const picked = useMemo(pick, [...depends, column, team, id, props.slot, props.circuit]);
+  const picked = useMemo(pick, [...depends, column, team, id, props.line, props.slot, props.circuit]);
   return <RotationRivals {...props} {...picked} />;
 }
 
