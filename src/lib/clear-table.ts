@@ -27,6 +27,8 @@ export const CLEARS = 0.9;
 /** More tickets than this for one battle aren't looked at. */
 export const MOST_TICKETS = 9;
 const BEAM = 6, FIRST_BEAM = 10;
+/** Orders kept on top of those: they did less damage but leave more type rebuff, which the attacks after them all get. */
+const REBUFF_BEAM = 3;
 /** Ways worked out in full per circuit: those with the fewest tickets, and those with one ticket fewer that more gear might make enough. */
 const SHOWN = 4, NEARLY = 2;
 export type Cheers = "none" | "last" | "all";
@@ -207,7 +209,7 @@ function playWay(kit: BattleKit, field: ChainField, attacks: readonly Opened[], 
 
 interface State { session: BattleSession | null; counted: number; odds: number }
 /** What an order of attacks does. */
-export interface PathDone { chance: number; /** Shares of the enemies' HP that are left, added up. */ left: number; /** How likely its lucky effects are together. */ odds: number; /** Everyone is down, so nothing comes after it. */ over: boolean }
+export interface PathDone { chance: number; /** Shares of the enemies' HP that are left, added up. */ left: number; /** Ranks of rebuff to the leader's type on those still standing, added up. */ rebuff: number; /** How likely its lucky effects are together. */ odds: number; /** Everyone is down, so nothing comes after it. */ over: boolean }
 interface Tried extends PathDone { path: number[] }
 const patternOf = (pool: ClearPool, path: readonly number[]) => path.map((i) => pool.attacks[i]!.tickets).join("-");
 
@@ -217,6 +219,7 @@ export function pathPlayer<A extends PropertyKey>(kit: BattleKit, field: ChainFi
   const maxHp = [field.center.hp ?? 0, field.side?.hp ?? 0, field.side?.hp ?? 0], states = new Map<string, State>();
   if (!maxHp[0]) throw new Error("Enemy HP isn't known yet.");
   const share = (session: BattleSession) => healthAtEnd(session).reduce((sum, e, i) => sum + (e.down || !maxHp[i] ? 0 : (e.left?.mean ?? 0) / maxHp[i]!), 0);
+  const rebuffOn = (session: BattleSession) => healthAtEnd(session).reduce((sum, e, i) => sum + (e.down ? 0 : Math.max(0, -(session.enemies[i]!.typeRebuffRanks[session.context.weaknessTypeId] ?? 0))), 0);
   const untouched = start ? share(start) : maxHp.filter((hp) => hp > 0).length;
   const stateOf = (path: readonly A[]): State => {
     if (!path.length) return { session: start, counted: 1, odds: 1 };
@@ -229,11 +232,11 @@ export function pathPlayer<A extends PropertyKey>(kit: BattleKit, field: ChainFi
     return state;
   };
   return (path: readonly A[]): PathDone => {
-    if (!path.length) return { chance: 0, left: untouched, odds: 1, over: Boolean(start && allDown(start)) };
+    if (!path.length) return { chance: 0, left: untouched, rebuff: start ? rebuffOn(start) : 0, odds: 1, over: Boolean(start && allDown(start)) };
     const from = stateOf(path.slice(0, -1)), { session, odds } = stateOf(path);
     // The cheer for the last attack only counts for whether this one finishes.
     const last = cheers === "last" ? attackOn(kit, field, opened(path.at(-1)!), from.session, { cheer: true }) : session!;
-    return { chance: from.counted * fallsCounted(last) * downChance(last) * odds, left: share(session!), odds, over: allDown(session!) };
+    return { chance: from.counted * fallsCounted(last) * downChance(last) * odds, left: share(session!), rebuff: rebuffOn(session!), odds, over: allDown(session!) };
   };
 }
 
@@ -249,6 +252,14 @@ export interface WaySearch<W> {
   /** Every way found with that many tickets that clears, at most SHOWN, instead of the first one. */ several: boolean;
   onTickets?: (tickets: number) => void;
 }
+/** The orders worth going on from: those with the least left, and a few that leave more rebuff than any with less left. */
+export function goingOn<T extends Pick<PathDone, "left" | "odds" | "rebuff">>(tries: readonly T[], most: number): T[] {
+  const ranked = [...tries].sort((a, b) => a.left / Math.max(0.05, a.odds) - b.left / Math.max(0.05, b.odds)), kept = ranked.slice(0, most);
+  let best = Math.max(0, ...kept.map((t) => t.rebuff));
+  for (const t of ranked.slice(most)) if (kept.length < most + REBUFF_BEAM && t.rebuff > best) { kept.push(t); best = t.rebuff; }
+  return kept;
+}
+
 /** Ticket by ticket, until something clears it. `found` = what was tried, best first, by tickets. */
 export async function searchWays<W>({ attacks, battle, started, allowed, play, exact, several, onTickets = () => {} }: WaySearch<W>): Promise<{ tickets: number | null; ways: W[]; tried: number; hopeless: boolean; found: Map<number, Tried[]> }> {
   /** Reported damage only counts where it was done, and where in the battle. */
@@ -266,7 +277,7 @@ export async function searchWays<W>({ attacks, battle, started, allowed, play, e
     // Nothing hurts them, such as special attacks where only physical ones count: more of the same doesn't either.
     if (tickets === 3 && [1, 2, 3].every((t) => found.get(t)!.every((x) => x.left > untouched!.left - 0.01))) return { tickets: null, ways: [], tried, hopeless: true, found };
     // A sure finish isn't needed to go on, so those with the least left are; a lucky order only as far as it is likely.
-    beams.set(tickets, [...tries].sort((a, b) => a.left / Math.max(0.05, a.odds) - b.left / Math.max(0.05, b.odds)).slice(0, tickets === 1 ? FIRST_BEAM : BEAM));
+    beams.set(tickets, goingOn(tries, tickets === 1 ? FIRST_BEAM : BEAM));
     // Only the best few are worked out exactly, which can also show that one clears that didn't seem to.
     const best = tries.slice(0, SHOWN).filter((t) => t.chance > 0.2), ways: W[] = [];
     if (several) for (const { way, clears } of await Promise.all(best.map((t) => exact(t.path)))) { if (clears) ways.push(way); }
