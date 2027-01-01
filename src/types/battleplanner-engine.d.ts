@@ -78,6 +78,8 @@ declare module "@battleplanner/engine" {
 
   /* ---------- battle-session.ts (simulator) ---------- */
   export interface SessionPairState {
+    /** The one max move the pair has per battle is used. */
+    maxMoveUsed?: boolean;
     currentHPPercent?: number; form?: string; attackRank: number; specialAttackRank: number; defenseRank?: number; specialDefenseRank?: number;
     speedRank: number; criticalRateRank: number; physicalMovesUpNext: number; specialMovesUpNext: number; syncMoveUpNext: number;
     superEffectiveUpNext: boolean; statusConditions: string[]; confused: boolean; trapped: boolean; flinching: boolean; remainingUses: Record<string, number>; syncsUsed: number; freeMoveNext?: boolean;

@@ -25,6 +25,8 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 **Rows of the timeline.** A row is what fits between two enemy attacks. Where the enemies attack is our own rule (`src/lib/rotation-rows.ts`): at most four actions in a row, a sync move starts a new one, and when all enemies flinch their next attack is lost and the row goes on. *Edit rows* moves the breaks by hand.
 
+**Max moves.** A pair has one per battle, whichever of its max moves it is. On a phone it stands under the sync move, in the editor before it. What counts for its damage is BattlePlanner's rule (`../BattlePlanner/docs/DAMAGE-COVERAGE.md`): not Moves ↑ Next, circles, gear or passives that only name moves. In the rows it is an ordinary action. The finder uses them too; rotations found before January 2027 never have one.
+
 **Weather, terrain and zone** show how long they last in all, such as "2m 30s": 50 seconds plus extensions when first set, 30 more each time they are set again. That is the time supplied, not the time left, as there is no clock.
 
 **Enemy health** (`src/lib/enemy-health.ts`). Every hit rolls on its own, and the whole spread is carried through. An enemy that is down leaves the field: attacks aimed at it go to the next one standing. When the rolls decide, *Edit* asks whether to go on as if it fell, and the step says so. Whether the stage falls doesn't hang on that choice: the attacks are also played with everyone counted as up until they surely fell, and the better of the two counts (`outcomeOf` in `src/lib/attack-chain.ts`), as in *Gear needed* and the clear table.
@@ -82,7 +84,6 @@ A 1-2 (one ticket, then two) is one entry of the list and opens in the same wind
 - **The other mode.** An attack's *Timeline* says what the same moves, builds and gear do in the other mode (`src/OtherMode.tsx`): in a Gym Battle on a circuit, with 2 more sync buffs, and with a setup run if picked. Damage there stops at each enemy's HP.
 - **Make a version** for the other mode starts a new rotation with the same moves. It remembers what it was made from (`recipe.from`), and each links to the other.
 - **The enemies** are those of the Grass stage of August 2026: 83 in every stat, Trained Body 5 and Trained Mind 5, no damage from attacks that aren't supereffective. Other types are assumed to be the same.
-- The engine has no max moves, so runs with one come out too low.
 
 ## Clear table
 

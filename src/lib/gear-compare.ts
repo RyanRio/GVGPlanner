@@ -128,7 +128,8 @@ function attacks(team: PreparedTeam): EnginePlannerAction[] {
   const seen = new Set<string>();
   return team.kit.engine.actionsForBuilds(team.builds).filter((action) => {
     const key = `${action.actorPairId}:${action.id.split("@")[0]}`;
-    if (!action.damageCategory || seen.has(key)) return false;
+    // No gear passive works on max moves.
+    if (!action.damageCategory || action.kind === "max" || seen.has(key)) return false;
     seen.add(key);
     return true;
   });

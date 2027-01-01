@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import type { damageDealt, BattleKit } from "./lib/battle-engine";
 import { breakName } from "./lib/battle-engine-bridge";
-import { movesOf } from "./lib/battle-screen";
+import { movesOf, usesLeft } from "./lib/battle-screen";
 import { faintLuck, isGamble, luckLine, type EnemyHealth, type FaintCall, type healthOf } from "./lib/enemy-health";
 import { formatDamage } from "./lib/damage-log";
 import { breaksOn } from "./lib/move-breaks";
@@ -174,7 +174,7 @@ export function MovePicker({ session, kit, label, catalog, busy, builds, onAct, 
             <div className="rot-moves">
               {movesOf(session, pair.id, kit.engine.hasMove).map((a) => {
                 const n = next.get(a)!;
-                const left = a.maximumUses ? state?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses : null;
+                const left = usesLeft(session, a)?.[0] ?? null;
                 const wait = a.kind === "sync" ? session.battle.syncCountdown : 0;
                 const facts = [wait ? `countdown ${wait}` : "", a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");
                 return (

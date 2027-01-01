@@ -239,9 +239,9 @@ export function stateLines(now: Snapshot, since: Snapshot, pairIds: readonly str
 export function spentEffects(turn: Pick<SessionTurn, "action" | "before" | "perEnemy">): Effect[] {
   const own = pairEffects(turn.before.pairStates[turn.action.actorPairId]);
   const { kind, damageCategory: category } = turn.action;
-  const keys = kind === "sync" ? ["syncmun", "seun"] : category === "special" ? ["smun", "seun"] : category === "physical" ? ["pmun", "seun"] : [];
+  const keys = kind === "sync" ? ["syncmun", "seun"] : kind === "max" ? ["seun"] : category === "special" ? ["smun", "seun"] : category === "physical" ? ["pmun", "seun"] : [];
   if (!turn.perEnemy.length) return [];
-  const broken = kind !== "sync" && (category === "special" || category === "physical") && turn.perEnemy.some((h) => turn.before.opponentBreaks?.[h.targetId]?.[category]);
+  const broken = kind !== "sync" && kind !== "max" && (category === "special" || category === "physical") && turn.perEnemy.some((h) => turn.before.opponentBreaks?.[h.targetId]?.[category]);
   return [...own.filter((e) => keys.includes(e.key)),
     ...(broken ? flag(`break-${category}`, category === "special" ? "Sp. Break" : "Ph. Break", category === "special" ? "Special Break" : "Physical Break", true, category === "special" ? "break-special" : "break-physical") : [])];
 }
