@@ -1,5 +1,6 @@
 // A rotation as the text players write: a line per stretch between two enemy attacks, an empty line before each sync move, attacks by
 // their first word, trainer moves as "TM", and in brackets the Moves Up Next a hit uses. The Rotations tab copies it and the bot's /rotation prints it.
+import { isMpTrick } from "./battle-screen";
 import type { MaxRun } from "./max-rotation";
 import { spentEffects, timelineOf, weatherSet } from "./rotation-rows";
 import { replayRotation, rewindSession } from "./rotation-replay";
@@ -69,7 +70,7 @@ export function rotationText(run: Pick<MaxRun, "kit" | "session" | "played" | "r
       const side = turn?.perEnemy.length === 1 && aimed!.targetId !== session.enemies[0]!.id ? session.enemies.find((e) => e.id === aimed!.targetId)?.label.toLowerCase() : "";
       const used = turn ? spentEffects(turn).flatMap((e) => (BOOSTS[e.key] ? [`${e.value} ${BOOSTS[e.key]}`] : [])) : [];
       const weather = turn && turn.before.weatherWearsOff ? weatherSet(turn) : null;
-      const notes = turn ? [...(used.length ? [used.join(", ")] : []), ...(weather ? [`let the ${weather} wear off`] : [])] : ["not possible with this build"];
+      const notes = turn ? [...(used.length ? [used.join(", ")] : []), ...(turn.action.kind !== "sync" && isMpTrick(turn.before, turn.action) ? ["MP trick"] : []), ...(weather ? [`let the ${weather} wear off`] : [])] : ["not possible with this build"];
       if (text) text += sync ? "\n\n" : fresh ? "\n" : ", ";
       text += `${move}${side ? ` on ${side}` : ""}${notes.length ? ` (${notes.join("; ")})` : ""}`;
       fresh = false;

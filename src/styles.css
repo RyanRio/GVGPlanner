@@ -1266,6 +1266,7 @@ tr.selected-row td { background: color-mix(in srgb, var(--accent) 12%, transpare
 .rot-move:disabled { opacity: 0.45; cursor: not-allowed; }
 .rot-move.sync { border-left: 3px solid var(--accent); }
 .rot-move small { display: block; }
+.mp-trick { color: var(--warn); font-weight: 700; }
 .rot-move strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rot-pair-state { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 0.8rem; }
 .rot-pair-state input { width: 52px; }
@@ -2144,6 +2145,7 @@ button.bs-pair > small { max-width: 100%; overflow: hidden; text-overflow: ellip
 .battle-screen .next :is(.bs-disc, .bs-hex) { box-shadow: 0 0 0 3px #ffe46b, 0 0 12px 3px #ffe46b; }
 .bs-minis .bs-disc { width: 21px; border-width: 2px; }
 .bs-minis .bs-disc b { padding: 0; background: none; font-size: 0.56rem; }
+.bs-disc b.mp-trick { color: #ffe46b; }
 .battle-screen .bs-sync { display: grid; justify-items: center; padding: 0; border: 0; background: none; }
 .bs-sync > small { min-height: 1.35em; font-weight: 700; text-shadow: 0 1px 2px #1c2759, 0 0 3px #1c2759; }
 .bs-hex { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 62px; height: 70px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(#6f7f86, #44545c); }

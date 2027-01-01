@@ -38,6 +38,11 @@ test("max moves have a place of their own, before the sync move, and share one u
   assert.deepEqual([left(), left(true)], [[1, 1], [0, 1]]);
 });
 
+test("while an MP trick is possible, half a use more is shown", () => {
+  const limited = action("3", { maximumUses: 2 }), left = (uses: number, pair?: string) => usesLeft({ battle: { pairStates: { a: { remainingUses: { 3: uses } } }, ...(pair ? { mpTrick: { moves: { [pair]: ["3"] }, acted: [] } } : {}) } } as never, limited);
+  assert.deepEqual([left(0), left(0, "a"), left(1, "a"), left(0, "b")], [[0, 2], [0.5, 2], [1.5, 2], [0, 2]]);
+});
+
 test("an earlier moment is the battle with its later steps taken back", () => {
   const s = { history: [1, 2, 3] } as unknown as BattleSession;
   const undo = (x: BattleSession) => ({ ...x, history: x.history.slice(0, -1) });

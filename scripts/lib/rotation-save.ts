@@ -95,15 +95,17 @@ type Session = Awaited<ReturnType<typeof openAttacks>>["attacks"][number]["sessi
 const same = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
 /** After the move that puts it up: no damage of that attack counts the weather (EnemySetupState.weatherOff). */
 const WEARS_OFF = /\blet the [^;()]+ wear off\b/i;
+/** What the copied text says about a move that is worked out again here. */
+const WORKED_OUT = new RegExp(`${WEARS_OFF.source}|\\bMP trick\\b`, "i");
 /** "Red Original on left (9 SMUN; lucky: MP; note: slow)" without what's in the last brackets, unless they belong to a trainer move. */
 function readMove(text: string) {
   let move = text.trim(), lucky: string[] = [], note = "";
-  for (let end = move.match(/\s*\(([^()]*)\)$/); end && (WEARS_OFF.test(end[1]!) || !/\bTM$/i.test(move.slice(0, end.index))); end = move.match(/\s*\(([^()]*)\)$/)) {
+  for (let end = move.match(/\s*\(([^()]*)\)$/); end && (WORKED_OUT.test(end[1]!) || !/\bTM$/i.test(move.slice(0, end.index))); end = move.match(/\s*\(([^()]*)\)$/)) {
     for (const part of end[1]!.split(";").map((p) => p.trim())) {
       const own = part.match(/^(lucky|note):\s*(.+)$/i);
       if (own?.[1]!.toLowerCase() === "lucky") lucky = [...lucky, own[2]!];
       else if (own) note = own[2]!;
-      else if (WEARS_OFF.test(part)) continue;
+      else if (WORKED_OUT.test(part)) continue;
       // The copied text says how many Moves Up Next a hit uses. That is worked out again.
       else if (!/^\d+ (SMUN|PMUN|SyMUN)(, \d+ (SMUN|PMUN|SyMUN))*$/i.test(part)) throw new Error(`"${text}": can't read "(${part})". Use "lucky: ..." or "note: ...".`);
     }

@@ -40,7 +40,7 @@ and `npm.cmd run battle:data`.
 - `moves`: the text the site copies, or a list of moves. Line breaks and Moves Up Next don't matter. More words of a move's name are fine
   ("Red The Original Thunder"), and " on left" or " on right" aims at a side. A list can also hold steps with the engine's `actorId` and
   `actionId`, as the rotation search gives them, with their `selected` effects.
-- After a move, in brackets: `(lucky: MP)` counts on an effect that only happens by chance, by a part of its text, and `(note: slow)` keeps a note.
+- After a move, in brackets: `(lucky: MP)` counts on an effect that only happens by chance, by a part of its text, and `(note: slow)` keeps a note. `(MP trick)` from copied text is left out: it is worked out again.
   `(let the sun wear off)` marks weather that is only there to end the boss's own: no damage of that attack counts it.
 - With several attacks each needs a `name`, and each starts from what the ones before it leave. The attacks don't show in the list on their own.
 - `gear` of an attack: `{ "name": ..., "slots": [...] }`, the gear the rotation is played with. Left out, it is the gym's for the team.

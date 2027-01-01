@@ -65,6 +65,19 @@ test("the engine's ids work too, and a whole move name, a side and a note", { sk
   assert.ok(sync!.kind === "action" && sync!.targetId !== "enemy");
 });
 
+test("an MP trick behind an ally's sync move is played, named in the text, and read back", { skip }, async () => {
+  const misty = { ...team[1]!, pairId: kit!.index.find((p) => p.displayName.startsWith("Arc Suit Misty"))!.trackerPairId, moveLevel: 1 as const, gridCellIds: [], luckySkillId: null };
+  const moves = `Arc Suit Misty TM (Kanto), ${"Blue Discharge, ".repeat(8)}Blue sync`, attackOf = (text: string) => file({ attacks: [attack({ team: [team[0], misty, team[2]], moves: text })] });
+  const { problems, lines } = await check(attackOf(`${moves}, Arc Suit Misty TM (Kanto)`));
+  assert.deepEqual(problems, []);
+  assert.match(lines.join("\n"), /Blue sync, .*Misty TM \(Kanto\) \(MP trick\)/);
+  assert.deepEqual((await check(attackOf(`${moves}, Arc Suit Misty TM (Kanto) (MP trick)`))).problems, []);
+  // Once the chance is over, the use counts like any other (at 5/5 a passive gave Kanto Analysis one MP back).
+  const over = await check(attackOf(`${moves}, Red Everlasting, Red Everlasting, Arc Suit Misty TM (Kanto)`));
+  assert.deepEqual(over.problems, []);
+  assert.doesNotMatch(over.lines.join("\n"), /MP trick/);
+});
+
 test("moves that don't exist or aren't possible stop it", { skip }, async () => {
   await assert.rejects(check(file({ attacks: [attack({ moves: "Red Surf" })] })), /isn't a move of this team\. Moves: .*Red Original/);
   await assert.rejects(check(file({ attacks: [attack({ moves: "Blue Discharge (twice)" })] })), /can't read "\(twice\)"/);
