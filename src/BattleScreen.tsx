@@ -6,7 +6,7 @@ import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import { GEAR_TYPE_NAMES } from "../shared/gear-sets.mjs";
 import type { BattleKit } from "./lib/battle-engine";
 import { damageOfAttack } from "./lib/attack-chain";
-import { chancesOf, moveSlots, moveState, sessionAt, type MoveSlot, type MoveState } from "./lib/battle-screen";
+import { chancesOf, moveSlots, moveState, sessionAt, usesLeft, type MoveSlot, type MoveState } from "./lib/battle-screen";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcons, TRACKER_ICONS } from "./lib/effect-icons";
 import { healthAtEnd, type EnemyHealth } from "./lib/enemy-health";
@@ -220,13 +220,15 @@ export function BattleScreen(props: BattleScreenProps) {
 
       {question ? <div className="bs-question">{question}</div> : <div className="bs-pairs">
         {pairs.map((p) => {
-          const { moves, sync } = slots.get(p.id)!, on = p.id === active, free = Boolean(battle.pairStates[p.id]?.freeMoveNext);
+          const { moves, max, sync } = slots.get(p.id)!, on = p.id === active, free = Boolean(battle.pairStates[p.id]?.freeMoveNext);
           const own = (slot: MoveSlot) => slot.actions.map((a) => states.get(a)!).sort((a, b) => Number(b.ready) - Number(a.ready))[0]!;
           const button = (slot: MoveSlot | null, i: number) => (slot
-            ? <MoveButton key={i} slot={slot} state={own(slot)} left={usesLeft(base, slot)} free={free} small={!on} next={slot.actions.some(played)} onPress={() => press(slot)} /> : <span key={i} />);
-          const body = <>{moves.slice(0, 4).map(button)}{sync && <SyncButton slot={sync} state={own(sync)} countdown={battle.syncCountdown} small={!on} next={sync.actions.some(played)} onPress={() => press(sync)} />}{moves.slice(4, 5).map((slot) => <span key="extra" className="bs-extra">{button(slot, 4)}</span>)}</>;
+            ? <MoveButton key={i} slot={slot} state={own(slot)} left={usesLeft(base, slot.actions[0]!)} free={free} small={!on} next={slot.actions.some(played)} onPress={() => press(slot)} /> : <span key={i} />);
+          // One place under the sync move: a fifth move, or the pair's max moves. No pair has both.
+          const extra = moves[4] ?? (max.length ? { name: max.length > 1 ? "Max move" : max[0]!.name, actions: max.flatMap((m) => m.actions) } : null);
+          const body = <>{moves.slice(0, 4).map(button)}{sync && <SyncButton slot={sync} state={own(sync)} countdown={battle.syncCountdown} small={!on} next={sync.actions.some(played)} onPress={() => press(sync)} />}{extra && <span className="bs-extra">{button(extra, 4)}</span>}</>;
           return on
-            ? <section key={p.id} className="bs-pair open" aria-label={label(p.trackerPairId)}><div className="bs-buttons">{body}{moves.length < 5 && <span className="bs-face">{portrait(p.id)}</span>}</div>{waits.has(p.id) && <small className="bs-waits">Enemies attack first</small>}</section>
+            ? <section key={p.id} className="bs-pair open" aria-label={label(p.trackerPairId)}><div className="bs-buttons">{body}{!extra && <span className="bs-face">{portrait(p.id)}</span>}</div>{waits.has(p.id) && <small className="bs-waits">Enemies attack first</small>}</section>
             : <button key={p.id} type="button" className="bs-pair" aria-label={`Moves of ${label(p.trackerPairId)}`} onClick={() => setOpen(p.id)}>
                 <span className="bs-buttons bs-minis">{body}</span><span className="bs-face">{portrait(p.id)}</span><small>{short(p.id)}</small></button>;
         })}
@@ -236,7 +238,7 @@ export function BattleScreen(props: BattleScreenProps) {
       {sheet && (
         <div className="bs-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }}>
           <section className="bs-sheet" role="region" aria-label="Details">
-            <header><h3>{sheet.kind === "menu" ? props.title : panel ? panel.label : sheet.kind === "pair" ? label(pairIn(sheet.id).trackerPairId) : sheet.kind === "enemy" ? enemyOf(sheet.id)?.label : sheet.kind === "ally" ? `${sheet.slot.name} on` : sheet.kind === "instead" ? sheet.action.label : ""}</h3>
+            <header><h3>{sheet.kind === "menu" ? props.title : panel ? panel.label : sheet.kind === "pair" ? label(pairIn(sheet.id).trackerPairId) : sheet.kind === "enemy" ? enemyOf(sheet.id)?.label : sheet.kind === "ally" ? (isMax(sheet.slot) ? "Max move, one per battle" : `${sheet.slot.name} on`) : sheet.kind === "instead" ? sheet.action.label : ""}</h3>
               <button type="button" className="ghost-button" onClick={() => setSheet(null)}>Close</button></header>
             {sheet.kind === "menu" && (
               <div className="bs-list">
@@ -246,7 +248,8 @@ export function BattleScreen(props: BattleScreenProps) {
               </div>
             )}
             {panel?.body}
-            {sheet.kind === "ally" && <div className="bs-allies">{sheet.slot.actions.map((a) => <button key={a.targetPairId ?? a.id} type="button" className={played(a) ? "next" : ""} disabled={!states.get(a)?.ready} onClick={() => play(a)}>{portrait(a.targetPairId ?? a.actorPairId)}<span>{short(a.targetPairId ?? a.actorPairId)}</span></button>)}</div>}
+            {sheet.kind === "ally" && isMax(sheet.slot) && <div className="bs-list">{sheet.slot.actions.map((a) => { const state = states.get(a); return <button key={a.id} type="button" disabled={!state?.ready} onClick={() => play(a)}><span>{a.label}</span>{state?.ready && state.damage > 0 && <small>{formatDamage(state.damage)}</small>}</button>; })}</div>}
+            {sheet.kind === "ally" && !isMax(sheet.slot) && <div className="bs-allies">{sheet.slot.actions.map((a) => <button key={a.targetPairId ?? a.id} type="button" className={played(a) ? "next" : ""} disabled={!states.get(a)?.ready} onClick={() => play(a)}>{portrait(a.targetPairId ?? a.actorPairId)}<span>{short(a.targetPairId ?? a.actorPairId)}</span></button>)}</div>}
             {sheet.kind === "instead" && (
               <div className="bs-list">
                 <button type="button" onClick={() => { const { action } = sheet; setSheet(null); mark(); if (props.onPlay(base, at, action, false)) setSeen(null); }}><span>Play it and go on from here</span><small>The {count(steps - at, "step")} after it {steps - at === 1 ? "is" : "are"} removed.</small></button>
@@ -287,11 +290,7 @@ export function BattleScreen(props: BattleScreenProps) {
   );
 }
 
-function usesLeft({ battle }: BattleSession, slot: MoveSlot): [number, number] | null {
-  const a = slot.actions[0]!;
-  return a.maximumUses ? [battle.pairStates[a.actorPairId]?.remainingUses?.[a.id.split("@")[0]!] ?? a.maximumUses, a.maximumUses] : null;
-}
-
+const isMax = (slot: MoveSlot) => slot.actions[0]!.kind === "max";
 const describe = (slot: MoveSlot, state: MoveState) => (state.ready ? `${slot.name}${state.damage > 0 ? `, ${formatDamage(state.damage)}` : ""}` : `${slot.name}, not possible: ${state.why}`);
 
 /** A small one belongs to a pair whose moves aren't open, and is only looked at. */

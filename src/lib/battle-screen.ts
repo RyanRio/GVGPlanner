@@ -10,29 +10,42 @@ const moveId = (action: SessionAction) => action.id.split("@")[0]!;
 
 /** One button: a move, or a move that is aimed at an ally, once per ally. */
 export interface MoveSlot { name: string; actions: SessionAction[] }
-/** A pair's buttons where the game has them: [top left, top right, bottom left, bottom right] and the sync move. */
-export function moveSlots(session: BattleSession, pairId: string, hasMove: Engine["hasMove"]): { moves: (MoveSlot | null)[]; sync: MoveSlot | null } {
+/** A pair's buttons where the game has them: [top left, top right, bottom left, bottom right], its max moves and the sync move. */
+export function moveSlots(session: BattleSession, pairId: string, hasMove: Engine["hasMove"]): { moves: (MoveSlot | null)[]; max: MoveSlot[]; sync: MoveSlot | null } {
   // The battle holds the whole pair; its type only names what a battle needs.
   const pair = session.builds.find((b) => b.pair.id === pairId)!.pair as unknown as { moves: { id: number }[]; inBattleMoves?: { move: { id: number }; replaces: number | null }[] };
   const moves: (MoveSlot | null)[] = pair.moves.map(() => null);
+  const max: MoveSlot[] = [];
   let sync: MoveSlot | null = null;
   for (const action of session.actions) {
     if (action.actorPairId !== pairId || !hasMove(session.battle, action)) continue;
     const id = Number(moveId(action)), slot = { name: action.moveName ?? action.label.replace(/ → .*$/, ""), actions: [action] };
     if (action.kind === "sync") { sync = slot; continue; }
+    if (action.kind === "max") {
+      const same = max.find((m) => moveId(m.actions[0]!) === String(id));
+      if (same) same.actions.push(action); else max.push(slot);
+      continue;
+    }
     // A move that comes up during the battle takes the place of the one it replaces.
     const replaces = pair.inBattleMoves?.find((m) => m.move.id === id)?.replaces ?? id;
     const own = pair.moves.findIndex((m) => m.id === replaces), at = own >= 0 ? own : moves.length;
     const there = moves[at];
     if (there && moveId(there.actions[0]!) === String(id)) there.actions.push(action); else moves[at] = slot;
   }
-  return { moves, sync };
+  return { moves, max, sync };
 }
 
 /** The moves a pair has now in the same places, as one list: a move that takes another one's place stands where that one was. */
 export function movesOf(session: BattleSession, pairId: string, hasMove: Engine["hasMove"]): SessionAction[] {
-  const { moves, sync } = moveSlots(session, pairId, hasMove);
-  return [...moves, sync].flatMap((slot) => slot?.actions ?? []);
+  const { moves, max, sync } = moveSlots(session, pairId, hasMove);
+  return [...moves, ...max, sync].flatMap((slot) => slot?.actions ?? []);
+}
+
+/** Uses left of a move and how many it has in all; null without a limit. A pair has one max move per battle, whichever it is. */
+export function usesLeft({ battle }: Pick<BattleSession, "battle">, action: SessionAction): [number, number] | null {
+  const own = battle.pairStates[action.actorPairId];
+  if (action.kind === "max") return [own?.maxMoveUsed ? 0 : 1, 1];
+  return action.maximumUses ? [own?.remainingUses?.[moveId(action)] ?? action.maximumUses, action.maximumUses] : null;
 }
 
 /** The battle after its first `at` steps. */

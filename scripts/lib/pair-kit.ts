@@ -10,6 +10,7 @@ export interface KitPair {
   forms?: { name: string; passiveSkillIds: number[] }[];
   inBattleMoves?: { move: Move; replaces: number | null }[];
   learnableMoves?: Move[];
+  maxMoves?: Move[];
   superawakening?: { passiveSkillIds: number[] };
   luckyCookies?: { id: number; name: string; cookie: string }[];
   grid: { cellId: number; abilityId: string; energyCost: number; requiredMoveLevel: number }[];
@@ -59,7 +60,7 @@ export function kitText(pair: KitPair, texts: KitTexts, { grid = false } = {}): 
     const m = texts.grid.get(abilityId);
     if (!m) return abilityId;
     if (m.passiveSkillId) { const p = texts.passives.get(m.passiveSkillId); return p ? `${p.name}: ${line(p.description)}` : `Passive ${m.passiveSkillId}`; }
-    if (m.moveId) return `${[...pair.moves, pair.syncMove].find((x) => x?.id === m.moveId)?.name ?? texts.moveNames[m.moveId] ?? "Move"} ${m.kind === "move-accuracy-add" ? "accuracy " : ""}+${m.value}`;
+    if (m.moveId) return `${[...pair.moves, ...(pair.maxMoves ?? []), pair.syncMove].find((x) => x?.id === m.moveId)?.name ?? texts.moveNames[m.moveId] ?? "Move"} ${m.kind === "move-accuracy-add" ? "accuracy " : ""}+${m.value}`;
     return m.stat ? `${m.stat} +${m.value}` : m.kind.replaceAll("-", " ");
   };
   const base = new Set(pair.passiveSkillIds), section = (title: string, rows: readonly string[]) => (rows.length ? ["", title, ...rows] : []);
@@ -69,6 +70,7 @@ export function kitText(pair: KitPair, texts: KitTexts, { grid = false } = {}): 
     ...section("MOVES", pair.moves.map(moveText)),
     ...section("MOVES THAT TAKE A PLACE IN BATTLE", (pair.inBattleMoves ?? []).map(({ move, replaces }) => `${moveText(move)}${replaces ? `\n      Replaces ${pair.moves.find((m) => m.id === replaces)?.name ?? replaces}.` : ""}`)),
     ...section("MOVES FROM THE GRID", (pair.learnableMoves ?? []).map(moveText)),
+    ...section("MAX MOVES (one per battle in all)", (pair.maxMoves ?? []).map(moveText)),
     ...section("SYNC MOVE", pair.syncMove ? [moveText(pair.syncMove)] : []),
     ...section("PASSIVES", pair.passiveSkillIds.map((id) => passive(id))),
     ...(pair.forms ?? []).flatMap((f) => { const own = f.passiveSkillIds.filter((id) => !base.has(id)); return section(`PASSIVES OF ${line(f.name)}`, own.map((id) => passive(id))); }),

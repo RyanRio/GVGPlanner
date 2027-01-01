@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BattleSession, SessionAction } from "@battleplanner/engine";
-import { chancesOf, moveSlots, movesOf, moveState, sessionAt } from "../../src/lib/battle-screen";
+import { chancesOf, moveSlots, movesOf, moveState, sessionAt, usesLeft } from "../../src/lib/battle-screen";
 
 const action = (id: string, more: Partial<SessionAction> = {}): SessionAction => ({ id, actorPairId: "a", label: `Move ${id}`, kind: "move", ...more });
 const session = (actions: SessionAction[], inBattleMoves: unknown[] = []) => ({
@@ -26,6 +26,16 @@ test("a move from the battle takes the place of the one it replaces, and an adde
 test("as a list, the moves are in the same places, with the sync move last", () => {
   const s = session([action("9", { kind: "sync" }), action("1"), action("2@x"), action("2@y"), action("3"), action("4"), action("7")], [{ move: { id: 7 }, replaces: 3 }]);
   assert.deepEqual(movesOf(s, "a", () => true).map((a) => a.id), ["1", "2@x", "2@y", "7", "4", "9"]);
+});
+
+test("max moves have a place of their own, before the sync move, and share one use", () => {
+  const s = session([action("9", { kind: "sync" }), action("1"), action("2"), action("3"), action("4"), action("50", { kind: "max" }), action("51@x", { kind: "max" }), action("51@y", { kind: "max" })]);
+  const { moves, max } = moveSlots(s, "a", () => true);
+  assert.equal(moves.length, 4);
+  assert.deepEqual(max.map((m) => m.actions.map((a) => a.id)), [["50"], ["51@x", "51@y"]]);
+  assert.deepEqual(movesOf(s, "a", () => true).slice(-4).map((a) => a.id), ["50", "51@x", "51@y", "9"]);
+  const left = (maxMoveUsed?: true) => usesLeft({ battle: { pairStates: { a: { ...(maxMoveUsed ? { maxMoveUsed } : {}) } } } } as never, max[1]!.actions[0]!);
+  assert.deepEqual([left(), left(true)], [[1, 1], [0, 1]]);
 });
 
 test("an earlier moment is the battle with its later steps taken back", () => {
