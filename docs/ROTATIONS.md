@@ -91,6 +91,18 @@ For each circuit of a leader, the cheapest ways to clear it with the saved rotat
 
 It only knows saved rotations and searches quickly, so a cheaper way can be missed. It doesn't check that the team survives. Against No. 5's real clears its tickets were almost everywhere at or above the real ones.
 
+## Attack paths
+
+One circuit as a tree of attacks: what every saved attack of a leader does after those picked so far, by tickets and HP left. Picking one goes a step deeper, and going back marks the one that was picked there.
+
+- It is the same calculation as in a rotation with several attacks. Each attack is played at the level it was made for, with its own or the gym's default gear. *Investment* only says which attacks are offered next.
+- Under each: what it adds to the enemies (stat drops, rebuff, conditions, Breaks as the center has them), and how much more it does to the center than as the first attack. So an opener can be picked for what it leaves: *Best first by* also sorts by the rebuff it adds and by that gain.
+- Changing the circuit keeps the path, so one path can be looked at on several.
+- **Open as a rotation** starts a new rotation with the attacks of the path, to change or save. **Try a new attack next** does the same with an empty attack at the end, for a team or moves that aren't saved yet.
+- Only the next step is worked out, a few seconds for each. The cheapest way to clear a circuit is in the clear table.
+
+Code: `src/lib/attack-paths.ts`, `src/AttackPaths.tsx`.
+
 ## In the database
 
 | Table | |

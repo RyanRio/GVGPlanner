@@ -1443,6 +1443,30 @@ button.rot-row-main:hover { background: var(--surface-2); }
 .clear-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .clear-names { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; overflow-wrap: anywhere; }
 .clear-names small + small::before { content: "then "; }
+.attack-paths { display: grid; gap: 14px; min-width: 0; }
+.attack-paths > .helper, .path-now p { margin: 0; }
+.attack-paths > .helper:empty { display: none; }
+.attack-paths small, .attack-paths .path-now small { color: var(--muted); }
+.attack-paths small .rot-good { color: var(--ok); }
+.attack-paths small.rot-bad, .attack-paths small .rot-bad { color: var(--danger); }
+.path-steps, .path-next ul { margin: 0; padding: 0; list-style: none; }
+.path-steps { display: flex; flex-wrap: wrap; gap: 8px 22px; scroll-margin-top: 12px; }
+.path-steps li { position: relative; display: flex; }
+.path-steps li + li::before { content: "\203A"; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.2rem; }
+.path-steps button, .path-attack { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.path-steps button:hover, .path-attack:hover, .path-attack.on { border-color: var(--accent); }
+.path-steps button[aria-current], .path-attack.on { background: var(--accent-soft); border-color: var(--accent); }
+.path-attack { width: 100%; }
+.path-attack strong { font-variant-numeric: tabular-nums; }
+.path-team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.path-team .battle-team-strip { margin: 0; }
+.path-bars { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 4px; padding: 3px 0; }
+.path-name { overflow-wrap: anywhere; }
+.path-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.path-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; gap: 16px; }
+.path-next section, .path-next ul { display: grid; gap: 8px; min-width: 0; }
+.path-next section > .ghost-button { justify-self: start; }
+.path-next .rot-heading { margin: 0; }
 .subpanel.gym-plan { display: block; min-width: 0; margin: 12px 0; }
 .subpanel.gym-plan[open] > * + * { margin-top: 12px; }
 .gym-plan-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

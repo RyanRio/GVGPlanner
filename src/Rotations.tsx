@@ -37,6 +37,7 @@ import { chainOf, useChainResults, type ChainJob } from "./lib/chain-results";
 import { fieldIn } from "./lib/attack-chain";
 import { shortLabel } from "./lib/pair-label";
 import { chainSources } from "./ChainResult";
+import { AttackPaths } from "./AttackPaths";
 import { ClearTable } from "./ClearTable";
 import { withReportedGear } from "./lib/reported-gear";
 import { ChainWindow, type PlanChain } from "./ChainWindow";
@@ -255,8 +256,8 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     const has = new Set(found.map((e) => e.id));
     return withOthers.size ? [...found, ...[...entryOf.values()].filter((e) => !has.has(e.id) && !parts.has(e.id) && isAdded(e.id))] : found;
   }, [found, withOthers, entryOf, parts, groups]);
-  /** The clear table instead of the list. */
-  const [table, setTable] = useState(false);
+  /** The clear table or the attack paths instead of the list. */
+  const [instead, setInstead] = useState<"table" | "paths" | null>(null);
   /** Rotations and what is needed to play them, by leader, for the reported attacks. */
   const reportedOptions = useMemo(() => { const known = new Map([...byLeader].map(([s, list]) => [s, rotationOptions(list)])); return (s: number) => known.get(s) ?? []; }, [byLeader]);
   const reportedSources = useMemo(() => {
@@ -277,7 +278,7 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
     return true;
   }
   const openEntry = open?.line ? byLeader.get(open.slot)?.find((e) => e.runs.some((r) => r.key === open.line)) ?? null : null;
-  const shown = useMemo(() => (openEntry ? [openEntry] : table ? [] : entries), [openEntry, entries, table]);
+  const shown = useMemo(() => (openEntry ? [openEntry] : instead ? [] : entries), [openEntry, entries, instead]);
   /** "C7", "Any circuit", or "C1 to C6" for a general one that the later circuits' rule stops. */
   const madeForText = (e: RotationEntry) => {
     const on = generalOn.get(e);
@@ -300,16 +301,16 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
   const chainsInView = useMemo(() => chains.filter((c) => c.challengeId === challenge.id && (leader === "all" || c.slot === leader) && (!folder || folder.rotations.includes(chainKey(c.id)))), [chains, challenge.id, leader, folder]);
   const foundChains = useMemo(() => chainsInView.filter((c) => (tickets === "any" || c.attempts.some((a) => a.tickets === tickets)) && (meantFor === "any" || isFor(chainKey(c.id), c.circuit, meantFor))), [chainsInView, tickets, meantFor, ownFolders]);
   const chainsHere = useMemo(() => (withOthers.size ? [...foundChains, ...chains.filter((c) => c.challengeId === challenge.id && !foundChains.includes(c) && isAdded(chainKey(c.id)))] : foundChains), [foundChains, withOthers, chains, challenge.id, groups]);
-  const tableSources = useMemo(() => (table && exported ? chainSources(slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [table, exported, slot, challenge, templates, access, catalog, members, simulations]);
+  const insteadSources = useMemo(() => (instead && exported ? chainSources(slot, { exported, challenge, templates, access, catalog, members, simulations }) : null), [instead, exported, slot, challenge, templates, access, catalog, members, simulations]);
   // Always on the battle each was made for.
   const chainJobs = useMemo((): ChainJob[] => {
-    if (!exported || open || chainOpen || table) return [];
+    if (!exported || open || chainOpen || instead) return [];
     const sources = new Map<number, ReturnType<typeof chainSources>>();
     return chainsHere.filter((c) => fieldIn(exported, c.slot, c.circuit)).map((c) => {
       if (!sources.has(c.slot)) sources.set(c.slot, chainSources(c.slot, { exported, challenge, templates, access, catalog, members, simulations }));
       return { key: c.id, attempts: c.attempts, sources: sources.get(c.slot)!, slot: c.slot, circuit: c.circuit, players: false, brief: true };
     });
-  }, [chainsHere, exported, challenge, templates, access, catalog, members, simulations, open === null, chainOpen === null, table]);
+  }, [chainsHere, exported, challenge, templates, access, catalog, members, simulations, open === null, chainOpen === null, instead]);
   const { answers: chainAnswers } = useChainResults(chainJobs);
   const listed = [...rows.map(({ entry, damage }) => ({ entry, chain: null, damage })), ...chainsHere.map((chain) => ({ entry: null, chain, damage: chainDamage(chain, chainAnswers.get(chain.id)) }))].sort((a, b) => (b.damage ?? -1) - (a.damage ?? -1));
   const most = Math.max(1, ...chainsHere.map((c) => chainWidest(c, chainOf(chainAnswers.get(c.id)))), ...rows.flatMap(({ entry }) => entry.runs.map((r) => { const x = resultOf(entry, r); if (!isRun(x)) return 0; const { total, tickets } = rankedRun(x, r.tickets); return total / tickets; })));
@@ -534,6 +535,12 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
         {canDelete(entry) && <button type="button" className="ghost-button danger rotation-delete" disabled={deleting !== null} aria-label={`Delete ${entry.name}`} onClick={() => void deleteEntry(entry)}>{deleting === entry.id ? "Deleting…" : "Delete"}</button>}
       </div>{under}</li>
   );
+  /** Attacks picked in the clear table or the attack paths, as a rotation: one that is saved opens as it is. */
+  function openAttempts(attempts: BattleAttempt[], c: number) {
+    const [only] = attempts;
+    if (attempts.length > 1 || only?.memberId) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
+    if (only?.play?.rotation) { onSelectBattle(slot, c); setOpen({ line: only.play.rotation, slot }); }
+  }
   return (
     <div className="step-body rotations">
       {error && <p className="warning" role="alert">{error}</p>}
@@ -541,14 +548,10 @@ export default function Rotations({ picked, challenges: known, templates, typeCa
       {chainWindow}
       <div className="button-row">
         <button className="primary-button" type="button" disabled={!exported} onClick={() => { const s = leader === "all" ? slot : leader; onSelectBattle(s, newOn); setOpen({ line: null, slot: s, teamId: null }); }}>New rotation</button>
-        <button className="ghost-button" type="button" aria-pressed={table} disabled={!exported} onClick={() => setTable(!table)}>{table ? "Back to the list" : "Clear table"}</button>
+        {([["table", "Clear table"], ["paths", "Attack paths"]] as const).map(([id, name]) => <button key={id} className="ghost-button" type="button" aria-pressed={instead === id} disabled={!exported} onClick={() => setInstead(instead === id ? null : id)}>{instead === id ? "Back to the list" : name}</button>)}
       </div>
-      {table ? <ClearTable sources={tableSources} cells={isPicked ? windowSetup.cells : NO_CELLS} plan={plan} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog}
-        onOpen={(attempts, c) => {
-          const [only] = attempts;
-          if (attempts.length > 1 || only?.memberId) { openNewChain(challenge.id, { name: "", slot, circuit: c, attempts }); return; }
-          if (only?.play?.rotation) { onSelectBattle(slot, c); setOpen({ line: only.play.rotation, slot }); }
-        }} /> : <>
+      {instead === "table" ? <ClearTable sources={insteadSources} cells={isPicked ? windowSetup.cells : NO_CELLS} plan={plan} challenge={challenge} slot={slot} onSlot={(s) => { if (leader !== "all") setLeader(s); onSelectBattle(s, circuit); }} catalog={catalog} onOpen={openAttempts} />
+        : instead === "paths" ? <AttackPaths sources={insteadSources} challenge={challenge} slot={slot} circuit={circuit} onSelect={(at, c) => { if (leader !== "all") setLeader(at); onSelectBattle(at, c); }} catalog={catalog} onOpen={openAttempts} /> : <>
       {unsavedNew.map(({ battle, draft }) => (
         <div key={battle.id} className="unsaved-rotation">
           <p><strong>{draft.name}</strong> <small>New rotation, not saved yet · {battleFolderName(battle.name)} · {battle.leaders.find((l) => l.slotNumber === draft.slot)?.leaderName} C{draft.circuit}</small></p>
