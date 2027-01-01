@@ -45,6 +45,7 @@ ROTATIONS  (preview; add --apply to save)
                                          the saved rotations of a Gym Battle with their ids, as the site groups them: each
                                          leader's full clears by circuit and level, then every team with its single
                                          attacks. --clears: only the full clears
+  rotations --dc                         those for the Damage Challenge, by type; rotation-show takes --dc too
   rotation-show <id | name> [--file out.json] [--challenge "No. 6"]
                                          play a saved rotation and print its moves and result; --file writes it as a file for
                                          rotation-save, to change and save under another name
@@ -52,6 +53,7 @@ ROTATIONS  (preview; add --apply to save)
                                          play a rotation with one or more attacks as the site does, say what it does
                                          to the stage, and save it as a new entry (docs/SAVE-ROTATIONS.md). Never
                                          changes a saved rotation. A move that isn't possible stops it.
+                                         A file with "mode": "dc" is for the Damage Challenge
   rotation-save <file.json> --battles <challenge-export.json> [--sql out.sql --by <profile id>]
                                          the same without a sign-in: only the check, or also one SQL statement that saves
                                          it, for a cloud session that reaches the database another way

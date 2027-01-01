@@ -1,0 +1,83 @@
+{
+ "name": "Grass DC, Anni Florian, SS Ball Guy, Anni Gloria",
+ "mode": "dc",
+ "leader": "Grass",
+ "tried": true,
+ "attacks": [
+  {
+   "notes": "As played in https://youtu.be/zFWARStFDI8 (28,581,649 points). The video doesn't show the sync grids: they are worked out from the passives that trigger and the damage. Ball Guy's Max Overgrowth (361,335) before the second-last Lush Ivy Cudgel and Gloria's third sync, which it makes possible, are left out, because max moves can't be calculated yet.",
+   "team": [
+    {
+     "pairId": "111|0815|2",
+     "gridCellIds": [1024341000, 1024341001, 1024341002, 1024341003, 1024341004, 1024341005, 1024341006, 1024341007, 1024341010, 1024341013, 1024341016, 1024341030, 1024341033, 1024341035, 1024341038],
+     "luckySkillId": 15010301
+    },
+    {
+     "pairId": "225|1017",
+     "gridCellIds": [1028640000, 1028640001, 1028640002, 1028640003, 1028640004, 1028640005, 1028640006, 1028640007, 1028640022, 1028640023, 1028640025, 1028640028, 1028640029, 1028640033, 1028640035, 1028640038, 1028640041, 1028640044, 1028640046],
+     "luckySkillId": 13016403
+    },
+    {
+     "pairId": "165|0101",
+     "gridCellIds": [1028210000, 1028210001, 1028210002, 1028210003, 1028210004, 1028210005, 1028210014, 1028210017, 1028210019, 1028210032, 1028210034, 1028210036, 1028210037, 1028210038, 1028210040, 1028210046, 1028210048, 1028210051],
+     "luckySkillId": 13010603
+    }
+   ],
+   "gear": {
+    "name": "As in the video",
+    "slots": {
+     "Bracelet": {
+      "kind": "skill",
+      "featherId": null,
+      "themeIds": [20010005, 20020006, 20010014],
+      "stats": [
+       { "stat": "hp", "value": 10 },
+       { "stat": "attack", "value": 80 }
+      ],
+      "effectIds": [30012003, 30010605, 30012003]
+     },
+     "Bandana": {
+      "kind": "skill",
+      "featherId": null,
+      "themeIds": [20010003, 20010005],
+      "stats": [
+       { "stat": "hp", "value": 30 },
+       { "stat": "specialAttack", "value": 80 }
+      ],
+      "effectIds": [30011903, 30010203, 30013502]
+     },
+     "Pin": {
+      "kind": "skill",
+      "featherId": null,
+      "themeIds": [20010005, 20010012, 20010007],
+      "stats": [
+       { "stat": "hp", "value": 75 },
+       { "stat": "defense", "value": 10 },
+       { "stat": "specialDefense", "value": 10 }
+      ],
+      "effectIds": [30010302, 30012004, 30025404]
+     }
+    }
+   },
+   "moves": [
+    { "actorId": "10243410000", "actionId": "12436" },
+    { "actorId": "10286400000", "actionId": "904", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "6183", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "200503", "targetId": "enemy-3" },
+    { "actorId": "10243410000", "actionId": "6144", "targetId": "enemy-3" },
+    { "actorId": "10282100000", "actionId": "6168", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "4051", "targetId": "enemy-3" },
+    { "actorId": "10243410000", "actionId": "201301", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "6183", "targetId": "enemy-3" },
+    { "actorId": "10243410000", "actionId": "12435" },
+    { "actorId": "10243410000", "actionId": "201301", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "12864" },
+    { "actorId": "10286400000", "actionId": "6183", "targetId": "enemy-3" },
+    { "actorId": "10243410000", "actionId": "6144", "targetId": "enemy-2" },
+    { "actorId": "10286400000", "actionId": "12864" },
+    { "actorId": "10282100000", "actionId": "6168", "targetId": "enemy-3" },
+    { "actorId": "10286400000", "actionId": "4051", "targetId": "enemy-3" }
+   ]
+  }
+ ]
+}

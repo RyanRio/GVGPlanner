@@ -179,7 +179,7 @@ export function BattleScreen(props: BattleScreenProps) {
                 <button type="button" className="bs-aim" aria-pressed={targetId === e.id} disabled={e.fainted} onClick={() => target(e.id)}>
                   <span className="bs-weak">{e.fainted ? "Down" : "Weakness"}{weak && !e.fainted && <Img src={weak} size={20} alt={typeName(base.context.weaknessTypeId) ?? ""} />}</span>
                   <Hp percent={left} label={own.maxHp ? percentText(left) : "?"} />
-                  <small>{own.maxHp ? e.fainted ? " " : `${formatDamage(own.left?.mean ?? 0)} left` : "HP unknown"}</small>
+                  <small>{own.maxHp ? e.fainted ? " " : `${formatDamage(own.left?.mean ?? 0)} left` : `${formatDamage(own.dealt)} dealt`}</small>
                 </button>
                 <button type="button" className="bs-effects" aria-label={`Effects on ${e.label}`} onClick={() => setSheet({ kind: "enemy", id: e.id })}><FxRow effects={e.fainted ? [] : ofEnemy(battle, e, at)} before={turn && before ? ofEnemy(turn.before, before, at - 1) : null} /></button>
                 <span className="bs-hit" key={at}>{hits[e.id] ? `−${full(hits[e.id]!)}` : ""}</span>

@@ -11,6 +11,7 @@ import { damageDealt, loadBattleKit, onlyLasting, sessionFromReference, type Bat
 import { aboutMoves, breakName, MOVE_BREAKS, notAboutMoves, type EnemySetupState } from "./lib/battle-engine-bridge";
 import { withEnemyMove } from "./lib/enemy-moves";
 import { breaksOn } from "./lib/move-breaks";
+import { dcSetup, dcShared, DC_TICKETS, isDamageChallenge } from "./lib/damage-challenge";
 import { parameterChoices } from "./lib/battle-parameters";
 import { formatDamage, type CellSummary } from "./lib/damage-log";
 import { allDown, healthAtEnd, healthOf, isFaintLuck, isGamble, settleTurn, startHealth, withFaintPick } from "./lib/enemy-health";
@@ -41,6 +42,7 @@ import { ChainCheck } from "./ChainCheck";
 import { GuestBadge } from "./GuestBadge";
 import { HealthBar, HealthFigure } from "./HealthList";
 import { NewRotation } from "./NewRotation";
+import { OtherMode, type Counterpart, type OtherModeTarget } from "./OtherMode";
 import { RecordedVsCalculated } from "./RecordedVsCalculated";
 import { PairGrid, PairKit, TeamGear, useLiveBuilds } from "./RotationBuilds";
 import { RotationCompare } from "./RotationCompare";
@@ -70,12 +72,20 @@ export interface RotationWork {
   imported: boolean;
   /** Saving it puts it with this rotation as a variant. */
   variantOf?: string;
+  /** The rotation for the other mode it is made from. */
+  from?: string;
 }
 export type Tab = "timeline" | "edit" | "rivals" | "players";
 /** What is open: a saved rotation by the run looked at, or a new one. */
 export type OpenRotation = { line: string; slot: number } | { line: null; slot: number; teamId: string | null; /** Goes on with the new one that wasn't saved. */ resume?: boolean; /** Said above it, such as what it is made from. */ note?: string };
 export interface RotationWindowSetup extends Pick<TeamSetupProps, "onBuildsChanged" | "onRosterChanged"> { cells: CellSummary[]; earlier: EarlierDamage[]; calculated: CalculatedEstimate[]; onEstimatesChanged: () => Promise<void> }
 
+/** The Damage Challenge for a Gym Battle's rotation, and the other way round. */
+export interface OtherModeSetup {
+  /** Where an attack of this type is played there; null: nowhere. */ target: (type: string) => OtherModeTarget | null;
+  counterparts: (line: string) => readonly Counterpart[];
+  /** Goes on with a new one for the other mode; false when it wasn't opened. */ onMake: ((draft: StoredDraft) => boolean) | null;
+}
 /** Leaves the attack that is open, with what was changed in it, and then does `then`. */
 export type Leave = (then: () => void) => void;
 /** The rotation that the attack is one of (ChainWindow.tsx), shown around it. */
@@ -98,11 +108,12 @@ export type FirstAttack = Pick<BattleAttempt, "tickets" | "team"> & { play: Atte
 
 const UNDO_STEPS = 50;
 
-export function RotationWindow({ open, entry, chain, variantsOf, onVariant, usedIn = [], partOf = [], rivals, onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
+export function RotationWindow({ open, entry, chain, variantsOf, onVariant, usedIn = [], partOf = [], rivals, otherMode, onAttacks, base, startWithoutSetup, exported, circuit, circuitCount, onSelectBattle, templates, simulations, readOnly, guestId, setup, folders, reports, onLine, onSaved, onDelete, onClose, ...props }: Pick<TeamSetupProps, "challenge" | "members" | "catalog" | "access" | "isAdmin" | "onOpenBuild"> & {
   open: OpenRotation; /** The saved rotation; null for a new one. */ entry: RotationEntry | null; chain?: ChainMoves;
   /** The variants a rotation belongs to, by its id. Left out: this database can't keep them. */ variantsOf?: (id: string) => VariantSet; /** Goes on with a new one; null: not theirs to make. */ onVariant?: ((draft: StoredDraft) => boolean) | null;
   /** The battles of the plan that use it, by name. */ usedIn?: readonly string[]; /** The rotations with several attacks that have it as one. */ partOf?: readonly { name: string; open: () => void }[];
   /** How a single attack does next to the others, as it is now. */ rivals?: (attack: FirstAttack, own: { id: string | null; /** What full clears are linked to; null for one that isn't saved. */ line: string | null; levels: ReadonlyMap<string, number | null>; /** Only one line, which opens the rest. */ onOpen: (() => void) | null }, go: (then: () => void) => void) => ReactNode;
+  /** Left out: it isn't shown what it does in the other mode. */ otherMode?: OtherModeSetup;
   /** Goes on with these as the attacks of a new rotation. */ onAttacks?: (name: string, circuit: number, attacks: FirstAttack[]) => void;
   /** The saved run on the picked circuit. */ base: (run: RotationRunSource) => MaxResult | undefined;
   startWithoutSetup: boolean; exported: ChallengeExport | null; circuit: number; circuitCount: number; onSelectBattle: (slot: number, circuit: number) => void;
@@ -115,6 +126,8 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   onClose: () => void;
 }) {
   const developer = useDeveloperMode(), { challenge, catalog, access, members, isAdmin } = props, { slot } = open;
+  /** No circuits, tickets, setup or HP there. */
+  const dc = isDamageChallenge(challenge);
   const leader = challenge.leaders.find((l) => l.slotNumber === slot);
   const source = entry?.runs.find((r) => r.key === open.line) ?? entry?.runs[0] ?? null;
   /** The attacks that are saved as one rotation. */
@@ -166,7 +179,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
       return;
     }
     if (!w || !is || w.imported) return;
-    const { recipe } = recipeOfAttacks(w.kit, w.attacks, { found: w.found, shared: w.shared }), [first] = w.attacks;
+    const { recipe } = recipeOfAttacks(w.kit, w.attacks, { found: w.found, from: w.from, shared: w.shared }), [first] = w.attacks;
     keepDraft(challenge.id, home, { name: w.name, slot, circuit: w.circuit, tickets: first!.tickets, teamId: first!.teamId, recipe, at: w.at, opponentCount: first!.session.context.opponentCount, base: loaded.id, asNew: w.asNew, ...(w.variantOf ? { variantOf: w.variantOf } : {}) });
   }
   /** For an attempt: as it was opened, and what its chain was told last. */
@@ -201,7 +214,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
       if (draft) try {
         const on = line ? circuit : draft.circuit;
         const { kit, attacks, found } = await openAttacks(draftRuns(draft, templates), contextOn(on, draft.opponentCount));
-        begin({ kit, attacks, found, at: draft.at, circuit: on, name: draft.name, asNew: draft.asNew || !line, shared: draft.recipe.shared ?? null, imported: false, ...(draft.variantOf && !line ? { variantOf: draft.variantOf } : {}) }, true,
+        begin({ kit, attacks, found, at: draft.at, circuit: on, name: draft.name, asNew: draft.asNew || !line, shared: draft.recipe.shared ?? null, imported: false, ...(draft.recipe.from ? { from: draft.recipe.from } : {}), ...(draft.variantOf && !line ? { variantOf: draft.variantOf } : {}) }, true,
           draft.base && draft.base !== saved?.id ? "Somebody saved a newer version after you started changing this one. Save would replace it, so discard your changes to see it, or save them as a copy." : (!line && open.line === null && open.note) || "These are your unsaved changes, kept in this browser.");
         return;
       } catch (e) { if (!runs.length) throw e; setNotice("Your unsaved changes couldn't be opened, so this is the saved version."); }
@@ -383,13 +396,13 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
     if (!(await live.flush())) throw new Error(live.problems.join(" "));
     const w = now.current.work!, own = copy || w.asNew;
     // Two of the same name couldn't be told apart in the list.
-    const name = copy && !w.asNew && w.name === (saved?.name || entry?.name) ? copyName(w.name) : w.name, into = own ? null : line;
-    const id = await saveSimulation(recordOfAttacks(w.kit, w.attacks, { challengeId: challenge.id, slot, circuit: w.circuit, name, found: w.found, line: into, shared: own ? null : w.shared }));
+    const name = copy && !w.asNew && w.name === (saved?.name || entry?.name) ? copyName(w.name) : w.name, into = own ? null : line, shared = dc ? dcShared(name, leader!.weaknessType, w.shared?.note) : own ? null : w.shared;
+    const id = await saveSimulation(recordOfAttacks(w.kit, w.attacks, { challengeId: challenge.id, slot, circuit: w.circuit, name, found: w.found, line: into, from: w.from, shared }));
     dropDraft(challenge.id, now.current.home);
     const next = into ?? `saved:${id}`;
     now.current.home = next; now.current.loaded = { id, access };
     const { variantOf, ...kept } = w;
-    setPast([]); show({ ...kept, name, asNew: false, shared: own ? null : w.shared, imported: false }, false); setNotice(own ? `Saved as "${name}".` : "Saved.");
+    setPast([]); show({ ...kept, name, asNew: false, shared, imported: false }, false); setNotice(own ? `Saved as "${name}".` : "Saved.");
     await onSaved(next, variantOf);
     return id;
   }
@@ -410,7 +423,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   const discard = () => { if (!window.confirm("Discard the unsaved changes?")) return; if (!chain) dropDraft(challenge.id, now.current.home); now.current.changed = false; if (line || chain) void load(false); else { show(null, false); setPast([]); } };
   const [copied, setCopied] = useState<"link" | "text" | null>(null);
   const copyOut = (what: "link" | "text") => void run(async () => {
-    await navigator.clipboard.writeText(what === "link" ? rotationLink(saved!.id, { plan: challenge.id, tool: "rotations" }) : rotationText(viewOf(kit!, current!), (id) => catalog.byId.get(id)?.trainerName ?? id));
+    await navigator.clipboard.writeText(what === "link" ? rotationLink(saved!.id, dc ? { tool: "dc" } : { plan: challenge.id, tool: "rotations" }) : rotationText(viewOf(kit!, current!), (id) => catalog.byId.get(id)?.trainerName ?? id));
     setCopied(what);
     window.setTimeout(() => setCopied(null), 2000);
   });
@@ -455,6 +468,17 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
     // Closing this one mustn't keep it over the new one.
     if (opened && now.current.home === null) now.current.changed = false;
   });
+  /* ---------- the other mode ---------- */
+  const otherTarget = useMemo(() => (chain || !otherMode ? null : otherMode.target(attackType)), [otherMode, attackType, chain === undefined]);
+  /** Attacks in a row don't exist in the Damage Challenge. */
+  const comparesModes = attacks.length === 1 && playable && !chained && !work?.imported && steps.length > 0;
+  const counterparts = useMemo(() => (line && otherMode ? otherMode.counterparts(line) : []), [line, otherMode]);
+  /** The same moves started as the other mode starts them, as a new rotation. */
+  function makeOther(attack: ChainAttack, c: number) {
+    const w = now.current.work!, type = attackType, name = w.name.replace(/ · (C\d+|DC)$/, "").slice(0, 74), to = otherTarget!;
+    const { recipe } = recipeOfAttacks(w.kit, [{ ...attack, enemySetup: to.dc ? dcSetup(attack.enemySetup ?? {}) : attack.enemySetup }], { found: w.found, ...(line && !w.asNew ? { from: line } : {}), shared: to.dc ? dcShared(name, type) : null });
+    otherMode!.onMake!({ name: `${name} · ${to.dc ? "DC" : `C${c}`}`, slot: to.slot, circuit: c, tickets: DC_TICKETS, teamId: attack.teamId, recipe, at: 0, opponentCount: attack.session.context.opponentCount, base: null, asNew: true });
+  }
   const levelPairs = [...levelsOf(attacks.map((a) => ({ builds: a.session.builds.map((b) => ({ pairId: b.pair.trackerPairId, moveLevel: b.moveLevel, gridCellIds: [], luckySkillId: null, ...(a.levels?.[b.pair.trackerPairId] ? { at: a.levels[b.pair.trackerPairId] } : {}) })) })))].map(([id, level]) => ({ id, level }));
   /** The open attack to compare with others. The same object until its moves, builds or tickets change. */
   const comparable = !rivals || chain || chained || !work || work.imported || !steps.length ? null
@@ -533,22 +557,22 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
     const settings = (<>
       <div className="damage-controls">
         {whole?.settings(leave)}
-        {!chain && <label className="field"><span>Circuit</span>
+        {!chain && !dc && <label className="field"><span>Circuit</span>
           <select value={work.circuit} disabled={busy || !playable} onChange={(e) => void toCircuit(Number(e.target.value))}>{(circuits.includes(work.circuit) ? circuits : [work.circuit, ...circuits]).map((c) => <option key={c} value={c}>C{c}</option>)}</select></label>}
-        <label className="field"><span>Tickets</span>
+        {!dc && <><label className="field"><span>Tickets</span>
           <select value={current.tickets} disabled={busy || !playable} onChange={(e) => { const tickets = Number(e.target.value) as TicketCount; void change((a, i) => (i === at ? { ...a, tickets } : a), attacks.length > 1 ? chainName(work.name, attacks.map((a, i) => (i === at ? tickets : a.tickets))) : undefined); }}>{[1, 2, 3].map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label className="field"><span>Cheer</span>
           <select value={current.enemySetup?.cheer ? "1" : "0"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ cheer: e.target.value === "1" })(a) : a))}><option value="0">None</option><option value="1">+50% power</option></select></label>
         <label className="field parameter-field"><span>Parameter</span>
-          <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label>
-        {!repeated && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
+          <select title="The rule this battle has" value={current.enemySetup?.parameter ?? ""} disabled={busy || !playable} onChange={(e) => void change(withSetup({ parameter: e.target.value || undefined }))}><ParameterOptions rule={battle?.rule ?? null} choices={parameters} /></select></label></>}
+        {!repeated && !dc && (breaksLeft || current.enemySetup?.breakOver) && <label className="field"><span>{breaksLeft || "Break"} at the end</span>
           <select title="What the next attack starts with. A Break ends by itself after two moves of its enemy; choose this if they were all gone sooner" value={current.enemySetup?.breakOver ? "over" : "stays"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ breakOver: e.target.value === "over" || undefined })(a) : a))}><option value="stays">Stays</option><option value="over">Has run out</option></select></label>}
         {!repeated && broken.map((i) => <label key={i} className="field"><span>Break on {session.enemies[i]!.label.toLowerCase()}</span>
           <select title="It ends after two moves of this enemy. If it stayed longer in the battle, let it stay. The × on the enemy's Break ends it" value={current.enemySetup?.breakByHand?.includes(i) ? "hand" : "auto"} disabled={busy || !playable} onChange={(e) => { const hand = e.target.value === "hand"; void change((a, n) => (n === at ? withSetup({ breakByHand: [0, 1, 2].filter((x) => (x === i ? hand : a.enemySetup?.breakByHand?.includes(x))) })(a) : a)); }}><option value="auto">Ends after 2 moves</option><option value="hand">Stays until I end it</option></select></label>)}
         {!repeated && (ownWeather || current.enemySetup?.weatherOff) && <label className="field"><span>Weather</span>
           <select title="Weather that is only there to end the boss's own doesn't count for damage. The hits have to wait until it is gone" value={current.enemySetup?.weatherOff ? "off" : "counts"} disabled={busy || !playable} onChange={(e) => void change((a, i) => (i === at ? withSetup({ weatherOff: e.target.value === "off" || undefined })(a) : a))}><option value="counts">Counts</option><option value="off">Wears off</option></select></label>}
       </div>
-      {madeFor !== null && <p className="helper">{work.shared ? `For any circuit, listed with its damage on C${madeFor}.${changed ? ` Save lists it with C${work.circuit}.` : ""}` : changed ? `Made for C${madeFor}. Save makes it one for C${work.circuit}.` : `Made for C${madeFor}, only looked at on C${work.circuit}.`}{" "}
+      {madeFor !== null && !dc && <p className="helper">{work.shared ? `For any circuit, listed with its damage on C${madeFor}.${changed ? ` Save lists it with C${work.circuit}.` : ""}` : changed ? `Made for C${madeFor}. Save makes it one for C${work.circuit}.` : `Made for C${madeFor}, only looked at on C${work.circuit}.`}{" "}
         {!work.shared && !changed && !readOnly && canReplace && <button type="button" className="ghost-button" disabled={busy || !playable} onClick={() => put({ ...work, name: work.name.replace(` · C${madeFor}`, ` · C${work.circuit}`) })}>Make it one for C{work.circuit}</button>}</p>}
     </>);
     const runTabs = entry && entry.runs.length > 1 && !chained && (
@@ -568,7 +592,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         ))}
       </ol>
     );
-    const stage = whole ? tab !== "players" && whole.result(leave) : tab !== "players" && tab !== "rivals" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && (
+    const stage = whole ? tab !== "players" && whole.result(leave) : tab !== "players" && tab !== "rivals" && (attacks.length > 1 || session.history.length > 0) && (tab === "edit" || looksPrepared) && !dc && (
       <section className={`stage-outcome ${repeated ? "" : outcome.kind}`} aria-label="Does the stage fall?">
         {repeated ? <p>The enemies are at full health here, so the damage of the run before isn't taken off.</p>
           : <p role="status"><strong>{outcomeText(outcome, attacks.length)}{prepared ? " after the setup run" : ""}</strong>{[luckNote(outcome), outcome.kind === "stands" ? leftText(healthAtEnd(attacks.at(-1)!.session)) : ""].filter(Boolean).map((t) => <small key={t}>{t}.</small>)}</p>}
@@ -619,14 +643,14 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
             if (window.confirm(`Delete the newest version of "${source.saved.name || entry!.name}"? The one before it comes back.`)) void run(() => onDelete([source.saved], false));
           }}>Go back to the version before</button>}
           {source && !readOnly && (isAdmin || mine) && <button className="ghost-button danger" type="button" disabled={busy} onClick={() => {
-            if (!window.confirm(`Delete "${source.saved.name || entry!.name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared ? " for every leader and Gym Battle" : ""}?`)) return;
+            if (!window.confirm(`Delete "${source.saved.name || entry!.name}"${source.versions.length > 1 ? " and its older versions" : ""}${source.shared && !dc ? " for every leader and Gym Battle" : ""}?`)) return;
             void run(async () => { now.current.changed = false; dropDraft(challenge.id, now.current.home); await onDelete(source.versions, true); });
           }}>Delete</button>}
         </div>
         {whole?.footer(leave)}
         {folders}
         {reports}
-        {!chain && (developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
+        {!chain && !dc && (developer || recorded || calculated) && team && attacks.length === 1 && unitDamage && (
           <details className="rot-more">
             <summary>Recorded damage</summary>
             <RecordedVsCalculated tickets={current.tickets} recorded={recorded} calculated={calculated} />
@@ -662,7 +686,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
   if (phone && tab === "edit" && work && kit && session && current && pieces) return (
     <dialog ref={dialog} className="rotation-window" tabIndex={-1} aria-label={work.name || "New rotation"} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); close(); }}>
       <BattleScreen key={`${line}${at}`} session={session} kit={kit} catalog={catalog} label={label} busy={busy} fixed={!editable} rows={current.rows} start={jump?.to === "edit" ? jump.step : null}
-        title={whole?.title ?? (work.name || "New rotation")} facts={[leader?.leaderName, `C${work.circuit}`, count(current.tickets, "ticket"), whole ? `attack ${chain!.number}` : attacks.length > 1 ? `attack ${at + 1} of ${attacks.length}` : "", (whole ? whole.changed : changed) ? "unsaved" : ""].filter(Boolean).join(" · ")}
+        title={whole?.title ?? (work.name || "New rotation")} facts={[leader?.leaderName, ...(dc ? [leader?.weaknessType] : [`C${work.circuit}`, count(current.tickets, "ticket")]), whole ? `attack ${chain!.number}` : attacks.length > 1 ? `attack ${at + 1} of ${attacks.length}` : "", (whole ? whole.changed : changed) ? "unsaved" : ""].filter(Boolean).join(" · ")}
         earlier={whole?.earlier ?? attacks.slice(0, at).reduce((s, a) => s + damageOfAttack(a.session), 0)} question={undecided.length ? pieces.question : null} notice={pieces.over || notice} error={error || (live.problems.length ? `Not counted yet: ${live.problems.join(" ")}` : "")}
         onPlay={playAt} onChance={(step, selected) => { edit(steps.map((s, i) => (i === step && s.kind === "action" ? { ...s, selected } : s)), null); }} onCut={(from) => { edit(steps.slice(0, from), null); }} onEvent={event}
         onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })}
@@ -671,7 +695,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         panels={[
           { id: "steps", label: "Steps", hint: steps.length ? String(steps.length) : "Find a rotation", body: pieces.stepList },
           { id: "gear", label: "Gear, lucky skills and sync grids", body: <><TeamGear live={live} />{session.builds.map(({ pair: { trackerPairId: id } }) => <div key={id} className="bs-kit"><strong>{label(id)}</strong><PairKit live={live} pairId={id} open={gridOf === id} onOpen={() => setGridOf(gridOf === id ? null : id)} /></div>)}{pieces.grid}</> },
-          { id: "battle", label: "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
+          { id: "battle", label: dc ? "Breaks and weather" : "Circuit, tickets and rules", body: <>{pieces.settings}{pieces.runTabs}{pieces.list}{pieces.stage}</> },
           { id: "more", label: "Name and more", body: <><label className="field"><span>Rotation name</span>{nameInput(work)}</label>{pieces.footer}</> },
         ]}
         actions={[
@@ -688,7 +712,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
             <TeamPreview team={rotation.pairIds} catalog={catalog} />
             <div className="rot-title">
               {nameInput(work, chain && !whole ? "Its name if you save it as a rotation" : undefined)}
-              {whole ? <span>{whole.facts}</span> : <span>{leader?.leaderName} · {formatDamage(looksPrepared || tab !== "timeline" ? total : unprepared!.total)} in all{" "}
+              {whole ? <span>{whole.facts}</span> : <span>{leader?.leaderName} · {dc && `${leader?.weaknessType} weak · `}{formatDamage(looksPrepared || tab !== "timeline" ? total : unprepared!.total)} in all{" "}
                 {chain && <>· <strong>Attempt {chain.number} on C{work.circuit}</strong></>}{" "}
                 {Math.abs(more) >= 0.0005 && <strong className={more > 0 ? "ok-text" : "rot-bad"}>{more > 0 ? "+" : "−"}{Math.abs(more * 100).toFixed(1)}% vs. saved</strong>}
                 {" "}{changed && <span className="badge unsaved">{chain ? "Changed for this battle" : "Unsaved changes"}</span>} <GuestBadge name={source?.guestName ?? null} /> {entry && <NeutralNote entry={entry} leaderType={leader?.weaknessType ?? ""} />}</span>}
@@ -718,7 +742,7 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
         ))}
         {work && kit && session && current && rotation && pieces && (
           <>
-            {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
+            {!readOnly && changed && line && !work.asNew && <p className="helper">{canReplace ? `Save updates "${saved!.name || entry!.name}" for the whole gym${work.shared && !dc ? ", under every leader" : ""}. Save as copy leaves it as it is.` : `Guests can't change "${saved!.name || entry!.name}", so save your changes as a copy.`}</p>}
             {whole ? whole.variants(leave) : inSet && <VariantBar id={variantId} set={inSet} newLabel={levelText(levelPairs.map((p) => p.level)) ?? fullName(levelPairs.map((p) => p.id), catalog)} pairs={levelPairs} catalog={catalog} busy={busy} go={leave} onMake={makeVariant} onError={setError} />}
             {pieces.settings}
             {pieces.runTabs}
@@ -737,6 +761,10 @@ export function RotationWindow({ open, entry, chain, variantsOf, onVariant, used
             {tab === "edit" && <EnemyBars health={left} session={session} kit={kit} dealt={dealt} developer={developer} onTarget={(id) => put({ ...work, attacks: attacks.map((a, i) => (i === at ? { ...a, session: kit.engine.setTarget(session, id) } : a)) }, { view: true, select: selected })} onEvent={event} />}
 
             {pieces.stage}
+
+            {tab === "timeline" && otherMode && otherTarget && comparesModes && (
+              <OtherMode kit={kit} attack={current} target={otherTarget} context={gearContext} counterparts={line ? counterparts.map((c) => ({ ...c, open: () => leave(c.open) })) : []} onMake={readOnly || !otherMode.onMake ? null : (a, c) => leave(() => makeOther(a, c))} />
+            )}
 
             {(tab === "timeline" || tab === "edit") && nowAttack && rivalsNow(() => { setTab("rivals"); setJump(null); })}
             {tab === "rivals" && (nowAttack ? rivalsNow(null) : <p className="empty-state">{steps.length ? "A battle file can't be compared." : "Add some moves first."}</p>)}

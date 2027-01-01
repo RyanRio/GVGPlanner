@@ -5,7 +5,7 @@ const q = (table: string, first?: any): any => {
   const done = () => {
     if (first !== undefined) return { data: first, error: null };
     const hit = all().filter((r: any) => tests.every((t) => t(r)));
-    if (act === "insert") { const made = [row].flat().map((x) => ({ id: `${table}-${Math.random()}`, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), guest_name: null, ...x })); db[table] = [...made, ...all()]; return { data: made, error: null }; }
+    if (act === "insert") { const made = [row].flat().map((x) => ({ id: `${table}-${Math.random()}`, ...(x.reference ? { gvgplanner: x.reference.gvgplanner } : {}), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), guest_name: null, ...x })); db[table] = [...made, ...all()]; return { data: made, error: null }; }
     if (act === "update") { hit.forEach((r: any) => Object.assign(r, row)); return { data: hit, error: null }; }
     if (act === "delete") { db[table] = all().filter((r: any) => !hit.includes(r)); return { data: hit, error: null }; }
     return { data: hit, error: null };

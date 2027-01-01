@@ -1,19 +1,21 @@
 // Saving rotations from a file: `npm.cmd run agent -- rotation-save` (docs/SAVE-ROTATIONS.md). Reads the file, plays every attack as the site
 // does, and makes the rows: one per attack in gym_battle_simulations and, for several attacks, one in gym_attack_chains. No I/O.
-import { gearTypeName } from "../../shared/gear-sets.mjs";
+import { GEAR_SLOTS, gearTypeName, normalizeGearSlots } from "../../shared/gear-sets.mjs";
 import type { ChallengeExport } from "../../shared/challenge-export.mjs";
 import { chainKey, readAttempts } from "../../src/lib/attack-chains-data";
 import { fieldIn, leftText, luckNote, outcomeOf, outcomeText, type StageOutcome } from "../../src/lib/attack-chain";
 import { rotationOptions } from "../../src/lib/attempt-play";
 import type { BattleKit } from "../../src/lib/battle-engine";
+import { formatDamage } from "../../src/lib/damage-log";
 import type { EnemySetupState } from "../../src/lib/battle-engine-bridge";
+import { DAMAGE_CHALLENGE_EXPORT, DC_CIRCUIT, DC_TICKETS, dcEntries, dcShared } from "../../src/lib/damage-challenge";
 import type { BattleAttempt } from "../../src/lib/battle-plan";
 import { chancesOf } from "../../src/lib/battle-screen";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import type { BuildAccess } from "../../src/lib/member-builds-data";
 import { attackRun, playChain, readyChain } from "../../src/lib/play-chain";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
-import { readRecipe, replayRotation, type NextAttack, type RotationRecipe, type RotationStep } from "../../src/lib/rotation-replay";
+import { readRecipe, replayRotation, type NextAttack, type RotationGear, type RotationRecipe, type RotationStep } from "../../src/lib/rotation-replay";
 import { moveNames, rotationText } from "../../src/lib/rotation-text";
 import { openAttacks } from "../../src/lib/rotation-work";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
@@ -24,10 +26,11 @@ type ActionStep = Extract<RotationStep, { kind: "action" }>;
 /** A move in the file: as text, or as the engine's ids. */
 export type FileMove = string | (Pick<ActionStep, "actorId" | "actionId"> & Partial<ActionStep>);
 export interface FileAttack {
-  name: string; tickets: TicketCount; cheer: boolean; notes: string; setup: EnemySetupState; team: RotationRecipe["builds"]; moves: FileMove[];
+  name: string; tickets: TicketCount; cheer: boolean; notes: string; setup: EnemySetupState; team: RotationRecipe["builds"]; /** Its own gear; left out: the gym's default for the team. */ gear?: RotationGear; moves: FileMove[];
 }
 export interface RotationFile {
   name: string;
+  /** For the Damage Challenge; `leader` is its type then. */ dc?: boolean;
   /** Slot, name or weakness type. */
   leader: string; circuit: number;
   /** Somebody played it in game; otherwise it is marked as calculated. */
@@ -50,16 +53,24 @@ export function parseRotationFile(raw: unknown): RotationFile {
   };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail("it has to be one object.");
   const f = raw as Record<string, unknown>;
-  known(f, ["name", "leader", "circuit", "tried", "folder", "attacks"], "the file");
+  known(f, ["name", "mode", "leader", "circuit", "tried", "folder", "attacks"], "the file");
   const name = nameOf(f.name, "the rotation");
   if (typeof f.leader !== "string" && typeof f.leader !== "number") fail("leader is missing (slot, name or weakness type).");
-  if (!Number.isInteger(f.circuit) || (f.circuit as number) < 1) fail("circuit has to be a whole number.");
+  if (f.mode !== undefined && f.mode !== "dc" && f.mode !== "gvg") fail('mode is "gvg" or "dc" (Damage Challenge).');
+  const dc = f.mode === "dc";
+  if (dc && f.circuit !== undefined) fail("the Damage Challenge has no circuits.");
+  if (dc && f.folder) fail("rotations for the Damage Challenge aren't filed in folders.");
+  if (dc && Array.isArray(f.attacks) && f.attacks.length > 1) fail("a run of the Damage Challenge is one attack.");
+  if (!dc && (!Number.isInteger(f.circuit) || (f.circuit as number) < 1)) fail("circuit has to be a whole number.");
   if (!Array.isArray(f.attacks) || !f.attacks.length) return fail("attacks is empty.");
   const several = f.attacks.length > 1;
   const attacks = f.attacks.map((value: unknown, i): FileAttack => {
     const where = `attack ${i + 1}`, a = (value && typeof value === "object" ? value : fail(`${where} has to be an object.`)) as Record<string, unknown>;
-    known(a, ["name", "tickets", "cheer", "notes", "setup", "team", "moves"], where);
-    if (![1, 2, 3].includes(a.tickets as number)) fail(`${where} needs tickets: 1, 2 or 3.`);
+    known(a, ["name", "tickets", "cheer", "notes", "setup", "team", "gear", "moves"], where);
+    if (dc && a.tickets !== undefined && a.tickets !== DC_TICKETS) fail(`the Damage Challenge is always as long as ${DC_TICKETS} tickets.`);
+    if (dc && (a.cheer || Object.keys((a.setup ?? {}) as object).length)) fail("the Damage Challenge has no setup and no cheer.");
+    const tickets = dc ? DC_TICKETS : a.tickets;
+    if (![1, 2, 3].includes(tickets as number)) fail(`${where} needs tickets: 1, 2 or 3.`);
     if (several && a.setup) fail(`${where} has a setup, but in a rotation with several attacks each one starts from what the ones before it leave.`);
     if (!Array.isArray(a.team) || a.team.length !== 3) return fail(`${where} needs a team of 3 pairs.`);
     const team = a.team.map((entry: unknown) => {
@@ -70,12 +81,14 @@ export function parseRotationFile(raw: unknown): RotationFile {
       return { pairId: b.pairId, moveLevel: b.moveLevel ?? 5, gridCellIds: b.gridCellIds ?? [], luckySkillId: b.luckySkillId ?? null, ...(b.at === undefined ? {} : { at: b.at }) };
     });
     if (new Set(team.map((b) => b.pairId)).size !== 3) fail(`${where} has the same pair twice.`);
+    const g = a.gear as { name?: unknown; slots?: unknown } | undefined, gear = g && typeof g === "object" ? { name: typeof g.name === "string" && g.name.trim() ? g.name.trim() : "Own gear", slots: normalizeGearSlots(g.slots) } : null;
+    if (g !== undefined && !(gear && GEAR_SLOTS.some((s) => gear.slots[s]))) fail(`the gear of ${where} has no pieces that can be read.`);
     const moves: FileMove[] = typeof a.moves === "string" ? splitMoves(a.moves) : Array.isArray(a.moves) ? a.moves : [];
     if (!moves.length) fail(`${where} has no moves.`);
     for (const m of moves) if (typeof m !== "string" && !(m && typeof m.actorId === "string" && typeof m.actionId === "string")) fail(`a move of ${where} is neither text nor has actorId and actionId.`);
-    return { name: nameOf(a.name ?? (several ? null : name), where), tickets: a.tickets as TicketCount, cheer: a.cheer === true, notes: typeof a.notes === "string" ? a.notes : "", setup: (a.setup ?? {}) as EnemySetupState, team, moves };
+    return { name: nameOf(a.name ?? (several ? null : name), where), tickets: tickets as TicketCount, cheer: a.cheer === true, notes: typeof a.notes === "string" ? a.notes : "", setup: (a.setup ?? {}) as EnemySetupState, team, ...(gear ? { gear } : {}), moves };
   });
-  return { name, leader: String(f.leader), circuit: f.circuit as number, tried: f.tried === true, folder: typeof f.folder === "string" && f.folder.trim() ? f.folder.trim() : null, attacks };
+  return { name, ...(dc ? { dc } : {}), leader: String(f.leader), circuit: dc ? DC_CIRCUIT : f.circuit as number, tried: f.tried === true, folder: typeof f.folder === "string" && f.folder.trim() ? f.folder.trim() : null, attacks };
 }
 
 type Session = Awaited<ReturnType<typeof openAttacks>>["attacks"][number]["session"];
@@ -145,7 +158,7 @@ const luckLine = (outcome: StageOutcome, luck: readonly string[]) => { const not
 
 /** Plays the file's attacks one after the other, then once more from the rows as the site reads them. */
 export async function checkRotation(kit: BattleKit, file: RotationFile, sources: SaveSources): Promise<CheckedRotation> {
-  const { exported, access, catalog, templates } = sources, { circuit } = file, slot = leaderSlot(exported, file.leader), leader = exported.leaders.find((l) => l.slot === slot)!;
+  const { access, catalog, templates } = sources, exported = file.dc ? DAMAGE_CHALLENGE_EXPORT : sources.exported, { circuit } = file, slot = leaderSlot(exported, file.leader), leader = exported.leaders.find((l) => l.slot === slot)!, shared = file.dc ? dcShared(file.name, leader.weaknessType!, file.attacks[0]!.notes) : null;
   const context: MaxContext = { battles: exported.battles, slot, circuit, ticketTable: exported.tickets, leaderType: leader.weaknessType ?? "", access, catalog, cheer: false };
   const nameOf = (id: string) => catalog.byId.get(id)?.trainerName ?? id, several = file.attacks.length > 1;
   const recipes: RotationRecipe[] = [], lines: string[] = [], warnings: string[] = [], problems: string[] = [];
@@ -155,7 +168,7 @@ export async function checkRotation(kit: BattleKit, file: RotationFile, sources:
       ...(attack.moves.some((m) => typeof m === "string" && WEARS_OFF.test(m)) ? { weatherOff: true as const } : {}) };
     for (const b of attack.team) if (!catalog.byId.has(b.pairId)) throw new Error(`${where}no pair with the id ${b.pairId}.`);
     const open = async (steps: RotationStep[]) => {
-      const recipe: NextAttack = { steps, builds: attack.team, enemySetup, tickets: attack.tickets, teamId: null };
+      const recipe: NextAttack = { steps, builds: attack.team, ...(attack.gear ? { gear: attack.gear } : {}), enemySetup, tickets: attack.tickets, teamId: null };
       return (await openAttacks([attackRun({ recipe, shared: null, team: null }, circuit)], { ...context, after }, kit)).attacks[0]!;
     };
     const { session: start, details, followsGym } = await open([]), steps: ActionStep[] = [];
@@ -174,15 +187,15 @@ export async function checkRotation(kit: BattleKit, file: RotationFile, sources:
     }
     warnings.push(...(details?.gridProblems ?? []).map((p) => where + p));
     for (const { pairId, gridCellIds } of attack.team) if (!gridCellIds.length) warnings.push(`${where}${nameOf(pairId)} has no grid here, so it follows the gym's build${followsGym?.[pairId] ? "" : ", and none is known here"}.`);
-    recipes.push(readRecipe(JSON.parse(JSON.stringify({ enemySetup: several ? {} : enemySetup, steps, builds: attack.team, found: !file.tried, line: null })))!);
+    recipes.push(readRecipe(JSON.parse(JSON.stringify({ enemySetup: several ? {} : enemySetup, steps, builds: attack.team, ...(attack.gear ? { gear: attack.gear } : {}), found: !file.tried, line: null, ...(shared ? { shared } : {}) })))!);
     const whole = await open(steps);
     lines.push(`${several ? `${i + 1}. ` : ""}${attack.name} (${attack.tickets} ${attack.tickets === 1 ? "ticket" : "tickets"}${attack.cheer ? ", with a cheer" : ""})`, rotationText({ kit, session: whole.session, played: steps, rows: null }, nameOf), "");
     after = whole.session;
   }
   const ids = file.attacks.map((_, i) => `new-${i + 1}`), challenge = { id: exported.challenge.id, leaders: exported.leaders.map((l) => ({ slotNumber: l.slot, leaderName: l.name, weaknessType: l.weaknessType ?? "" })) } as unknown as GymChallenge;
-  const saved = file.attacks.map((a, i): SavedSimulation => ({ id: ids[i]!, challengeId: challenge.id, leaderSlot: slot, circuit, teamId: null, memberId: null, pairIds: a.team.map((b) => b.pairId), tickets: a.tickets, name: a.name, perEnemy: [], totalMax: 0,
+  const saved = file.attacks.map((a, i): SavedSimulation => ({ id: ids[i]!, challengeId: file.dc ? null : challenge.id, leaderSlot: file.dc ? null : slot, circuit, teamId: null, memberId: null, pairIds: a.team.map((b) => b.pairId), tickets: a.tickets, name: a.name, perEnemy: [], totalMax: 0,
     battlePlannerCommit: null, dataVersion: STEPS_ONLY, guestId: null, guestName: null, createdBy: "", createdAt: new Date(0).toISOString(), recipe: recipes[i]! }));
-  const entries = rotationsForLeader(challenge, slot, [...templates], saved);
+  const entries = file.dc ? dcEntries(saved, [...templates]) : rotationsForLeader(challenge, slot, [...templates], saved);
   if (several) {
     const ready = await readyChain(readAttempts(JSON.parse(JSON.stringify(attemptsFor(file, ids)))), { exported, challenge, options: rotationOptions(entries), templates, access, catalog, members: [] }, { slot, circuit, players: false });
     const { steps, health, outcome, luck } = await playChain(kit, ready);
@@ -194,7 +207,8 @@ export async function checkRotation(kit: BattleKit, file: RotationFile, sources:
     lines.push(`${outcomeText(outcome, steps.length)}.`, luckLine(outcome, luck), health.every((e) => e.down) ? "" : leftText(health));
   } else {
     const run = await playAtMax(entries.flatMap((e) => e.runs).find((r) => r.saved.id === ids[0])!, context, kit), attack = file.attacks[0]!, { outcome, luck } = outcomeOf(kit, [{ session: run.session, plan: run.played, tickets: attack.tickets, enemySetup: run.enemySetup }], fieldIn(exported, slot, circuit));
-    lines.push(`${outcomeText(outcome, 1)}.`, luckLine(outcome, luck), run.health.every((e) => e.down) ? "" : leftText(run.health));
+    if (file.dc) lines.push(`${formatDamage(run.total)} in all.`, luckLine(outcome, luck));
+    else lines.push(`${outcomeText(outcome, 1)}.`, luckLine(outcome, luck), run.health.every((e) => e.down) ? "" : leftText(run.health));
   }
   return { slot, recipes, warnings: [...new Set(warnings)], problems, lines: lines.filter((l, i) => l || lines[i - 1]) };
 }
@@ -225,12 +239,12 @@ export function insertSql(file: RotationFile, { slot, recipes }: Pick<CheckedRot
   return `with ok as (
   select c.id, c.gym_id from public.gym_challenges c where c.id = ${text(challengeId)}
     and exists (select 1 from public.gym_members m where m.gym_id = c.gym_id and m.profile_id = ${text(by)})
-    and not exists (select 1 from public.gym_battle_simulations s where s.challenge_id = c.id and s.name in (${names}))
+    and not exists (select 1 from public.gym_battle_simulations s where ${file.dc ? "s.gym_id = c.gym_id and s.challenge_id is null" : "s.challenge_id = c.id"} and s.name in (${names}))
     and not exists (select 1 from public.gym_attack_chains a where a.challenge_id = c.id and a.name in (${names}))${file.folder ? `
     and exists (select 1 from public.gym_rotation_folders f where f.gym_id = c.gym_id and lower(f.name) = lower(${text(file.folder)}))` : ""}
 ), sims as (
   insert into public.gym_battle_simulations (id, gym_id, challenge_id, leader_slot, circuit, pair_ids, tickets, name, reference, per_enemy, total_max, data_version, created_by)
-  select r.id, ok.gym_id, ok.id, ${slot}, ${file.circuit}, r.pairs, r.tickets, r.name, r.reference, '[]'::jsonb, 0, ${text(STEPS_ONLY)}, ${text(by)}::uuid from ok, (values
+  select r.id, ok.gym_id, ${file.dc ? "null::uuid, null::integer" : `ok.id, ${slot}`}, ${file.circuit}, r.pairs, r.tickets, r.name, r.reference, '[]'::jsonb, 0, ${text(STEPS_ONLY)}, ${text(by)}::uuid from ok, (values
 ${rows.join(",\n")}
   ) r (id, pairs, tickets, name, reference)
   returning id

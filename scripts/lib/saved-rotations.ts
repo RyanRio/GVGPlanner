@@ -1,7 +1,7 @@
 // The saved rotations of a Gym Battle for the command line (`rotations` and `rotation-show` in scripts/gvg-agent.ts): one entry each,
 // its newest version, and the file that rotation-save reads (rotation-save.ts). Pure: the rows come from the caller.
 import { partLines } from "../../shared/rotation-folders.mjs";
-import { rotationVersions } from "../../shared/rotation-versions.mjs";
+import { isDamageChallengeRotation, rotationVersions, sharedOf } from "../../shared/rotation-versions.mjs";
 import type { AttackChain } from "../../src/lib/attack-chains-data";
 import type { NextAttack, RotationRecipe } from "../../src/lib/rotation-replay";
 import type { SavedSimulation } from "../../src/lib/simulations-data";
@@ -9,7 +9,7 @@ import type { FileAttack, RotationFile } from "./rotation-save";
 
 export interface SavedAttack { name: string; tickets: 1 | 2 | 3; pairIds: readonly string[]; cheer: boolean; notes: string; /** Null: nobody said how it is played, or it was saved before steps were kept. */ attack: NextAttack | RotationRecipe | null }
 /** `slot` is null for one that is for any leader. */
-export interface SavedRotation { /** Takes several attacks, or is saved as the whole way to clear a battle. */ clear: boolean; id: string; name: string; slot: number | null; circuit: number; guestName: string | null; savedAt: string; tried: boolean; attacks: SavedAttack[] }
+export interface SavedRotation { /** Takes several attacks, or is saved as the whole way to clear a battle. */ clear: boolean; id: string; name: string; slot: number | null; /** Its type, when it is for the Damage Challenge. */ dc?: string; circuit: number; guestName: string | null; savedAt: string; tried: boolean; attacks: SavedAttack[] }
 
 /** Newest first. Rows that are only an attack of a longer rotation don't show on their own, as on the site. */
 export function savedRotations(saved: readonly SavedSimulation[], chains: readonly AttackChain[]): SavedRotation[] {
@@ -19,7 +19,7 @@ export function savedRotations(saved: readonly SavedSimulation[], chains: readon
     return [first, ...(sim.recipe?.next ?? []).map((n, i): SavedAttack => ({ name: `${sim.name} (${i + 2})`, tickets: n.tickets, pairIds: n.builds.map((b) => b.pairId), cheer: n.enemySetup.cheer === true, notes: "", attack: n }))];
   };
   const single = [...versions].filter(([line]) => !parts.has(line)).map(([line, [sim]]): SavedRotation => ({
-    clear: Boolean(sim!.recipe?.next?.length), id: line.replace(/^saved:/, ""), name: sim!.name, slot: sim!.leaderSlot, circuit: sim!.circuit, guestName: sim!.guestName, savedAt: sim!.createdAt, tried: sim!.recipe?.found === false, attacks: attacksOf(sim!) }));
+    clear: Boolean(sim!.recipe?.next?.length), id: line.replace(/^saved:/, ""), name: sim!.name, slot: sim!.leaderSlot, ...(isDamageChallengeRotation(sim!) ? { dc: sharedOf([sim!])!.leaderType } : {}), circuit: sim!.circuit, guestName: sim!.guestName, savedAt: sim!.createdAt, tried: sim!.recipe?.found === false, attacks: attacksOf(sim!) }));
   const several = chains.map((c): SavedRotation => {
     const attacks = c.attempts.map((a, i): SavedAttack => {
       const [line, nth] = (a.play?.rotation ?? "").split("#"), sim = versions.get(line!)?.[0], from = sim ? attacksOf(sim)[nth ? Number(nth) - 1 : 0] : undefined;
@@ -38,7 +38,7 @@ export interface RotationGroup { slot: number | null; /** Null: the full clears 
 export function rotationGroups(all: readonly SavedRotation[]): RotationGroup[] {
   const groups = new Map<string, RotationGroup>();
   for (const r of all) {
-    const team = r.clear ? null : [...r.attacks[0]!.pairIds].sort(), key = `${r.slot} ${team?.join(" ") ?? ""}`;
+    const team = r.clear ? null : [...r.attacks[0]!.pairIds].sort(), key = `${r.dc ?? r.slot} ${team?.join(" ") ?? ""}`;
     groups.set(key, { slot: r.slot, team, rotations: [...(groups.get(key)?.rotations ?? []), r] });
   }
   const tickets = (r: SavedRotation) => r.attacks.reduce((sum, a) => sum + a.tickets, 0);
@@ -55,7 +55,7 @@ export function findRotation(all: readonly SavedRotation[], ref: string): SavedR
 }
 
 /** The file for rotation-save, and what it can't hold. */
-export function rotationFile(rotation: SavedRotation, slot: number): { file: Omit<RotationFile, "attacks"> & { attacks: unknown[] }; left: string[] } {
+export function rotationFile(rotation: SavedRotation, slot: number): { file: Omit<RotationFile, "attacks" | "dc" | "circuit" | "folder"> & { mode?: "dc"; circuit?: number; folder?: null; attacks: unknown[] }; left: string[] } {
   const left: string[] = [], several = rotation.attacks.length > 1;
   const attacks = rotation.attacks.map((a, i): Omit<FileAttack, "setup"> & Partial<Pick<FileAttack, "setup">> => {
     const where = several ? `attack ${i + 1}` : "the rotation";
@@ -63,10 +63,11 @@ export function rotationFile(rotation: SavedRotation, slot: number): { file: Omi
     const { steps, builds, enemySetup, gear } = a.attack, { cheer: _cheer, ...setup } = enemySetup;
     const other = steps.filter((s) => s.kind !== "action").length;
     if (other) left.push(`${where}: ${other} step(s) that aren't moves (HP, a form or a condition set by hand) are left out.`);
-    if (gear) left.push(`${where}: its own gear "${gear.name}" isn't in the file, so the default gear counts.`);
     if (several && Object.keys(setup).length) left.push(`${where}: what was set for the enemies beforehand is left out; it starts from what the attacks before it leave.`);
-    return { name: a.name, tickets: a.tickets, cheer: a.cheer, notes: a.notes, ...(several ? {} : { setup }), team: builds.map((b) => ({ ...b })),
+    return { name: a.name, tickets: a.tickets, cheer: a.cheer, notes: a.notes, ...(several ? {} : { setup }), team: builds.map((b) => ({ ...b })), ...(gear ? { gear } : {}),
       moves: steps.flatMap((s) => (s.kind !== "action" ? [] : [{ actorId: s.actorId, actionId: s.actionId, label: s.label, targetId: s.targetId, selected: [...s.selected], note: s.note, durationSeconds: s.durationSeconds }])) };
   });
+  // The Damage Challenge has one circuit, one length and no setup, so the file doesn't name them.
+  if (rotation.dc) return { file: { name: rotation.name, mode: "dc", leader: rotation.dc, tried: rotation.tried, attacks: attacks.map(({ tickets: _, cheer: __, setup: ___, ...a }) => a) }, left };
   return { file: { name: rotation.name, leader: String(slot), circuit: rotation.circuit, tried: rotation.tried, folder: null, attacks }, left };
 }
