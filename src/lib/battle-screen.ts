@@ -1,6 +1,6 @@
 // What the phone's battle screen (BattleScreen.tsx) shows of a rotation: where each move's button is, why a move can't be used, and the
 // battle as it was after any of its steps. Pure: the engine is handed in.
-import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
+import type { ActionPreview, BattleSession, SessionAction, SessionBattle } from "@battleplanner/engine";
 import { settleTurn, type EnemyHealth } from "./enemy-health";
 import { luckText, rotationSteps, withGauge, type RotationStep } from "./rotation-replay";
 
@@ -41,10 +41,17 @@ export function movesOf(session: BattleSession, pairId: string, hasMove: Engine[
   return [...moves, ...max, sync].flatMap((slot) => slot?.actions ?? []);
 }
 
-/** Uses left of a move and how many it has in all; null without a limit. A pair has one max move per battle, whichever it is. */
+/** What is shown as left of a move that has no MP but was queued behind the sync move that took its last. */
+export const MP_TRICK = 0.5;
+export const MP_TRICK_TEXT = "MP trick: queue it right after the sync move, before its last MP is taken";
+/** Whether the battle's next action can use this move as an MP trick. */
+export const isMpTrick = ({ mpTrick }: Pick<SessionBattle, "mpTrick">, action: SessionAction) => mpTrick?.[action.actorPairId]?.includes(moveId(action)) === true;
+
+/** Uses left of a move (MP_TRICK for an MP trick) and how many it has in all; null without a limit. A pair has one max move per battle, whichever it is. */
 export function usesLeft({ battle }: Pick<BattleSession, "battle">, action: SessionAction): [number, number] | null {
   const own = battle.pairStates[action.actorPairId];
   if (action.kind === "max") return [own?.maxMoveUsed ? 0 : 1, 1];
+  if (action.maximumUses && isMpTrick(battle, action)) return [MP_TRICK, action.maximumUses];
   return action.maximumUses ? [own?.remainingUses?.[moveId(action)] ?? action.maximumUses, action.maximumUses] : null;
 }
 

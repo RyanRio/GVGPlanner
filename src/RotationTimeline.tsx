@@ -8,6 +8,7 @@ import { TeamPreview } from "./TeamPreview";
 import type { AttackView } from "./lib/rotation-work";
 import { formatDamage } from "./lib/damage-log";
 import { enemyTurnText } from "./lib/enemy-moves";
+import { isMpTrick, MP_TRICK_TEXT } from "./lib/battle-screen";
 import { effectIcons } from "./lib/effect-icons";
 import { turnDamage } from "./lib/rotation-replay";
 import { luckLine } from "./lib/enemy-health";
@@ -183,6 +184,7 @@ function Tile({ step, run, catalog, pairIds, baseForms, nameOf, best, open, edit
       {shown.map((l) => <span key={`${l.side}${l.who}`} className="tl-fx"><small>{nameOf(l)}</small>{l.effects.map((e) => <Chip key={e.key} effect={e} kind={`${l.side} new`} />)}</span>)}
       {hidden > 0 && <small>+{hidden} more</small>}
       {result.luck.map((l) => <small key={l} className="tl-note">{luckLine(l)}</small>)}
+      {turn && isMpTrick(turn.before, turn.action) && <small className="tl-note mp-trick" title={MP_TRICK_TEXT}>MP trick</small>}
       {result.waited > 0 && <small className="tl-note">Waits for {result.waited} gauge</small>}
       {[played.note, ...result.notes].filter(Boolean).map((n) => <small key={n} className="tl-note">{n}</small>)}
     </>

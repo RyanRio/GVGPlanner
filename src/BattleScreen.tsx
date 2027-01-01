@@ -6,7 +6,7 @@ import type { BattleSession, SessionAction } from "@battleplanner/engine";
 import { GEAR_TYPE_NAMES } from "../shared/gear-sets.mjs";
 import type { BattleKit } from "./lib/battle-engine";
 import { damageOfAttack } from "./lib/attack-chain";
-import { chancesOf, moveSlots, moveState, sessionAt, usesLeft, type MoveSlot, type MoveState } from "./lib/battle-screen";
+import { chancesOf, MP_TRICK, MP_TRICK_TEXT, moveSlots, moveState, sessionAt, usesLeft, type MoveSlot, type MoveState } from "./lib/battle-screen";
 import { formatDamage } from "./lib/damage-log";
 import { effectIcons, TRACKER_ICONS } from "./lib/effect-icons";
 import { healthAtEnd, type EnemyHealth } from "./lib/enemy-health";
@@ -297,15 +297,16 @@ const describe = (slot: MoveSlot, state: MoveState) => (state.ready ? `${slot.na
 function MoveButton({ slot, state, left, free, small, next, onPress }: { slot: MoveSlot; state: MoveState; left: [number, number] | null; free: boolean; small: boolean; next: boolean; onPress: () => void }) {
   const action = slot.actions[0]!, type = action.damageCategory ? typeName(action.typeId) : null, icon = typeIcon(action.typeId);
   const cost = free && action.kind === "move" ? 0 : action.variableGauge?.maximum ?? action.gaugeCost ?? 0;
+  const trick = left?.[0] === MP_TRICK, mp = left && <b className={trick ? "mp-trick" : undefined}>{left[0]}/{left[1]}</b>;
   const className = `bs-move ${action.kind === "trainer-move" ? "trainer" : type ? `t-${type}` : "status"} ${action.buddyMove ? "buddy" : ""} ${state.ready ? "" : state.spent ? "spent" : "locked"} ${next ? "next" : ""}`;
-  if (small) return <span className={className} aria-hidden="true"><span className="bs-disc">{left ? <b>{left[0]}/{left[1]}</b> : type && icon ? <Img src={icon} size={16} /> : null}</span></span>;
+  if (small) return <span className={className} aria-hidden="true"><span className="bs-disc">{mp ?? (type && icon ? <Img src={icon} size={16} /> : null)}</span></span>;
   return (
-    <button type="button" className={className} aria-disabled={!state.ready} aria-label={describe(slot, state)} onClick={onPress}>
+    <button type="button" className={className} aria-disabled={!state.ready} aria-label={`${describe(slot, state)}${trick ? `. ${MP_TRICK_TEXT}` : ""}`} title={trick ? MP_TRICK_TEXT : undefined} onClick={onPress}>
       <span className="bs-disc">
         <Img src={categoryIcon(action)} size={22} />
         {cost > 0 ? <span className={`bs-cost ${state.ready && state.waited > 0 ? "short" : ""}`}>{Array.from({ length: cost }, (_, i) => <i key={i} />)}</span> : free && action.kind === "move" && (action.gaugeCost ?? 0) > 0 && <span className="bs-free">Free</span>}
         <strong>{slot.name}</strong>
-        {left && <b>{left[0]}/{left[1]}</b>}
+        {mp}
       </span>
       <small>{state.ready && state.damage > 0 ? formatDamage(state.damage) : ""}</small>
     </button>

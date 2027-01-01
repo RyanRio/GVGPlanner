@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActionPreview, BattleSession, SessionAction } from "@battleplanner/engine";
 import type { damageDealt, BattleKit } from "./lib/battle-engine";
 import { breakName } from "./lib/battle-engine-bridge";
-import { movesOf, usesLeft } from "./lib/battle-screen";
+import { MP_TRICK, MP_TRICK_TEXT, movesOf, usesLeft } from "./lib/battle-screen";
 import { faintLuck, isGamble, luckLine, type EnemyHealth, type FaintCall, type healthOf } from "./lib/enemy-health";
 import { formatDamage } from "./lib/damage-log";
 import { breaksOn } from "./lib/move-breaks";
@@ -176,10 +176,11 @@ export function MovePicker({ session, kit, label, catalog, busy, builds, onAct, 
                 const n = next.get(a)!;
                 const left = usesLeft(session, a)?.[0] ?? null;
                 const wait = a.kind === "sync" ? session.battle.syncCountdown : 0;
-                const facts = [wait ? `countdown ${wait}` : "", a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null ? `${left} left` : ""].filter(Boolean).join(" · ");
+                const facts = [wait ? `countdown ${wait}` : "", a.gaugeCost ? `${a.gaugeCost} gauge` : "", left !== null && left !== MP_TRICK ? `${left} left` : ""].filter(Boolean).join(" · ");
+                const trick = left === MP_TRICK;
                 return (
-                  <button key={a.id} type="button" className={`rot-move ${a.kind === "sync" ? "sync" : ""}`} disabled={busy || Boolean(n.why)} title={n.why || (n.waited ? `Waits for ${n.waited} more gauge` : "")} onClick={() => onAct(a)}>
-                    <span>{a.label}{facts && <small>{facts}</small>}</span>
+                  <button key={a.id} type="button" className={`rot-move ${a.kind === "sync" ? "sync" : ""}`} disabled={busy || Boolean(n.why)} title={n.why || [trick ? MP_TRICK_TEXT : "", n.waited ? `Waits for ${n.waited} more gauge` : ""].filter(Boolean).join(". ")} onClick={() => onAct(a)}>
+                    <span>{a.label}{(facts || trick) && <small>{facts}{trick && <>{facts && " · "}<b className="mp-trick">{left} left (MP trick)</b></>}</small>}</span>
                     {n.damage > 0 && <strong>{formatDamage(n.damage)}</strong>}
                   </button>
                 );

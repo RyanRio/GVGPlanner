@@ -27,6 +27,8 @@ Figures are averages over the damage rolls. One hit does at most 9,999,999 to ea
 
 **Max moves.** A pair has one per battle, whichever of its max moves it is. On a phone it stands under the sync move, in the editor before it. What counts for its damage is BattlePlanner's rule (`../BattlePlanner/docs/DAMAGE-COVERAGE.md`): not Moves ↑ Next, circles, gear or passives that only name moves. In the rows it is an ordinary action. The finder uses them too; rotations found before January 2027 never have one.
 
+**MP trick**: a move that its pair's own passive left without MP after another pair's sync move can still be the very next one, as if it was queued behind the sync. In *Edit* it has "0.5" MP in yellow there, and the timeline and the copied text mark it. The rules are the engine's, in BattlePlanner's guide to confirmed rules.
+
 **Weather, terrain and zone** show how long they last in all, such as "2m 30s": 50 seconds plus extensions when first set, 30 more each time they are set again. That is the time supplied, not the time left, as there is no clock.
 
 **Enemy health** (`src/lib/enemy-health.ts`). Every hit rolls on its own, and the whole spread is carried through. An enemy that is down leaves the field: attacks aimed at it go to the next one standing. When the rolls decide, *Edit* asks whether to go on as if it fell, and the step says so. Whether the stage falls doesn't hang on that choice: the attacks are also played with everyone counted as up until they surely fell, and the better of the two counts (`outcomeOf` in `src/lib/attack-chain.ts`), as in *Gear needed* and the clear table.

@@ -88,6 +88,8 @@ declare module "@battleplanner/engine" {
   export interface SessionBattle {
     actionIndex: number; elapsedSeconds: number; moveGauge: number; enforceGauge: boolean; syncCountdown: number; syncBuffRanks: number;
     pairStates: Record<string, SessionPairState>; fields: SessionField[]; history: string[];
+    /** Moves by pair that have no MP left but were queued behind the sync move right before (MP trick). */
+    mpTrick?: Record<string, string[]>;
     /** The weather is only there to wear off: no damage counts it. */
     weatherWearsOff?: true;
     /** Every field in the order it was put up. */
