@@ -92,6 +92,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
     rotationTitles: async () => rotations.map((r) => ({ ...r, recipe: { line: r.recipe.line, shared: r.recipe.shared }, attacks: 1 })), reportRotationTime: async () => "B Move",
     sharedById: async (id) => { const r = rotations.find((x) => x.id === id); return r ? { kind: "rotation", id, challengeId: null, line: r.recipe.line ?? `saved:${id}` } : null; },
     rotationsByLine: async () => rotations.map((r) => ({ challengeId: null, circuit: 1, teamId: null, guestId: null, guestName: null, ...r })),
+    gymBattles: async () => [{ id: context.challenge.id, weaknesses: context.challenge.leaders.map((l) => l.weakness), circuits: [1] }],
     battleSetup: async () => ({ id: context.challenge.id, name: context.challenge.name, notes: "", datamine: null, modifiers: { modifier1: "", modifier2: "", modifier3: "" },
       leaders: context.challenge.leaders.map((l) => ({ slotNumber: l.slot, leaderName: l.name, bossType: "", weaknessType: l.weakness, importantPairs: [], rebuffPairs: [] })),
       roundStats: [{ roundNumber: 1, points: 10_000, middleHp: 20_000_000, middleOffenses: 960, middleDefenses: 83, middleSpeed: 67, sideHp: 10_000_000, sideOffenses: 768, sideDefenses: 83, sideSpeed: 204 }] }),

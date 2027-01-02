@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { escapeMarkdown } from "discord.js";
 import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs";
 import { nameWithGuest } from "../../shared/guest-tag.mjs";
+import { isDamageChallengeRotation, lineOf, sharedOf } from "../../shared/rotation-versions.mjs";
 import { gridEnergyLimit, pomaToolsLinkFor, validateGrid } from "../../shared/sync-grid.mjs";
 import { loadEffectIcons, loadIcons, renderPng, tidy } from "./card-kit.mjs";
 import { namedGridSvg } from "./grid-card.mjs";
@@ -54,6 +55,16 @@ export function splitFiles(files) {
 const tickets = (attacks) => `${attacks.map((a) => a.tickets).join("-")} ${attacks.length === 1 && attacks[0].tickets === 1 ? "ticket" : "tickets"}`;
 const gridKey = (b) => [b.pairId, b.moveLevel, b.superawakening, b.luckySkillId, ...[...b.gridCellIds].sort()].join();
 
+/**
+ * The Gym Battle to play a rotation for every one of them in: the link's, the current one or else the newest, as long as it has a leader
+ * weak to what the rotation is for. `battles` = backend.gymBattles().
+ */
+export function battleFor({ shared, circuit }, battles, { plan = null, current = null } = {}) {
+  const order = [plan, current, ...battles.map((b) => b.id)].flatMap((id) => battles.find((b) => b.id === id) ?? []), known = order.filter((b) => b.circuits.includes(circuit));
+  const weakTo = (type) => known.find((b) => b.weaknesses.includes(type));
+  return (weakTo(shared.leaderType) ?? weakTo(shared.attackType) ?? known[0] ?? order[0])?.id ?? null;
+}
+
 export function createRotationShare(backend, { battle, play = playShared, render = renderPng, icons = loadIcons, effectIcons = loadEffectIcons, now = Date.now } = {}) {
   const queued = createQueue();
   /** Link → { at, rotation }: posting right after reading doesn't draw it again. */
@@ -67,13 +78,13 @@ export function createRotationShare(backend, { battle, play = playShared, render
     const chain = found.kind === "chain" ? found : null;
     const lines = chain ? [...new Set(chain.attempts.flatMap((a) => a.play?.rotation ? [a.play.rotation, a.play.rotation.replace(/#\d+$/, "")] : []))] : [found.line];
     const sims = (await backend.rotationsByLine(lines)).filter((s) => !hidden.rotations.includes(s.id));
-    // One for every Gym Battle is shown in the one of the link.
-    const current = context.challenge?.id ?? null, wanted = found.challengeId ?? plan ?? current;
-    const setup = (wanted && await backend.battleSetup(wanted)) || (current && current !== wanted ? await backend.battleSetup(current) : null);
+    const current = context.challenge?.id ?? null, versions = sims.filter((s) => lineOf(s) === found.line).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), shared = sharedOf(versions);
+    const wanted = found.challengeId ?? (shared ? battleFor({ shared, circuit: versions[0].circuit }, await backend.gymBattles(), { plan, current }) : plan ?? current);
+    const setup = wanted && await backend.battleSetup(wanted);
     if (!setup) throw new Error("No Gym Battle is set up yet. An officer chooses it on the site.");
     const pairIds = [...new Set([...(chain?.attempts ?? []).flatMap((a) => [...(a.team ?? []), ...(a.play?.own?.builds ?? []).map((b) => b.pairId)]), ...sims.flatMap((s) => [...s.pairIds, ...(s.recipe?.next ?? []).flatMap((a) => a.builds.map((b) => b.pairId))])])];
     const pairs = pairIds.map((pairId) => { const label = tidy(pairLabel(catalog, pairId)); return { pairId, label, trainerName: label.split(" & ")[0], type: catalog.find((p) => p.id === pairId)?.type ?? "", image: catalog.find((p) => p.id === pairId)?.image }; });
-    return { battle: setup, sims, line: chain ? null : found.line, chain, templates: templates.map((t) => ({ ...t, guestId: t.guestName ? "guest" : null })), builds: await backend.buildsFor(null, pairIds), pairs };
+    return { battle: setup, inBattle: (setup.id !== current || (shared && plan !== setup.id)) && !isDamageChallengeRotation(versions[0] ?? {}) ? setup.name : null, sims, line: chain ? null : found.line, chain, templates: templates.map((t) => ({ ...t, guestId: t.guestName ? "guest" : null })), builds: await backend.buildsFor(null, pairIds), pairs };
   }
 
   async function gridOf(build, pair, icon) {
@@ -84,7 +95,7 @@ export function createRotationShare(backend, { battle, play = playShared, render
   }
 
   async function draw(link, request) {
-    const shared = await queued(() => play(request)), { attacks, place, outcome } = shared, name = nameWithGuest(shared);
+    const shared = await queued(() => play(request)), { attacks, outcome } = shared, place = [shared.place, request.inBattle].filter(Boolean).join(", "), name = nameWithGuest(shared);
     const byId = new Map(request.pairs.map((p) => [p.pairId, p])), addresses = attacks.flatMap((a) => (a.timeline ? iconsOf(a.timeline) : []));
     const [faces, effects] = await Promise.all([icons(request.pairs.map((p) => [p.pairId, p.image])), effectIcons(addresses)]);
     const pairs = new Map(request.pairs.map((p) => [p.pairId, { name: p.label, icon: faces.get(p.pairId) }])), messages = [], seen = new Set();
