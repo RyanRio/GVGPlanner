@@ -6,7 +6,7 @@ import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs"
 import { createWorld, find } from "../preview/world.mjs";
 import { createBattleData } from "../src/battle-data.mjs";
 import { iconsOf, timelineSvgs } from "../src/timeline-card.mjs";
-import { createRotationShare, playShared, readRotationLink, splitFiles, splitLines } from "../src/rotation-share.mjs";
+import { battleFor, createRotationShare, playShared, readRotationLink, splitFiles, splitLines } from "../src/rotation-share.mjs";
 import { pingInThread, postInThread } from "../src/rotation-thread.mjs";
 
 const ID = "50000000-0000-4000-8000-000000000000", PLAN = "60000000-0000-4000-8000-000000000000";
@@ -18,6 +18,18 @@ test("a link of a rotation, of attacks in a row, or only the id", () => {
   assert.deepEqual(readRotationLink(` <https://example.com/?tool=rotations&chain=${ID.toUpperCase()}#top> `), { id: ID, plan: null });
   assert.deepEqual(readRotationLink(ID), { id: ID, plan: null });
   for (const wrong of ["", null, "https://example.com", "https://example.com/?rotation=12", "50000000"]) assert.throws(() => readRotationLink(wrong), /Copy link/);
+});
+test("without its Gym Battle in the link, a rotation is played in one that has a leader for it", () => {
+  const five = { id: "five", weaknesses: ["Electric", "Grass"], circuits: [1, 9] }, six = { id: "six", weaknesses: ["Grass", "Rock"], circuits: [1, 9, 12] }, battles = [six, five];
+  const where = (leaderType, attackType, circuit = 9, plan = null) => battleFor({ shared: { leaderType, attackType }, circuit }, battles, { plan, current: "five" });
+  assert.equal(where("Rock", "Rock"), "six", "the current one has no such leader");
+  assert.equal(where("Grass", "Grass"), "five");
+  assert.equal(where("Grass", "Grass", 9, "six"), "six", "the link decides");
+  assert.equal(where("Grass", "Grass", 12), "six", "the current one doesn't know that circuit's enemies");
+  assert.equal(where("any", "Rock"), "six");
+  assert.equal(where("any", "Fire"), "five");
+  assert.equal(where("any", "Rock", 9, "deleted"), "six");
+  assert.equal(battleFor({ shared: { leaderType: "any", attackType: "Fire" }, circuit: 1 }, [], {}), null);
 });
 test("long texts and large pictures go over several messages", () => {
   const parts = splitLines(Array.from({ length: 100 }, () => "x".repeat(99)));
@@ -32,7 +44,7 @@ test("a private or deleted rotation isn't drawn, also when somebody else just ha
   const share = createRotationShare({ ...world.backend, privateRotations: async (who) => ({ rotations: who.guest ? [ID] : [], chains: [] }) },
     { battle, icons: async () => new Map(), effectIcons: async () => new Map(), render: async () => Buffer.from("x"), play: async () => { plays++; return { name: "Conga", place: "Misty C1", outcome: "", attacks: [{ label: "", tickets: 1, damage: "", timeline: null, text: "Blue sync", notes: [], builds: [], pairIds: [] }] }; } });
   const open = (id, who) => share.drawn({ id, plan: null }, world.context, who);
-  assert.equal((await open(ID, {})).messages[0].content, "**Conga** · Misty C1 · 1 ticket\n1 ticket\n\nBlue sync");
+  assert.equal((await open(ID, {})).messages[0].content, `**Conga** · Misty C1, ${world.context.challenge.name} · 1 ticket\n1 ticket\n\nBlue sync`);
   await open(ID, {});
   assert.equal(plays, 1);
   await assert.rejects(open(ID, { guest: true }), /only for the gym's members/);

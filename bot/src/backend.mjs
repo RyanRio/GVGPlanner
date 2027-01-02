@@ -233,6 +233,12 @@ export function createBackend(config) {
       await Promise.all([...chains].map((c) => add((q) => q.eq("reference->gvgplanner->shared->>chain", c))));
       return [...rows.values()];
     },
+    /** The gym's Gym Battles, newest first: { id, weaknesses, circuits } with the numbers of the circuits whose enemies are known. */
+    async gymBattles() {
+      const { data, error } = await client.from("gym_challenges").select("id,gym_challenge_leaders(weakness_type),gym_challenge_round_stats(round_number)").eq("gym_id", config.gymId).order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error(`Gym Battles unavailable: ${error.message}`);
+      return data.map((c) => ({ id: c.id, weaknesses: c.gym_challenge_leaders.map((l) => l.weakness_type), circuits: c.gym_challenge_round_stats.map((r) => r.round_number) }));
+    },
     /** What a Gym Battle's enemies are worked out from (shared/challenge-export.mjs), as the site's GymChallenge; null when the gym has no such battle. */
     async battleSetup(challengeId) {
       const { data, error } = await client.from("gym_challenges").select("id,name,notes,datamine,gym_challenge_leaders(slot_number,leader_name,boss_type,weakness_type),gym_challenge_modifiers(modifier_1,modifier_2,modifier_3),gym_challenge_round_stats(*)")
