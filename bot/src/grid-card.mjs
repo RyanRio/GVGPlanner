@@ -1,7 +1,7 @@
 // Pictures of a sync grid: the full one on a /gvg build card and the small ones on job and team pictures. Colors are the website
 // editor's (src/styles.css --sg-*). `kit` is battle-data's grid(): { pair, cells: cellId → describeCell() }.
 import { CELL_KIND_LABELS, gridState, hexLayout, hexPolygon } from "../../shared/sync-grid.mjs";
-import { bold, MUTED, svgPage, SURFACE, text } from "./card-kit.mjs";
+import { bold, clampText, INK, MUTED, pairIcon, svgPage, SURFACE, text } from "./card-kit.mjs";
 
 const KIND = { stat: "#8fb67a", power: "#e08562", accuracy: "#d6b45a", passive: "#ad8bd6", effect: "#7fa8d2", learn: "#5fbfb9", other: "#a8a59b" };
 const W = 1080, PAD = 14, HEX = 46;
@@ -65,4 +65,11 @@ export function gridProblems(errors) {
 export function gridSvg({ kit, cellIds, moveLevel }) {
   const size = Math.min(HEX, fitHex(kit.pair.grid, W, 1000)), drawing = gridDrawing(kit, cellIds, moveLevel, PAD, PAD, size);
   return svgPage(Math.ceil(drawing.width + 2 * PAD), Math.ceil(drawing.height + 2 * PAD), [drawing.svg]);
+}
+
+/** The full grid under the pair's name and what is played with it, for a picture that stands on its own. */
+export function namedGridSvg({ kit, cellIds, moveLevel }, { name, about, icon = null }) {
+  const size = Math.min(HEX, fitHex(kit.pair.grid, W, 1000)), top = 104, drawing = gridDrawing(kit, cellIds, moveLevel, PAD, top, size), width = Math.ceil(Math.max(drawing.width, 700) + 2 * PAD);
+  return svgPage(width, Math.ceil(top + drawing.height + PAD), [pairIcon(PAD, PAD, 76, name, icon), text(PAD + 92, 48, 30, INK, clampText(name, 30, width - PAD * 2 - 92)[0], bold),
+    text(PAD + 92, 80, 22, MUTED, clampText(about, 22, width - PAD * 2 - 92)[0]), `<g transform="translate(${((width - 2 * PAD - drawing.width) / 2).toFixed(1)} 0)">${drawing.svg}</g>`]);
 }

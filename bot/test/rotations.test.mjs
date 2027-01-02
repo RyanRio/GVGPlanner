@@ -228,7 +228,7 @@ test("a rotation with several attacks is one entry, and what is only a part of i
   const { content, components } = pick.sent[0].edit;
   assert.match(content, /Attack 1.*\nLeaves Def −6\n[^]*Attack 2.*\ntext 0\n[^]*Attack 3.*\ntext 1\n[^]*Attack 4.*\ntext 3\n[^]*Attack 5.*\nIts rotation was deleted/);
   assert.deepEqual(asked, [["067|0642", 0], ["067|0642", 0], ["067|0642", 0], ["084|0025|2", 1]]);
-  assert.deepEqual(components.at(-1).toJSON().components.map((b) => b.custom_id), [`gvgr1:post:0:${id}`]);
+  assert.deepEqual(components.at(-1).toJSON().components.map((b) => b.custom_id), [`gvgr1:post:0:${id}`, `gvgr1:see::${id}`]);
   const post = interaction(`gvgr1:post:0:${id}`);
   await flow.component(post, { context });
   assert.deepEqual([post.sent[0].post.content, post.sent[0].post.components.length], [content, 0]);

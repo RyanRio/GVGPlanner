@@ -95,7 +95,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
   const teams = createTeamFlow({ backend, gear, battle });
   const datamine = createDatamineFlow({ backend, config });
   const compare = createCompareFlow(backend);
-  const rotations = createRotationFlow(backend);
+  const rotations = createRotationFlow(backend, { battle });
   const jobs = createJobsFlow({ backend, battle, builds, show: showJobs, showRuns, moves: showMoves, jobGrid, report: reportJob, menu: {
     ask: (interaction, context) => { needPlan(context); return askForRun(interaction, context, mapWorkspace(context.workspace), resolveMember(context, interaction.user.id)); },
     plan: (interaction, context) => showPlan(interaction, context, {}),
@@ -172,7 +172,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
     const { officer } = context.actor, guest = context.guests?.find((g) => g.userId === userId);
     // A linked guest has a profile of their own, so a memberId alone doesn't make someone a player.
     const memberId = guest ? null : context.actor.memberId;
-    const rotationsAndDamage = ["`/rotation` the gym's rotations, move by move", "`/compare` how much damage pairs can do"];
+    const rotationsAndDamage = ["`/rotation` the gym's rotations, move by move; with a `link` from the site, its timeline and grids", "`/compare` how much damage pairs can do"];
     const body = memberId ? [`You are **${playerName(context, memberId)}**${officer ? ", an officer" : ""}. The buttons do the same as the commands.`, "",
       "**Play**", "`/gvg next` your jobs: whose turn it is, what to play, and your builds", "`/gvg run` report a run, from a screenshot or typed", "`/gvg plan` everyone's jobs today", "",
       "**Prepare**", rotationsAndDamage[0], "`/gvg build` `/gvg team` `/gvg gear` your builds, the gym's teams, your gear", rotationsAndDamage[1], "",
@@ -709,7 +709,7 @@ export function createHandler(config, backend, drafts = createDraftStore(), { ba
         return;
       }
       if (interaction.commandName === ROTATION_COMMAND) {
-        await rotations.command(interaction, context, actor);
+        await rotations.command(interaction, context, actor, options);
         return;
       }
       const sub = interaction.commandName === HELP_COMMAND ? "status" : interaction.options.getSubcommand();
