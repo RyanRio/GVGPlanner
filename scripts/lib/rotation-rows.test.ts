@@ -8,12 +8,12 @@ import { effectIcons } from "../../src/lib/effect-icons";
 import { playAtMax, type MaxContext } from "../../src/lib/max-rotation";
 import { rotationsForLeader } from "../../src/lib/rotation-list";
 import { luckOdds, luckText, readRecipe, recipeOf } from "../../src/lib/rotation-replay";
-import { effectText, enemyEffects, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
+import { effectText, enemyEffects, followRows, moveStep, nextPlace, rowRanges, rowsInBattle, rowSteps, shiftToRow, spentEffects, stateLines, syncCountdownReasons, timelineOf, toggleRow, turnChanges, usualRows, type Effect, type RowStep } from "../../src/lib/rotation-rows";
 import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
-/** "aK": the first sync of an Arc Suit pair. "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive), then Carmine; "-" is no action. */
-const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: /^[sa]/.test(w), busy: w.startsWith("a"), actor: w.replace(/^[sa]|[!?]$/g, ""), flinch: w.endsWith("!") ? "move" : w.endsWith("?") ? "passive" : null }));
+/** "aK": the first sync of an Arc Suit pair. "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive; 1 after it = only the enemy whose attack was due), then Carmine; "-" is no action. */
+const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: /^[sa]/.test(w), busy: w.startsWith("a"), actor: w.replace(/^[sa]|[!?]1?$/g, ""), flinch: w.includes("!") ? "move" : w.includes("?") ? "passive" : null, one: w.endsWith("1") }));
 
 test("a row holds one move of each pair, and a sync move starts the next one", () => {
   assert.deepEqual(usualRows(steps("A B sA A B C sA A B")), { starts: [2, 6], lost: [] });
@@ -35,6 +35,26 @@ test("when all enemies flinch, one attack is lost and the row goes on, but not f
   assert.deepEqual(usualRows(steps("A B C! C")), { starts: [3], lost: [] });
   assert.deepEqual(usualRows(steps("A B C? C")), { starts: [], lost: [3] }, "a flinch from its passive (Staggering) lets it go on");
   assert.deepEqual(usualRows(steps("A B C! C A B C")), { starts: [3], lost: [6] }, "a trainer move doesn't use up the flinch");
+});
+
+test("when the enemy flinches whose attack is due, that attack is lost too, and Staggering lets the same pair go on", () => {
+  assert.deepEqual(usualRows(steps("L C R!1 L C R")), { starts: [5], lost: [3] });
+  assert.deepEqual(usualRows(steps("L C R?1 L C R L")), { starts: [6], lost: [3] });
+  assert.deepEqual(usualRows(steps("L P?1 sL L D P L")), { starts: [6], lost: [2] }, "a sync move right after it");
+  assert.deepEqual(usualRows(steps("L C R!1 R L C L")), { starts: [3, 6], lost: [] }, "the pair that is held up waits for another enemy, which uses it up");
+});
+
+test("the rows of a played battle follow the enemy that flinched", { skip }, async () => {
+  // Lusamine, Perrin with Staggering 4 on Head Smash, Drayton.
+  const { engine, mechanics, loadPair } = await testKit(), ids = ["10120110000", "10338000000", "10360000000"], pairs = await Promise.all(ids.map((id) => loadPair(id)));
+  const session = engine.startSession({ builds: pairs.map((pair) => ({ pair, moveLevel: 5, selectedGridCellIds: pair.id === ids[1] ? [1033800004, 1033800046, 1033800049, 1033800010] : [], gear: { attack: 0, specialAttack: 0 } })), lookup: mechanics,
+    enemy: { defense: 100, specialDefense: 100, defenseRank: 0, specialDefenseRank: 0, typeRebuffRanks: {}, conditions: [] }, opponentCount: 3, weaknessTypeId: 13, syncCountdown: 2, syncBuffRanks: 0, enforceGauge: false, enemyPace: 1 } as never);
+  const opening = (flinch: boolean) => [/Power Gem/, /^Head Smash/, null].reduce((s, label) => {
+    const preview = engine.previewAction(s, s.actions.find((a) => (label ? a.kind !== "sync" && label.test(a.label) : a.kind === "sync" && a.actorPairId === ids[0]))!);
+    return engine.commitAction(s, preview, { selected: preview.outcomes.filter((o) => !o.optional || (flinch && /flinch/i.test(o.label))).map((o) => o.id) });
+  }, session);
+  const rows = (flinch: boolean) => { const s = opening(flinch); return usualRows(rowSteps(s, s.history.map((turn) => ({ kind: "action", turn })))); };
+  assert.deepEqual([rows(false), rows(true)], [{ starts: [2], lost: [] }, { starts: [], lost: [2] }]);
 });
 
 test("an Arc Suit pair can't queue a move right after its first sync, the other pairs can", () => {
