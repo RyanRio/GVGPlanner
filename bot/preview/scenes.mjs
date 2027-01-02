@@ -11,6 +11,8 @@ const follow = (name, options, steps, over = {}) => ({ ...over, async run(w) {
 } });
 const HP = { center: "41", left: "0", right: "33.5", note: "Sides first, he heals" };
 
+/** One of the starter rotations, as Copy link gives it. */
+const LINK = `https://example.com/?tool=rotations&rotation=50000000-0000-4000-8000-000000000000`;
 const SHOT = new Map([["1", { url: "https://cdn.discordapp.com/x.png", contentType: "image/png" }]]);
 
 export const SCENES = {
@@ -27,5 +29,6 @@ export const SCENES = {
   "build": command("gvg build", { pair: "084|0025|2" }), "build own": command("gvg build", { pair: "067|0642" }), "build share": follow("gvg build", { pair: "067|0642" }, ["Share"]),
   "team list": command("gvg team"), "team": command("gvg team", { team: "Electric conga" }), "team officer": command("gvg team", { team: "Electric conga" }, { as: "officer" }), "gear": command("gvg gear"),
   "rotation": command("rotation"), "rotation folder": follow("rotation", {}, [["Pick a folder"]]), "rotation shown": follow("rotation", {}, [["Pick a folder"], ["Pick a rotation"]]), "rotation posted": follow("rotation", {}, [["Pick a folder"], ["Pick a rotation"], "Post"], { all: true }),
+  "rotation pictures": follow("rotation", {}, [["Pick a folder"], ["Pick a rotation"], "Timeline & grids"], { all: true }), "rotation link": command("rotation", { link: LINK }, { all: true }), "rotation link posted": command("rotation", { link: LINK, post: true }, { all: true }), "rotation link wrong": command("rotation", { link: "https://example.com" }),
   "compare": command("compare", { pair1: "201|0984", pair2: "084|0025|2" }), "datamine when": command("datamine when"), "datamine events": command("datamine events"),
 };

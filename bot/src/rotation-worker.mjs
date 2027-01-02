@@ -1,10 +1,9 @@
 // Worker thread for /rotation: plays saved rotations with the site's own code (src/lib/max-rotation.ts) and writes them as text
 // (src/lib/rotation-text.ts), so the bot and "Copy as text" on the site say the same.
 // workerData: { root, runs: [{ pairIds, tickets, shared, recipe, weakness, attack }], builds, names: pair id → trainer }. Answers { texts } or { error }.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import { DEFAULT_TICKETS } from "../../shared/challenge-export.mjs";
+import { cantLoad, loadSiteKit } from "./site-kit.mjs";
 import { loadTypeScript } from "./ts-hooks.mjs";
 
 const { root, runs, builds, names } = workerData;
@@ -17,22 +16,8 @@ async function loadSite() {
     ]);
     return { engine, playAtMax, rotationText, readRecipe, buildPairCrosswalk };
   } catch (error) {
-    throw new Error(`This Node (${process.version}) can't load the planner's TypeScript; run the bot on Node 23.6 or newer. (${error?.code ?? error?.message ?? "import failed"})`);
+    throw cantLoad(error);
   }
-}
-
-/** The site's BattleKit (src/lib/battle-engine.ts) from BattlePlanner's own files. */
-async function loadKit({ engine, buildPairCrosswalk }) {
-  const json = async (name) => JSON.parse(await readFile(join(root, "data", "normalized", name), "utf8"));
-  const [{ pairs }, catalog] = await Promise.all([json("structured-pairs.json"), json("mechanics-catalog.json")]);
-  const byId = new Map(pairs.map((p) => [p.id, p]));
-  return {
-    engine, index: pairs, manifest: {},
-    mechanics: { passives: engine.resolvePassiveMechanics(catalog.passives), gridAbilities: new Map(catalog.gridAbilities.map((g) => [g.abilityId, g.mechanic])) },
-    crosswalk: (ids) => buildPairCrosswalk(ids, pairs),
-    loadPair: async (id) => byId.get(id),
-    gearCatalog: async () => null,
-  };
 }
 
 /** The order and its boosts don't depend on the enemy's numbers, so any enemy with the right weakness will do. */
@@ -43,7 +28,7 @@ function anyBattle(weakness) {
 
 try {
   const site = await loadSite();
-  const kit = await loadKit(site);
+  const kit = await loadSiteKit({ root, ...site });
   const texts = [];
   let last = null;
   for (const { pairIds, tickets, shared, recipe: stored, weakness, attack } of runs) {

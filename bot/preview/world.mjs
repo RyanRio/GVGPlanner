@@ -90,6 +90,11 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
     context: async () => structuredClone(context), receipt: none, evidence: none, cheerPairs: async () => [], pairCatalog: async () => catalog, rosters: async () => rosters,
     teams: async () => teams, teamLibrary: async () => teams, rotations: async () => rotations, rotationFolders: async () => [], attackChains: async () => [], privateRotations: async () => ({ rotations: [], chains: [] }),
     rotationTitles: async () => rotations.map((r) => ({ ...r, recipe: { line: r.recipe.line, shared: r.recipe.shared }, attacks: 1 })), reportRotationTime: async () => "B Move",
+    sharedById: async (id) => { const r = rotations.find((x) => x.id === id); return r ? { kind: "rotation", id, challengeId: null, line: r.recipe.line ?? `saved:${id}` } : null; },
+    rotationsByLine: async () => rotations.map((r) => ({ challengeId: null, circuit: 1, teamId: null, guestId: null, guestName: null, ...r })),
+    battleSetup: async () => ({ id: context.challenge.id, name: context.challenge.name, notes: "", datamine: null, modifiers: { modifier1: "", modifier2: "", modifier3: "" },
+      leaders: context.challenge.leaders.map((l) => ({ slotNumber: l.slot, leaderName: l.name, bossType: "", weaknessType: l.weakness, importantPairs: [], rebuffPairs: [] })),
+      roundStats: [{ roundNumber: 1, points: 10_000, middleHp: 20_000_000, middleOffenses: 960, middleDefenses: 83, middleSpeed: 67, sideHp: 10_000_000, sideOffenses: 768, sideDefenses: 83, sideSpeed: 204 }] }),
     buildsFor: async (slug, ids) => { await ready; return builds.filter((b) => ids.includes(b.pairId) && [null, slug].includes(b.memberSlug)); }, buildsForPair: async (id) => { await ready; return builds.filter((b) => b.pairId === id); },
     build: async (id) => builds.find((b) => b.id === id) ?? null, saveBuild: async (_, b) => { const saved = { ...b, id: b.id ?? "80000000-0000-4000-8000-000000000099" }; builds.push(saved); return saved; },
     gearFor: async () => ({ sets: [], choices: [] }), damageHistory: none, purposes: { get: none }, schedulePings: none,
@@ -104,7 +109,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
   };
   const handler = createHandler({ guildId: GUILD, allowAllChannels: true, channelIds: [] }, backend, undefined, { battle });
 
-  return { context, handler, catalog, ...createHands(handler, who) };
+  return { context, handler, backend, catalog, ...createHands(handler, who) };
 }
 /** What someone does in Discord, through a handler. `who` = { user, name }. */
 export function createHands(handler, who, { guild = GUILD, channel = CHANNEL } = {}) {

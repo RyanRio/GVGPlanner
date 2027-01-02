@@ -1,5 +1,6 @@
 // Drawing pieces shared by the bot's pictures (/compare, /gvg next, /gvg build, /gvg team): colors, text, icons, and SVG → PNG by
 // resvg with the bundled Inter fonts, so a picture looks the same on every bot host.
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const ICONS = "https://pomasters.github.io/SyncPairsTracker/";
@@ -42,24 +43,35 @@ export function pairIcon(x, y, size, name, icon) {
 export const svgPage = (width, height, parts) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter"><rect width="${width}" height="${height}" fill="${SURFACE}"/>${parts.join("")}</svg>`;
 
-const iconCache = new Map();
-/** Pair icons as data URIs; a missing or slow icon is left out. `paths`: [pair id, tracker image path]. */
-export async function loadIcons(paths, { fetcher = fetch, timeoutMs = 4000 } = {}) {
-  const found = await Promise.all(paths.map(async ([id, path]) => {
-    if (!/^icons\/[^:]*$/.test(path ?? "") || path.includes("..")) return null;
-    if (!iconCache.has(path)) {
-      try {
-        const response = await fetcher(ICONS + path.split("/").map(encodeURIComponent).join("/"), { signal: AbortSignal.timeout(timeoutMs) });
-        const type = response.headers.get("content-type")?.split(";")[0] ?? "";
-        if (!response.ok || !/^image\/(png|jpeg|webp)$/.test(type)) return null;
-        iconCache.set(path, `data:${type};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`);
-      } catch {
-        return null;
-      }
+const images = new Map();
+/** One of SyncPairsTracker's pictures ("icons/…", "images/…") as a data URI; null when it is missing or slow. */
+async function trackerImage(path, { fetcher = fetch, timeoutMs = 4000 } = {}) {
+  if (!/^(icons|images)\/[^:]*$/.test(path ?? "") || path.includes("..")) return null;
+  if (!images.has(path)) {
+    try {
+      const response = await fetcher(ICONS + path.split("/").map(encodeURIComponent).join("/"), { signal: AbortSignal.timeout(timeoutMs) });
+      const type = response.headers.get("content-type")?.split(";")[0] ?? "";
+      if (!response.ok || !/^image\/(png|jpeg|webp)$/.test(type)) return null;
+      images.set(path, `data:${type};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`);
+    } catch {
+      return null;
     }
-    return [id, iconCache.get(path)];
+  }
+  return images.get(path);
+}
+/** Pair icons as data URIs; a missing or slow icon is left out. `paths`: [pair id, tracker image path]. */
+export async function loadIcons(paths, options) {
+  const found = await Promise.all(paths.map(async ([id, path]) => [id, await trackerImage(path, options)]));
+  return new Map(found.filter(([, image]) => image));
+}
+/** The icons of effects by their address as the site has it (src/lib/effect-icons.ts): the tracker's, or one in public/effect-icons. */
+export async function loadEffectIcons(addresses, options) {
+  const found = await Promise.all([...new Set(addresses)].map(async (address) => {
+    const own = address.match(/^\/effect-icons\/(\w+\.png)$/)?.[1];
+    if (own && !images.has(address)) await readFile(new URL(`../../public/effect-icons/${own}`, import.meta.url)).then((png) => images.set(address, `data:image/png;base64,${png.toString("base64")}`), () => {});
+    return [address, own ? images.get(address) : address.startsWith(ICONS) ? await trackerImage(address.slice(ICONS.length), options) : null];
   }));
-  return new Map(found.filter(Boolean));
+  return new Map(found.filter(([, image]) => image));
 }
 
 /** SVG → PNG at double size. */

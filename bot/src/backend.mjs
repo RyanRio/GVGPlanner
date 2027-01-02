@@ -206,6 +206,44 @@ export function createBackend(config) {
       if (error) throw new Error("Saved rotations unavailable. Apply the bot's rotation migration first.");
       return data.map((r) => ({ id: r.id, leaderSlot: r.leader_slot, name: r.name, guestName: r.guest_name, pairIds: r.pair_ids, tickets: r.tickets, createdAt: r.created_at, recipe: r.recipe })).filter((r) => !isDamageChallengeRotation(r));
     },
+    /** A saved rotation or attack chain by its id, whichever Gym Battle it is for: { kind: "rotation" | "chain", id, challengeId, … }; null when there is none. */
+    async sharedById(id) {
+      const signal = () => AbortSignal.timeout(15000);
+      const [sim, chain] = await Promise.all([
+        client.from("gym_battle_simulations").select("id,challenge_id,line:reference->gvgplanner->>line").eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(signal()),
+        client.from("gym_attack_chains").select("id,challenge_id,name,leader_slot,circuit,attempts,guest_name").eq("gym_id", config.gymId).eq("id", id).maybeSingle().abortSignal(signal()),
+      ]);
+      if (sim.error || chain.error) throw new Error("Saved rotations unavailable.");
+      if (sim.data) return { kind: "rotation", id, challengeId: sim.data.challenge_id, line: sim.data.line ?? `saved:${id}` };
+      const c = chain.data;
+      return c && { kind: "chain", id, challengeId: c.challenge_id, name: c.name, guestName: c.guest_name, slot: c.leader_slot, circuit: c.circuit, attempts: c.attempts };
+    },
+    /** Every version of these rotations (by line) and of those in the same shared chain, as the site's SavedSimulation. */
+    async rotationsByLine(lines) {
+      const rows = new Map();
+      const add = async (filter) => {
+        const { data, error } = await filter(client.from("gym_battle_simulations").select("id,challenge_id,leader_slot,circuit,team_template_id,pair_ids,tickets,name,guest_id,guest_name,created_at,recipe:reference->gvgplanner").eq("gym_id", config.gymId))
+          .abortSignal(AbortSignal.timeout(15000));
+        if (error) throw new Error("Saved rotations unavailable.");
+        for (const r of data) rows.set(r.id, { id: r.id, challengeId: r.challenge_id, leaderSlot: r.leader_slot, circuit: r.circuit, teamId: r.team_template_id, pairIds: r.pair_ids, tickets: r.tickets, name: r.name, guestId: r.guest_id, guestName: r.guest_name, createdAt: r.created_at, recipe: r.recipe });
+      };
+      const firsts = lines.flatMap((l) => l.match(/^saved:([0-9a-f-]{36})$/)?.[1] ?? []);
+      await Promise.all([...lines.map((l) => add((q) => q.eq("reference->gvgplanner->>line", l))), ...(firsts.length ? [add((q) => q.in("id", firsts))] : [])]);
+      const chains = new Set([...rows.values()].flatMap((r) => r.recipe?.shared?.chain ?? []));
+      await Promise.all([...chains].map((c) => add((q) => q.eq("reference->gvgplanner->shared->>chain", c))));
+      return [...rows.values()];
+    },
+    /** What a Gym Battle's enemies are worked out from (shared/challenge-export.mjs), as the site's GymChallenge; null when the gym has no such battle. */
+    async battleSetup(challengeId) {
+      const { data, error } = await client.from("gym_challenges").select("id,name,notes,datamine,gym_challenge_leaders(slot_number,leader_name,boss_type,weakness_type),gym_challenge_modifiers(modifier_1,modifier_2,modifier_3),gym_challenge_round_stats(*)")
+        .eq("gym_id", config.gymId).eq("id", challengeId).maybeSingle().abortSignal(AbortSignal.timeout(15000));
+      if (error) throw new Error(`Gym Battle unavailable: ${error.message}`);
+      if (!data) return null;
+      const m = [data.gym_challenge_modifiers].flat()[0];
+      return { id: data.id, name: data.name, notes: data.notes ?? "", datamine: data.datamine, modifiers: { modifier1: m?.modifier_1 ?? "", modifier2: m?.modifier_2 ?? "", modifier3: m?.modifier_3 ?? "" },
+        leaders: data.gym_challenge_leaders.map((l) => ({ slotNumber: l.slot_number, leaderName: l.leader_name, bossType: l.boss_type ?? "", weaknessType: l.weakness_type, importantPairs: [], rebuffPairs: [] })).sort((a, b) => a.slotNumber - b.slotNumber),
+        roundStats: data.gym_challenge_round_stats.map((r) => ({ roundNumber: r.round_number, points: r.points, middleHp: r.middle_hp, middleOffenses: r.middle_offenses, middleDefenses: r.middle_defenses, middleSpeed: r.middle_speed, sideHp: r.side_hp, sideOffenses: r.side_offenses, sideDefenses: r.side_defenses, sideSpeed: r.side_speed })) };
+    },
     /** The same rotations without their moves, for their names (battle-state.mjs). `attacks`: how many one has in a row. */
     async rotationTitles(challengeId) {
       const { data, error } = await client.from("gym_battle_simulations")
