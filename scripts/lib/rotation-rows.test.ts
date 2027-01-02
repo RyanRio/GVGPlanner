@@ -12,8 +12,8 @@ import { effectText, enemyEffects, followRows, moveStep, nextPlace, rowRanges, r
 import { skip, testKit } from "./engine-test-kit";
 import { starterRotations } from "./starter-rotations";
 
-/** "aK": the first sync of an Arc Suit pair. "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive; 1 after it = only the enemy whose attack was due), then Carmine; "-" is no action. */
-const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: /^[sa]/.test(w), busy: w.startsWith("a"), actor: w.replace(/^[sa]|[!?]1?$/g, ""), flinch: w.includes("!") ? "move" : w.includes("?") ? "passive" : null, one: w.endsWith("1") }));
+/** "aK": the first sync of an Arc Suit pair. "sL F! C": Leaf's sync, then Florian, who makes all enemies flinch (? = through a passive; 1 after it = only the enemy whose attack was due; "!-" = the countdown wasn't at 0 before it), then Carmine; "-" is no action. */
+const steps = (text: string): RowStep[] => text.split(" ").filter(Boolean).map((w) => ({ action: w !== "-", sync: /^[sa]/.test(w), busy: w.startsWith("a"), actor: w.replace(/^[sa]|[!?]1?-?$/g, ""), flinch: w.includes("!") ? "move" : w.includes("?") ? "passive" : null, one: w.includes("1"), late: w.length > 1 && w.endsWith("-") }));
 
 test("a row holds one move of each pair, and a sync move starts the next one", () => {
   assert.deepEqual(usualRows(steps("A B sA A B C sA A B")), { starts: [2, 6], lost: [] });
@@ -44,6 +44,14 @@ test("when the enemy flinches whose attack is due, that attack is lost too, and 
   assert.deepEqual(usualRows(steps("L C R!1 R L C L")), { starts: [3, 6], lost: [] }, "the pair that is held up waits for another enemy, which uses it up");
 });
 
+test("after a flinch without Staggering a sync move needs a countdown that was at 0 before it", () => {
+  assert.deepEqual(usualRows(steps("L C R! sL L C")), { starts: [], lost: [3] });
+  assert.deepEqual(usualRows(steps("L C R!- sL L C")), { starts: [3], lost: [] });
+  assert.deepEqual(usualRows(steps("L C R!1- sL L C")), { starts: [3], lost: [] });
+  assert.deepEqual(usualRows(steps("L C R!- L sC C")), { starts: [4], lost: [3] });
+  assert.deepEqual(usualRows(steps("L C R?1- sL L C R")), { starts: [], lost: [3] });
+});
+
 test("the rows of a played battle follow the enemy that flinched", { skip }, async () => {
   // Lusamine, Perrin with Staggering 4 on Head Smash, Drayton.
   const { engine, mechanics, loadPair } = await testKit(), ids = ["10120110000", "10338000000", "10360000000"], pairs = await Promise.all(ids.map((id) => loadPair(id)));
@@ -55,6 +63,23 @@ test("the rows of a played battle follow the enemy that flinched", { skip }, asy
   }, session);
   const rows = (flinch: boolean) => { const s = opening(flinch); return usualRows(rowSteps(s, s.history.map((turn) => ({ kind: "action", turn })))); };
   assert.deepEqual([rows(false), rows(true)], [{ starts: [2], lost: [] }, { starts: [], lost: [2] }]);
+});
+
+test("the engine and the rows agree on a sync move after Pebbly Rock Slide", { skip }, async () => {
+  const { engine, mechanics, loadPair } = await testKit(), ids = ["10120110000", "10338000000", "10360000000"], pairs = await Promise.all(ids.map((id) => loadPair(id)));
+  const turns = (syncCountdown: number) => {
+    const session = engine.startSession({ builds: pairs.map((pair) => ({ pair, moveLevel: 5, selectedGridCellIds: [], gear: { attack: 0, specialAttack: 0 } })), lookup: mechanics,
+      enemy: { defense: 100, specialDefense: 100, defenseRank: 0, specialDefenseRank: 0, typeRebuffRanks: {}, conditions: [] }, opponentCount: 3, weaknessTypeId: 13, syncCountdown, syncBuffRanks: 0, enforceGauge: false, enemyPace: 1 } as never);
+    const s = [/^Stealth Rock/, /^Pebbly/, null].reduce((at, label) => {
+      const preview = engine.previewAction(at, at.actions.find((a) => (label ? a.kind !== "sync" && label.test(a.label) : a.kind === "sync" && a.actorPairId === ids[0]))!);
+      return engine.commitAction(at, preview, { selected: preview.outcomes.filter((o) => !o.optional).map((o) => o.id) });
+    }, session);
+    const since = s.history.map((t) => t.before.enemyClock!.since);
+    assert.deepEqual(usualRows(rowSteps(s, s.history.map((turn) => ({ kind: "action", turn })))), { starts: since.flatMap((t, i) => (t && !t.lost ? [i] : [])), lost: since.flatMap((t, i) => (t?.lost ? [i] : [])) });
+    return [s.history[1]!.before.syncCountdown, s.history[2]!.before.syncCountdown, since[2]!.lost];
+  };
+  // The pairs' passives take two off at the start. The countdown is at 0 before Pebbly Rock Slide, or gets there with it.
+  assert.deepEqual([turns(3), turns(4)], [[0, 0, true], [1, 0, false]]);
 });
 
 test("an Arc Suit pair can't queue a move right after its first sync, the other pairs can", () => {

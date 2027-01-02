@@ -12,6 +12,8 @@ export interface RowStep {
   flinch: "move" | "passive" | null;
   /** With `flinch`: only the enemy whose attack was due flinches, not every enemy on the field. */
   one?: boolean;
+  /** With `flinch: "move"`: the sync countdown wasn't at 0 before it, so no sync move can use the lost attack. */
+  late?: boolean;
   /** The first sync move of an Arc Suit pair, which can't queue a move right after it. */
   busy?: boolean;
 }
@@ -23,25 +25,26 @@ const MOVES_PER_ROW = 3;
  * Steps (from 0) before which the enemies attack, by Ryan's rule; BattlePlanner's search plays by the same one (turn-order.ts). A row
  * holds one move of each pair, and starts with the sync move if there is one. When every enemy flinches, or the one whose attack is due, that attack is lost and the
  * row goes on; `lost` are those places. The pair that made them flinch can't use that, as the enemies still have trainer moves, unless
- * the flinch comes from its passive. After its first sync move an Arc Suit pair waits for the enemies too.
+ * the flinch comes from its passive. Neither can a sync move, unless one was ready before the move that flinched. After its first sync move an Arc Suit pair waits for the enemies too.
  */
 export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: number[] } {
   const starts: number[] = [], lost: number[] = [];
   let moved: string[] = [], moves = 0, synced = false, free = false;
-  let flinch: { held: string | null; one?: boolean } | null = null;
+  let flinch: { held: string | null; one?: boolean; late?: boolean } | null = null;
   steps.forEach((step, i) => {
     if (!step.action) return;
     if (step.sync ? synced || (moves > 0 && !free) : moves === MOVES_PER_ROW || moved.includes(step.actor)) {
-      free = flinch !== null && flinch.held !== step.actor;
-      (free ? lost : starts).push(i);
-      moved = free && flinch?.held ? [flinch.held] : [];
-      flinch = free || flinch?.one ? null : flinch && { held: null };
+      const skipped = flinch !== null && flinch.held !== step.actor && !(step.sync && flinch.late);
+      (skipped ? lost : starts).push(i);
+      moved = skipped && flinch?.held ? [flinch.held] : [];
+      free = skipped && !flinch?.late;
+      flinch = skipped || flinch?.one ? null : flinch && { held: null };
       moves = 0;
       synced = false;
     }
     if (step.sync) { synced = true; if (step.busy) moved.push(step.actor); }
     else { moved.push(step.actor); moves++; }
-    if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null, one: step.one };
+    if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null, one: step.one, late: step.flinch === "move" && step.late };
   });
   return { starts, lost };
 }
@@ -102,11 +105,12 @@ export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemies
   standing(turn.enemiesAfter).length > 0 && standing(turn.enemiesAfter).every(flinching) && !standing(turn.enemiesBefore).every(flinching);
 
 /** Whether the enemies lose an attack to a flinch from this action. Whose attack is due is known to the engine, in a battle where the enemies move. */
-function flinchOf(turn: SessionTurn): Pick<RowStep, "flinch" | "one"> {
-  if (madeAllFlinch(turn)) return { flinch: turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive" };
+function flinchOf(turn: SessionTurn): Pick<RowStep, "flinch" | "one" | "late"> {
+  const late = turn.before.syncCountdown > 0;
+  if (madeAllFlinch(turn)) return { flinch: turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive", late };
   const lost = turn.after.enemyClock?.order.flinch;
   if (!lost?.one || !turn.enemiesAfter.some((e, i) => flinching(e) && !flinching(turn.enemiesBefore[i]!))) return { flinch: null };
-  return { flinch: lost.held ? "move" : "passive", one: true };
+  return { flinch: lost.held ? "move" : "passive", one: true, late };
 }
 
 /** What the rule needs to know of each step; `turn` is null for one that wasn't possible. */
