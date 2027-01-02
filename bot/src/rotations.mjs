@@ -10,6 +10,7 @@ import { findBattlePlannerRoot } from "../../scripts/lib/battleplanner-root.mjs"
 import { tidy } from "./card-kit.mjs";
 import { pairLabel } from "./pairs.mjs";
 import { createRotationShare, readRotationLink, splitLines } from "./rotation-share.mjs";
+import { pingInThread, postInThread } from "./rotation-thread.mjs";
 import { createQueue, runWorker } from "./run-worker.mjs";
 
 export const ROTATION_COMMAND = "rotation";
@@ -23,7 +24,8 @@ export const rotationCommand = new SlashCommandBuilder()
   .setDescription("Pick one of the gym's saved rotations to read it as text or post it here")
   .setDMPermission(false)
   .addStringOption((o) => o.setName("link").setDescription("A rotation's link or id from the site: its timeline and sync grids as pictures").setMaxLength(500))
-  .addBooleanOption((o) => o.setName("post").setDescription("With a link: post it in this channel right away (default: only you see it first)"));
+  .addBooleanOption((o) => o.setName("post").setDescription("With a link: post it in a thread right away (default: only you see it first)"))
+  .addUserOption((o) => o.setName("ping").setDescription("With a link: post it in a thread and ping this person there (you can pick more afterwards)"));
 
 /** The folders that have something to pick, each with its rotations in the order of `entries`. Attacks that are only a part of one of `chains` are listed there. */
 export function filledFolders(entries, saved, own, catalog, leaders = [], chains = [], members = [], me = null) {
@@ -216,14 +218,12 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
     ? { content: `Pick a ${folder ? "rotation" : "folder"}. Only you see it until you post it.`, components: rotationMenu(folders, catalog, { folder, ...options }), allowedMentions: { parse: [] } }
     : { content: hidden ? "The gym's rotations for this Gym Battle are only for its members." : "The gym has no saved rotations yet. Save one on the site, under Builds & Damage.", components: [], allowedMentions: { parse: [] } });
 
-  const PRIVATE = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }, PUBLIC = { flags: 0, allowedMentions: { parse: [] } };
+  const PRIVATE = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
+  const pingId = (place) => `${ROTATION_PREFIX}ping::${place}`;
   /** The timeline and grids, only for who asked, with a button that posts them. */
-  async function showPictures(interaction, link, messages) {
-    const post = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}share:${link.plan ?? ""}:${link.id}`).setLabel("Post in this channel").setStyle(ButtonStyle.Primary));
+  async function showPictures(interaction, link, { messages }) {
+    const post = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${ROTATION_PREFIX}share:${link.plan ?? ""}:${link.id}`).setLabel("Post in a thread").setStyle(ButtonStyle.Primary));
     for (const [i, m] of messages.entries()) await interaction.followUp({ ...m, components: i === messages.length - 1 ? [post] : [], ...PRIVATE });
-  }
-  async function postPictures(interaction, messages) {
-    for (const m of messages) await interaction.followUp({ ...m, ...PUBLIC });
   }
 
   return {
@@ -243,14 +243,15 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
       const messages = splitLines([`**${escapeMarkdown(title)}** · ${escapeMarkdown(name)} · ${count(run.tickets, "ticket")}`, escapeMarkdown(pairsOf(run, catalog)), "", ...escapeMarkdown(text).split("\n")]);
       return { messages, components: entry && !play.own ? [new ActionRowBuilder().addComponents(slowButton(entry))] : [] };
     },
-    async command(interaction, context, actor, { link: given, post = false } = {}) {
+    async command(interaction, context, actor, { link: given, post = false, ping = null } = {}) {
       if (given) {
         const link = readRotationLink(given);
         // The first answer has to be finished before others can follow it.
         await interaction.editReply({ content: "Drawing the timeline and grids…", allowedMentions: { parse: [] } });
-        const messages = await share.messages(link, context, actor);
-        await (post ? postPictures(interaction, messages) : showPictures(interaction, link, messages));
-        await interaction.editReply({ content: post ? "Posted the rotation." : "Only you see this until you post it.", allowedMentions: { parse: [] } });
+        const rotation = await share.drawn(link, context, actor);
+        if (post || ping) { await interaction.editReply(await postInThread(interaction, rotation, { users: ping ? [ping] : [], pingId })); return; }
+        await showPictures(interaction, link, rotation);
+        await interaction.editReply({ content: "Only you see this until you post it.", allowedMentions: { parse: [] } });
         return;
       }
       const { folders, catalog, hidden } = await load(context, actor);
@@ -274,12 +275,13 @@ export function createRotationFlow(backend, { write = writeRotations, now = Date
         return;
       }
       await interaction.deferUpdate();
+      if (action === "ping") { await pingInThread(interaction, id); return; }
       if (action === "see" || action === "share") {
-        const now = await context(), link = { id, plan: page || (action === "see" ? now.challenge?.id ?? null : null) }, messages = await share.messages(link, now, actor);
-        if (action === "see") { await showPictures(interaction, link, messages); return; }
+        const now = await context(), link = { id, plan: page || (action === "see" ? now.challenge?.id ?? null : null) }, rotation = await share.drawn(link, now, actor);
+        if (action === "see") { await showPictures(interaction, link, rotation); return; }
         // Without its button, so it isn't posted twice by accident.
         await interaction.editReply({ components: [] });
-        await postPictures(interaction, messages);
+        await interaction.followUp({ ...await postInThread(interaction, rotation, { pingId }), flags: MessageFlags.Ephemeral });
         return;
       }
       const { saved, entries, folders, catalog } = await load(await context(), actor);

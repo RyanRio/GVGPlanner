@@ -111,6 +111,7 @@ export function createWorld({ as = "ann", stage = "event", now = Date.now(), bat
 
   return { context, handler, backend, catalog, ...createHands(handler, who) };
 }
+const THREAD = "700000000000000001";
 /** What someone does in Discord, through a handler. `who` = { user, name }. */
 export function createHands(handler, who, { guild = GUILD, channel = CHANNEL } = {}) {
   let form = null, count = 0;
@@ -118,12 +119,15 @@ export function createHands(handler, who, { guild = GUILD, channel = CHANNEL } =
   async function send(over) {
     const sent = [];
     const answer = async function (p) { sent.push(p); };
+    // A message in the channel can get a thread; what is sent there is marked with its id.
+    const thread = { id: THREAD, ownerId: "1", parentId: channel, isThread: () => true, send: async (p) => { sent.push({ ...p, thread: THREAD }); } };
+    const followUp = async (p) => { sent.push(p); return { startThread: async ({ name }) => { sent.at(-1).threadName = name; return thread; } }; };
     const no = () => false;
     form = null;
     const i = {
-      id: String(999_000_000_000_000_000n + BigInt(Date.now()) * 10n + BigInt(count++ % 10)), guildId: guild, channelId: channel, user: { id: who.user, username: who.name }, member: { roles: [], displayName: who.name }, memberPermissions: { bitfield: 0n }, client: { user: { id: "1" } },
+      id: String(999_000_000_000_000_000n + BigInt(Date.now()) * 10n + BigInt(count++ % 10)), guildId: guild, channelId: channel, user: { id: who.user, username: who.name }, member: { roles: [], displayName: who.name }, memberPermissions: { bitfield: 0n }, client: { user: { id: "1" }, channels: { fetch: async (id) => (id === THREAD ? thread : null) } },
       isChatInputCommand: no, isAutocomplete: no, isButton: no, isStringSelectMenu: no, isModalSubmit: no, isUserSelectMenu: no, isMessageContextMenuCommand: no,
-      async deferReply() { this.deferred = true; }, async deferUpdate() { this.deferred = true; }, async showModal(m) { form = m.toJSON(); }, async respond(p) { sent.push(p); }, editReply: answer, reply: answer, update: answer, followUp: answer, ...over,
+      async deferReply() { this.deferred = true; }, async deferUpdate() { this.deferred = true; }, async showModal(m) { form = m.toJSON(); }, async respond(p) { sent.push(p); }, editReply: answer, reply: answer, update: answer, followUp, ...over,
     };
     await handler(i);
     return { sent, last: sent.at(-1), form };
@@ -136,6 +140,7 @@ export function createHands(handler, who, { guild = GUILD, channel = CHANNEL } =
       return send({ commandName, isChatInputCommand: () => true, options: { getSubcommand: () => sub, data: sub ? [{ options: given }] : given } }); },
     press: (customId, label) => send({ customId, component: { label }, isButton: () => true }),
     pick: (customId, value) => send({ customId, values: [value], isStringSelectMenu: () => true }),
+    pickUsers: (customId, values) => send({ customId, values, isUserSelectMenu: () => true }),
     submit: (f, values = {}) => send({ customId: f.custom_id, isModalSubmit: () => true, fields: { getTextInputValue: (id) => values[id] ?? inputsOf(f).find((x) => x.custom_id === id)?.value ?? "", getStringSelectValues: (id) => [].concat(values[id] ?? []), getUploadedFiles: (id) => values[id] ?? null } }),
   };
 }

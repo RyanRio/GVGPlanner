@@ -56,7 +56,7 @@ const gridKey = (b) => [b.pairId, b.moveLevel, b.superawakening, b.luckySkillId,
 
 export function createRotationShare(backend, { battle, play = playShared, render = renderPng, icons = loadIcons, effectIcons = loadEffectIcons, now = Date.now } = {}) {
   const queued = createQueue();
-  /** Link → { at, messages }: posting right after reading doesn't draw it again. */
+  /** Link → { at, rotation }: posting right after reading doesn't draw it again. */
   const drawn = new Map();
 
   /** What the worker needs; refuses what this person may not see. */
@@ -119,23 +119,23 @@ export function createRotationShare(backend, { battle, play = playShared, render
         messages.push({ content: head, files: some }, ...others.map((content) => ({ content, files: [] })), ...more.map((f) => ({ content: "", files: f })));
       }
     }
-    return messages;
+    return { title: name, messages };
   }
 
   return {
-    /** The messages of a shared rotation, in order: [{ content, files }]. `link` = readRotationLink(). */
-    async messages(link, context, actor) {
+    /** A shared rotation: { title, messages: [{ content, files }] in order }. `link` = readRotationLink(). */
+    async drawn(link, context, actor) {
       // What this person may see is checked every time, also when the pictures are still there.
       const request = await load(link, context, actor);
       const key = JSON.stringify([link.id, request.battle.id, request.sims.map((s) => s.id).sort(), request.chain?.attempts, request.builds.map((b) => b.updatedAt)]);
       for (const [k, { at }] of drawn) if (now() - at > KEEP_MS) drawn.delete(k);
       if (!drawn.has(key)) {
-        const messages = draw(link, request);
-        drawn.set(key, { at: now(), messages });
-        messages.catch(() => drawn.delete(key));
+        const rotation = draw(link, request);
+        drawn.set(key, { at: now(), rotation });
+        rotation.catch(() => drawn.delete(key));
         while (drawn.size > KEEP) drawn.delete(drawn.keys().next().value);
       }
-      return drawn.get(key).messages;
+      return drawn.get(key).rotation;
     },
   };
 }
