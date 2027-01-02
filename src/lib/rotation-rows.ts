@@ -8,8 +8,10 @@ import { gearTypeName } from "../../shared/gear-sets.mjs";
 /* ---------- rows ---------- */
 export interface RowStep {
   action: boolean; sync: boolean; /** The pair that acts. */ actor: string;
-  /** This action made every enemy on the field flinch: by its own text, or by a passive of the pair (Staggering). */
+  /** The enemies lose an attack to a flinch from this action: by its own text, or by a passive of the pair (Staggering). */
   flinch: "move" | "passive" | null;
+  /** With `flinch`: only the enemy whose attack was due flinches, not every enemy on the field. */
+  one?: boolean;
   /** The first sync move of an Arc Suit pair, which can't queue a move right after it. */
   busy?: boolean;
 }
@@ -19,27 +21,27 @@ const MOVES_PER_ROW = 3;
 
 /**
  * Steps (from 0) before which the enemies attack, by Ryan's rule; BattlePlanner's search plays by the same one (turn-order.ts). A row
- * holds one move of each pair, and starts with the sync move if there is one. When every enemy flinches, their next attack is lost and the
+ * holds one move of each pair, and starts with the sync move if there is one. When every enemy flinches, or the one whose attack is due, that attack is lost and the
  * row goes on; `lost` are those places. The pair that made them flinch can't use that, as the enemies still have trainer moves, unless
  * the flinch comes from its passive. After its first sync move an Arc Suit pair waits for the enemies too.
  */
 export function usualRows(steps: readonly RowStep[]): { starts: number[]; lost: number[] } {
   const starts: number[] = [], lost: number[] = [];
   let moved: string[] = [], moves = 0, synced = false, free = false;
-  let flinch: { held: string | null } | null = null;
+  let flinch: { held: string | null; one?: boolean } | null = null;
   steps.forEach((step, i) => {
     if (!step.action) return;
     if (step.sync ? synced || (moves > 0 && !free) : moves === MOVES_PER_ROW || moved.includes(step.actor)) {
       free = flinch !== null && flinch.held !== step.actor;
       (free ? lost : starts).push(i);
       moved = free && flinch?.held ? [flinch.held] : [];
-      flinch = free ? null : flinch && { held: null };
+      flinch = free || flinch?.one ? null : flinch && { held: null };
       moves = 0;
       synced = false;
     }
     if (step.sync) { synced = true; if (step.busy) moved.push(step.actor); }
     else { moved.push(step.actor); moves++; }
-    if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null };
+    if (step.flinch) flinch = { held: step.flinch === "move" ? step.actor : null, one: step.one };
   });
   return { starts, lost };
 }
@@ -99,11 +101,19 @@ const standing = (enemies: readonly SessionEnemy[]) => enemies.filter((e) => !e.
 export const madeAllFlinch = (turn: Pick<SessionTurn, "enemiesBefore" | "enemiesAfter">) =>
   standing(turn.enemiesAfter).length > 0 && standing(turn.enemiesAfter).every(flinching) && !standing(turn.enemiesBefore).every(flinching);
 
+/** Whether the enemies lose an attack to a flinch from this action. Whose attack is due is known to the engine, in a battle where the enemies move. */
+function flinchOf(turn: SessionTurn): Pick<RowStep, "flinch" | "one"> {
+  if (madeAllFlinch(turn)) return { flinch: turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive" };
+  const lost = turn.after.enemyClock?.order.flinch;
+  if (!lost?.one || !turn.enemiesAfter.some((e, i) => flinching(e) && !flinching(turn.enemiesBefore[i]!))) return { flinch: null };
+  return { flinch: lost.held ? "move" : "passive", one: true };
+}
+
 /** What the rule needs to know of each step; `turn` is null for one that wasn't possible. */
 export const rowSteps = ({ builds }: Pick<BattleSession, "builds">, steps: readonly { kind: string; turn: SessionTurn | null }[]): RowStep[] =>
   steps.map(({ kind, turn }) => ({ action: kind === "action" && turn !== null, sync: turn?.action.kind === "sync", actor: turn?.action.actorPairId ?? "",
     busy: turn?.action.kind === "sync" && !turn.before.pairStates[turn.action.actorPairId]?.syncsUsed && builds.some(({ pair }) => pair.id === turn.action.actorPairId && pair.displayName.startsWith("Arc Suit")),
-    flinch: !turn || !madeAllFlinch(turn) ? null : turn.selectedOutcomeIds.some((id) => id.includes(":condition:Flinching")) ? "move" : "passive" }));
+    ...(turn ? flinchOf(turn) : { flinch: null }) }));
 
 /* ---------- state ---------- */
 export type EffectIcon = "smun" | "pmun" | "syncmun" | "seun" | "break-physical" | "break-special" | "rebuff" | "attack" | "special-attack" | "defense" | "special-defense" | "speed" | "crit"

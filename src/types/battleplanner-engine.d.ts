@@ -99,7 +99,7 @@ declare module "@battleplanner/engine" {
     /** Physical/Special Break by enemy id, and after how many more moves of that enemy it ends. */
     opponentBreaks?: Record<string, Partial<Record<"physical" | "special", { multiplier: number; remainingMoves: number }>>>;
     /** Lets the enemies move, so that Breaks end: only in a battle started with `enemyPace`. */
-    enemyClock?: { pace: number; order: { enemyTurns: number }; /** Right before an action, when the enemies had a turn there. */ since?: EnemySince };
+    enemyClock?: { pace: number; order: { enemyTurns: number; /** The enemies lose their next turn; `held` is the pair that can't use that. `one`: only the enemy whose attack is due flinches. */ flinch?: { held: string | null; one?: boolean } | null }; /** Right before an action, when the enemies had a turn there. */ since?: EnemySince };
   }
   export interface EnemyMove { enemyId: string | null; trainer?: boolean }
   export interface EnemySince { turn: number; /** Lost to a flinch by the rule. */ lost: boolean; calculated: readonly string[]; /** What a player saw instead. */ seen?: EnemyMove }
